@@ -4,6 +4,7 @@ using Avalonia.Markup.Xaml;
 using BioFoundry.Next.Core;
 using BioFoundry.Next.Core.Programs;
 using BioFoundry.Next.Core.Session;
+using BioFoundry.Next.Core.Workcell;
 using BioFoundry.Next.Desktop.Mvvm;
 using BioFoundry.Next.Desktop.Services;
 using BioFoundry.Next.Desktop.ViewModels;

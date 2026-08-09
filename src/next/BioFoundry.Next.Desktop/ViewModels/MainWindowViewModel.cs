@@ -4,6 +4,7 @@ using BioFoundry.Next.Core.Workcell;
 using BioFoundry.Next.Desktop.Mvvm;
 using BioFoundry.Next.Desktop.Navigation;
 using BioFoundry.Next.Desktop.Services;
+using BioFoundry.Next.Desktop.ViewModels.Layout;
 
 namespace BioFoundry.Next.Desktop.ViewModels;
 
@@ -68,7 +69,7 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
 
     public StartViewModel Start { get; }
 
-    public Layout.LayoutViewModel Layout { get; }
+    public LayoutViewModel Layout { get; }
 
     public RelayCommand NavigateCommand { get; }
 
