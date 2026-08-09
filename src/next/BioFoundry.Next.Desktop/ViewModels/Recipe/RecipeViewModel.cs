@@ -1071,9 +1071,16 @@ public sealed class RecipeViewModel : ObservableObject
         AddVariableCommand.RaiseCanExecuteChanged();
         RemoveVariableCommand.RaiseCanExecuteChanged();
 
-        foreach (var task in Tasks)
+        // 三个库都要刷。拆成三个集合之后只刷 Tasks 的话，
+        // 新建配方之后逻辑指令和宏任务永远是灰的——CanExecute 从来没被重新问过。
+        foreach (var task in Tasks.Concat(LogicTasks))
         {
             task.AddCommand.RaiseCanExecuteChanged();
+        }
+
+        foreach (var macro in Macros)
+        {
+            macro.AddCommand.RaiseCanExecuteChanged();
         }
 
         RaisePropertyChanged(nameof(DeleteRecipeHint));

@@ -328,6 +328,32 @@
   <SolidColorBrush x:Key="Step.SelectedBorder" Color="{StaticResource Palette.Purple700}" />
   <SolidColorBrush x:Key="Step.Foreground" Color="#1f1f1f" />
 
+  <!-- ============ 输入控件与滚动条 ============ -->
+
+  <!-- 原型 .inp / .sel：1px 描边 #b8b8b8，2px 圆角，聚焦时蓝边 + 2px 淡蓝光晕 -->
+  <SolidColorBrush x:Key="Input.Background" Color="{StaticResource Palette.White}" />
+  <SolidColorBrush x:Key="Input.Border" Color="{StaticResource Palette.Steel}" />
+  <SolidColorBrush x:Key="Input.BorderHover" Color="{StaticResource Palette.Gray550}" />
+  <SolidColorBrush x:Key="Input.BorderFocus" Color="{StaticResource Palette.Blue500}" />
+  <SolidColorBrush x:Key="Input.FocusGlow" Color="{StaticResource Palette.BlueWash}" />
+  <SolidColorBrush x:Key="Input.Foreground" Color="{StaticResource Palette.Ink900}" />
+  <SolidColorBrush x:Key="Input.Watermark" Color="{StaticResource Palette.Ink300}" />
+  <SolidColorBrush x:Key="Input.DisabledBackground" Color="{StaticResource Palette.Gray050}" />
+
+  <!-- 下拉弹层 -->
+  <SolidColorBrush x:Key="Popup.Background" Color="{StaticResource Palette.White}" />
+  <SolidColorBrush x:Key="Popup.Border" Color="{StaticResource Palette.Border}" />
+  <SolidColorBrush x:Key="Popup.ItemHover" Color="{StaticResource Palette.BlueTintSoft}" />
+  <SolidColorBrush x:Key="Popup.ItemSelected" Color="{StaticResource Palette.BlueTintRow}" />
+
+  <!--
+    滚动条。原型：12 宽，滑块 #d0d0d0，外面留 3px 白边做出"细条"的观感。
+    Avalonia 没有 border-box 的滑块内缩，所以用滑块自身的 Margin 让出那 3px。
+  -->
+  <SolidColorBrush x:Key="Scroll.Thumb" Color="{StaticResource Palette.Gray300}" />
+  <SolidColorBrush x:Key="Scroll.ThumbHover" Color="{StaticResource Palette.Gray400}" />
+  <SolidColorBrush x:Key="Scroll.ThumbPressed" Color="{StaticResource Palette.Gray500}" />
+
   <!-- ============ 配方页 ============ -->
 
   <!-- 面板底色。原型 .pw / .pp 是纯白，.side 是浅灰 -->

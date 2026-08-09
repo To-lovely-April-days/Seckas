@@ -17,40 +17,7 @@
     <!-- ═══════════ 左：动词库 ═══════════ -->
     <Border Grid.Column="0" Background="{StaticResource Library.Background}"
             BorderBrush="{StaticResource Panel.Border}" BorderThickness="0,0,1,0">
-      <DockPanel>
-
-        <!-- 宏任务库停在底部，和原型一样：常用动词在上，成套操作在下 -->
-        <StackPanel DockPanel.Dock="Bottom" IsVisible="{Binding HasMacros}">
-          <Border Classes="groupBar">
-            <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Grid.Column="0" Text="宏任务库" Classes="groupTitle" />
-              <TextBlock Grid.Column="1" Text="{Binding Macros.Count}" Classes="groupCount" />
-            </Grid>
-          </Border>
-          <ScrollViewer MaxHeight="220" HorizontalScrollBarVisibility="Disabled">
-            <ItemsControl ItemsSource="{Binding Macros}" Margin="6,6,6,10">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                  <UniformGrid Columns="3" />
-                </ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate>
-                  <Button Classes="taskCard" Command="{Binding AddCommand}"
-                          ToolTip.Tip="{Binding Tooltip}">
-                    <StackPanel>
-                      <Image Width="27" Height="27" HorizontalAlignment="Center"
-                             Source="{StaticResource TaskIcon.Macro}" />
-                      <TextBlock Text="{Binding DisplayName}" Classes="taskCaption" />
-                    </StackPanel>
-                  </Button>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </ScrollViewer>
-        </StackPanel>
-
-        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled">
           <StackPanel>
 
             <!-- SOP 动词：对物料做什么 -->
@@ -110,9 +77,41 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
+
+            <!--
+              宏任务库并进同一条滚动，不停靠在底部。
+              停靠会一直占着高度——即使一条宏任务都没有，上面那段也只剩几行的地方。
+              原型里它就是跟在动词后面往下排的。
+            -->
+            <StackPanel IsVisible="{Binding HasMacros}">
+              <Border Classes="groupBar">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Grid.Column="0" Text="宏任务库" Classes="groupTitle" />
+                  <TextBlock Grid.Column="1" Text="{Binding Macros.Count}" Classes="groupCount" />
+                </Grid>
+              </Border>
+              <ItemsControl ItemsSource="{Binding Macros}" Margin="6,6,6,16">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <UniformGrid Columns="3" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Button Classes="taskCard" Command="{Binding AddCommand}"
+                            ToolTip.Tip="{Binding Tooltip}">
+                      <StackPanel>
+                        <Image Width="27" Height="27" HorizontalAlignment="Center"
+                               Source="{StaticResource TaskIcon.Macro}" />
+                        <TextBlock Text="{Binding DisplayName}" Classes="taskCaption" />
+                      </StackPanel>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
           </StackPanel>
-        </ScrollViewer>
-      </DockPanel>
+      </ScrollViewer>
     </Border>
 
     <!-- ═══════════ 中：步骤表 ═══════════ -->

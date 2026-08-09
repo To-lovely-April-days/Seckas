@@ -1,4 +1,5 @@
 <Styles xmlns="https://github.com/avaloniaui"
+        xmlns:conv="using:Avalonia.Data.Converters"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
   <!--
@@ -822,12 +823,87 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
+  <!--
+    输入框 .inp.sm。<b>整模板重做，不是调几个属性。</b>
+    Fluent 默认的 TextBox 是 32 高、带下划线强调、圆角 4——
+    和这张设计稿是两种语言，靠改属性对不上。
+  -->
   <Style Selector="TextBox.formInput">
-    <Setter Property="Height" Value="26" />
-    <Setter Property="MinHeight" Value="26" />
-    <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
+    <Setter Property="Height" Value="23" />
+    <Setter Property="MinHeight" Value="23" />
+    <Setter Property="FontSize" Value="11.5" />
     <Setter Property="Padding" Value="6,0" />
+    <Setter Property="CornerRadius" Value="2" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="{StaticResource Input.Border}" />
+    <Setter Property="Background" Value="{StaticResource Input.Background}" />
+    <Setter Property="Foreground" Value="{StaticResource Input.Foreground}" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <!-- 聚焦光晕用一层外框做：原型是 box-shadow 0 0 0 2px，
+             Avalonia 的 Border 没有外扩阴影，只能自己摆一层 -->
+        <Panel>
+          <Border Name="Glow" Margin="-2" CornerRadius="4" Background="Transparent" />
+          <Border Name="Shell"
+                  Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}"
+                  CornerRadius="{TemplateBinding CornerRadius}">
+            <Panel>
+              <TextBlock Name="PART_Watermark" Text="{TemplateBinding Watermark}"
+                         Margin="{TemplateBinding Padding}"
+                         FontSize="{TemplateBinding FontSize}"
+                         Foreground="{StaticResource Input.Watermark}"
+                         VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                         IsVisible="{TemplateBinding Text, Converter={x:Static conv:StringConverters.IsNullOrEmpty}}" />
+              <ScrollViewer Name="PART_ScrollViewer"
+                            HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
+                            VerticalScrollBarVisibility="{TemplateBinding (ScrollViewer.VerticalScrollBarVisibility)}">
+              <TextPresenter Name="PART_TextPresenter"
+                             Margin="{TemplateBinding Padding}"
+                             Text="{TemplateBinding Text, Mode=TwoWay}"
+                             CaretIndex="{TemplateBinding CaretIndex}"
+                             SelectionStart="{TemplateBinding SelectionStart}"
+                             SelectionEnd="{TemplateBinding SelectionEnd}"
+                             TextAlignment="{TemplateBinding TextAlignment}"
+                             TextWrapping="{TemplateBinding TextWrapping}"
+                             PasswordChar="{TemplateBinding PasswordChar}"
+                             RevealPassword="{TemplateBinding RevealPassword}"
+                             SelectionBrush="{TemplateBinding SelectionBrush}"
+                             SelectionForegroundBrush="{TemplateBinding SelectionForegroundBrush}"
+                             CaretBrush="{TemplateBinding CaretBrush}"
+                             VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+              </ScrollViewer>
+            </Panel>
+          </Border>
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="TextBox.formInput:pointerover /template/ Border#Shell">
+    <Setter Property="BorderBrush" Value="{StaticResource Input.BorderHover}" />
+  </Style>
+
+  <Style Selector="TextBox.formInput:focus /template/ Border#Shell">
+    <Setter Property="BorderBrush" Value="{StaticResource Input.BorderFocus}" />
+  </Style>
+
+  <Style Selector="TextBox.formInput:focus /template/ Border#Glow">
+    <Setter Property="Background" Value="{StaticResource Input.FocusGlow}" />
+  </Style>
+
+  <Style Selector="TextBox.formInput:disabled /template/ Border#Shell">
+    <Setter Property="Background" Value="{StaticResource Input.DisabledBackground}" />
+  </Style>
+
+  <!-- 多行（候选值、说明）：高度由外面给，内容顶部对齐 -->
+  <Style Selector="TextBox.formInput[AcceptsReturn=True]">
+    <Setter Property="Height" Value="NaN" />
+    <Setter Property="MinHeight" Value="23" />
+    <Setter Property="Padding" Value="6,4" />
+    <Setter Property="VerticalContentAlignment" Value="Top" />
   </Style>
 
   <!-- ============ 标签 (.badge / .rtag) ============ -->
@@ -1038,17 +1114,49 @@
   </Style>
 
   <!-- 下拉 .sel -->
+  <!--
+    下拉 .sel.sm。
+    <b>只调属性，不整模板重做。</b>ComboBox 的模板里有 Popup、ItemsPresenter
+    这些必需部件，名字写错一个下拉就打不开——而我这边编译不了，
+    验证不了的重做不值得冒这个险。代价是箭头字形还是 Fluent 自带的那个。
+  -->
   <Style Selector="ComboBox.pick">
-    <Setter Property="Height" Value="26" />
-    <Setter Property="MinHeight" Value="26" />
+    <Setter Property="Height" Value="23" />
+    <Setter Property="MinHeight" Value="23" />
     <Setter Property="Padding" Value="8,0" />
-    <Setter Property="FontSize" Value="{StaticResource Font.Size.Base}" />
-    <Setter Property="Background" Value="{StaticResource Panel.Surface}" />
-    <Setter Property="BorderBrush" Value="{StaticResource Button.Border}" />
+    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="Background" Value="{StaticResource Input.Background}" />
+    <Setter Property="Foreground" Value="{StaticResource Input.Foreground}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Input.Border}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="2" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="MaxDropDownHeight" Value="320" />
+  </Style>
+
+  <Style Selector="ComboBox.pick:pointerover">
+    <Setter Property="BorderBrush" Value="{StaticResource Input.BorderHover}" />
+  </Style>
+
+  <Style Selector="ComboBox.pick:focus">
+    <Setter Property="BorderBrush" Value="{StaticResource Input.BorderFocus}" />
+  </Style>
+
+  <Style Selector="ComboBox.pick ComboBoxItem">
+    <Setter Property="MinHeight" Value="24" />
+    <Setter Property="Padding" Value="9,3" />
+    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+
+  <Style Selector="ComboBox.pick ComboBoxItem:pointerover">
+    <Setter Property="Background" Value="{StaticResource Popup.ItemHover}" />
+  </Style>
+
+  <Style Selector="ComboBox.pick ComboBoxItem:selected">
+    <Setter Property="Background" Value="{StaticResource Popup.ItemSelected}" />
   </Style>
 
   <!-- 勾选 .ck -->
@@ -1428,6 +1536,53 @@
     <Setter Property="MaxLines" Value="2" />
     <Setter Property="Height" Value="24" />
     <Setter Property="Margin" Value="0,3,0,0" />
+  </Style>
+
+  <!-- ═══════════════════ 滚动条 ═══════════════════ -->
+  <!--
+    原型：12 宽，滑块 #d0d0d0，外面留 3px 白边做出"细条"的观感，圆角 6。
+    Avalonia 的滑块没有 border-box 内缩，所以用滑块自身的 Margin 让出那 3px。
+
+    <b>全局改，不加 Classes。</b>滚动条出现在哪儿是布局的结果，不是作者能一处处
+    标注的；漏标一处，那一条就是 Fluent 的默认样式，在这张浅色稿里格外扎眼。
+  -->
+  <Style Selector="ScrollBar">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+
+  <Style Selector="ScrollBar[Orientation=Vertical]">
+    <Setter Property="Width" Value="12" />
+    <Setter Property="MinWidth" Value="12" />
+  </Style>
+
+  <Style Selector="ScrollBar[Orientation=Horizontal]">
+    <Setter Property="Height" Value="12" />
+    <Setter Property="MinHeight" Value="12" />
+  </Style>
+
+  <Style Selector="ScrollBar /template/ Thumb">
+    <Setter Property="Background" Value="{StaticResource Scroll.Thumb}" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Margin" Value="3" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                CornerRadius="{TemplateBinding CornerRadius}" />
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="ScrollBar /template/ Thumb:pointerover">
+    <Setter Property="Background" Value="{StaticResource Scroll.ThumbHover}" />
+  </Style>
+
+  <Style Selector="ScrollBar /template/ Thumb:pressed">
+    <Setter Property="Background" Value="{StaticResource Scroll.ThumbPressed}" />
+  </Style>
+
+  <!-- 两端的箭头按钮：设计稿里没有，去掉 -->
+  <Style Selector="ScrollBar /template/ RepeatButton">
+    <Setter Property="IsVisible" Value="False" />
   </Style>
 
 </Styles>
