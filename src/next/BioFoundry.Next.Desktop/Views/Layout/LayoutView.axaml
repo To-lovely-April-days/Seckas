@@ -40,12 +40,18 @@
                     </Grid>
                   </Button>
 
-                  <!-- 三列网格 .libg -->
+                  <!--
+                    三列网格 .libg。
+                    用 UniformGrid 声明"就是三列"，不用 WrapPanel 靠宽度凑。
+                    WrapPanel 一行能放几个取决于实测可用宽度，而可用宽度又取决于
+                    滚动条在不在——滚动条在不在又取决于内容有多高。这条循环依赖
+                    的结果就是：内容一多，滚动条出现，一行从三个变成两个。
+                  -->
                   <ItemsControl ItemsSource="{Binding Items}" IsVisible="{Binding IsExpanded}"
                                 Margin="4,5,4,8">
                     <ItemsControl.ItemsPanel>
                       <ItemsPanelTemplate>
-                        <WrapPanel />
+                        <UniformGrid Columns="3" />
                       </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
@@ -55,7 +61,7 @@
                                 ToolTip.Tip="{Binding ToolTipText}">
                           <StackPanel>
                             <Border Classes="libThumbBox">
-                              <Image Width="56" Height="30"
+                              <Image Height="28"
                                      Source="{Binding ShapeKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Shape.{0}'}" />
                             </Border>
                             <!-- 只写型号名。厂商放进悬停提示——

@@ -26,10 +26,11 @@
         </Border>
 
         <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+          <!-- 三列，理由同台面页仪器库：靠宽度凑的话，滚动条一出现就变两列 -->
           <ItemsControl ItemsSource="{Binding Tasks}" Margin="6,6,6,16">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>
-                <WrapPanel />
+                <UniformGrid Columns="3" />
               </ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>

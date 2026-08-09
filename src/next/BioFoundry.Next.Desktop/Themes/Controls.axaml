@@ -983,7 +983,7 @@
   <!-- 动词库卡片 .tk。三列排布靠固定宽度，不用 UniformGrid——
        WrapPanel 在窄侧栏里会自己折行，比写死列数更耐得住宽度变化 -->
   <Style Selector="Button.taskCard">
-    <Setter Property="Width" Value="92" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="Height" Value="80" />
     <Setter Property="Padding" Value="3,9,3,4" />
     <Setter Property="Margin" Value="1" />
@@ -1022,7 +1022,6 @@
     <Setter Property="TextAlignment" Value="Center" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="Margin" Value="0,5,0,0" />
-    <Setter Property="MaxWidth" Value="82" />
   </Style>
 
   <!-- 工具条竖分隔 .vdiv -->
@@ -1338,12 +1337,12 @@
   </Style>
 
   <!--
-    仪器库卡片 .li。三列：栏宽 212 减去左右各 4 的内边距 = 204，
-    每格 68 正好三列。宽度写死而不是靠 UniformGrid，
-    是因为分组之后每组都要独立排布，UniformGrid 得给每组算一遍列数。
+    仪器库卡片 .li。宽度由 UniformGrid 的三列平分，卡片自己撑满那一格。
+    <b>不写死宽度</b>：写死之后"一行几个"就成了实测可用宽度的函数，
+    而可用宽度取决于滚动条在不在——内容一多滚动条出现，三列就变两列。
   -->
   <Style Selector="Button.libCard">
-    <Setter Property="Width" Value="66" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="Margin" Value="1" />
     <Setter Property="Padding" Value="2,4,2,5" />
     <Setter Property="Background" Value="Transparent" />
