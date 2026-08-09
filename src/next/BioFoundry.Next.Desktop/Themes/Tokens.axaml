@@ -79,6 +79,8 @@
   <Color x:Key="Palette.Gray300">#dcdcdc</Color>
   <Color x:Key="Palette.Gray350">#d2d2d2</Color>
   <Color x:Key="Palette.Gray400">#c8c8c8</Color>
+  <!-- 原型里的 c-line3。表单控件的边框专用，比 Gray400 深一档、比 Gray500 浅一档 -->
+  <Color x:Key="Palette.Gray450">#b8b8b8</Color>
   <Color x:Key="Palette.Gray500">#a5a5a5</Color>
   <Color x:Key="Palette.Border">#e2e4e6</Color>
   <Color x:Key="Palette.BorderSoft">#edeef0</Color>
@@ -332,19 +334,41 @@
 
   <!-- 原型 .inp / .sel：1px 描边 #b8b8b8，2px 圆角，聚焦时蓝边 + 2px 淡蓝光晕 -->
   <SolidColorBrush x:Key="Input.Background" Color="{StaticResource Palette.White}" />
-  <SolidColorBrush x:Key="Input.Border" Color="{StaticResource Palette.Steel}" />
+  <!-- Gray450 就是原型的 c-line3。之前误指到 Steel(#4a4a4a)，
+       描边比原型深了整整一个数量级，一屏十几个输入框全都重得压人 -->
+  <SolidColorBrush x:Key="Input.Border" Color="{StaticResource Palette.Gray450}" />
   <SolidColorBrush x:Key="Input.BorderHover" Color="{StaticResource Palette.Gray550}" />
   <SolidColorBrush x:Key="Input.BorderFocus" Color="{StaticResource Palette.Blue500}" />
   <SolidColorBrush x:Key="Input.FocusGlow" Color="{StaticResource Palette.BlueWash}" />
   <SolidColorBrush x:Key="Input.Foreground" Color="{StaticResource Palette.Ink900}" />
   <SolidColorBrush x:Key="Input.Watermark" Color="{StaticResource Palette.Ink300}" />
   <SolidColorBrush x:Key="Input.DisabledBackground" Color="{StaticResource Palette.Gray050}" />
+  <!-- 下拉箭头。原型是 10×10 的 SVG，stroke #555 -->
+  <SolidColorBrush x:Key="Input.Chevron" Color="{StaticResource Palette.Ink500}" />
 
   <!-- 下拉弹层 -->
   <SolidColorBrush x:Key="Popup.Background" Color="{StaticResource Palette.White}" />
   <SolidColorBrush x:Key="Popup.Border" Color="{StaticResource Palette.Border}" />
   <SolidColorBrush x:Key="Popup.ItemHover" Color="{StaticResource Palette.BlueTintSoft}" />
   <SolidColorBrush x:Key="Popup.ItemSelected" Color="{StaticResource Palette.BlueTintRow}" />
+
+  <!--
+    勾选框与单选钮。原型用的是浏览器原生控件加 accent-color：
+      .ck input{width:13px;height:13px;accent-color:var(c-green)}
+      .rd input{accent-color:var(c-blue)}
+    两者颜色不同不是随手配的——勾选是"我要不要这个"，
+    单选是"三选一走哪条路"，绿色留给前者、蓝色留给后者，
+    和这套界面里绿=生效、蓝=当前选中的用法一致。
+  -->
+  <SolidColorBrush x:Key="Check.Border" Color="{StaticResource Palette.Gray500}" />
+  <SolidColorBrush x:Key="Check.BorderHover" Color="{StaticResource Palette.Gray550}" />
+  <SolidColorBrush x:Key="Check.Fill" Color="{StaticResource Palette.Green600}" />
+  <SolidColorBrush x:Key="Check.Glyph" Color="{StaticResource Palette.White}" />
+
+  <SolidColorBrush x:Key="Radio.Border" Color="{StaticResource Palette.Gray500}" />
+  <SolidColorBrush x:Key="Radio.BorderHover" Color="{StaticResource Palette.Gray550}" />
+  <SolidColorBrush x:Key="Radio.Fill" Color="{StaticResource Palette.Blue500}" />
+  <SolidColorBrush x:Key="Radio.Dot" Color="{StaticResource Palette.White}" />
 
   <!--
     滚动条。原型：12 宽，滑块 #d0d0d0，外面留 3px 白边做出"细条"的观感。
