@@ -1,3 +1,5 @@
+using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.Runtime.CompilerServices;
 using BioFoundry.Next.Core.Audit;
 using BioFoundry.Next.Core.Processes;
@@ -35,12 +37,39 @@ public sealed class RecipeStep
     {
         Id = id;
         OperationId = operationId;
+
+        Children.CollectionChanged += OnChildrenChanged;
     }
 
     public Guid Id { get; }
 
     /// <summary>对应 <see cref="ProcessOperation.Id"/>。</summary>
     public string OperationId { get; }
+
+    /// <summary>
+    /// 块里面的步骤。只有 <see cref="ProcessOperation.IsContainer"/> 的动词才会有。
+    /// </summary>
+    /// <remarks>
+    /// <b>不放父指针。</b>父子两边各存一份关系，就有两处可以不同步；
+    /// 移动一步时漏掉一边，树会分叉成两棵，而这种错在界面上看不出来。
+    /// 要找父节点就从根遍历一次——步骤数量是几十的量级，这点开销不值得
+    /// 用一个恒需维护的不变式去换。
+    /// </remarks>
+    public ObservableCollection<RecipeStep> Children { get; } = new();
+
+    /// <summary>自己和全部后代，先序。改名、算哈希、校验都走这里。</summary>
+    public IEnumerable<RecipeStep> SelfAndDescendants()
+    {
+        yield return this;
+
+        foreach (var child in Children)
+        {
+            foreach (var node in child.SelfAndDescendants())
+            {
+                yield return node;
+            }
+        }
+    }
 
     /// <summary>卡片上的一行字。可以带变量，例如 <c>用 {溶剂} 洗涤</c>。</summary>
     public string DisplayName
@@ -206,6 +235,13 @@ public sealed class RecipeStep
         copy._instrumentId = _instrumentId;
         copy._note = _note;
 
+        // 子步骤要一起复制。漏掉的话派生新版本会得到一个空壳循环，
+        // 而外面看起来一切正常——直到跑的时候什么都没做。
+        foreach (var child in Children)
+        {
+            copy.Children.Add(child.Clone());
+        }
+
         return copy;
     }
 
@@ -231,6 +267,44 @@ public sealed class RecipeStep
         text = rebuilt;
         return true;
     }
+
+    /// <summary>
+    /// 子步骤的变更沿着树往上传。
+    /// </summary>
+    /// <remarks>
+    /// 这样 <see cref="Recipe"/> 只需要盯住顶层那几步，
+    /// 不必在每次增删子步骤时重新铺一遍订阅——那种"记得两处都要改"的代码
+    /// 迟早会漏掉一处，而漏掉的表现是审计里少了一条记录，没人会发现。
+    /// </remarks>
+    private void OnChildrenChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (e.Action == NotifyCollectionChangedAction.Reset)
+        {
+            foreach (var child in Children)
+            {
+                child.Changed -= OnChildChanged;
+                child.Changed += OnChildChanged;
+            }
+
+            Raise("子步骤", null, "整体替换");
+            return;
+        }
+
+        foreach (RecipeStep child in e.OldItems ?? Array.Empty<object>())
+        {
+            child.Changed -= OnChildChanged;
+            Raise("子步骤", child.DisplayName, null);
+        }
+
+        foreach (RecipeStep child in e.NewItems ?? Array.Empty<object>())
+        {
+            child.Changed += OnChildChanged;
+            Raise("子步骤", null, child.DisplayName);
+        }
+    }
+
+    private void OnChildChanged(object? sender, ModelChangedEventArgs e)
+        => Changed?.Invoke(this, e);
 
     private void Set<T>(ref T field, T value, [CallerMemberName] string? property = null)
     {

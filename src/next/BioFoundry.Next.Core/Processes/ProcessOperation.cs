@@ -26,6 +26,11 @@ namespace BioFoundry.Next.Core.Processes;
 /// <param name="DefaultValue">拖进来时预填的值。留空表示不预填。</param>
 /// <param name="Choices"><see cref="ValueKind.Choice"/> 的候选。</param>
 /// <param name="Note">给填值的人的一句提示。</param>
+/// <param name="OnlyWhenKey">
+/// 只在同一步的另一项参数取到 <paramref name="OnlyWhenValues"/> 之一时才用得上。
+/// <c>null</c> 表示总是要填。
+/// </param>
+/// <param name="OnlyWhenValues">配合 <paramref name="OnlyWhenKey"/> 使用。</param>
 public sealed record OperationParameter(
     string Key,
     string DisplayName,
@@ -34,7 +39,31 @@ public sealed record OperationParameter(
     bool IsRequired = false,
     string? DefaultValue = null,
     IReadOnlyList<string>? Choices = null,
-    string? Note = null);
+    string? Note = null,
+    string? OnlyWhenKey = null,
+    IReadOnlyList<string>? OnlyWhenValues = null)
+{
+    /// <summary>
+    /// 在当前这组取值下，这一项要不要出现。
+    /// </summary>
+    /// <remarks>
+    /// 「重复」按固定次数走时不该显示条件和位号组，按条件走时不该显示次数。
+    /// 一次把五个格子全摆出来，填的人得先猜哪几个和自己有关——
+    /// 而<b>猜错的那几个格子会被真的填上值</b>，然后谁也说不清这一步到底按什么跑。
+    ///
+    /// 不适用的参数一并不参与必填校验：否则会出现"这一项必填但你根本不该填"。
+    /// </remarks>
+    public bool AppliesTo(IReadOnlyDictionary<string, string> arguments)
+    {
+        if (OnlyWhenKey is null || OnlyWhenValues is null || OnlyWhenValues.Count == 0)
+        {
+            return true;
+        }
+
+        return arguments.TryGetValue(OnlyWhenKey, out var value)
+            && OnlyWhenValues.Contains(value, StringComparer.Ordinal);
+    }
+}
 
 /// <summary>
 /// 一步操作在时间上的形态。
@@ -119,6 +148,25 @@ public sealed record ProcessOperation
     /// <summary>必填参数的名字。校验器据此判断"这一步没填全"。</summary>
     public IEnumerable<string> RequiredParameterKeys
         => Parameters.Where(p => p.IsRequired).Select(p => p.Key);
+
+    /// <summary>在当前取值下真正必填的那些。不适用的参数不算漏填。</summary>
+    public IEnumerable<string> RequiredParameterKeysFor(IReadOnlyDictionary<string, string> arguments)
+        => Parameters.Where(p => p.IsRequired && p.AppliesTo(arguments)).Select(p => p.Key);
+
+    /// <summary>
+    /// 这一步能不能装子步骤。
+    /// </summary>
+    /// <remarks>
+    /// <b>之前的判断是错的，这里改过来。</b>原来说"分支用标记 + 条件跳转表达，
+    /// 不做嵌套块，SOP 本身是线性的"。SOP 是线性的没错，但这个产品要解决的是
+    /// 「让客户的工程师自己改方法」，而<b>标记 + 回跳恰恰是汇编的表达方式</b>：
+    /// 「萃取三次」写成 标记A … 重复(起始标记=A, 次数=3)，读的人得先在脑子里
+    /// 把循环体重新拼出来，还看不出边界在哪、更没法把一步拖进循环里。
+    ///
+    /// 装得下子步骤，循环体就成了看得见的一块，"放进重复里面"才是一个动作
+    /// 而不是一次推理。数据结构复杂一点，换编辑门槛低一截，这笔是划算的。
+    /// </remarks>
+    public bool IsContainer { get; init; }
 
     /// <summary>按名字找一项参数声明。方法文件可能来自装了别的驱动的机器，找不到返回 null。</summary>
     public OperationParameter? FindParameter(string key)

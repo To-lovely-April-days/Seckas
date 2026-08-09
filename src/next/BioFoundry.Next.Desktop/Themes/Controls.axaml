@@ -1612,7 +1612,25 @@
   <Style Selector="TextBlock.stepNo">
     <Setter Property="FontSize" Value="11" />
     <Setter Property="Foreground" Value="{StaticResource Text.Tertiary}" />
-    <Setter Property="MinWidth" Value="15" />
+    <!-- 层次编号是 2.1 这种，比一位数宽。给窄了后面的图标会跟着抖 -->
+    <Setter Property="MinWidth" Value="26" />
+  </Style>
+
+  <!-- 块里步骤左边那条竖线。缩进本身已经说明了层级，
+       这条线是给"一眼看出循环体到哪结束"用的 -->
+  <Style Selector="Border.stepGuide">
+    <Setter Property="Width" Value="2" />
+    <Setter Property="Margin" Value="0,3" />
+    <Setter Property="CornerRadius" Value="1" />
+    <Setter Property="Background" Value="{StaticResource Panel.BorderStrong}" />
+  </Style>
+
+  <!-- 块头第二行：这个循环怎么走、走几轮 -->
+  <Style Selector="TextBlock.blockSummary">
+    <Setter Property="FontSize" Value="10.5" />
+    <Setter Property="Foreground" Value="{StaticResource Text.Tertiary}" />
+    <Setter Property="Margin" Value="11,1,11,0" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
 
   <Style Selector="TextBlock.td">

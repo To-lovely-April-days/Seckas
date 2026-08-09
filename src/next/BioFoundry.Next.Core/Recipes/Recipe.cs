@@ -152,7 +152,27 @@ public sealed class Recipe : ISignableContent
     public RecipeVariable? FindVariable(string key)
         => Variables.FirstOrDefault(v => string.Equals(v.Key, key, StringComparison.Ordinal));
 
-    public RecipeStep? FindStep(Guid id) => Steps.FirstOrDefault(s => s.Id == id);
+    /// <summary>
+    /// 全部步骤，含块里面的，先序。
+    /// </summary>
+    /// <remarks>
+    /// 凡是"对每一步做点什么"的地方都必须走这里，不能直接遍历
+    /// <see cref="Steps"/>——那只有顶层。漏掉的表现都是安静的：
+    /// 改名漏掉块里的引用、算哈希漏掉块里的改动（签名不失效）、
+    /// 校验漏掉块里没填全的参数（跑到那一步才炸）。
+    /// </remarks>
+    public IEnumerable<RecipeStep> AllSteps => Steps.SelectMany(s => s.SelfAndDescendants());
+
+    public RecipeStep? FindStep(Guid id) => AllSteps.FirstOrDefault(s => s.Id == id);
+
+    /// <summary>找一步的直接上级。顶层的返回 null。</summary>
+    /// <remarks>没有父指针，从根找一遍。理由见 <see cref="RecipeStep.Children"/>。</remarks>
+    public RecipeStep? FindParent(RecipeStep step)
+        => AllSteps.FirstOrDefault(s => s.Children.Contains(step));
+
+    /// <summary>这一步所在的那一层。移动、删除都要先拿到它。</summary>
+    public IList<RecipeStep> SiblingsOf(RecipeStep step)
+        => FindParent(step)?.Children ?? (IList<RecipeStep>)Steps;
 
     /// <summary>批次可以填的变量。批次编辑器只该看见这些。</summary>
     public IEnumerable<RecipeVariable> BatchEditableVariables
@@ -189,7 +209,7 @@ public sealed class Recipe : ISignableContent
         }
 
         var rewritten = 0;
-        foreach (var step in Steps)
+        foreach (var step in AllSteps)
         {
             if (step.RewriteReference(oldKey, newKey))
             {
@@ -323,7 +343,9 @@ public sealed class Recipe : ISignableContent
                 v.IsBatchEditable ? "1" : "0", v.IsRequired ? "1" : "0", v.Note);
         }
 
-        foreach (var s in Steps)
+        // 带上层级。把一步拖进/拖出循环块，别的什么都没改，
+        // 但它从"做一次"变成了"做三次"——那必须让签名失效。
+        void WriteStep(RecipeStep s, int depth)
         {
             // 参数表按名字排序。字典遍历顺序不保证稳定，
             // 不排的话同一份配方在两台机器上会算出两个哈希，
@@ -332,9 +354,20 @@ public sealed class Recipe : ISignableContent
                 .OrderBy(p => p.Key, StringComparer.Ordinal)
                 .Select(p => $"{p.Key}={p.Value}"));
 
-            Field(builder, "step", s.Id.ToString("D"), s.OperationId, s.DisplayName,
+            Field(builder, "step", depth.ToString(CultureInfo.InvariantCulture),
+                s.Id.ToString("D"), s.OperationId, s.DisplayName,
                 s.Tolerance.ToString(), s.Duration, s.MinimumDuration, s.MaximumDuration,
                 s.InstrumentId?.ToString("D") ?? string.Empty, s.Note, arguments);
+
+            foreach (var child in s.Children)
+            {
+                WriteStep(child, depth + 1);
+            }
+        }
+
+        foreach (var s in Steps)
+        {
+            WriteStep(s, 0);
         }
 
         return builder.ToString();

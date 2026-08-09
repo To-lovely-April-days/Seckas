@@ -434,7 +434,15 @@
                         CommandParameter="{Binding}">
                   <Grid ColumnDefinitions="150,168,*,140">
 
-                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" Margin="11,0">
+                    <!--
+                      缩进 + 一条竖导引线表示"这一步在块里面"。
+                      不做可折叠的树：步骤表要能一眼从头读到尾，
+                      而树控件的默认姿势是折起来——把循环体折起来，
+                      正好把方法里最容易读错的那一半藏了起来。
+                    -->
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8"
+                                Margin="{Binding Indent}">
+                      <Border Classes="stepGuide" IsVisible="{Binding IsNested}" />
                       <Image Width="17" Height="17" VerticalAlignment="Center"
                              Source="{Binding IconKey, Converter={StaticResource ResourceLookup}, ConverterParameter='TaskIcon.{0}'}" />
                       <TextBlock Text="{Binding Number}" Classes="stepNo" VerticalAlignment="Center" />
@@ -444,8 +452,14 @@
                                ToolTip.Tip="这一步还有必填参数没填" />
                     </StackPanel>
 
-                    <TextBlock Grid.Column="1" Text="{Binding OperationName}" Classes="td"
-                               Classes.missing="{Binding IsUnknownOperation}" />
+                    <StackPanel Grid.Column="1" Orientation="Vertical" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding OperationName}" Classes="td"
+                                 Classes.missing="{Binding IsUnknownOperation}" />
+                      <!-- 走法写在块头上。「重复」两个字看不出是做三次、
+                           还是做到条件满足为止、还是至少做一次再判断 -->
+                      <TextBlock Text="{Binding BlockSummary}" Classes="blockSummary"
+                                 IsVisible="{Binding IsContainer}" />
+                    </StackPanel>
 
                     <ItemsControl Grid.Column="2" ItemsSource="{Binding Segments}" Margin="11,4">
                       <ItemsControl.ItemsPanel>

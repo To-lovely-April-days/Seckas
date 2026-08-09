@@ -131,10 +131,13 @@ public sealed class RecipeViewModel : ObservableObject
     /// 不绑定硬件的那些——标记、条件跳转、重复、进入安全态、报警、
     /// 抛出异常、等待放行、记录检查点、结束程序。
     ///
-    /// <b>分支用「标记 + 条件跳转」表达，不做嵌套块。</b>
-    /// 嵌套块要把步骤列表改成步骤树，那是独立的一刀；
-    /// 而 SOP 本身就是线性的，化学流程里的分支绝大多数是
-    /// "到终点就往下、没到就再等一轮"这种回跳。
+    /// <b>「重复」是块，装着它要重复的步骤。</b>原来靠标记 + 回跳表达，
+    /// 那是汇编的写法：读的人得在脑子里把循环体拼回来，也没法把一步放进循环里。
+    ///
+    /// 条件分支还是标记 + 条件跳转，暂时没改成块。
+    /// 化学流程里的分支绝大多数是"到终点就往下、没到就再等一轮"这种回跳，
+    /// 而那种回跳用「重复 · 先做后判断」表达得更直白。
+    /// 真出现需要 if / else 两条并行支路的场景，再把它也做成块。
     /// </remarks>
     public ObservableCollection<TaskLibraryItemViewModel> LogicTasks { get; } = new();
 
@@ -461,11 +464,7 @@ public sealed class RecipeViewModel : ObservableObject
 
         if (_recipe is { } recipe)
         {
-            var number = 1;
-            foreach (var step in recipe.Steps)
-            {
-                Steps.Add(new RecipeStepViewModel(step, _operations.Find(step.OperationId), number++));
-            }
+            AddStepRows(recipe.Steps, string.Empty, 0);
 
             foreach (var variable in recipe.Variables)
             {
@@ -566,7 +565,10 @@ public sealed class RecipeViewModel : ObservableObject
         var step = view.Model;
         var options = VariableTokens();
 
-        foreach (var parameter in operation.Parameters)
+        // 只摆当前走法下用得上的格子。「重复」按固定次数走时，
+        // 条件和位号组不该出现——五个格子一起摆出来，填的人得先猜哪几个和自己有关，
+        // 而猜错的那几个会被真的填上值，之后谁也说不清这一步按什么跑。
+        foreach (var parameter in operation.Parameters.Where(p => p.AppliesTo(step.Arguments)))
         {
             var key = parameter.Key;
 
@@ -591,6 +593,15 @@ public sealed class RecipeViewModel : ObservableObject
                         $"arg:{step.Id}:{key}");
 
                     OnStepEdited();
+
+                    // 有别的参数依赖这一项的取值（「重复」的方式决定摆哪几个格子），
+                    // 就把面板重新摆一遍。不重摆的话，切到「先判断后做」之后
+                    // 条件那一格不会出现，人只会以为这个走法没法填条件。
+                    if (operation.Parameters.Any(o =>
+                            string.Equals(o.OnlyWhenKey, key, StringComparison.Ordinal)))
+                    {
+                        RebuildParameters();
+                    }
                 }));
         }
 
@@ -880,19 +891,39 @@ public sealed class RecipeViewModel : ObservableObject
         };
 
         // 参数里有缺省值的先填上，省得每一步都从空白开始。
-        foreach (var parameter in operation.Parameters.Where(p => !string.IsNullOrWhiteSpace(p.DefaultValue)))
+        // <b>分两趟。</b>条件参数是否适用，取决于它依赖的那一项的取值——
+        // 一趟走完的话，「次数」在「方式」还没填上时就被判成不适用，
+        // 于是新插入的重复块连缺省的 3 轮都没有。
+        var withDefault = operation.Parameters
+            .Where(p => !string.IsNullOrWhiteSpace(p.DefaultValue))
+            .ToList();
+
+        foreach (var parameter in withDefault.Where(p => p.OnlyWhenKey is null))
         {
             step.SetArgument(parameter.Key, parameter.DefaultValue!);
         }
 
+        foreach (var parameter in withDefault.Where(p => p.OnlyWhenKey is not null))
+        {
+            if (parameter.AppliesTo(step.Arguments))
+            {
+                step.SetArgument(parameter.Key, parameter.DefaultValue!);
+            }
+        }
+
         customize?.Invoke(step);
 
-        var at = _selectedStep is null ? recipe.Steps.Count : recipe.Steps.IndexOf(_selectedStep.Model) + 1;
-        recipe.Steps.Insert(at, step);
+        // 插到哪一层，取决于选中的是什么：
+        //   选中一个块  -> 插到块<b>里面</b>的末尾。"我要在重复里面放一个过滤"
+        //                  应该是一个动作，不是先插到外面再想办法搬进去。
+        //   选中块里的一步 -> 插到它后面，仍然在块里
+        //   没选中     -> 顶层末尾
+        var (list, at) = InsertTarget(recipe);
+        list.Insert(at, step);
 
         _edits.Push($"插入「{operation.DisplayName}」",
-            () => { recipe.Steps.Remove(step); RenumberSteps(); },
-            () => { recipe.Steps.Insert(at, step); RenumberSteps(); });
+            () => { list.Remove(step); RenumberSteps(); },
+            () => { list.Insert(at, step); RenumberSteps(); });
 
         RenumberSteps();
         SelectedStep = Steps.FirstOrDefault(s => s.Model == step);
@@ -906,13 +937,16 @@ public sealed class RecipeViewModel : ObservableObject
             return;
         }
 
-        var index = recipe.Steps.IndexOf(step.Model);
+        // 在它自己那一层里删。用 recipe.Steps 的话，块里的步骤根本找不到，
+        // IndexOf 返回 -1、Remove 什么也不做，界面上按了删除毫无反应。
         var model = step.Model;
-        recipe.Steps.Remove(model);
+        var siblings = recipe.SiblingsOf(model);
+        var index = siblings.IndexOf(model);
+        siblings.Remove(model);
 
         _edits.Push($"删除「{step.OperationName}」",
-            () => { recipe.Steps.Insert(index, model); RenumberSteps(); },
-            () => { recipe.Steps.Remove(model); RenumberSteps(); });
+            () => { siblings.Insert(index, model); RenumberSteps(); },
+            () => { siblings.Remove(model); RenumberSteps(); });
 
         RenumberSteps();
         SelectedStep = Steps.ElementAtOrDefault(Math.Min(index, Steps.Count - 1));
@@ -925,8 +959,11 @@ public sealed class RecipeViewModel : ObservableObject
             return false;
         }
 
-        var target = recipe.Steps.IndexOf(step.Model) + delta;
-        return target >= 0 && target < recipe.Steps.Count;
+        // 只在同一层里上下移。跨层移动（拖进 / 拖出块）是拖拽的事，
+        // 用箭头做的话，按一下"上移"突然掉进一个循环里，没人预料得到。
+        var siblings = recipe.SiblingsOf(step.Model);
+        var target = siblings.IndexOf(step.Model) + delta;
+        return target >= 0 && target < siblings.Count;
     }
 
     private void MoveStep(int delta)
@@ -936,19 +973,68 @@ public sealed class RecipeViewModel : ObservableObject
             return;
         }
 
-        var index = recipe.Steps.IndexOf(step.Model);
+        var siblings = recipe.SiblingsOf(step.Model);
+        var index = siblings.IndexOf(step.Model);
         var target = index + delta;
-        recipe.Steps.Move(index, target);
+        var model = step.Model;
+
+        siblings.RemoveAt(index);
+        siblings.Insert(target, model);
 
         _edits.Push(delta < 0 ? "上移步骤" : "下移步骤",
-            () => { recipe.Steps.Move(target, index); RenumberSteps(); },
-            () => { recipe.Steps.Move(index, target); RenumberSteps(); });
+            () => { siblings.RemoveAt(target); siblings.Insert(index, model); RenumberSteps(); },
+            () => { siblings.RemoveAt(index); siblings.Insert(target, model); RenumberSteps(); });
 
         RenumberSteps();
         SelectedStep = Steps.FirstOrDefault(s => s.Model == step.Model);
     }
 
     /// <summary>序号跟着顺序走，所以重排之后整表重建。步骤数是几十的量级，不值得做增量。</summary>
+    /// <summary>
+    /// 把步骤树摊平成一串行，带上层级编号和缩进深度。
+    /// </summary>
+    /// <remarks>
+    /// <b>界面上仍然是一张平表，不是 TreeView。</b>步骤表要能一眼从头读到尾，
+    /// 而树控件的默认姿势是"折起来"——把循环体折起来，正是把方法读不懂的那一半藏起来。
+    /// 层级靠编号和缩进表达，展开与否不给选择。
+    /// </remarks>
+    private void AddStepRows(IEnumerable<CoreRecipeStep> steps, string prefix, int depth)
+    {
+        var number = 1;
+
+        foreach (var step in steps)
+        {
+            var label = prefix.Length == 0 ? number.ToString() : $"{prefix}.{number}";
+            number++;
+
+            Steps.Add(new RecipeStepViewModel(
+                step, _operations.Find(step.OperationId), label, depth));
+
+            if (step.Children.Count > 0)
+            {
+                AddStepRows(step.Children, label, depth + 1);
+            }
+        }
+    }
+
+    /// <summary>新步骤插到哪一层的哪个位置。</summary>
+    private (IList<CoreRecipeStep> List, int At) InsertTarget(CoreRecipe recipe)
+    {
+        if (_selectedStep is not { } selected)
+        {
+            return (recipe.Steps, recipe.Steps.Count);
+        }
+
+        // 选中的是块：插到块里面的末尾。这一条就是"在重复里面放一个过滤"。
+        if (selected.IsContainer)
+        {
+            return (selected.Model.Children, selected.Model.Children.Count);
+        }
+
+        var siblings = recipe.SiblingsOf(selected.Model);
+        return (siblings, siblings.IndexOf(selected.Model) + 1);
+    }
+
     private void RenumberSteps()
     {
         foreach (var step in Steps)
@@ -961,11 +1047,7 @@ public sealed class RecipeViewModel : ObservableObject
 
         if (_recipe is { } recipe)
         {
-            var number = 1;
-            foreach (var step in recipe.Steps)
-            {
-                Steps.Add(new RecipeStepViewModel(step, _operations.Find(step.OperationId), number++));
-            }
+            AddStepRows(recipe.Steps, string.Empty, 0);
         }
 
         RefreshSteps();

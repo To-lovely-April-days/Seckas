@@ -199,7 +199,7 @@ public static class RecipeValidator
             return;
         }
 
-        foreach (var step in recipe.Steps)
+        foreach (var step in recipe.AllSteps)
         {
             var operation = catalog.Find(step.OperationId);
             if (operation is null)
@@ -212,7 +212,9 @@ public static class RecipeValidator
                 continue;
             }
 
-            foreach (var key in operation.RequiredParameterKeys)
+            // 按当前取值算必填：「重复」按固定次数走的时候不该要求填条件。
+            // 用无条件的那份，用户会看到"必填项没填"却找不到那个格子在哪。
+            foreach (var key in operation.RequiredParameterKeysFor(step.Arguments))
             {
                 if (!step.Arguments.TryGetValue(key, out var value) || string.IsNullOrWhiteSpace(value))
                 {
@@ -226,10 +228,13 @@ public static class RecipeValidator
 
             CheckDurations(step, operation, issues);
             CheckMalformed(step, issues);
+            CheckBlock(step, operation, issues);
         }
 
+        CheckNesting(recipe, catalog, issues);
+
         if (recipe.Subject == ProcessSubjectKind.Vessel
-            && !recipe.Steps.Any(s => catalog.Find(s.OperationId)?.IsEntry == true))
+            && !recipe.AllSteps.Any(s => catalog.Find(s.OperationId)?.IsEntry == true))
         {
             issues.Add(new RecipeIssue(
                 IssueSeverity.Warning,
@@ -309,6 +314,138 @@ public static class RecipeValidator
         }
     }
 
+    /// <summary>
+    /// 块本身的毛病。
+    /// </summary>
+    /// <remarks>
+    /// 循环块带来了平铺列表里不存在的几种错法，而它们都很安静：
+    /// 空块什么也不做、非容器步骤挂着子步骤会被执行器忽略、
+    /// 按条件循环没有上限在编辑器里完全看不出来——要等到黑灯运行那晚才知道。
+    /// </remarks>
+    private static void CheckBlock(
+        RecipeStep step, ProcessOperation operation, List<RecipeIssue> issues)
+    {
+        if (!operation.IsContainer)
+        {
+            if (step.Children.Count > 0)
+            {
+                issues.Add(new RecipeIssue(
+                    IssueSeverity.Error,
+                    $"步骤「{Label(step, operation)}」装了子步骤，但这个动词不是块",
+                    "把子步骤挪到外面，或者换成「重复」这类能装东西的指令",
+                    null, step.Id));
+            }
+
+            return;
+        }
+
+        if (step.Children.Count == 0)
+        {
+            issues.Add(new RecipeIssue(
+                IssueSeverity.Warning,
+                $"「{Label(step, operation)}」是个空块，什么也不会做",
+                "把要重复的步骤拖进来，或者删掉这个块",
+                null, step.Id));
+        }
+
+        if (!string.Equals(step.OperationId, "logic.repeat", StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        step.Arguments.TryGetValue(RepeatModes.Keys.Mode, out var mode);
+
+        // 按条件循环必须有上限。这一条是黑灯运行的底线，不是风格问题：
+        // 没有上限时条件不满足就一直转，那台设备会被占到有人来看为止。
+        // 调度器也要靠这个上限估最坏时长来预留资源。
+        if (RepeatModes.IsConditional(mode)
+            && (!step.Arguments.TryGetValue(RepeatModes.Keys.MaximumRounds, out var cap)
+                || string.IsNullOrWhiteSpace(cap)))
+        {
+            issues.Add(new RecipeIssue(
+                IssueSeverity.Error,
+                $"「{Label(step, operation)}」按条件循环，但没给轮数上限",
+                "填「最多几轮」。条件一直不满足时，没有上限就是死循环",
+                null, step.Id));
+        }
+    }
+
+    /// <summary>
+    /// 嵌套深度，以及最坏情况下一共要跑多少轮。
+    /// </summary>
+    /// <remarks>
+    /// 两层循环各十轮就是一百轮。<b>调度器按最坏情况预留资源</b>，
+    /// 数字大到一定程度，这条工序会把整个台面占住而排不进别的批次——
+    /// 编的人不会想到这一层，所以要在这里说出来。
+    /// </remarks>
+    private static void CheckNesting(
+        Recipe recipe, IProcessOperationCatalog catalog, List<RecipeIssue> issues)
+    {
+        const int maximumDepth = 5;
+        const int loudRounds = 500;
+
+        void Walk(RecipeStep step, int depth, long rounds)
+        {
+            if (depth > maximumDepth)
+            {
+                issues.Add(new RecipeIssue(
+                    IssueSeverity.Warning,
+                    $"步骤「{step.DisplayName}」嵌到了第 {depth} 层",
+                    $"超过 {maximumDepth} 层就没人读得懂了。把里面的一段抽成子配方，用「调用配方」引进来",
+                    null, step.Id));
+                return;
+            }
+
+            var next = rounds * WorstCaseRounds(step);
+
+            if (next >= loudRounds && step.Children.Count > 0)
+            {
+                issues.Add(new RecipeIssue(
+                    IssueSeverity.Warning,
+                    $"「{step.DisplayName}」最坏情况要跑 {next} 轮",
+                    "调度器按最坏情况预留资源，轮数太大这条工序会长时间占住台面。"
+                        + "确认上限是不是可以收紧",
+                    null, step.Id));
+            }
+
+            foreach (var child in step.Children)
+            {
+                Walk(child, depth + 1, next);
+            }
+        }
+
+        foreach (var step in recipe.Steps)
+        {
+            Walk(step, 1, 1);
+        }
+    }
+
+    /// <summary>这一步最坏会重复几轮。不是循环的算一轮。</summary>
+    /// <remarks>
+    /// 轮数写成变量时按一轮算——真实值要到批次展开才知道。
+    /// <b>宁可少报也不要瞎猜</b>：拿一个编出来的数字去吓人，
+    /// 几次之后这条提示就没人看了。
+    /// </remarks>
+    private static long WorstCaseRounds(RecipeStep step)
+    {
+        if (!string.Equals(step.OperationId, "logic.repeat", StringComparison.Ordinal))
+        {
+            return 1;
+        }
+
+        step.Arguments.TryGetValue(RepeatModes.Keys.Mode, out var mode);
+
+        var key = RepeatModes.IsConditional(mode)
+            ? RepeatModes.Keys.MaximumRounds
+            : RepeatModes.Keys.Count;
+
+        return step.Arguments.TryGetValue(key, out var text)
+            && long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var rounds)
+            && rounds > 0
+                ? rounds
+                : 1;
+    }
+
     /// <summary>引用了不存在的变量，以及声明了没人用的变量。</summary>
     private static void CheckReferences(Recipe recipe, List<RecipeIssue> issues)
     {
@@ -319,7 +456,7 @@ public static class RecipeValidator
 
         var used = new HashSet<string>(StringComparer.Ordinal);
 
-        foreach (var step in recipe.Steps)
+        foreach (var step in recipe.AllSteps)
         {
             foreach (var key in step.References)
             {

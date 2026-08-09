@@ -453,21 +453,56 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
                         + "黑灯运行里那台设备会一直被占着，直到有人第二天早上发现")
             ]
         },
+        // 循环<b>装着</b>它要重复的步骤，不再靠"标记 + 回跳"。
+        // 「萃取三次」以前要写成 标记A … 重复(起始标记=A,次数=3)，
+        // 读的人得在脑子里把循环体拼回来，也没法把一步拖进去。
+        //
+        // 三种走法对应化学里三种真实需求，缺一不可：
+        //   固定次数——洗三次
+        //   先判断后做——没到温度就再等一轮，条件一开始就成立时一轮都不做
+        //   先做后判断——先洗一次再看 pH，至少做一次
+        // 只给"固定次数"，「洗到滤液中性为止」就写不出来；
+        // 只给"先判断后做"，「至少做一次」就得靠复制粘贴一份循环体。
         new()
         {
             Id = "logic.repeat",
             DisplayName = "重复",
             Category = InstrumentCategory.Misc,
             RequiredCapability = null,
-            Description = "从某个标记起重复若干次，例如「萃取三次」",
+            Description = "把块里面的步骤重复做若干轮",
             Shape = OperationShape.Discrete,
             DefaultTolerance = TimingTolerance.Flexible,
+            IsContainer = true,
             Parameters =
             [
-                new("起始标记", "起始标记", ValueKind.Text, IsRequired: true,
-                    Note: "从这个标记开始重复。标记由「标记」指令放在流程里"),
-                new("次数", "一共做几次", ValueKind.Number, Unit: "次", IsRequired: true,
-                    DefaultValue: "3")
+                new("方式", "方式", ValueKind.Choice, IsRequired: true,
+                    DefaultValue: RepeatModes.FixedCount,
+                    Choices: [RepeatModes.FixedCount, RepeatModes.CheckFirst,
+                              RepeatModes.CheckAfter, RepeatModes.EachZone],
+                    Note: "固定次数=洗三次；先判断后做=条件不成立就一轮都不做；"
+                        + "先做后判断=至少做一次再看要不要再来；逐个位号=对每个位号各做一遍"),
+
+                new("次数", "次数", ValueKind.Number, Unit: "轮", IsRequired: true,
+                    DefaultValue: "3",
+                    OnlyWhenKey: "方式", OnlyWhenValues: [RepeatModes.FixedCount]),
+
+                new("条件", "继续的条件", ValueKind.Text, IsRequired: true,
+                    OnlyWhenKey: "方式",
+                    OnlyWhenValues: [RepeatModes.CheckFirst, RepeatModes.CheckAfter],
+                    Note: "成立就再来一轮。例如「滤液 pH < 8」「内温 > 30 °C」。"
+                        + "目前由驱动解释，没有表达式求值器"),
+
+                new("位号组", "位号组", ValueKind.Zone, IsRequired: true,
+                    OnlyWhenKey: "方式", OnlyWhenValues: [RepeatModes.EachZone],
+                    Note: "对这一组里的每个位号各做一遍，块里用 {当前位号} 引用轮到的那个"),
+
+                new("最多几轮", "最多几轮", ValueKind.Number, Unit: "轮", IsRequired: true,
+                    DefaultValue: "10",
+                    OnlyWhenKey: "方式",
+                    OnlyWhenValues: [RepeatModes.CheckFirst, RepeatModes.CheckAfter],
+                    Note: "按条件循环必须有上限。条件永远不满足时没有上限就是死循环——"
+                        + "黑灯运行里那台设备会一直被占着，直到第二天早上有人发现。"
+                        + "调度器也按这个上限预留资源")
             ]
         },
         new()
