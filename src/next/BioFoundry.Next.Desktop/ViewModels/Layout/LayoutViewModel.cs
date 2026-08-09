@@ -21,6 +21,22 @@ public sealed class LayoutViewModel : ObservableObject
     public const double MinZoom = 0.25;
     public const double MaxZoom = 8.0;
 
+    /// <summary>
+    /// 吸附容差，单位是**屏幕像素**。
+    /// </summary>
+    /// <remarks>
+    /// 定在像素而不是毫米：用户感知的是"指针离那条线还有多远"，
+    /// 这个距离在屏幕上应该恒定。定成毫米的话，放大到 400% 时容差会大得
+    /// 满台面乱吸，缩小到 25% 时又几乎吸不上。
+    /// </remarks>
+    private const double SnapToleranceInPixels = 6;
+
+    /// <summary>方向键单步（毫米）。</summary>
+    public const double FineStepInMillimeters = 1;
+
+    /// <summary>Shift + 方向键的粗调步长（毫米）。</summary>
+    public const double CoarseStepInMillimeters = 10;
+
     private readonly IInstrumentCatalog _catalog;
     private readonly IWorkcellSession _session;
     private readonly Dictionary<string, InstrumentDefinition> _definitionsById = new(StringComparer.Ordinal);
@@ -29,6 +45,7 @@ public sealed class LayoutViewModel : ObservableObject
     private double _zoom = 1.0;
     private bool _followViewport = true;
     private bool _fillViewport = true;
+    private bool _snapEnabled = true;
     private double _viewportWidth;
     private double _viewportHeight;
     private PlacedInstrumentViewModel? _selected;
@@ -44,6 +61,7 @@ public sealed class LayoutViewModel : ObservableObject
         ZoomOutCommand = new RelayCommand(() => Zoom /= 1.25);
         ZoomResetCommand = new RelayCommand(ResetZoom);
         ToggleFillModeCommand = new RelayCommand(ToggleFillMode);
+        ToggleSnapCommand = new RelayCommand(() => SnapEnabled = !SnapEnabled);
         ClearSelectionCommand = new RelayCommand(() => Selected = null);
 
         // 只订阅 ProgramChanged，不订阅 Changed。
@@ -61,6 +79,9 @@ public sealed class LayoutViewModel : ObservableObject
 
     public ObservableCollection<PlacedInstrumentViewModel> PlacedInstruments { get; } = new();
 
+    /// <summary>拖动过程中命中的对齐参考线。松手即清空。</summary>
+    public ObservableCollection<AlignmentGuideViewModel> Guides { get; } = new();
+
     public RelayCommand DeleteSelectedCommand { get; }
 
     public RelayCommand ZoomInCommand { get; }
@@ -71,7 +92,32 @@ public sealed class LayoutViewModel : ObservableObject
 
     public RelayCommand ToggleFillModeCommand { get; }
 
+    public RelayCommand ToggleSnapCommand { get; }
+
     public RelayCommand ClearSelectionCommand { get; }
+
+    /// <summary>拖动时是否吸附对齐。</summary>
+    public bool SnapEnabled
+    {
+        get => _snapEnabled;
+        set
+        {
+            if (!Set(ref _snapEnabled, value))
+            {
+                return;
+            }
+
+            ClearGuides();
+            RaisePropertyChanged(nameof(SnapModeText));
+            RaisePropertyChanged(nameof(SnapModeTip));
+        }
+    }
+
+    public string SnapModeText => _snapEnabled ? "吸附" : "自由";
+
+    public string SnapModeTip => _snapEnabled
+        ? "已开启吸附：拖动时自动对齐台面边缘、中线和其他仪器。按住 Alt 可临时关闭"
+        : "已关闭吸附：拖动时不做任何对齐";
 
     /// <summary>缩放倍数。1.0 表示台面正好铺满视口。</summary>
     public double Zoom
@@ -225,6 +271,7 @@ public sealed class LayoutViewModel : ObservableObject
     private void RebuildFromSession()
     {
         Selected = null;
+        ClearGuides();
 
         // 先断订阅再清空。模型比这些视图模型活得久，不断开就会越切页面挂得越多。
         foreach (var stale in PlacedInstruments)
@@ -277,14 +324,17 @@ public sealed class LayoutViewModel : ObservableObject
             top += stepInMillimeters;
         }
 
-        PlaceAt(definition, left, top);
+        // 这里刻意不吸附：上面那个 while 就是为了错开已有仪器，
+        // 吸附会把它又拉回中心，变成一堆仪器叠在一起。
+        PlaceAt(definition, left, top, allowSnap: false);
     }
 
     /// <summary>把一个型号放到指定毫米坐标（拖拽落点走这里）。</summary>
     /// <param name="centerOnPoint">true 表示传入的是希望的中心点，会换算成左上角。</param>
+    /// <param name="allowSnap">落点是否吸附对齐。</param>
     public PlacedInstrumentViewModel? PlaceAt(
         InstrumentDefinition definition, double leftInMillimeters, double topInMillimeters,
-        bool centerOnPoint = false)
+        bool centerOnPoint = false, bool allowSnap = true)
     {
         if (Deck is not { } deck)
         {
@@ -297,6 +347,15 @@ public sealed class LayoutViewModel : ObservableObject
             topInMillimeters -= definition.DepthInMillimeters / 2;
         }
 
+        if (allowSnap && _snapEnabled)
+        {
+            // 新仪器还不在列表里，用 Guid.Empty 当"排除谁都不排除"。
+            // Guid.NewGuid 不会产出 Empty，不会误伤已有仪器。
+            (leftInMillimeters, topInMillimeters) = ApplySnap(
+                Guid.Empty, leftInMillimeters, topInMillimeters,
+                definition.WidthInMillimeters, definition.DepthInMillimeters);
+        }
+
         var (left, top) = deck.Clamp(
             leftInMillimeters, topInMillimeters,
             definition.WidthInMillimeters, definition.DepthInMillimeters);
@@ -304,8 +363,11 @@ public sealed class LayoutViewModel : ObservableObject
         var model = new PlacedInstrument(Guid.NewGuid(), definition.Id)
         {
             InstanceName = deck.SuggestInstanceName(definition.Model),
-            LeftInMillimeters = Math.Round(left),
-            TopInMillimeters = Math.Round(top)
+
+            // 保留 0.1mm：吸附到别人的中线时落点可能是半毫米，
+            // 取整会把刚对齐上的边又推开一点点。
+            LeftInMillimeters = Math.Round(left, 1),
+            TopInMillimeters = Math.Round(top, 1)
         };
 
         deck.Instruments.Add(model);
@@ -313,6 +375,9 @@ public sealed class LayoutViewModel : ObservableObject
         var viewModel = new PlacedInstrumentViewModel(model, definition, Scale);
         PlacedInstruments.Add(viewModel);
         Selected = viewModel;
+
+        // 放完就把参考线收掉：它是拖动过程中的反馈，不是放置结果的一部分。
+        ClearGuides();
 
         RaisePropertyChanged(nameof(IsEmpty));
         AppLog.Info($"放置仪器 {model.InstanceName} ({definition.Id}) @ {model.LeftInMillimeters},{model.TopInMillimeters} mm");
@@ -325,11 +390,27 @@ public sealed class LayoutViewModel : ObservableObject
         => _definitionsById.GetValueOrDefault(definitionId);
 
     /// <summary>把一台仪器移到指定毫米坐标，自动约束在台面内。</summary>
-    public void MoveTo(PlacedInstrumentViewModel instrument, double leftInMillimeters, double topInMillimeters)
+    /// <param name="allowSnap">
+    /// 拖动时传 true（吸附对齐），键盘微调传 false——
+    /// 微调要的就是精确的 1mm/10mm，被吸附拽走就没法用它做精细调整了。
+    /// </param>
+    public void MoveTo(PlacedInstrumentViewModel instrument, double leftInMillimeters, double topInMillimeters,
+        bool allowSnap = true)
     {
         if (Deck is not { } deck)
         {
             return;
+        }
+
+        if (allowSnap && _snapEnabled)
+        {
+            (leftInMillimeters, topInMillimeters) = ApplySnap(
+                instrument.Id, leftInMillimeters, topInMillimeters,
+                instrument.WidthInMillimeters, instrument.DepthInMillimeters);
+        }
+        else
+        {
+            ClearGuides();
         }
 
         var (left, top) = deck.Clamp(
@@ -339,6 +420,93 @@ public sealed class LayoutViewModel : ObservableObject
         instrument.LeftInMillimeters = Math.Round(left, 1);
         instrument.TopInMillimeters = Math.Round(top, 1);
     }
+
+    /// <summary>键盘微调选中的仪器。</summary>
+    public void NudgeSelected(double deltaXInMillimeters, double deltaYInMillimeters)
+    {
+        if (Selected is not { } target)
+        {
+            return;
+        }
+
+        MoveTo(
+            target,
+            target.LeftInMillimeters + deltaXInMillimeters,
+            target.TopInMillimeters + deltaYInMillimeters,
+            allowSnap: false);
+    }
+
+    /// <summary>拖动结束时由视图调用。</summary>
+    public void ClearGuides()
+    {
+        if (Guides.Count > 0)
+        {
+            Guides.Clear();
+        }
+    }
+
+    /// <summary>算出吸附后的落点，并把命中的参考线放进 <see cref="Guides"/>。</summary>
+    private (double Left, double Top) ApplySnap(
+        Guid movingId, double left, double top, double width, double depth)
+    {
+        ClearGuides();
+
+        if (Deck is not { } deck || Scale <= 0)
+        {
+            return (left, top);
+        }
+
+        var others = new List<FootprintRect>(PlacedInstruments.Count);
+        foreach (var item in PlacedInstruments)
+        {
+            if (item.Id == movingId)
+            {
+                continue;
+            }
+
+            others.Add(new FootprintRect(
+                item.LeftInMillimeters, item.TopInMillimeters,
+                item.WidthInMillimeters, item.DepthInMillimeters));
+        }
+
+        var outcome = DeckSnapper.Snap(
+            new FootprintRect(left, top, width, depth),
+            others,
+            deck.WidthInMillimeters,
+            deck.DepthInMillimeters,
+            SnapToleranceInPixels / Scale);
+
+        var deckWidthInPixels = deck.WidthInMillimeters * Scale;
+        var deckDepthInPixels = deck.DepthInMillimeters * Scale;
+
+        if (outcome.VerticalGuideInMillimeters is { } verticalGuide)
+        {
+            Guides.Add(new AlignmentGuideViewModel(
+                isVertical: true,
+                InsideDeck(verticalGuide * Scale, deckWidthInPixels),
+                deckDepthInPixels));
+        }
+
+        if (outcome.HorizontalGuideInMillimeters is { } horizontalGuide)
+        {
+            Guides.Add(new AlignmentGuideViewModel(
+                isVertical: false,
+                InsideDeck(horizontalGuide * Scale, deckDepthInPixels),
+                deckWidthInPixels));
+        }
+
+        return (outcome.LeftInMillimeters, outcome.TopInMillimeters);
+    }
+
+    /// <summary>
+    /// 把参考线的像素位置收进台面范围内。
+    /// </summary>
+    /// <remarks>
+    /// 吸附到台面右边缘/下边缘时，线正好落在 extent 处——那已经在台面矩形之外，
+    /// 一条 1px 的线会整根看不见。往回收 1px 让它贴着边框内侧。
+    /// </remarks>
+    private static double InsideDeck(double positionInPixels, double extentInPixels)
+        => Math.Clamp(positionInPixels, 0, Math.Max(0, extentInPixels - 1));
 
     /// <summary>设置旋转角，归一化到 [0, 360)。</summary>
     public void Rotate(PlacedInstrumentViewModel instrument, double degrees)
@@ -411,6 +579,10 @@ public sealed class LayoutViewModel : ObservableObject
 
     private void ApplyScale()
     {
+        // 参考线存的是算好的像素坐标，缩放一变就不对了。
+        // 它只在拖动过程中有意义，直接收掉，不去重算。
+        ClearGuides();
+
         var scale = Scale;
         foreach (var instrument in PlacedInstruments)
         {

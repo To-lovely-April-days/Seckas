@@ -28,6 +28,11 @@
   <Color x:Key="Palette.Blue500">#1a91d6</Color>
   <Color x:Key="Palette.BlueWash">#eef7fc</Color>
 
+  <!-- 对齐参考线专用。刻意选一个界面上别处都不用的色相：
+       参考线要一眼可辨、且不能被误认成选中态（绿）或窗体色（紫）。
+       各家设计工具用品红做参考线也是这个理由。 -->
+  <Color x:Key="Palette.Magenta500">#e0179b</Color>
+
   <Color x:Key="Palette.Amber500">#dba32c</Color>
   <Color x:Key="Palette.Amber700">#b5851f</Color>
   <Color x:Key="Palette.Red600">#e02020</Color>
@@ -198,6 +203,9 @@
   <!-- 旋转手柄。颜色取自图标自身（#3c2d63），与标题栏同色系 -->
   <SolidColorBrush x:Key="RotateHandle.Foreground" Color="{StaticResource Palette.Purple700}" />
   <SolidColorBrush x:Key="RotateHandle.Background" Color="{StaticResource Palette.White}" />
+
+  <!-- 拖动时的对齐参考线 -->
+  <SolidColorBrush x:Key="Guide.Stroke" Color="{StaticResource Palette.Magenta500}" />
 
   <!-- 拖动时跟随指针的仪器缩略图 -->
   <SolidColorBrush x:Key="DragGhost.Background" Color="#f2fbf4" />

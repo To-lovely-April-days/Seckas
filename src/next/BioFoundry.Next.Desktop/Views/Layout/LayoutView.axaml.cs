@@ -61,6 +61,10 @@ public partial class LayoutView : UserControl
         _deckSurface.AddHandler(PointerPressedEvent, OnDeckPointerPressed, RoutingStrategies.Tunnel);
         _deckSurface.AddHandler(PointerMovedEvent, OnDeckPointerMoved, RoutingStrategies.Tunnel);
         _deckSurface.AddHandler(PointerReleasedEvent, OnDeckPointerReleased, RoutingStrategies.Tunnel);
+
+        // 键盘同样走隧道：方向键默认会被拿去做焦点导航，
+        // 冒泡阶段再处理就已经晚了——焦点已经从这台仪器跳到下一个控件上。
+        AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
     }
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
@@ -291,10 +295,15 @@ public partial class LayoutView : UserControl
             _dragExceededThreshold = true;
         }
 
+        // 按住 Alt 临时关闭吸附。摆位偶尔就是需要一个"不对齐"的位置，
+        // 那时候不该逼用户去左下角把吸附整个关掉再开回来。
+        var allowSnap = !e.KeyModifiers.HasFlag(KeyModifiers.Alt);
+
         model.MoveTo(
             dragging,
             _dragOriginLeftInMillimeters + model.PixelsToMillimeters(delta.X),
-            _dragOriginTopInMillimeters + model.PixelsToMillimeters(delta.Y));
+            _dragOriginTopInMillimeters + model.PixelsToMillimeters(delta.Y),
+            allowSnap);
     }
 
     private void OnDeckPointerReleased(object? sender, PointerReleasedEventArgs e)
@@ -308,11 +317,62 @@ public partial class LayoutView : UserControl
         _rotatingInstrument = null;
         _dragExceededThreshold = false;
         e.Pointer.Capture(null);
+
+        // 参考线是拖动过程中的反馈，松手就该消失。
+        Model?.ClearGuides();
     }
 
     /// <summary>视口尺寸变化时重算「铺满」基准。</summary>
     private void OnStageSizeChanged(object? sender, SizeChangedEventArgs e)
         => Model?.SetViewport(e.NewSize.Width, e.NewSize.Height);
+
+    // ==================== 键盘 ====================
+
+    private void OnKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (Model is not { } model || model.Selected is null)
+        {
+            return;
+        }
+
+        // 焦点在输入框里时方向键归输入框——右侧属性面板正在改坐标时，
+        // 按左右移动光标不能顺带把仪器挪走。
+        if (e.Source is TextBox)
+        {
+            return;
+        }
+
+        var step = e.KeyModifiers.HasFlag(KeyModifiers.Shift)
+            ? LayoutViewModel.CoarseStepInMillimeters
+            : LayoutViewModel.FineStepInMillimeters;
+
+        switch (e.Key)
+        {
+            case Key.Left:
+                model.NudgeSelected(-step, 0);
+                break;
+            case Key.Right:
+                model.NudgeSelected(step, 0);
+                break;
+            case Key.Up:
+                model.NudgeSelected(0, -step);
+                break;
+            case Key.Down:
+                model.NudgeSelected(0, step);
+                break;
+            case Key.Delete:
+                model.DeleteSelectedCommand.Execute(null);
+                break;
+            case Key.Escape:
+                model.Selected = null;
+                break;
+            default:
+                return;
+        }
+
+        // 吃掉事件，否则方向键会继续去做焦点导航、Delete 会传给别的控件。
+        e.Handled = true;
+    }
 
     // ==================== 视觉树辅助 ====================
 
