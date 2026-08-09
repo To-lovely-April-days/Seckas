@@ -82,17 +82,18 @@
                       <RotateTransform Angle="{Binding RotationInDegrees}" />
                     </Button.RenderTransform>
 
-                    <Grid RowDefinitions="*,Auto">
+                    <!-- 名称放顶部：底部中央要留给旋转手柄，窄仪器上两者会撞 -->
+                    <Grid RowDefinitions="Auto,*">
                       <!-- 类别色条压在左边，与流程页的节点卡片保持同一套语言 -->
                       <Border Grid.Row="0" Grid.RowSpan="2" Width="6"
                               HorizontalAlignment="Left"
                               Background="{Binding CategoryKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Category.{0}'}" />
 
-                      <Image Grid.Row="0" Margin="10,6,6,2" Stretch="Uniform"
-                             Source="{Binding ShapeKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Shape.{0}'}" />
+                      <TextBlock Grid.Row="0" Text="{Binding InstanceName}"
+                                 Classes="deckLabel" Margin="10,5,6,0" />
 
-                      <TextBlock Grid.Row="1" Text="{Binding InstanceName}"
-                                 Classes="deckLabel" Margin="10,0,6,5" />
+                      <Image Grid.Row="1" Margin="10,2,6,6" Stretch="Uniform"
+                             Source="{Binding ShapeKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Shape.{0}'}" />
 
                       <!--
                         旋转手柄。只在选中时出现，画在底边中央——
@@ -104,11 +105,15 @@
                               IsVisible="{Binding IsSelected}"
                               HorizontalAlignment="Center" VerticalAlignment="Bottom"
                               ToolTip.Tip="拖动旋转">
-                        <Viewbox>
-                          <Canvas Width="1024" Height="1024">
-                            <Path Data="{StaticResource Icon.Rotate.Fill}"
-                                  Fill="{StaticResource RotateHandle.Foreground}" />
-                          </Canvas>
+                        <!--
+                          Path 直接放进 Viewbox，不要再套一层 1024×1024 的 Canvas。
+                          套了的话 Viewbox 缩放的是整个 1024 见方，而图形只占其中一部分，
+                          结果就是图标比可用空间小一圈——这就是"图标有点小"的原因。
+                          直接放 Path，Viewbox 按图形自身的包围盒缩放，能填满。
+                        -->
+                        <Viewbox Stretch="Uniform">
+                          <Path Data="{StaticResource Icon.Rotate.Fill}"
+                                Fill="{StaticResource RotateHandle.Foreground}" />
                         </Viewbox>
                       </Border>
                     </Grid>

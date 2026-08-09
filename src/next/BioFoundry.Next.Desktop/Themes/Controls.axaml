@@ -430,13 +430,20 @@
     <Setter Property="BorderThickness" Value="2" />
   </Style>
 
-  <!-- 旋转手柄。压在底边上一半，既能看清又不占仪器内部空间。
-       尺寸要够手指/鼠标好按，28px 是可点击目标的下限附近。 -->
+  <!--
+    旋转手柄。**完全放在仪器内部**，不要用负 Margin 探出边框外。
+
+    探出去会带来两个问题：一是各层容器只要有任何裁剪就会被切掉半个，
+    二是半个白圆压在边框上，视觉上就是边框缺了一块。
+    放在内部虽然少了点"手柄挂在边上"的意味，但渲染上完全可控。
+
+    30px 是舒适的可点击目标尺寸。
+  -->
   <Style Selector="Border.rotateHandle">
-    <Setter Property="Width" Value="28" />
-    <Setter Property="Height" Value="28" />
-    <Setter Property="CornerRadius" Value="14" />
-    <Setter Property="Margin" Value="0,0,0,-14" />
+    <Setter Property="Width" Value="30" />
+    <Setter Property="Height" Value="30" />
+    <Setter Property="CornerRadius" Value="15" />
+    <Setter Property="Margin" Value="0,0,0,6" />
     <Setter Property="Background" Value="{StaticResource RotateHandle.Background}" />
     <Setter Property="BorderBrush" Value="{StaticResource RotateHandle.Foreground}" />
     <Setter Property="BorderThickness" Value="1" />
