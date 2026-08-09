@@ -18,11 +18,43 @@
     <Border Grid.Column="0" Background="{StaticResource Library.Background}"
             BorderBrush="{StaticResource Panel.Border}" BorderThickness="0,0,1,0">
       <DockPanel>
+
+        <!-- 宏任务库停在底部，和原型一样：常用动词在上，成套操作在下 -->
+        <StackPanel DockPanel.Dock="Bottom" IsVisible="{Binding HasMacros}">
+          <Border Classes="groupBar">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Grid.Column="0" Text="宏任务库" Classes="groupTitle" />
+              <TextBlock Grid.Column="1" Text="{Binding Macros.Count}" Classes="groupCount" />
+            </Grid>
+          </Border>
+          <ScrollViewer MaxHeight="220" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl ItemsSource="{Binding Macros}" Margin="6,6,6,10">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <UniformGrid Columns="3" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Button Classes="taskCard" Command="{Binding AddCommand}"
+                          ToolTip.Tip="{Binding Tooltip}">
+                    <StackPanel>
+                      <Image Width="27" Height="27" HorizontalAlignment="Center"
+                             Source="{StaticResource TaskIcon.Macro}" />
+                      <TextBlock Text="{Binding DisplayName}" Classes="taskCaption" />
+                    </StackPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </StackPanel>
+
         <Border DockPanel.Dock="Top" Classes="groupBar">
-          <StackPanel Orientation="Horizontal" Spacing="9">
-            <TextBlock Text="SOP 动词库" Classes="groupTitle" />
-            <TextBlock Text="{Binding Tasks.Count}" Classes="groupCount" />
-          </StackPanel>
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Grid.Column="0" Text="SOP 动词库" Classes="groupTitle" />
+            <TextBlock Grid.Column="1" Text="{Binding Tasks.Count}" Classes="groupCount" />
+          </Grid>
         </Border>
 
         <ScrollViewer HorizontalScrollBarVisibility="Disabled">
@@ -56,7 +88,8 @@
       <!-- 工具条 .pbar -->
       <Border DockPanel.Dock="Top" Height="44" Background="{StaticResource Panel.Surface}"
               BorderBrush="{StaticResource Panel.Border}" BorderThickness="0,0,0,1">
-        <StackPanel Orientation="Horizontal" Spacing="7" Margin="12,0" VerticalAlignment="Center">
+        <Grid ColumnDefinitions="Auto,*,Auto" Margin="12,0">
+        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
 
           <Button Classes="tbtn" Command="{Binding RemoveStepCommand}" ToolTip.Tip="删除步骤">
             <Path Data="{StaticResource Icon.Trash.Stroke}" Stroke="{StaticResource Text.Primary}"
@@ -99,12 +132,12 @@
                   StrokeThickness="1.4" StrokeJoin="Round" Width="16" Height="16" Stretch="Uniform" />
           </Button>
 
-          <Panel Width="1" />
-
-          <CheckBox IsChecked="{Binding PreviewValues}" Classes="std"
-                    Content="代入默认值预览"
-                    ToolTip.Tip="关着看的是模板里的引用，开着看的是实际会跑成什么样" />
         </StackPanel>
+
+        <CheckBox Grid.Column="2" IsChecked="{Binding PreviewValues}" Classes="std"
+                  Content="代入默认值预览"
+                  ToolTip.Tip="关着看的是模板里的引用，开着看的是实际会跑成什么样" />
+        </Grid>
       </Border>
 
       <!-- 底部面板 .pp -->
@@ -114,7 +147,8 @@
           <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Panel.BorderStrong}"
                   BorderThickness="0,0,0,1" Padding="14,8,14,0">
             <StackPanel Orientation="Horizontal">
-              <Button Classes="ptab" Classes.on="{Binding IsParameterTab}" Content="参数"
+              <Button Classes="ptab" Classes.on="{Binding IsParameterTab}"
+                      Content="{Binding ParameterTabText}"
                       Command="{Binding SelectTabCommand}" CommandParameter="0" />
               <Button Classes="ptab" Classes.on="{Binding IsIssueTab}"
                       Content="{Binding IssueTabText}"
@@ -123,95 +157,144 @@
           </Border>
 
           <Panel>
-            <!-- 参数页签 -->
+            <!--
+              参数页签。照原型 .fs：几个带图例的分区并排流式排布，
+              图例压在边框上。这不是装饰——分区把"化学配比"和"时序约束"
+              分开，摆在一起填的话人会把它们当成一回事。
+            -->
             <ScrollViewer IsVisible="{Binding IsParameterTab}">
-              <StackPanel Margin="18,15,18,18" Spacing="13">
+              <Panel>
+                <TextBlock IsVisible="{Binding !HasSelectedStep}" Margin="18,15"
+                           Classes="note" Text="选中一个步骤，这里显示它要填的参数。" />
 
-                <Panel IsVisible="{Binding !HasSelectedStep}">
-                  <TextBlock Text="选中一个步骤，这里显示它要填的参数。" Classes="note" />
-                </Panel>
+                <WrapPanel IsVisible="{Binding HasSelectedStep}" Margin="18,15,5,18">
 
-                <StackPanel IsVisible="{Binding HasSelectedStep}" Spacing="13">
-
-                  <!-- 这一步是什么、需要什么能力 -->
-                  <Border Classes="fieldset">
-                    <StackPanel Spacing="8">
-                      <TextBlock Text="{Binding SelectedStepTitle}" Classes="cardTitle" />
-                      <Grid ColumnDefinitions="86,*">
-                        <TextBlock Grid.Column="0" Text="所需能力" Classes="formLabel" />
-                        <TextBlock Grid.Column="1" Text="{Binding SelectedCapability}" Classes="capability" />
-                      </Grid>
-                      <TextBlock Classes="note" TextWrapping="Wrap"
-                                 Text="写能力不写设备型号。写死型号的话，换一台设备方法就得重写。" />
-                      <Grid ColumnDefinitions="86,*" Margin="0,4,0,0">
-                        <TextBlock Grid.Column="0" Text="超时后果" Classes="formLabel" />
-                        <ComboBox Grid.Column="1" Width="230" HorizontalAlignment="Left" Classes="pick"
-                                  ItemsSource="{Binding ToleranceOptions}"
-                                  SelectedItem="{Binding SelectedTolerance}" />
-                      </Grid>
-                      <Grid ColumnDefinitions="86,*">
-                        <TextBlock Grid.Column="0" Text="说明" Classes="formLabel" />
-                        <TextBox Grid.Column="1" Classes="formInput" Width="330" HorizontalAlignment="Left"
-                                 Text="{Binding SelectedStepNote}"
-                                 Watermark="给操作和复核的人看的一句话" />
-                      </Grid>
-                    </StackPanel>
-                  </Border>
-
-                  <!-- 参数逐项。内容来自动词的参数声明，不是手写表单 -->
-                  <ItemsControl ItemsSource="{Binding Parameters}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate>
-                        <Grid ColumnDefinitions="120,*" Margin="0,0,0,9">
-                          <StackPanel Grid.Column="0" Margin="0,4,10,0">
-                            <TextBlock Text="{Binding DisplayName}" Classes="formLabel"
-                                       Classes.required="{Binding IsMissingRequired}" />
-                            <TextBlock Text="必填" Classes="micro" IsVisible="{Binding IsRequired}" />
-                          </StackPanel>
-
-                          <StackPanel Grid.Column="1" Spacing="4">
-                            <StackPanel Orientation="Horizontal" Spacing="7">
-                              <!-- 选项类用下拉，其余用输入框（输入框里才能写 {变量}） -->
-                              <ComboBox Width="180" Classes="pick" IsVisible="{Binding IsChoice}"
-                                        ItemsSource="{Binding Choices}"
-                                        SelectedItem="{Binding Value}" />
-                              <TextBox Width="230" Classes="formInput" IsVisible="{Binding IsFreeText}"
-                                       Text="{Binding Value}"
-                                       Watermark="值，或 {变量}" />
-                              <TextBlock Text="{Binding Unit}" Classes="unit" IsVisible="{Binding HasUnit}" />
-
-                              <!-- 「插入变量」不是锦上添花：想让批次能安全地改这一项，
-                                   唯一的办法就是把它提成变量再引用 -->
-                              <Button Classes="std small" Content="变量 ▾"
-                                      IsVisible="{Binding HasVariableOptions}"
-                                      ToolTip.Tip="用一个配方变量代替固定值。想让批次能安全地改这一项，唯一的办法就是把它提成变量">
-                                <Button.Flyout>
-                                  <Flyout Placement="Bottom">
-                                    <ItemsControl ItemsSource="{Binding VariableOptions}" MaxHeight="260">
-                                      <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                          <Button Classes="std small" HorizontalAlignment="Stretch"
-                                                  Margin="0,0,0,3"
-                                                  Content="{Binding Token}"
-                                                  Command="{Binding Command}" />
-                                        </DataTemplate>
-                                      </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                  </Flyout>
-                                </Button.Flyout>
-                              </Button>
-                            </StackPanel>
-
-                            <TextBlock Text="{Binding Note}" Classes="note" TextWrapping="Wrap"
-                                       MaxWidth="420" HorizontalAlignment="Left"
-                                       IsVisible="{Binding HasNote}" />
-                          </StackPanel>
+                  <!-- 分区：这一步 -->
+                  <Grid Classes="fsWrap">
+                    <Border Classes="fieldset">
+                      <StackPanel Spacing="9" MinWidth="250">
+                        <Grid Classes="formRow" ColumnDefinitions="76,*">
+                          <TextBlock Grid.Column="0" Text="所需能力" Classes="formLabel" />
+                          <TextBlock Grid.Column="1" Text="{Binding SelectedCapability}"
+                                     Classes="capability" />
                         </Grid>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                </StackPanel>
-              </StackPanel>
+                        <TextBlock Classes="note" TextWrapping="Wrap" MaxWidth="250"
+                                   Text="写能力不写设备型号。写死型号的话，换一台设备方法就得重写。" />
+                        <Grid Classes="formRow" ColumnDefinitions="76,*">
+                          <TextBlock Grid.Column="0" Text="超时后果" Classes="formLabel" />
+                          <ComboBox Grid.Column="1" Classes="pick" HorizontalAlignment="Stretch"
+                                    ItemsSource="{Binding ToleranceOptions}"
+                                    SelectedItem="{Binding SelectedTolerance}" />
+                        </Grid>
+                        <Grid Classes="formRow" ColumnDefinitions="76,*">
+                          <TextBlock Grid.Column="0" Text="说明" Classes="formLabel" />
+                          <TextBox Grid.Column="1" Classes="formInput"
+                                   Text="{Binding SelectedStepNote}"
+                                   Watermark="给操作和复核的人看的一句话" />
+                        </Grid>
+                      </StackPanel>
+                    </Border>
+                    <Border Classes="legend"><TextBlock Text="{Binding SelectedStepTitle}" /></Border>
+                  </Grid>
+
+                  <!-- 分区：参数。内容来自动词的参数声明，不是手写表单 -->
+                  <Grid Classes="fsWrap" IsVisible="{Binding HasParameters}">
+                    <Border Classes="fieldset">
+                      <ItemsControl ItemsSource="{Binding Parameters}" MinWidth="290">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate>
+                            <StackPanel Margin="0,0,0,9" Spacing="3">
+                              <Grid Classes="formRow" ColumnDefinitions="76,*,Auto,Auto">
+                                <TextBlock Grid.Column="0" Text="{Binding DisplayName}"
+                                           Classes="formLabel"
+                                           Classes.required="{Binding IsMissingRequired}" />
+
+                                <!-- 选项类用下拉，其余用输入框（输入框里才能写 {变量}） -->
+                                <ComboBox Grid.Column="1" Classes="pick" HorizontalAlignment="Stretch"
+                                          IsVisible="{Binding IsChoice}"
+                                          ItemsSource="{Binding Choices}"
+                                          SelectedItem="{Binding Value}" />
+                                <TextBox Grid.Column="1" Classes="formInput"
+                                         IsVisible="{Binding IsFreeText}"
+                                         Text="{Binding Value}"
+                                         Watermark="值，或 {变量}" />
+
+                                <TextBlock Grid.Column="2" Text="{Binding Unit}" Classes="unit"
+                                           Margin="7,0,0,0" IsVisible="{Binding HasUnit}" />
+
+                                <Button Grid.Column="3" Classes="std small" Content="变量 ▾"
+                                        Margin="7,0,0,0"
+                                        IsVisible="{Binding HasVariableOptions}"
+                                        ToolTip.Tip="用一个配方变量代替固定值。想让批次能安全地改这一项，唯一的办法就是把它提成变量">
+                                  <Button.Flyout>
+                                    <Flyout Placement="Bottom">
+                                      <ItemsControl ItemsSource="{Binding VariableOptions}" MaxHeight="260">
+                                        <ItemsControl.ItemTemplate>
+                                          <DataTemplate>
+                                            <Button Classes="std small" HorizontalAlignment="Stretch"
+                                                    Margin="0,0,0,3"
+                                                    Content="{Binding Token}"
+                                                    Command="{Binding Command}" />
+                                          </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                      </ItemsControl>
+                                    </Flyout>
+                                  </Button.Flyout>
+                                </Button>
+                              </Grid>
+
+                              <TextBlock Text="{Binding Note}" Classes="note" TextWrapping="Wrap"
+                                         MaxWidth="290" Margin="76,0,0,0"
+                                         IsVisible="{Binding HasNote}" />
+                            </StackPanel>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </Border>
+                    <Border Classes="legend"><TextBlock Text="参数" /></Border>
+                  </Grid>
+
+                  <!-- 分区：时序 -->
+                  <Grid Classes="fsWrap">
+                    <Border Classes="fieldset">
+                      <StackPanel MinWidth="250">
+                        <ItemsControl ItemsSource="{Binding Timings}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                              <Grid Classes="formRow" ColumnDefinitions="76,*,Auto" Margin="0,0,0,9">
+                                <TextBlock Grid.Column="0" Text="{Binding DisplayName}" Classes="formLabel" />
+                                <TextBox Grid.Column="1" Classes="formInput" Text="{Binding Value}"
+                                         Watermark="30 min / 2 h / {变量}" />
+                                <Button Grid.Column="2" Classes="std small" Content="变量 ▾"
+                                        Margin="7,0,0,0"
+                                        IsVisible="{Binding HasVariableOptions}">
+                                  <Button.Flyout>
+                                    <Flyout Placement="Bottom">
+                                      <ItemsControl ItemsSource="{Binding VariableOptions}" MaxHeight="260">
+                                        <ItemsControl.ItemTemplate>
+                                          <DataTemplate>
+                                            <Button Classes="std small" HorizontalAlignment="Stretch"
+                                                    Margin="0,0,0,3"
+                                                    Content="{Binding Token}"
+                                                    Command="{Binding Command}" />
+                                          </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                      </ItemsControl>
+                                    </Flyout>
+                                  </Button.Flyout>
+                                </Button>
+                              </Grid>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Classes="note" TextWrapping="Wrap" MaxWidth="250"
+                                   Text="硬约束的步骤必须填目标时长——不知道要多久，调度器就没法在开跑前预留资源。" />
+                      </StackPanel>
+                    </Border>
+                    <Border Classes="legend"><TextBlock Text="时序" /></Border>
+                  </Grid>
+                </WrapPanel>
+              </Panel>
             </ScrollViewer>
 
             <!-- 校验页签 -->
@@ -258,71 +341,78 @@
         </Grid>
       </Border>
 
-      <!-- 空状态 -->
-      <Panel IsVisible="{Binding !HasRecipe}">
-        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10" MaxWidth="420">
-          <TextBlock Text="这个方法里还没有配方" Classes="section" HorizontalAlignment="Center" />
+      <!--
+        空状态与步骤表<b>必须包在同一个 Panel 里，并且是 DockPanel 的最后一个子元素</b>。
+        DockPanel 只让最后一个子元素填满剩余空间，其余一律按 Dock 停靠——
+        而默认的 Dock 是 Left。分成两个子元素的话，空状态会被靠左停靠、
+        只占自己那点宽度，于是"居中"的提示出现在左边三分之一处。
+      -->
+      <Panel>
+        <ScrollViewer IsVisible="{Binding HasRecipe}">
+          <ItemsControl ItemsSource="{Binding Steps}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Button Classes="stepRow" Classes.selected="{Binding IsSelected}"
+                        HorizontalAlignment="Stretch"
+                        Command="{Binding $parent[ItemsControl].DataContext.SelectStepCommand}"
+                        CommandParameter="{Binding}">
+                  <Grid ColumnDefinitions="150,168,*,140">
+
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" Margin="11,0">
+                      <Image Width="17" Height="17" VerticalAlignment="Center"
+                             Source="{Binding IconKey, Converter={StaticResource ResourceLookup}, ConverterParameter='TaskIcon.{0}'}" />
+                      <TextBlock Text="{Binding Number}" Classes="stepNo" VerticalAlignment="Center" />
+                      <Ellipse Width="6" Height="6" VerticalAlignment="Center"
+                               Fill="{StaticResource Issue.Error}"
+                               IsVisible="{Binding HasMissingRequired}"
+                               ToolTip.Tip="这一步还有必填参数没填" />
+                    </StackPanel>
+
+                    <TextBlock Grid.Column="1" Text="{Binding OperationName}" Classes="td"
+                               Classes.missing="{Binding IsUnknownOperation}" />
+
+                    <ItemsControl Grid.Column="2" ItemsSource="{Binding Segments}" Margin="11,4">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <WrapPanel />
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Panel>
+                            <TextBlock Text="{Binding Text}" Classes="segLiteral"
+                                       IsVisible="{Binding IsLiteral}" />
+                            <Border Classes="segChip" IsVisible="{Binding IsChip}"
+                                    Classes.reference="{Binding Kind, Converter={StaticResource IsEqual}, ConverterParameter=Reference}"
+                                    Classes.resolved="{Binding Kind, Converter={StaticResource IsEqual}, ConverterParameter=Resolved}"
+                                    Classes.missing="{Binding Kind, Converter={StaticResource IsEqual}, ConverterParameter=Missing}"
+                                    ToolTip.Tip="{Binding Tooltip}">
+                              <TextBlock Text="{Binding Text}" />
+                            </Border>
+                          </Panel>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock Grid.Column="3" Text="{Binding Note}" Classes="td dim" />
+                  </Grid>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+
+        <StackPanel IsVisible="{Binding !HasRecipe}"
+                    VerticalAlignment="Center" HorizontalAlignment="Center"
+                    Spacing="12" MaxWidth="440">
+          <TextBlock Text="这个方法里还没有配方" Classes="section"
+                     HorizontalAlignment="Center" TextAlignment="Center" />
           <TextBlock Classes="note" TextWrapping="Wrap" TextAlignment="Center"
                      Text="配方是带变量的工序模板。建好之后，批次只在你划出的安全区里填值，不会碰到步骤本身。" />
           <Button Classes="std primary" Content="新建配方" HorizontalAlignment="Center"
                   Command="{Binding NewRecipeCommand}" />
         </StackPanel>
       </Panel>
-
-      <!-- 步骤表 .tbody -->
-      <ScrollViewer IsVisible="{Binding HasRecipe}">
-        <ItemsControl ItemsSource="{Binding Steps}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate>
-              <Button Classes="stepRow" Classes.selected="{Binding IsSelected}"
-                      HorizontalAlignment="Stretch"
-                      Command="{Binding $parent[ItemsControl].DataContext.SelectStepCommand}"
-                      CommandParameter="{Binding}">
-                <Grid ColumnDefinitions="150,168,*,140">
-
-                  <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" Margin="11,0">
-                    <Image Width="17" Height="17" VerticalAlignment="Center"
-                           Source="{Binding IconKey, Converter={StaticResource ResourceLookup}, ConverterParameter='TaskIcon.{0}'}" />
-                    <TextBlock Text="{Binding Number}" Classes="stepNo" VerticalAlignment="Center" />
-                    <Ellipse Width="6" Height="6" VerticalAlignment="Center"
-                             Fill="{StaticResource Issue.Error}"
-                             IsVisible="{Binding HasMissingRequired}"
-                             ToolTip.Tip="这一步还有必填参数没填" />
-                  </StackPanel>
-
-                  <TextBlock Grid.Column="1" Text="{Binding OperationName}" Classes="td"
-                             Classes.missing="{Binding IsUnknownOperation}" />
-
-                  <ItemsControl Grid.Column="2" ItemsSource="{Binding Segments}" Margin="11,4">
-                    <ItemsControl.ItemsPanel>
-                      <ItemsPanelTemplate>
-                        <WrapPanel />
-                      </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate>
-                        <Panel>
-                          <TextBlock Text="{Binding Text}" Classes="segLiteral"
-                                     IsVisible="{Binding IsLiteral}" />
-                          <Border Classes="segChip" IsVisible="{Binding IsChip}"
-                                  Classes.reference="{Binding Kind, Converter={StaticResource IsEqual}, ConverterParameter=Reference}"
-                                  Classes.resolved="{Binding Kind, Converter={StaticResource IsEqual}, ConverterParameter=Resolved}"
-                                  Classes.missing="{Binding Kind, Converter={StaticResource IsEqual}, ConverterParameter=Missing}"
-                                  ToolTip.Tip="{Binding Tooltip}">
-                            <TextBlock Text="{Binding Text}" />
-                          </Border>
-                        </Panel>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-
-                  <TextBlock Grid.Column="3" Text="{Binding Note}" Classes="td dim" />
-                </Grid>
-              </Button>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </ScrollViewer>
     </DockPanel>
 
     <!-- ═══════════ 右：变量 ═══════════ -->

@@ -97,14 +97,39 @@ public sealed class RecipeViewModel : ObservableObject
     /// <summary>左栏动词库。</summary>
     public ObservableCollection<TaskLibraryItemViewModel> Tasks { get; } = new();
 
+    /// <summary>
+    /// 宏任务库——<b>本方法里其它的配方</b>。点一下插一步「运行过程」去调用它。
+    /// </summary>
+    /// <remarks>
+    /// 原型里这是一份写死的名单（铃木偶联、还原胺化…）。落到我们的模型上，
+    /// 一段"可以被别人调用的成套操作"就是一份配方，没有第二种东西。
+    /// 另造一套宏定义等于让同一件事有两个来源，而两个来源迟早会不一致。
+    ///
+    /// 当前正在编的这一份不列出来：配方调用自己就是无限递归，
+    /// 而它要到展开的时候才炸——那时候批次已经建好了。
+    /// </remarks>
+    public ObservableCollection<MacroLibraryItemViewModel> Macros { get; } = new();
+
+    public bool HasMacros => Macros.Count > 0;
+
     /// <summary>中间的步骤表。</summary>
     public ObservableCollection<RecipeStepViewModel> Steps { get; } = new();
 
     /// <summary>右栏变量表。</summary>
     public ObservableCollection<RecipeVariableViewModel> Variables { get; } = new();
 
-    /// <summary>底部「参数」页签的内容。</summary>
+    /// <summary>底部「参数」分区：动词声明的参数。</summary>
     public ObservableCollection<StepParameterViewModel> Parameters { get; } = new();
+
+    /// <summary>
+    /// 底部「时序」分区：三个时长。
+    /// </summary>
+    /// <remarks>
+    /// 和参数分开成两个分区，照原型 <c>.fs</c> 的做法——
+    /// 「加多少料」和「多久加完」是两类不同的约束：前者是化学配比，
+    /// 后者决定调度器能不能把这一步排进去。摆在一起填，人会把它们当成一回事。
+    /// </remarks>
+    public ObservableCollection<StepParameterViewModel> Timings { get; } = new();
 
     /// <summary>底部「校验」页签的内容。</summary>
     public ObservableCollection<RecipeIssueViewModel> Issues { get; } = new();
@@ -170,6 +195,7 @@ public sealed class RecipeViewModel : ObservableObject
             }
 
             RaisePropertyChanged(nameof(HasSelectedStep));
+            RaisePropertyChanged(nameof(ParameterTabText));
             RaisePropertyChanged(nameof(SelectedStepTitle));
             RaisePropertyChanged(nameof(SelectedStepNote));
             RaisePropertyChanged(nameof(SelectedCapability));
@@ -269,6 +295,15 @@ public sealed class RecipeViewModel : ObservableObject
     }
 
     public bool IsParameterTab => PanelTab == 0;
+
+    /// <summary>
+    /// 参数页签的标题。
+    /// </summary>
+    /// <remarks>
+    /// 原型上这里写的是动词名（「固体加料」），不是笼统的「参数」。
+    /// 页签写着当前在编哪一步，比写「参数」多给一条信息，而且不占额外的地方。
+    /// </remarks>
+    public string ParameterTabText => _selectedStep?.OperationName ?? "参数";
 
     public bool IsIssueTab => PanelTab == 1;
 
@@ -394,12 +429,50 @@ public sealed class RecipeViewModel : ObservableObject
         RefreshSteps();
         SelectedStep = Steps.FirstOrDefault();
 
+        RebuildMacros();
+
         RaisePropertyChanged(nameof(HasRecipe));
         RaisePropertyChanged(nameof(IsEmpty));
         RaisePropertyChanged(nameof(VariableSummary));
         Revalidate();
         RaiseCommandStates();
     }
+
+    /// <summary>宏任务库 = 本方法里除当前配方之外的全部配方。</summary>
+    private void RebuildMacros()
+    {
+        Macros.Clear();
+
+        if (_session.Program is { } program)
+        {
+            foreach (var other in program.Recipes.Where(r => r != _recipe))
+            {
+                var captured = other;
+                Macros.Add(new MacroLibraryItemViewModel(
+                    captured, new RelayCommand(() => AddMacro(captured))));
+            }
+        }
+
+        RaisePropertyChanged(nameof(HasMacros));
+    }
+
+    /// <summary>插一步「运行过程」，过程名填成被调用配方的名字。</summary>
+    private void AddMacro(CoreRecipe called)
+    {
+        if (_operations.Find(MacroOperationId) is not { } operation)
+        {
+            AppLog.Warn($"动词目录里没有 {MacroOperationId}，宏任务插不进去");
+            return;
+        }
+
+        AddStep(operation, step =>
+        {
+            step.SetArgument("过程名", called.Name);
+            step.Note = $"调用配方 {called.Name} v{called.Version}";
+        });
+    }
+
+    private const string MacroOperationId = "workflow.run-procedure";
 
     /// <summary>重算每一步的参数列。变量改了、预览开关变了、值改了都要走这里。</summary>
     private void RefreshSteps()
@@ -435,9 +508,11 @@ public sealed class RecipeViewModel : ObservableObject
     private void RebuildParameters()
     {
         Parameters.Clear();
+        Timings.Clear();
 
         if (_selectedStep is not { } view || view.Operation is not { } operation)
         {
+            RaisePropertyChanged(nameof(HasParameters));
             return;
         }
 
@@ -465,13 +540,16 @@ public sealed class RecipeViewModel : ObservableObject
                 }));
         }
 
-        // 三个时长不是参数声明的一部分，但它们决定这一步占多久，
-        // 必须和参数摆在一起填。分开放会让人以为时长是可选的。
-        Parameters.Add(Duration("目标时长", () => step.Duration, v => step.Duration = v, options,
+        Timings.Add(Duration("目标时长", () => step.Duration, v => step.Duration = v, options,
             "整段可以是一个变量，例如 {滴加时间}"));
-        Parameters.Add(Duration("时长下限", () => step.MinimumDuration, v => step.MinimumDuration = v, options, null));
-        Parameters.Add(Duration("时长上限", () => step.MaximumDuration, v => step.MaximumDuration = v, options, null));
+        Timings.Add(Duration("时长下限", () => step.MinimumDuration, v => step.MinimumDuration = v, options, null));
+        Timings.Add(Duration("时长上限", () => step.MaximumDuration, v => step.MaximumDuration = v, options, null));
+
+        RaisePropertyChanged(nameof(HasParameters));
     }
+
+    /// <summary>这个动词有要填的参数。没有的话那一块分区整个不显示，而不是留一个空框。</summary>
+    public bool HasParameters => Parameters.Count > 0;
 
     private StepParameterViewModel Duration(
         string label, Func<string> read, Action<string> write, IReadOnlyList<string> options, string? note)
@@ -684,7 +762,7 @@ public sealed class RecipeViewModel : ObservableObject
         }
     }
 
-    private void AddStep(ProcessOperation operation)
+    private void AddStep(ProcessOperation operation, Action<CoreRecipeStep>? customize = null)
     {
         if (_recipe is not { } recipe)
         {
@@ -703,6 +781,8 @@ public sealed class RecipeViewModel : ObservableObject
         {
             step.SetArgument(parameter.Key, parameter.DefaultValue!);
         }
+
+        customize?.Invoke(step);
 
         var at = _selectedStep is null ? recipe.Steps.Count : recipe.Steps.IndexOf(_selectedStep.Model) + 1;
         recipe.Steps.Insert(at, step);
@@ -910,4 +990,22 @@ public sealed class RecipeSummaryViewModel
         RecipeStatus.Retired => "已停用",
         _ => Model.Status.ToString()
     };
+}
+
+/// <summary>宏任务库里的一项：本方法里另一份配方。</summary>
+public sealed class MacroLibraryItemViewModel
+{
+    public MacroLibraryItemViewModel(CoreRecipe recipe, RelayCommand addCommand)
+    {
+        Recipe = recipe;
+        AddCommand = addCommand;
+    }
+
+    public CoreRecipe Recipe { get; }
+
+    public string DisplayName => Recipe.Name;
+
+    public string Tooltip => $"{Recipe.Name} v{Recipe.Version}\n插一步「运行过程」调用它";
+
+    public RelayCommand AddCommand { get; }
 }
