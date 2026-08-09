@@ -17,15 +17,13 @@
 
     <!-- ============ 左栏：命令导航 ============ -->
     <!--
-      内容左缩 2px。设计稿里指示条是贴着 x=0 的，浏览器里没问题；
-      但这是自绘窗口（ExtendClientAreaToDecorationsHint），
-      Windows 会在最外侧留一条缩放边框盖在内容上，贴边的指示条会被吃掉一截。
-      面板背景仍然铺满到窗口边缘，只把内容推进来。
+      指示条按设计稿贴着 x=0，不要在这里加内缩来躲窗口边框——
+      最大化时被切掉的是 7-8px，2px 内缩根本兜不住，而且只缩左边会左右不对称。
+      正确的补偿在 MainWindow 根容器的 OffScreenMargin 上，那里一次解决所有边。
     -->
     <Border Grid.Column="0" Width="{StaticResource Size.StartNavWidth}"
             Background="{StaticResource Panel.BackgroundSubtle}"
-            BorderBrush="{StaticResource Panel.Border}" BorderThickness="0,0,1,0"
-            Padding="2,0,0,0">
+            BorderBrush="{StaticResource Panel.Border}" BorderThickness="0,0,1,0">
       <ScrollViewer>
         <ItemsControl ItemsSource="{Binding FileCommands}" Margin="0,10,0,0">
           <ItemsControl.DataTemplates>

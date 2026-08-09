@@ -20,7 +20,17 @@
     ExtendClientAreaToDecorationsHint。不要退回 SystemDecorations="None" 手写 resize。
   -->
 
-  <Grid RowDefinitions="Auto,Auto,*">
+  <!--
+    OffScreenMargin 必须绑在根容器上。
+
+    Windows 最大化时会把窗口矩形向外扩展一圈缩放边框的宽度（100% DPI 下约 7-8px，
+    高 DPI 更多），好让内容铺满显示器。开了 ExtendClientAreaToDecorationsHint 之后
+    客户区跟着扩，最左边那几像素就跑到屏幕外——左侧选中指示条会整根消失。
+
+    OffScreenMargin 给出的正是"跑到屏幕外的那圈尺寸"，未最大化时它是 0，
+    所以这一个绑定同时覆盖两种状态，不需要自己判断 WindowState。
+  -->
+  <Grid RowDefinitions="Auto,Auto,*" Margin="{Binding $parent[Window].OffScreenMargin}">
 
     <shell:TitleBarView Grid.Row="0" />
     <shell:MenuBarView Grid.Row="1" />
