@@ -25,8 +25,11 @@
 
             <!-- 命令项：图标 + 14px 间距 + 文字，选中时左侧 3px 绿边 -->
             <DataTemplate DataType="{x:Type vm:StartCommandViewModel}">
+              <!-- 命令为 null 的项禁用。Avalonia 下 Command=null 的 Button 仍是启用态，
+                   不显式禁用就会变成"点了没反应"的空壳。 -->
               <Button Classes="snav" Classes.active="{Binding IsActive}"
                       Command="{Binding Command}"
+                      IsEnabled="{Binding IsImplemented}"
                       ToolTip.Tip="{Binding Hint}"
                       HorizontalAlignment="Stretch">
                 <StackPanel Orientation="Horizontal" Spacing="14">

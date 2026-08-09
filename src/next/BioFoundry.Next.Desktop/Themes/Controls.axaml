@@ -111,11 +111,17 @@
     <Setter Property="Opacity" Value="0.82" />
   </Style>
 
-  <!-- 自定义 Template 不带 FluentTheme 的禁用态，所以要自己给一个可见的信号，
-       否则禁用的按钮看起来能点却没反应——那正是要避免的空壳按钮。
-       透明度取 0.55：足以看出"现在不可用"，又不至于让整块区域读起来像坏了。 -->
+  <!--
+    自定义 Template 不带 FluentTheme 的禁用态，要自己给一个可见的信号，
+    否则禁用的按钮看起来能点却没反应。
+
+    运行控制条在深色底上，透明度会把颜色往黑里压，所以取值比浅色底上高一些。
+    注意：运行控制条现在是禁用的，因为**没打开方法、引擎也没接**——
+    这是正确状态而不是样式问题。设计稿里它们是亮的，因为那边加载了 HTS_24m。
+    等方法加载和引擎接进来，它们会自然亮起来。
+  -->
   <Style Selector="Button.round:disabled">
-    <Setter Property="Opacity" Value="0.55" />
+    <Setter Property="Opacity" Value="0.62" />
   </Style>
 
   <Style Selector="Button.chrome:disabled">
@@ -123,7 +129,7 @@
   </Style>
 
   <Style Selector="Button.snav:disabled">
-    <Setter Property="Opacity" Value="0.55" />
+    <Setter Property="Opacity" Value="0.5" />
   </Style>
 
   <!-- ============ 左侧命令导航 (.snav) ============ -->
@@ -160,9 +166,18 @@
     <Setter Property="Foreground" Value="{StaticResource Nav.HoverForeground}" />
   </Style>
 
+  <!-- 选中态。设计稿只靠 3px 左边框 + 浅绿底 + 绿字，
+       但那是英文；中文下这三样叠加仍然不够显眼，所以再加一档字重。 -->
   <Style Selector="Button.snav.active">
     <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
     <Setter Property="Background" Value="{StaticResource Accent.Wash}" />
+    <Setter Property="Foreground" Value="{StaticResource Accent}" />
+    <Setter Property="FontWeight" Value="Medium" />
+  </Style>
+
+  <!-- 选中项被悬停时保持绿色，不要跳成蓝色——那会让人以为选中态丢了 -->
+  <Style Selector="Button.snav.active:pointerover">
+    <Setter Property="Background" Value="{StaticResource Accent.WashSoft}" />
     <Setter Property="Foreground" Value="{StaticResource Accent}" />
   </Style>
 

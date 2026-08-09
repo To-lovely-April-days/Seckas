@@ -5,6 +5,7 @@ using BioFoundry.Next.Core;
 using BioFoundry.Next.Core.Programs;
 using BioFoundry.Next.Core.Session;
 using BioFoundry.Next.Desktop.Mvvm;
+using BioFoundry.Next.Desktop.Services;
 using BioFoundry.Next.Desktop.ViewModels;
 using BioFoundry.Next.Desktop.Views;
 
@@ -30,9 +31,19 @@ public partial class App : Application
             };
 
             var library = new FileSystemProgramLibrary();
-            var viewModel = new MainWindowViewModel(library, session);
 
-            desktop.MainWindow = new MainWindow { DataContext = viewModel };
+            // 窗口还没建出来，所以文件对话框拿的是延迟求值的 TopLevel。
+            var window = new MainWindow();
+            var fileDialog = new StorageProviderFileDialogService(() => window);
+
+            var viewModel = new MainWindowViewModel(
+                library,
+                session,
+                fileDialog,
+                requestExit: () => desktop.Shutdown());
+
+            window.DataContext = viewModel;
+            desktop.MainWindow = window;
 
             // 首屏数据加载。失败不阻塞窗口显示——Start 页会显示空状态。
             _ = viewModel.Start.LoadAsync();

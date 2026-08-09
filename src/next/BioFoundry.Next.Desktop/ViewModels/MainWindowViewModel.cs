@@ -2,6 +2,7 @@ using BioFoundry.Next.Core.Programs;
 using BioFoundry.Next.Core.Session;
 using BioFoundry.Next.Desktop.Mvvm;
 using BioFoundry.Next.Desktop.Navigation;
+using BioFoundry.Next.Desktop.Services;
 
 namespace BioFoundry.Next.Desktop.ViewModels;
 
@@ -11,11 +12,15 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
     private readonly IWorkcellSession _session;
     private AppView _current = AppView.Start;
 
-    public MainWindowViewModel(IProgramLibrary library, IWorkcellSession session)
+    public MainWindowViewModel(
+        IProgramLibrary library,
+        IWorkcellSession session,
+        IFileDialogService fileDialog,
+        Action requestExit)
     {
         _session = session;
 
-        Start = new StartViewModel(library, session, this);
+        Start = new StartViewModel(library, session, this, fileDialog, requestExit);
 
         NavigateCommand = new RelayCommand(
             parameter =>

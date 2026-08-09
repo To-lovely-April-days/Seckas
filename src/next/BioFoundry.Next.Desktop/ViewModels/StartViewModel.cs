@@ -5,6 +5,7 @@ using BioFoundry.Next.Core.Session;
 using BioFoundry.Next.Core.Workcell;
 using BioFoundry.Next.Desktop.Mvvm;
 using BioFoundry.Next.Desktop.Navigation;
+using BioFoundry.Next.Desktop.Services;
 
 namespace BioFoundry.Next.Desktop.ViewModels;
 
@@ -14,14 +15,23 @@ public sealed class StartViewModel : ObservableObject
     private readonly IProgramLibrary _library;
     private readonly IWorkcellSession _session;
     private readonly INavigator _navigator;
+    private readonly IFileDialogService _fileDialog;
+    private readonly Action _requestExit;
     private bool _isLoading;
     private bool _hasLoaded;
 
-    public StartViewModel(IProgramLibrary library, IWorkcellSession session, INavigator navigator)
+    public StartViewModel(
+        IProgramLibrary library,
+        IWorkcellSession session,
+        INavigator navigator,
+        IFileDialogService fileDialog,
+        Action requestExit)
     {
         _library = library;
         _session = session;
         _navigator = navigator;
+        _fileDialog = fileDialog;
+        _requestExit = requestExit;
 
         RefreshCommand = new AsyncRelayCommand(LoadAsync);
 
@@ -33,11 +43,18 @@ public sealed class StartViewModel : ObservableObject
             Quick("运行与监控", "跟着甘特图和仪器状态看这一批跑到哪了。", "Run", AppView.Run)
         };
 
-        // 命令还没接通，先只给图标和文字占位。接通一个就传一个 ICommand 进去，
-        // 未接通的会自动禁用并显示"尚未实现"，不做点了没反应的空壳。
+        // 已经能真正做到的先接上；做不到的保持 Command 为 null，
+        // 界面上会禁用并提示"尚未实现"，而不是点了没反应。
+        OpenProgramItem = new StartCommandViewModel(
+            "打开方法", "OpenProgram", new AsyncRelayCommand(OpenProgramAsync))
+        {
+            // 设计稿默认高亮第一项，作为视觉锚点
+            IsActive = true
+        };
+
         FileCommands = new object[]
         {
-            new StartCommandViewModel("打开方法", "OpenProgram") { IsActive = true },
+            OpenProgramItem,
             new StartCommandViewModel("新建方法", "NewProgram"),
             new StartCommandViewModel("保存", "Save"),
             new StartCommandViewModel("另存为", "SaveAs"),
@@ -47,7 +64,7 @@ public sealed class StartViewModel : ObservableObject
             new StartCommandViewModel("设置", "Settings"),
             new StartCommandSeparator(),
             new StartCommandViewModel("关于", "About"),
-            new StartCommandViewModel("退出", "Exit")
+            new StartCommandViewModel("退出", "Exit", new RelayCommand(() => _requestExit()))
         };
 
         _session.Changed += OnSessionChanged;
@@ -55,6 +72,39 @@ public sealed class StartViewModel : ObservableObject
 
     /// <summary>左侧命令导航。混装 <see cref="StartCommandViewModel"/> 与分隔线。</summary>
     public IReadOnlyList<object> FileCommands { get; }
+
+    /// <summary>「打开方法」项。单独留个引用是为了在打开成功后取消它的选中态。</summary>
+    private StartCommandViewModel OpenProgramItem { get; }
+
+    /// <summary>
+    /// 打开一个方法文件。
+    /// </summary>
+    /// <remarks>
+    /// 目前只做到"记住打开了哪个文件"——标题栏、工作站状态卡、最近方法列表的当前标记
+    /// 都会跟着更新。<b>还没有解析 .pro 的内容</b>，所以流程数、仪器数这些仍然是空的。
+    /// 解析要等领域模型还原到那一步，不要在这里塞一个临时的 XML 读取。
+    /// </remarks>
+    private async Task OpenProgramAsync()
+    {
+        var path = await _fileDialog.PickProgramAsync().ConfigureAwait(true);
+        if (path is null)
+        {
+            return;
+        }
+
+        if (_session is WorkcellSession session)
+        {
+            session.ProgramPath = path;
+        }
+
+        if (_library is FileSystemProgramLibrary library)
+        {
+            library.CurrentProgramPath = path;
+        }
+
+        AppLog.Info($"打开方法: {path}");
+        await LoadAsync().ConfigureAwait(true);
+    }
 
     public ObservableCollection<RecentProgramViewModel> RecentPrograms { get; } = new();
 
