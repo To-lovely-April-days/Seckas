@@ -47,8 +47,8 @@
                     SizeChanged="OnStageSizeChanged">
         <!-- 点空白处取消选中 -->
         <Panel Background="Transparent" PointerPressed="OnStagePressed">
-          <!-- 不留外边距：台面要贴住视口边缘。剩下的富余空间来自宽高比差异，
-               靠 Stage.Background 的灰色标明"这里不是台面"。 -->
+          <!-- 台面与外围同为白底，边界用极淡虚线。与设计稿一致：
+               那边 stage 是纯白且不画台面矩形，所以等比留白看不出来。 -->
           <Border Classes="deck"
                   Width="{Binding DeckWidth}" Height="{Binding DeckHeight}">
 

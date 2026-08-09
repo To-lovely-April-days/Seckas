@@ -179,15 +179,19 @@
   <SolidColorBrush x:Key="Library.ThumbBorderHover" Color="{StaticResource Palette.Green400}" />
 
   <!--
-    台面之外的区域。要和台面本体明显区分开——
-    等比缩放下宽高比不同必然剩下富余空间，那部分不属于台面，
-    颜色一样的话用户会以为"台面就这么大"或者"没铺满"。
-  -->
-  <SolidColorBrush x:Key="Stage.Background" Color="#dfe3e6" />
+    台面区域与台面本体同为白底。
 
-  <!-- 台面本体。近白底 + 边框，与外围灰色形成明确边界 -->
+    等比缩放下宽高比不同必然留白（设计稿的 SVG 用 preserveAspectRatio="xMidYMid meet"，
+    行为完全一样），但设计稿整个 stage 是纯白、且**没有画台面边框**，
+    所以那点留白根本看不出来。
+    之前把外围做成灰色是我加戏，反而把不可见的留白变成了显眼的空白带。
+
+    台面边界改用极淡的虚线：需要判断"摆不摆得下"时能看到范围，
+    平时不打断视觉。
+  -->
+  <SolidColorBrush x:Key="Stage.Background" Color="{StaticResource Palette.White}" />
   <SolidColorBrush x:Key="Deck.Background" Color="{StaticResource Palette.White}" />
-  <SolidColorBrush x:Key="Deck.Border" Color="#9aa4ab" />
+  <SolidColorBrush x:Key="Deck.Border" Color="#e0e4e6" />
   <SolidColorBrush x:Key="DeckItem.Background" Color="{StaticResource Palette.White}" />
   <SolidColorBrush x:Key="DeckItem.Border" Color="#b5b5b5" />
 

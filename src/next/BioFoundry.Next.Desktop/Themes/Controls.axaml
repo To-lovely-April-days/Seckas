@@ -382,6 +382,9 @@
     <Setter Property="Background" Value="{StaticResource Deck.Background}" />
     <Setter Property="BorderBrush" Value="{StaticResource Deck.Border}" />
     <Setter Property="BorderThickness" Value="1" />
+    <!-- 极淡实线边界：需要判断"摆不摆得下"时能看到台面范围，平时不打断视觉。
+         不用虚线是因为 Avalonia 的 Border 没有 BorderDashArray，
+         要虚线得叠一个 Rectangle + StrokeDashArray，为这点效果不值得。 -->
     <!-- 居中：缩小时台面在视口正中，放大超出视口时靠 ScrollViewer 滚动 -->
     <Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="VerticalAlignment" Value="Center" />
