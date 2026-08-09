@@ -1268,7 +1268,7 @@
 
     整模板重做，理由同 CheckBox：ComboBoxItem 是个 ContentControl，
     没有必需部件，选中态由 ListBox 维护，模板纯粹是外观。
-  -->
+
     <b>底色不走 TemplateBinding Background。</b>上一版走了，结果是一个弹层里
     同时出现两种高亮色——灰的和蓝的。原因是 Fluent 自己的 ComboBoxItem 主题
     也在往这个控件的 Background 上写值（悬停一套、选中一套），
