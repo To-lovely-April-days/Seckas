@@ -353,6 +353,31 @@
   <SolidColorBrush x:Key="Popup.ItemSelected" Color="{StaticResource Palette.BlueTintRow}" />
 
   <!--
+    覆盖 Fluent 主题自己那几个下拉项底色。
+
+    <b>这是一层保险，不是主要手段。</b>主要手段是 Controls.axaml 里
+    自己写的 ComboBoxItem 模板。之所以还要这一层：一个弹层里同时出现过
+    灰、蓝两种高亮，说明那一刻生效的是 Fluent 的模板而不是我的——
+    而我这边编译不了、跑不起来，判断不了到底哪一套在起作用。
+    两边都改成同一组颜色，无论哪一套生效，看到的都是一样的。
+
+    键名对不上的话，这几行就是几个没人读的画刷——不会报错，也不会有副作用。
+    等能跑起来确认了是哪一套生效，再把没用的那一层删掉。
+  -->
+  <SolidColorBrush x:Key="ComboBoxItemBackground" Color="Transparent" />
+  <SolidColorBrush x:Key="ComboBoxItemBackgroundPointerOver"
+                   Color="{StaticResource Palette.BlueTintSoft}" />
+  <SolidColorBrush x:Key="ComboBoxItemBackgroundPressed"
+                   Color="{StaticResource Palette.BlueTintSoft}" />
+  <SolidColorBrush x:Key="ComboBoxItemBackgroundSelected"
+                   Color="{StaticResource Palette.BlueTintRow}" />
+  <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPointerOver"
+                   Color="{StaticResource Palette.BlueTintSoft}" />
+  <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPressed"
+                   Color="{StaticResource Palette.BlueTintSoft}" />
+  <SolidColorBrush x:Key="ComboBoxItemBackgroundDisabled" Color="Transparent" />
+
+  <!--
     勾选框与单选钮。原型用的是浏览器原生控件加 accent-color：
       .ck input{width:13px;height:13px;accent-color:var(c-green)}
       .rd input{accent-color:var(c-blue)}

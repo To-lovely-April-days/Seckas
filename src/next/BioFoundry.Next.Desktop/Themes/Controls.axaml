@@ -1264,16 +1264,24 @@
     整模板重做，理由同 CheckBox：ComboBoxItem 是个 ContentControl，
     没有必需部件，选中态由 ListBox 维护，模板纯粹是外观。
   -->
+    <b>底色不走 TemplateBinding Background。</b>上一版走了，结果是一个弹层里
+    同时出现两种高亮色——灰的和蓝的。原因是 Fluent 自己的 ComboBoxItem 主题
+    也在往这个控件的 Background 上写值（悬停一套、选中一套），
+    我的样式和它的样式改的是同一个格子，谁最后写进去就看谁。
+
+    改法：模板里的 Border 直接写死透明，再用 /template/ 选择器只改我自己
+    那个具名 Border 的底色。Fluent 再怎么写 ComboBoxItem.Background，
+    模板里没人读它，也就漏不进来了。
+  -->
   <Style Selector="ComboBoxItem">
     <Setter Property="MinHeight" Value="24" />
     <Setter Property="Padding" Value="9,3" />
     <Setter Property="FontSize" Value="11.5" />
     <Setter Property="Foreground" Value="{StaticResource Input.Foreground}" />
-    <Setter Property="Background" Value="Transparent" />
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="Template">
       <ControlTemplate>
-        <Border Background="{TemplateBinding Background}"
+        <Border Name="ItemShell" Background="Transparent"
                 Padding="{TemplateBinding Padding}">
           <ContentPresenter Content="{TemplateBinding Content}"
                             ContentTemplate="{TemplateBinding ContentTemplate}"
@@ -1285,12 +1293,16 @@
     </Setter>
   </Style>
 
-  <Style Selector="ComboBoxItem:selected">
+  <Style Selector="ComboBoxItem:selected /template/ Border#ItemShell">
     <Setter Property="Background" Value="{StaticResource Popup.ItemSelected}" />
   </Style>
 
   <!-- 悬停写在选中之后：鼠标停在当前选中项上时，要看见的是"鼠标在这儿" -->
-  <Style Selector="ComboBoxItem:pointerover">
+  <Style Selector="ComboBoxItem:pointerover /template/ Border#ItemShell">
+    <Setter Property="Background" Value="{StaticResource Popup.ItemHover}" />
+  </Style>
+
+  <Style Selector="ComboBoxItem:selected:pointerover /template/ Border#ItemShell">
     <Setter Property="Background" Value="{StaticResource Popup.ItemHover}" />
   </Style>
 
