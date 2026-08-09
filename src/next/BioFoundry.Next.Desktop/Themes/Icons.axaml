@@ -63,6 +63,9 @@
   <!-- 运行与监控：柱状图（甘特/利用率） -->
   <StreamGeometry x:Key="Icon.Quick.Run.Stroke">M2,22 H24 M4,14 H8 V20 H4 Z M11,9 H15 V20 H11 Z M18,4 H22 V20 H18 Z</StreamGeometry>
 
+  <!-- 置顶图钉 (16×16)。钉帽 + 钉针，纯描边 -->
+  <StreamGeometry x:Key="Icon.Pin.Stroke">M6,1.5 H10 L9.4,5.5 L12,8.1 H4 L6.6,5.5 Z M8,8.1 V14.1</StreamGeometry>
+
   <!-- ============ 机械臂标识 (1150×1024)，多色填充，按图层分开 ============ -->
   <!--
     与其他图标不同：这个是彩色填充图标，不跟随 Foreground。

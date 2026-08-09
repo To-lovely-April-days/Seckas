@@ -4,13 +4,8 @@
 
   <!-- 设计稿 .titlebar：30px 高，紫色渐变，左侧图标 + Basic 页签 + 标题，右侧链接与窗口按钮 -->
   <Border Height="{StaticResource Size.TitleBarHeight}"
+          Background="{StaticResource TitleBar.Background}"
           PointerPressed="OnDragAreaPressed">
-    <Border.Background>
-      <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
-        <GradientStop Offset="0" Color="{StaticResource Palette.Purple700}" />
-        <GradientStop Offset="1" Color="{StaticResource Palette.Purple900}" />
-      </LinearGradientBrush>
-    </Border.Background>
 
     <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" Margin="8,0,0,0">
 
@@ -24,7 +19,7 @@
         <Viewbox Width="15" Height="15">
           <Canvas Width="16" Height="16">
             <Path Data="M2,2 H11 L14,5 V14 H2 Z" Fill="{StaticResource TitleBar.ForegroundMuted}" />
-            <Path Data="M5,2 H10 V6 H5 Z M4,9 H12 V14 H4 Z" Fill="{StaticResource TitleBar.Background}" />
+            <Path Data="M5,2 H10 V6 H5 Z M4,9 H12 V14 H4 Z" Fill="{StaticResource TitleBar.Surface}" />
           </Canvas>
         </Viewbox>
       </StackPanel>

@@ -223,6 +223,11 @@
     <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
   </Style>
 
+  <!-- 当前打开的卡片，缩略图区带绿色底。设计稿 .rcard.on .rthumb -->
+  <Style Selector="Button.card.active Border.thumb">
+    <Setter Property="Background" Value="{StaticResource Card.ThumbBackgroundActive}" />
+  </Style>
+
   <!-- 快捷引导卡 (.qcard)：方角、悬停整体染绿 -->
   <Style Selector="Button.card.quick">
     <Setter Property="CornerRadius" Value="3" />
@@ -234,6 +239,28 @@
   <Style Selector="Button.card.quick:pointerover">
     <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
     <Setter Property="Background" Value="{StaticResource Accent.WashSoft}" />
+  </Style>
+
+  <!-- ============ 置顶图钉 (.rpin) ============ -->
+  <!--
+    设计稿的行为：平时完全隐藏，悬停卡片时淡出到 .55，已置顶则常亮且变绿。
+    图钉与卡片按钮是兄弟节点（按钮不能套按钮），所以"悬停卡片"这件事
+    要靠外层 Grid 的 :pointerover 往下选，而不是靠卡片自己的伪类。
+    三条规则的先后顺序不能调换——同组样式里后写的胜出，
+    pinned 必须排在 hover 之后，否则置顶项一被悬停就掉回半透明。
+  -->
+  <Style Selector="Button.pin">
+    <Setter Property="Opacity" Value="0" />
+    <Setter Property="Foreground" Value="{StaticResource Pin.Foreground}" />
+  </Style>
+
+  <Style Selector="Grid.recentCard:pointerover Button.pin">
+    <Setter Property="Opacity" Value="0.55" />
+  </Style>
+
+  <Style Selector="Button.pin.pinned">
+    <Setter Property="Opacity" Value="1" />
+    <Setter Property="Foreground" Value="{StaticResource Accent}" />
   </Style>
 
   <!-- ============ 文本层级 ============ -->

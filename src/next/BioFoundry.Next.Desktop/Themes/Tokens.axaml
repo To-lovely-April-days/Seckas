@@ -60,9 +60,15 @@
 
   <!-- ============ 语义画刷：视图只用这些 ============ -->
 
-  <!-- 标题栏 (.titlebar) -->
-  <SolidColorBrush x:Key="TitleBar.Background" Color="{StaticResource Palette.Purple700}" />
-  <SolidColorBrush x:Key="TitleBar.BackgroundEnd" Color="{StaticResource Palette.Purple900}" />
+  <!-- 标题栏 (.titlebar)。渐变直接做成令牌，视图里不要自己拼 GradientStop，
+       否则又会绕过语义层去引 Palette。 -->
+  <LinearGradientBrush x:Key="TitleBar.Background" StartPoint="0%,0%" EndPoint="0%,100%">
+    <GradientStop Offset="0" Color="{StaticResource Palette.Purple700}" />
+    <GradientStop Offset="1" Color="{StaticResource Palette.Purple900}" />
+  </LinearGradientBrush>
+
+  <!-- 标题栏上的"挖空"色，用于应用标里软盘的镂空部分 -->
+  <SolidColorBrush x:Key="TitleBar.Surface" Color="{StaticResource Palette.Purple700}" />
   <SolidColorBrush x:Key="TitleBar.Foreground" Color="{StaticResource Palette.White}" />
   <SolidColorBrush x:Key="TitleBar.ForegroundMuted" Color="{StaticResource Palette.PurpleTint}" />
   <SolidColorBrush x:Key="TitleBar.LinkForeground" Color="{StaticResource Palette.PurpleTintBright}" />
@@ -133,9 +139,8 @@
   <SolidColorBrush x:Key="RobotMark.Arm" Color="#8BA2C6" />
   <SolidColorBrush x:Key="RobotMark.Joint" Color="#003366" />
 
-  <!-- 置顶图钉 (.rpin)。键名对应 bool 的 ToString()，供 ResourceLookupConverter 用 -->
-  <SolidColorBrush x:Key="Pin.True" Color="{StaticResource Palette.Green600}" />
-  <SolidColorBrush x:Key="Pin.False" Color="{StaticResource Palette.Gray400}" />
+  <!-- 置顶图钉 (.rpin) 未置顶时的颜色。置顶时用 Accent -->
+  <SolidColorBrush x:Key="Pin.Foreground" Color="#8d8d8d" />
 
   <!-- 仪器类别色条 (.c-*)。与 Core 的 InstrumentCategory 一一对应 -->
   <SolidColorBrush x:Key="Category.Storage" Color="#8a5a3b" />

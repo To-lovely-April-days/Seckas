@@ -107,7 +107,9 @@
           </StackPanel>
         </Border>
 
-        <ItemsControl ItemsSource="{Binding RecentPrograms}">
+        <!-- 设计稿 .recgrid{minmax(292px,1fr); gap:14px; max-width:1040px}。
+             1040 / (292+14) 正好排 3 列。 -->
+        <ItemsControl ItemsSource="{Binding RecentPrograms}" MaxWidth="1040" HorizontalAlignment="Left">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
               <WrapPanel Orientation="Horizontal" />
@@ -119,7 +121,7 @@
                 图钉必须与卡片是兄弟节点，不能嵌在卡片按钮里面——
                 按钮套按钮时点内层会连带触发外层，而且无障碍语义也是错的。
               -->
-              <Grid Width="248" Margin="0,0,12,12">
+              <Grid Classes="recentCard" Width="292" Margin="0,0,14,14">
 
                 <Button Classes="card" Classes.active="{Binding IsSelected}"
                         HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
@@ -127,7 +129,8 @@
 
                     <!-- 缩略图占位。真实缩略图要等台面视图能渲染之后再生成，
                          在那之前用方法名首字，不要放假的示意图 -->
-                    <Border Height="132" Background="{StaticResource Card.ThumbBackground}"
+                    <Border Classes="thumb" Height="132"
+                            Background="{StaticResource Card.ThumbBackground}"
                             BorderBrush="{StaticResource Card.ThumbBorder}" BorderThickness="0,0,0,1">
                       <Grid>
                         <TextBlock Text="{Binding Initial}"
@@ -161,12 +164,19 @@
                   </StackPanel>
                 </Button>
 
-                <Button Classes="chrome" HorizontalAlignment="Right" VerticalAlignment="Top"
+                <Button Classes="chrome pin" Classes.pinned="{Binding IsPinned}"
+                        HorizontalAlignment="Right" VerticalAlignment="Top"
                         Margin="7" Width="24" Height="24" CornerRadius="12"
                         Command="{Binding TogglePinCommand}"
                         ToolTip.Tip="置顶">
-                  <Ellipse Width="9" Height="9"
-                           Fill="{Binding IsPinned, Converter={StaticResource ResourceLookup}, ConverterParameter='Pin.{0}'}" />
+                  <Viewbox Width="13" Height="13">
+                    <Canvas Width="16" Height="16">
+                      <Path Data="{StaticResource Icon.Pin.Stroke}"
+                            Stroke="{Binding $parent[Button].Foreground}"
+                            StrokeThickness="1.4"
+                            StrokeLineCap="Round" StrokeJoin="Round" />
+                    </Canvas>
+                  </Viewbox>
                 </Button>
 
               </Grid>
