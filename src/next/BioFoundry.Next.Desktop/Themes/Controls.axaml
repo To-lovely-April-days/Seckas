@@ -135,9 +135,13 @@
   <!-- ============ 左侧命令导航 (.snav) ============ -->
   <Style Selector="Button.snav">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderThickness" Value="3,0,0,0" />
+    <!-- 设计稿是 3px，中文界面下视觉重量不够，加到 4px。
+         未选中项也保持 4px 透明边框，否则选中时文字会左移 1px——
+         那种跳动比指示条不够粗更难受。
+         左内边距相应从 19 减到 18，保证图标起点仍在 22px 处。 -->
+    <Setter Property="BorderThickness" Value="4,0,0,0" />
     <Setter Property="BorderBrush" Value="Transparent" />
-    <Setter Property="Padding" Value="19,9" />
+    <Setter Property="Padding" Value="18,9" />
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Nav}" />
     <!-- 设计稿是 font-weight:300，但那是英文。中文笔画密，16px 下 Light 会细到发灰，
