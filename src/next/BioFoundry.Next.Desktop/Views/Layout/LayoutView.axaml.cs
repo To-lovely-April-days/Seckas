@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using BioFoundry.Next.Core.Workcell;
 using BioFoundry.Next.Desktop.Mvvm;
@@ -12,9 +13,6 @@ namespace BioFoundry.Next.Desktop.Views.Layout;
 
 public partial class LayoutView : UserControl
 {
-    /// <summary>拖放时携带型号 Id 用的数据格式。</summary>
-    private const string InstrumentDefinitionFormat = "biofoundry/instrument-definition-id";
-
     /// <summary>超过这个像素距离才算拖动，否则当成点击。</summary>
     private const double DragThresholdInPixels = 3;
 
@@ -27,6 +25,7 @@ public partial class LayoutView : UserControl
 
     // 从仪器库拖出
     private InstrumentDefinition? _libraryDragCandidate;
+    private InstrumentDefinition? _libraryDragging;
     private Point _libraryPressPoint;
 
     // 旋转手柄
@@ -36,6 +35,8 @@ public partial class LayoutView : UserControl
     private readonly Panel _deckSurface;
     private readonly Border _deckBounds;
     private readonly ItemsControl _libraryList;
+    private readonly Border _dragGhost;
+    private readonly Image _dragGhostImage;
 
     public LayoutView()
     {
@@ -44,6 +45,8 @@ public partial class LayoutView : UserControl
         _deckSurface = Require<Panel>("DeckSurface");
         _deckBounds = Require<Border>("DeckBounds");
         _libraryList = Require<ItemsControl>("LibraryList");
+        _dragGhost = Require<Border>("DragGhost");
+        _dragGhostImage = Require<Image>("DragGhostImage");
 
         // ⚠ 全部用隧道路由，不能用 XAML 的 PointerPressed="..."。
         //
@@ -58,10 +61,6 @@ public partial class LayoutView : UserControl
         _deckSurface.AddHandler(PointerPressedEvent, OnDeckPointerPressed, RoutingStrategies.Tunnel);
         _deckSurface.AddHandler(PointerMovedEvent, OnDeckPointerMoved, RoutingStrategies.Tunnel);
         _deckSurface.AddHandler(PointerReleasedEvent, OnDeckPointerReleased, RoutingStrategies.Tunnel);
-
-        DragDrop.SetAllowDrop(_deckSurface, true);
-        _deckSurface.AddHandler(DragDrop.DragOverEvent, OnDeckDragOver);
-        _deckSurface.AddHandler(DragDrop.DropEvent, OnDeckDrop);
     }
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
@@ -73,6 +72,10 @@ public partial class LayoutView : UserControl
     private LayoutViewModel? Model => DataContext as LayoutViewModel;
 
     // ==================== 仪器库 → 台面 ====================
+    //
+    // 不用 Avalonia 的 DragDrop：那套 API 把拖动交给系统，拿不到自定义拖动视觉。
+    // 改成指针捕获 + 自绘浮层，拖动过程中就能显示仪器缩略图，
+    // 而且缩略图按台面当前缩放显示真实占地大小——松手之前就知道放不放得下。
 
     private void OnLibraryPointerPressed(object? sender, PointerPressedEventArgs e)
     {
@@ -87,8 +90,22 @@ public partial class LayoutView : UserControl
         // 不置 Handled：按钮的点击要照常工作（点一下直接放到台面中心）。
     }
 
-    private async void OnLibraryPointerMoved(object? sender, PointerEventArgs e)
+    private void OnLibraryPointerMoved(object? sender, PointerEventArgs e)
     {
+        if (Model is not { } model)
+        {
+            return;
+        }
+
+        var position = e.GetPosition(this);
+
+        // 已在拖动：让缩略图跟着走。
+        if (_libraryDragging is not null)
+        {
+            MoveGhostTo(position);
+            return;
+        }
+
         if (_libraryDragCandidate is not { } definition)
         {
             return;
@@ -100,59 +117,96 @@ public partial class LayoutView : UserControl
             return;
         }
 
-        var moved = e.GetPosition(this) - _libraryPressPoint;
+        var moved = position - _libraryPressPoint;
         if (Math.Abs(moved.X) < DragThresholdInPixels && Math.Abs(moved.Y) < DragThresholdInPixels)
         {
             return;
         }
 
-        // 拖动一旦开始就交给 DragDrop 接管，清掉候选避免重复触发。
+        // 越过阈值，正式开始拖动。
         _libraryDragCandidate = null;
+        _libraryDragging = definition;
 
-        var data = new DataObject();
-        data.Set(InstrumentDefinitionFormat, definition.Id);
+        ShowGhost(definition, model.Scale);
+        MoveGhostTo(position);
 
-        try
-        {
-            await DragDrop.DoDragDrop(e, data, DragDropEffects.Copy);
-        }
-        catch (Exception ex)
-        {
-            // 拖放失败不能让界面卡住——仪器库仍然可以点击放置。
-            AppLog.Warn("拖放仪器失败，可以改用点击放置", ex);
-        }
+        // 捕获指针，否则移出仪器库之后就收不到移动和抬起事件了。
+        e.Pointer.Capture(_libraryList);
     }
 
     private void OnLibraryPointerReleased(object? sender, PointerReleasedEventArgs e)
-        => _libraryDragCandidate = null;
-
-    private void OnDeckDragOver(object? sender, DragEventArgs e)
     {
-        e.DragEffects = e.Data.Contains(InstrumentDefinitionFormat)
-            ? DragDropEffects.Copy
-            : DragDropEffects.None;
-        e.Handled = true;
-    }
+        _libraryDragCandidate = null;
 
-    private void OnDeckDrop(object? sender, DragEventArgs e)
-    {
-        if (Model is not { } model
-            || e.Data.Get(InstrumentDefinitionFormat) is not string definitionId
-            || model.FindDefinition(definitionId) is not { } definition)
+        if (_libraryDragging is not { } definition)
         {
             return;
         }
 
-        // 落点取相对台面本体的位置再换算成毫米。
-        // 以中心对齐：拖动时指针在仪器中间，用左上角对齐会让仪器落下时跳一下。
-        var point = e.GetPosition(_deckBounds);
+        _libraryDragging = null;
+        HideGhost();
+        e.Pointer.Capture(null);
+
+        if (Model is not { } model)
+        {
+            return;
+        }
+
+        // 松手点不在台面上就取消，不要偷偷放到别处去。
+        var pointOnDeck = e.GetPosition(_deckBounds);
+        if (pointOnDeck.X < 0 || pointOnDeck.Y < 0
+            || pointOnDeck.X > _deckBounds.Bounds.Width || pointOnDeck.Y > _deckBounds.Bounds.Height)
+        {
+            AppLog.Info($"取消放置 {definition.DisplayName}：松手点不在台面上");
+            return;
+        }
+
+        // 以中心对齐：拖动时缩略图中心在指针处，落点也要用中心，否则会跳一下。
         model.PlaceAt(
             definition,
-            model.PixelsToMillimeters(point.X),
-            model.PixelsToMillimeters(point.Y),
+            model.PixelsToMillimeters(pointOnDeck.X),
+            model.PixelsToMillimeters(pointOnDeck.Y),
             centerOnPoint: true);
+    }
 
-        e.Handled = true;
+    // ==================== 拖动缩略图 ====================
+
+    private void ShowGhost(InstrumentDefinition definition, double scale)
+    {
+        _dragGhostImage.Source = FindShape(definition.ShapeKey);
+
+        // 按台面当前缩放给出真实占地大小。太小时给个下限，否则看不清是什么。
+        _dragGhost.Width = Math.Max(48, definition.WidthInMillimeters * scale);
+        _dragGhost.Height = Math.Max(36, definition.DepthInMillimeters * scale);
+        _dragGhost.IsVisible = true;
+    }
+
+    private void MoveGhostTo(Point positionInView)
+    {
+        Canvas.SetLeft(_dragGhost, positionInView.X - _dragGhost.Width / 2);
+        Canvas.SetTop(_dragGhost, positionInView.Y - _dragGhost.Height / 2);
+    }
+
+    private void HideGhost()
+    {
+        _dragGhost.IsVisible = false;
+        _dragGhostImage.Source = null;
+    }
+
+    /// <summary>按 ShapeKey 取仪器矢量图形。取不到返回 null，缩略图会是空框。</summary>
+    private static IImage? FindShape(string shapeKey)
+    {
+        var key = $"Shape.{shapeKey}";
+
+        if (Application.Current is { } app
+            && app.TryGetResource(key, app.ActualThemeVariant, out var value)
+            && value is IImage image)
+        {
+            return image;
+        }
+
+        AppLog.Warn($"仪器图形资源未找到: {key}");
+        return null;
     }
 
     // ==================== 台面内拖动与旋转 ====================
@@ -174,7 +228,7 @@ public partial class LayoutView : UserControl
             model.Selected = rotateTarget;
             e.Pointer.Capture(_deckSurface);
 
-            // 手柄要吃掉事件，否则底下的仪器按钮会同时进入拖动。
+            // 手柄要吃掉事件，否则底下的仪器会同时进入拖动，变成又转又移。
             e.Handled = true;
             return;
         }

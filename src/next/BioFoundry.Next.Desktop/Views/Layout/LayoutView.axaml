@@ -9,6 +9,8 @@
     拖拽放置、旋转手柄、吸附对齐、连接路径留到后面。
   -->
 
+  <Panel>
+
   <Grid ColumnDefinitions="Auto,*,Auto" Background="{StaticResource Page.Background}">
 
     <!-- ============ 左栏：仪器库 ============ -->
@@ -101,7 +103,14 @@
                               Grid.Row="0" Grid.RowSpan="2"
                               IsVisible="{Binding IsSelected}"
                               HorizontalAlignment="Center" VerticalAlignment="Bottom"
-                              ToolTip.Tip="拖动旋转" />
+                              ToolTip.Tip="拖动旋转">
+                        <Viewbox>
+                          <Canvas Width="1024" Height="1024">
+                            <Path Data="{StaticResource Icon.Rotate.Fill}"
+                                  Fill="{StaticResource RotateHandle.Foreground}" />
+                          </Canvas>
+                        </Viewbox>
+                      </Border>
                     </Grid>
                   </Button>
                 </DataTemplate>
@@ -245,4 +254,16 @@
     </Border>
 
   </Grid>
+
+  <!--
+    拖动浮层。盖在整页之上、不参与命中测试，只负责显示跟随指针的仪器缩略图。
+    缩略图按台面当前缩放显示真实占地大小——松手之前就能看出它有多大、放不放得下。
+  -->
+  <Canvas x:Name="DragOverlay" IsHitTestVisible="False">
+    <Border x:Name="DragGhost" Classes="dragGhost" IsVisible="False">
+      <Image x:Name="DragGhostImage" Stretch="Uniform" Margin="6" />
+    </Border>
+  </Canvas>
+
+  </Panel>
 </UserControl>

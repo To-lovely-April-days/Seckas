@@ -195,6 +195,14 @@
   <SolidColorBrush x:Key="DeckItem.Background" Color="{StaticResource Palette.White}" />
   <SolidColorBrush x:Key="DeckItem.Border" Color="#b5b5b5" />
 
+  <!-- 旋转手柄。颜色取自图标自身（#3c2d63），与标题栏同色系 -->
+  <SolidColorBrush x:Key="RotateHandle.Foreground" Color="{StaticResource Palette.Purple700}" />
+  <SolidColorBrush x:Key="RotateHandle.Background" Color="{StaticResource Palette.White}" />
+
+  <!-- 拖动时跟随指针的仪器缩略图 -->
+  <SolidColorBrush x:Key="DragGhost.Background" Color="#f2fbf4" />
+  <SolidColorBrush x:Key="DragGhost.Border" Color="{StaticResource Palette.Green400}" />
+
   <!-- 警示。用于"尺寸未核实"这类必须说出来但不阻断操作的提示 -->
   <SolidColorBrush x:Key="Warning.Wash" Color="#fdf6e3" />
   <SolidColorBrush x:Key="Warning.Border" Color="#e8d9a8" />
