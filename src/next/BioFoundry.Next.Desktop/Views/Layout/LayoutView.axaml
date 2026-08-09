@@ -47,9 +47,10 @@
                     SizeChanged="OnStageSizeChanged">
         <!-- 点空白处取消选中 -->
         <Panel Background="Transparent" PointerPressed="OnStagePressed">
+          <!-- 不留外边距：台面要贴住视口边缘。剩下的富余空间来自宽高比差异，
+               靠 Stage.Background 的灰色标明"这里不是台面"。 -->
           <Border Classes="deck"
-                  Width="{Binding DeckWidth}" Height="{Binding DeckHeight}"
-                  Margin="40">
+                  Width="{Binding DeckWidth}" Height="{Binding DeckHeight}">
 
             <ItemsControl ItemsSource="{Binding PlacedInstruments}">
               <ItemsControl.ItemsPanel>
@@ -129,11 +130,31 @@
         <ScrollViewer Grid.Row="0">
           <StackPanel Margin="18,14,18,12">
 
-            <!-- 没选中时说明这里会出现什么，不要留一片空白 -->
-            <StackPanel IsVisible="{Binding !HasSelection}" Spacing="6">
-              <TextBlock Classes="section" Text="属性" HorizontalAlignment="Center" />
-              <TextBlock Classes="note" TextAlignment="Center"
-                         Text="在台面上选中一台仪器，这里会显示它的名称、位置和角度。" />
+            <!--
+              没选中仪器时显示台面本身的属性。
+              台面尺寸是工作站的真实物理尺寸，必须由用户按自己的台子填——
+              默认的 3000×1800 只是占位。台面在视口里剩多少空白取决于
+              它的宽深比与视口宽高比之差，改尺寸就能看到铺满程度变化。
+            -->
+            <StackPanel IsVisible="{Binding !HasSelection}">
+              <TextBlock Classes="section" Text="台面" HorizontalAlignment="Center" Margin="0,0,0,2" />
+              <TextBlock Classes="note" TextAlignment="Center" Margin="0,0,0,14"
+                         Text="工作站的实际台面尺寸。选中一台仪器可以改它的名称、位置和角度。" />
+
+              <Border Height="1" Background="{StaticResource Divider}" Margin="0,0,0,14" />
+
+              <Grid Classes="formRow" ColumnDefinitions="118,*">
+                <TextBlock Grid.Column="0" Classes="formLabel" Text="台面宽度 (mm)" />
+                <TextBox Grid.Column="1" Classes="formInput" Text="{Binding DeckWidthInMillimeters}" />
+              </Grid>
+
+              <Grid Classes="formRow" ColumnDefinitions="118,*">
+                <TextBlock Grid.Column="0" Classes="formLabel" Text="台面进深 (mm)" />
+                <TextBox Grid.Column="1" Classes="formInput" Text="{Binding DeckDepthInMillimeters}" />
+              </Grid>
+
+              <TextBlock Classes="note" Margin="0,6,0,0"
+                         Text="台面按真实比例等比显示，不会拉伸填满——拉伸会让毫米比例失真，摆位就不可信了。" />
             </StackPanel>
 
             <!--

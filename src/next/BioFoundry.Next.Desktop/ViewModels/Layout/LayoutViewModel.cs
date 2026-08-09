@@ -7,8 +7,14 @@ namespace BioFoundry.Next.Desktop.ViewModels.Layout;
 /// <summary>Layout 页——台面布局。</summary>
 public sealed class LayoutViewModel : ObservableObject
 {
-    /// <summary>台面四周留白（像素），适应视口时要把它扣掉。</summary>
-    private const double StagePaddingInPixels = 40;
+    /// <summary>
+    /// 台面四周留白（像素）。
+    /// </summary>
+    /// <remarks>
+    /// 取 0：台面要贴着视口边缘。留白会让人以为"台面就这么大"，
+    /// 而实际上剩下的空间只是宽高比不同导致的——那部分不属于台面。
+    /// </remarks>
+    private const double StagePaddingInPixels = 0;
 
     /// <summary>还不知道视口大小时的兜底缩放，第一次 SetViewport 后就会被替换。</summary>
     private const double FallbackScale = 0.3;
@@ -85,6 +91,60 @@ public sealed class LayoutViewModel : ObservableObject
 
     public string DeckSizeText => $"{Deck.WidthInMillimeters:0} × {Deck.DepthInMillimeters:0} mm";
 
+    /// <summary>
+    /// 台面宽度（毫米）。
+    /// </summary>
+    /// <remarks>
+    /// 这是工作站的真实物理尺寸，必须由用户按自己的台子填，默认值只是个占位。
+    /// 台面在视口里剩多少空白，取决于它的宽深比与视口宽高比的差，
+    /// <b>不能靠拉伸去铺满</b>——那会让毫米比例失真，台面布局就失去意义了。
+    /// </remarks>
+    public double DeckWidthInMillimeters
+    {
+        get => Deck.WidthInMillimeters;
+        set
+        {
+            var clamped = Math.Clamp(value, 100, 20000);
+            if (Math.Abs(Deck.WidthInMillimeters - clamped) < 1e-6)
+            {
+                return;
+            }
+
+            Deck.WidthInMillimeters = clamped;
+            OnDeckSizeChanged();
+        }
+    }
+
+    /// <summary>台面进深（毫米）。</summary>
+    public double DeckDepthInMillimeters
+    {
+        get => Deck.DepthInMillimeters;
+        set
+        {
+            var clamped = Math.Clamp(value, 100, 20000);
+            if (Math.Abs(Deck.DepthInMillimeters - clamped) < 1e-6)
+            {
+                return;
+            }
+
+            Deck.DepthInMillimeters = clamped;
+            OnDeckSizeChanged();
+        }
+    }
+
+    private double _viewportWidth;
+    private double _viewportHeight;
+
+    private void OnDeckSizeChanged()
+    {
+        RaisePropertyChanged(nameof(DeckWidthInMillimeters));
+        RaisePropertyChanged(nameof(DeckDepthInMillimeters));
+        RaisePropertyChanged(nameof(DeckSizeText));
+
+        // 台面尺寸变了，"铺满"对应的比例也得跟着变。
+        RecomputeFit();
+    }
+
     public string ZoomPercentText => $"{_zoom * 100:0}%";
 
     /// <summary>
@@ -96,8 +156,15 @@ public sealed class LayoutViewModel : ObservableObject
     /// </remarks>
     public void SetViewport(double widthInPixels, double heightInPixels)
     {
-        var usableWidth = widthInPixels - StagePaddingInPixels * 2;
-        var usableHeight = heightInPixels - StagePaddingInPixels * 2;
+        _viewportWidth = widthInPixels;
+        _viewportHeight = heightInPixels;
+        RecomputeFit();
+    }
+
+    private void RecomputeFit()
+    {
+        var usableWidth = _viewportWidth - StagePaddingInPixels * 2;
+        var usableHeight = _viewportHeight - StagePaddingInPixels * 2;
 
         if (usableWidth <= 0 || usableHeight <= 0
             || Deck.WidthInMillimeters <= 0 || Deck.DepthInMillimeters <= 0)
@@ -105,11 +172,13 @@ public sealed class LayoutViewModel : ObservableObject
             return;
         }
 
+        // 取两个方向的较小值：等比缩放，台面贴住较紧的那条边，
+        // 另一方向的富余留白属于"台面之外"，靠背景色区分开。
         var fit = Math.Min(
             usableWidth / Deck.WidthInMillimeters,
             usableHeight / Deck.DepthInMillimeters);
 
-        if (Math.Abs(fit - _fitScale) < 1e-6)
+        if (Math.Abs(fit - _fitScale) < 1e-6 && _followViewport)
         {
             return;
         }
@@ -118,6 +187,11 @@ public sealed class LayoutViewModel : ObservableObject
 
         if (_followViewport)
         {
+            ApplyScale();
+        }
+        else
+        {
+            // 没跟随视口时缩放倍数不变，但台面像素尺寸仍要按新的基准重算。
             ApplyScale();
         }
     }
