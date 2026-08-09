@@ -16,15 +16,12 @@
             Background="{StaticResource Library.Background}"
             BorderBrush="{StaticResource Panel.Border}" BorderThickness="0,0,1,0">
       <ScrollViewer>
-        <ItemsControl ItemsSource="{Binding Library}" Margin="0,6,0,40">
+        <ItemsControl x:Name="LibraryList" ItemsSource="{Binding Library}" Margin="0,6,0,40">
           <ItemsControl.ItemTemplate>
             <DataTemplate>
               <!-- 拖到台面上放到落点；直接点一下则放到台面中心。设计稿 .lib-item{cursor:grab} -->
               <Button Classes="libItem" Command="{Binding PlaceCommand}"
-                      ToolTip.Tip="{Binding ToolTipText}"
-                      PointerPressed="OnLibraryPointerPressed"
-                      PointerMoved="OnLibraryPointerMoved"
-                      PointerReleased="OnLibraryPointerReleased">
+                      ToolTip.Tip="{Binding ToolTipText}">
                 <StackPanel Width="88">
                   <Border Classes="libThumb">
                     <Image Width="76" Height="44"
@@ -53,10 +50,7 @@
           判断点中了仪器、旋转手柄还是空白。这样不用和仪器按钮自身的点击处理抢事件，
           也不用把仪器换成 Border（换了就丢掉键盘焦点和无障碍支持）。
         -->
-        <Panel x:Name="DeckSurface" Background="Transparent"
-               PointerPressed="OnDeckPointerPressed"
-               PointerMoved="OnDeckPointerMoved"
-               PointerReleased="OnDeckPointerReleased">
+        <Panel x:Name="DeckSurface" Background="Transparent">
           <!-- 台面与外围同为白底，边界用极淡虚线。与设计稿一致：
                那边 stage 是纯白且不画台面矩形，所以等比留白看不出来。 -->
           <Border x:Name="DeckBounds" Classes="deck"
