@@ -445,7 +445,13 @@
           </ItemsControl>
         </ScrollViewer>
 
-        <StackPanel IsVisible="{Binding !HasRecipe}"
+        <!--
+          空状态分两种，不能合成一句话。
+          原来两种都说「这个方法里还没有配方」，并给一个「新建配方」按钮——
+          可没打开方案的时候这个按钮的 CanExecute 是假的，按了什么也不会发生。
+          界面说了一句能做的事，实际做不了，那是最糟的一种引导。
+        -->
+        <StackPanel IsVisible="{Binding IsEmpty}"
                     VerticalAlignment="Center" HorizontalAlignment="Center"
                     Spacing="12" MaxWidth="440">
           <TextBlock Text="这个方法里还没有配方" Classes="section"
@@ -454,6 +460,15 @@
                      Text="配方是带变量的工序模板。建好之后，批次只在你划出的安全区里填值，不会碰到步骤本身。" />
           <Button Classes="std primary" Content="新建配方" HorizontalAlignment="Center"
                   Command="{Binding NewRecipeCommand}" />
+        </StackPanel>
+
+        <StackPanel IsVisible="{Binding !HasProgram}"
+                    VerticalAlignment="Center" HorizontalAlignment="Center"
+                    Spacing="12" MaxWidth="440">
+          <TextBlock Text="还没有打开方案" Classes="section"
+                     HorizontalAlignment="Center" TextAlignment="Center" />
+          <TextBlock Classes="note" TextWrapping="Wrap" TextAlignment="Center"
+                     Text="配方要挂在一个方案下面。先回到「起始」页新建或打开一个方案，这一页的动词库和工具条才会亮起来。" />
         </StackPanel>
       </Panel>
     </DockPanel>

@@ -20,6 +20,33 @@
          改字重前先确认那段文字是中文还是英文。
   -->
 
+  <!--
+    ============ 禁用态：全局兜底 ============
+
+    <b>一个点不动的按钮必须看得出来它点不动。</b>
+    之前工具条上的八个圆钮全都没有禁用样式：没打开方案时「新建配方」是灰的
+    （CanExecute 为假），但看上去和能点的一模一样——点下去毫无反应，
+    人只会以为是软件坏了，而不会去想"是不是还没打开方案"。
+
+    <b>为什么用 Opacity 而不是把描边改成灰色。</b>
+    图标是 <c>&lt;Path Stroke="{StaticResource Text.Primary}" /&gt;</c>，
+    这个 Stroke 是写在元素上的**局部值**，在 Avalonia 里局部值的优先级高于样式设值——
+    再写一条 <c>Button:disabled Path { Stroke=灰 }</c> 也压不过它。
+    Opacity 没有人在元素上写过，所以这条一定生效，而且对以后新加的按钮同样有效。
+
+    放在文件最前面：后面各个类自己的 :disabled（.taskCard 0.4、.libCard 0.45）
+    仍然覆盖得掉这条——同优先级下文档里靠后的赢。
+  -->
+  <Style Selector="Button:disabled">
+    <Setter Property="Opacity" Value="0.4" />
+    <Setter Property="Cursor" Value="Arrow" />
+  </Style>
+
+  <!-- 同理：禁用的下拉/输入框不该还显示成可以点 -->
+  <Style Selector="ComboBox:disabled">
+    <Setter Property="Opacity" Value="0.45" />
+  </Style>
+
   <!-- ============ 通用无边框按钮 (.tb-btn / .tb-link) ============ -->
   <Style Selector="Button.chrome">
     <Setter Property="Background" Value="Transparent" />
@@ -799,7 +826,11 @@
   </Style>
 
   <Style Selector="Button.issueItem:disabled">
-    <!-- 台面级问题不可点，但文字必须照常可读——它和其他条一样重要 -->
+    <!-- 台面级问题不可点，但文字必须照常可读——它和其他条一样重要。
+         这里要把全局 Button:disabled 的 0.4 显式顶回 1：
+         那条兜底规则是给"点不动的控件"用的，而这一条是"没有定位目标的条目"，
+         信息本身照常有效。全局规则的例外要写在例外处，不要去改全局。 -->
+    <Setter Property="Opacity" Value="1" />
     <Setter Property="Cursor" Value="Arrow" />
   </Style>
 
@@ -1057,8 +1088,9 @@
     <Setter Property="HorizontalAlignment" Value="Right" />
   </Style>
 
-  <!-- 动词库卡片 .tk。三列排布靠固定宽度，不用 UniformGrid——
-       WrapPanel 在窄侧栏里会自己折行，比写死列数更耐得住宽度变化 -->
+  <!-- 动词库卡片 .tk。排布用 UniformGrid Columns=3，卡片自己不设宽度。
+       原来靠固定宽度 + WrapPanel 折行，结果可用宽度差一个像素就掉成两列——
+       需求是"一行三个"，那就直接把三列写出来，别让它从宽度里算。 -->
   <Style Selector="Button.taskCard">
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="Height" Value="80" />
