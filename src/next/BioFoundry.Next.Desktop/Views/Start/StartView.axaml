@@ -1,0 +1,299 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="BioFoundry.Next.Desktop.Views.Start.StartView">
+
+  <!--
+    设计稿 #view-start：三栏 268 / * / 344。
+
+    与设计稿的两处有意偏离：
+    1. 品牌名用 "BioFoundry Scheduler"，不用设计稿里的 "Green Button Go"——
+       那是 BioSero 的产品名和商标，不能出现在你们发布的软件里。
+    2. 右侧状态卡里没有真实来源的字段（上次运行 / 下一个作业）显示 "—"，
+       不填假数据。等追溯域接进来再显示真值。
+  -->
+
+  <Grid ColumnDefinitions="Auto,*,Auto" Background="{StaticResource Page.Background}">
+
+    <!-- ============ 左栏：命令导航 ============ -->
+    <Border Grid.Column="0" Width="{StaticResource Size.StartNavWidth}"
+            Background="{StaticResource Panel.BackgroundSubtle}"
+            BorderBrush="{StaticResource Panel.Border}" BorderThickness="0,0,1,0">
+      <ScrollViewer>
+        <StackPanel Margin="0,10,0,0">
+          <Button Classes="snav active" Content="打开方法" />
+          <Button Classes="snav" Content="新建方法" />
+          <Button Classes="snav" Content="保存" />
+          <Button Classes="snav" Content="另存为" />
+
+          <Border Height="1" Background="{StaticResource Divider}" Margin="22,10" />
+
+          <Button Classes="snav" Content="导入工作站" />
+          <Button Classes="snav" Content="导出工作站" />
+          <Button Classes="snav" Content="设置" />
+
+          <Border Height="1" Background="{StaticResource Divider}" Margin="22,10" />
+
+          <Button Classes="snav" Content="关于" />
+          <Button Classes="snav" Content="退出" />
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
+
+    <!-- ============ 中栏：主区 ============ -->
+    <ScrollViewer Grid.Column="1">
+      <StackPanel Margin="30,22,30,40" Spacing="0">
+
+        <!-- Hero -->
+        <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Bottom">
+          <Border Width="56" Height="56" CornerRadius="28" Background="{StaticResource Accent}"
+                  VerticalAlignment="Bottom">
+            <Path Data="M 0,0 L 13,8 L 0,16 Z" Fill="White"
+                  HorizontalAlignment="Center" VerticalAlignment="Center" Margin="4,0,0,0" />
+          </Border>
+          <StackPanel VerticalAlignment="Bottom">
+            <TextBlock Classes="display" Text="BioFoundry Scheduler" />
+            <TextBlock Classes="meta" Margin="0,6,0,0">
+              <Run Text="方法目录" />
+              <Run Text="{Binding ProgramsDirectory}" />
+            </TextBlock>
+          </StackPanel>
+        </StackPanel>
+
+        <!-- 最近方法 -->
+        <Grid ColumnDefinitions="Auto,*" Margin="0,26,0,10">
+          <TextBlock Grid.Column="0" Classes="section" Text="最近方法" />
+          <Border Grid.Column="1" Height="1" Background="{StaticResource Divider}"
+                  VerticalAlignment="Center" Margin="12,0,0,0" />
+        </Grid>
+
+        <!-- 空状态：如实说明为什么是空的，并告诉人下一步去哪 -->
+        <Border IsVisible="{Binding ShowEmptyPrograms}"
+                Background="{StaticResource Panel.BackgroundSubtle}"
+                BorderBrush="{StaticResource Panel.Border}" BorderThickness="1"
+                CornerRadius="5" Padding="20" Margin="0,0,0,6">
+          <StackPanel Spacing="6">
+            <TextBlock Classes="cardTitle" Text="这里还没有方法" />
+            <TextBlock Classes="note" MaxWidth="520" HorizontalAlignment="Left">
+              <Run Text="扫描目录：" />
+              <Run Text="{Binding ProgramsDirectory}" />
+            </TextBlock>
+            <TextBlock Classes="note" MaxWidth="520" HorizontalAlignment="Left"
+                       Text="把 .pro 文件放进这个目录，或者从上面「新建方法」开始。" />
+          </StackPanel>
+        </Border>
+
+        <ItemsControl ItemsSource="{Binding RecentPrograms}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel Orientation="Horizontal" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <!--
+                图钉必须与卡片是兄弟节点，不能嵌在卡片按钮里面——
+                按钮套按钮时点内层会连带触发外层，而且无障碍语义也是错的。
+              -->
+              <Grid Width="248" Margin="0,0,12,12">
+
+                <Button Classes="card" Classes.active="{Binding IsSelected}"
+                        HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                  <StackPanel>
+
+                    <!-- 缩略图占位。真实缩略图要等台面视图能渲染之后再生成，
+                         在那之前用方法名首字，不要放假的示意图 -->
+                    <Border Height="132" Background="{StaticResource Card.ThumbBackground}"
+                            BorderBrush="{StaticResource Card.ThumbBorder}" BorderThickness="0,0,0,1">
+                      <Grid>
+                        <TextBlock Text="{Binding Initial}"
+                                   FontSize="44" FontWeight="ExtraLight"
+                                   Foreground="{StaticResource Text.Tertiary}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+
+                        <Border Classes="tag live" IsVisible="{Binding IsSelected}"
+                                HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10">
+                          <TextBlock Text="当前打开" FontSize="10"
+                                     Foreground="{StaticResource Text.OnAccent}" />
+                        </Border>
+                      </Grid>
+                    </Border>
+
+                    <StackPanel Margin="14,12,14,13" Spacing="3">
+                      <TextBlock Classes="cardTitle" Text="{Binding Name}" />
+                      <TextBlock Classes="path" Text="{Binding Path}" ToolTip.Tip="{Binding Path}" />
+                      <TextBlock Classes="note" Text="{Binding Note}" IsVisible="{Binding HasNote}"
+                                 Margin="0,6,0,0" MaxLines="3" />
+
+                      <Border Height="1" Background="{StaticResource Card.MetaDivider}" Margin="0,10,0,0" />
+                      <StackPanel Orientation="Horizontal" Spacing="7" Margin="0,9,0,0">
+                        <TextBlock Classes="micro" Text="{Binding DisplayTime}" />
+                        <Ellipse Width="3" Height="3" Fill="{StaticResource Text.Tertiary}"
+                                 VerticalAlignment="Center" />
+                        <TextBlock Classes="micro" Text="{Binding DisplaySize}" />
+                      </StackPanel>
+                    </StackPanel>
+
+                  </StackPanel>
+                </Button>
+
+                <Button Classes="chrome" HorizontalAlignment="Right" VerticalAlignment="Top"
+                        Margin="7" Width="24" Height="24" CornerRadius="12"
+                        Command="{Binding TogglePinCommand}"
+                        ToolTip.Tip="置顶">
+                  <Ellipse Width="9" Height="9"
+                           Fill="{Binding IsPinned, Converter={StaticResource ResourceLookup}, ConverterParameter='Pin.{0}'}" />
+                </Button>
+
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!-- 从哪开始 -->
+        <Grid ColumnDefinitions="Auto,*" Margin="0,26,0,10">
+          <TextBlock Grid.Column="0" Classes="section" Text="从哪开始" />
+          <Border Grid.Column="1" Height="1" Background="{StaticResource Divider}"
+                  VerticalAlignment="Center" Margin="12,0,0,0" />
+        </Grid>
+
+        <ItemsControl ItemsSource="{Binding QuickActions}" MaxWidth="760" HorizontalAlignment="Left">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel Orientation="Horizontal" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Button Classes="card quick" Margin="0,0,12,12" Command="{Binding Command}">
+                <StackPanel Spacing="4">
+                  <TextBlock Classes="cardTitle" FontSize="14" Text="{Binding Title}" Margin="0,8,0,0" />
+                  <TextBlock Classes="note" Text="{Binding Description}" />
+                </StackPanel>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- ============ 右栏：状态 ============ -->
+    <Border Grid.Column="2" Width="{StaticResource Size.StartSideWidth}"
+            Background="{StaticResource Panel.Background}"
+            BorderBrush="{StaticResource Panel.BorderStrong}" BorderThickness="1,0,0,0">
+      <ScrollViewer>
+        <StackPanel Margin="16" Spacing="12">
+
+          <!-- 工作站状态 -->
+          <Border Classes="statecard">
+            <StackPanel>
+              <Border Classes="statecardHeader">
+                <TextBlock Text="工作站状态" FontSize="{StaticResource Font.Size.Card}"
+                           FontWeight="Light" Foreground="{StaticResource Accent}" />
+              </Border>
+              <StackPanel Margin="12,10,12,12" Spacing="0">
+
+                <Grid ColumnDefinitions="Auto,*" Margin="0,4">
+                  <TextBlock Grid.Column="0" Classes="body" Text="模式" />
+                  <Border Grid.Column="1" Classes="badge" HorizontalAlignment="Right">
+                    <TextBlock Text="{Binding ModeText}" FontSize="11"
+                               Foreground="{StaticResource Text.OnAccent}" />
+                  </Border>
+                </Grid>
+
+                <Grid ColumnDefinitions="Auto,*" Margin="0,4">
+                  <TextBlock Grid.Column="0" Classes="body" Text="方法" />
+                  <TextBlock Grid.Column="1" Classes="body" Text="{Binding WorkcellText}"
+                             Foreground="{StaticResource Text.Body}"
+                             HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
+                </Grid>
+
+                <Grid ColumnDefinitions="Auto,*" Margin="0,4">
+                  <TextBlock Grid.Column="0" Classes="body" Text="运行态" />
+                  <TextBlock Grid.Column="1" Classes="body" Text="{Binding RunStateText}"
+                             HorizontalAlignment="Right" />
+                </Grid>
+
+                <Grid ColumnDefinitions="Auto,*" Margin="0,4">
+                  <TextBlock Grid.Column="0" Classes="body" Text="登录用户" />
+                  <TextBlock Grid.Column="1" Classes="body" Text="{Binding UserText}"
+                             HorizontalAlignment="Right" />
+                </Grid>
+
+                <Grid ColumnDefinitions="Auto,*" Margin="0,4">
+                  <TextBlock Grid.Column="0" Classes="body" Text="上次运行" />
+                  <TextBlock Grid.Column="1" Classes="body" Text="{Binding LastRunText}"
+                             HorizontalAlignment="Right" />
+                </Grid>
+
+                <Grid ColumnDefinitions="Auto,*" Margin="0,4">
+                  <TextBlock Grid.Column="0" Classes="body" Text="下一个作业" />
+                  <TextBlock Grid.Column="1" Classes="body" Text="{Binding NextJobText}"
+                             HorizontalAlignment="Right" />
+                </Grid>
+
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <!-- 仪器 -->
+          <Border Classes="statecard">
+            <StackPanel>
+              <Border Classes="statecardHeader">
+                <TextBlock Text="仪器" FontSize="{StaticResource Font.Size.Card}"
+                           FontWeight="Light" Foreground="{StaticResource Accent}" />
+              </Border>
+              <StackPanel Margin="12,10,12,12">
+
+                <TextBlock Classes="note" IsVisible="{Binding !HasInstruments}"
+                           Text="打开一个方法后，这里会列出该工作站的仪器与实时状态。" />
+
+                <ItemsControl ItemsSource="{Binding Instruments}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,5">
+                        <Ellipse Grid.Column="0" Width="9" Height="9" StrokeThickness="1"
+                                 VerticalAlignment="Center" Margin="0,0,8,0"
+                                 Fill="{Binding State, Converter={StaticResource ResourceLookup}, ConverterParameter='Led.{0}'}"
+                                 Stroke="{Binding State, Converter={StaticResource ResourceLookup}, ConverterParameter='Led.{0}Border'}" />
+                        <TextBlock Grid.Column="1" Classes="body" Text="{Binding DisplayName}"
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="2" Classes="micro" Text="{Binding StatusText}"
+                                   VerticalAlignment="Center" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <!-- 关于 -->
+          <Border Classes="statecard">
+            <StackPanel>
+              <Border Classes="statecardHeader">
+                <TextBlock Text="关于" FontSize="{StaticResource Font.Size.Card}"
+                           FontWeight="Light" Foreground="{StaticResource Accent}" />
+              </Border>
+              <StackPanel Margin="12,10,12,12" Spacing="0">
+                <Grid ColumnDefinitions="Auto,*" Margin="0,4">
+                  <TextBlock Grid.Column="0" Classes="body" Text="版本" />
+                  <TextBlock Grid.Column="1" Classes="body" Text="0.1 · 开发中"
+                             HorizontalAlignment="Right" />
+                </Grid>
+                <Grid ColumnDefinitions="Auto,*" Margin="0,4">
+                  <TextBlock Grid.Column="0" Classes="body" Text="界面框架" />
+                  <TextBlock Grid.Column="1" Classes="body" Text="Avalonia 11"
+                             HorizontalAlignment="Right" />
+                </Grid>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
+
+  </Grid>
+</UserControl>

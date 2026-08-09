@@ -1,0 +1,45 @@
+using Avalonia;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Markup.Xaml;
+using BioFoundry.Next.Core;
+using BioFoundry.Next.Core.Programs;
+using BioFoundry.Next.Core.Session;
+using BioFoundry.Next.Desktop.Mvvm;
+using BioFoundry.Next.Desktop.ViewModels;
+using BioFoundry.Next.Desktop.Views;
+
+namespace BioFoundry.Next.Desktop;
+
+public partial class App : Application
+{
+    public override void Initialize() => AvaloniaXamlLoader.Load(this);
+
+    public override void OnFrameworkInitializationCompleted()
+    {
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            // 目录不存在就建出来，否则首次运行 Start 页永远是空的，
+            // 而用户看不出是"没有方法"还是"路径不对"。
+            AppPaths.EnsureDirectory(AppPaths.Programs);
+            AppPaths.EnsureDirectory(AppPaths.AppData);
+
+            var session = new WorkcellSession
+            {
+                // 没接引擎之前一律仿真，避免任何路径意外碰到真实硬件。
+                IsSimulation = true
+            };
+
+            var library = new FileSystemProgramLibrary();
+            var viewModel = new MainWindowViewModel(library, session);
+
+            desktop.MainWindow = new MainWindow { DataContext = viewModel };
+
+            // 首屏数据加载。失败不阻塞窗口显示——Start 页会显示空状态。
+            _ = viewModel.Start.LoadAsync();
+
+            AppLog.Info($"方法目录: {AppPaths.Programs}");
+        }
+
+        base.OnFrameworkInitializationCompleted();
+    }
+}

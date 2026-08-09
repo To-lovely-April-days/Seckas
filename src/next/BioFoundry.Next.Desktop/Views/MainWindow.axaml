@@ -1,0 +1,58 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:BioFoundry.Next.Desktop.Views.Shell"
+        xmlns:start="clr-namespace:BioFoundry.Next.Desktop.Views.Start"
+        x:Class="BioFoundry.Next.Desktop.Views.MainWindow"
+        Title="{Binding WindowTitle}"
+        Width="1440" Height="900"
+        MinWidth="1280" MinHeight="720"
+        WindowStartupLocation="CenterScreen"
+        FontFamily="{StaticResource Font.Ui}"
+        FontSize="{StaticResource Font.Size.Base}"
+        Background="{StaticResource Page.Background}"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaChromeHints="NoChrome"
+        ExtendClientAreaTitleBarHeightHint="-1">
+
+  <!--
+    自绘标题栏。老版本用 WPF 的 WindowChrome 做同样的事，那个决定是对的
+    （最大化不遮任务栏、Aero Snap、系统缩放边框都还在），Avalonia 的对应物就是
+    ExtendClientAreaToDecorationsHint。不要退回 SystemDecorations="None" 手写 resize。
+  -->
+
+  <Grid RowDefinitions="Auto,Auto,*">
+
+    <shell:TitleBarView Grid.Row="0" />
+    <shell:MenuBarView Grid.Row="1" />
+
+    <!--
+      视图容器。这一版只有 Start 是实的，其余五个是占位。
+      占位页明确写着"未实现"，而不是给一个空白页面——
+      老版本有大量"看起来能点其实是空壳"的界面，那会训练用户不信任软件。
+    -->
+    <Panel Grid.Row="2">
+
+      <!--
+        外层 Panel 的 DataContext 是 MainWindowViewModel，所以 IsStart 能解析；
+        内层 StartView 换成 StartViewModel。两个绑定分别挂在两层上，
+        不要写在同一个元素上——那样 IsVisible 会去新的 DataContext 上找 IsStart，找不到。
+      -->
+      <Panel IsVisible="{Binding IsStart}">
+        <start:StartView DataContext="{Binding Start}" />
+      </Panel>
+
+      <ContentControl IsVisible="{Binding !IsStart}">
+        <Border Background="{StaticResource Page.Background}">
+          <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10" MaxWidth="520">
+            <TextBlock Classes="section" HorizontalAlignment="Center"
+                       Text="{Binding Current, StringFormat='{}{0} — 尚未实现'}" />
+            <TextBlock Classes="note" HorizontalAlignment="Center" TextAlignment="Center"
+                       Text="按计划顺序推进：Start → Layout → Process → Advanced → Run → Schedule。这一页会在轮到它时替换掉。" />
+          </StackPanel>
+        </Border>
+      </ContentControl>
+
+    </Panel>
+
+  </Grid>
+</Window>

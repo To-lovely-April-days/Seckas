@@ -1,0 +1,27 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:conv="clr-namespace:BioFoundry.Next.Desktop.Converters"
+             x:Class="BioFoundry.Next.Desktop.App"
+             RequestedThemeVariant="Light">
+
+  <!--
+    这一版只做浅色。设计稿是浅色的，先把它还原准确；
+    深色留到令牌层稳定之后再加（那时只需要再补一份 Palette 值，语义层不动）。
+  -->
+
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://BioFoundry.Next.Desktop/Themes/Tokens.axaml" />
+      </ResourceDictionary.MergedDictionaries>
+
+      <conv:ResourceLookupConverter x:Key="ResourceLookup" />
+    </ResourceDictionary>
+  </Application.Resources>
+
+  <Application.Styles>
+    <FluentTheme />
+    <StyleInclude Source="avares://BioFoundry.Next.Desktop/Themes/Controls.axaml" />
+  </Application.Styles>
+
+</Application>

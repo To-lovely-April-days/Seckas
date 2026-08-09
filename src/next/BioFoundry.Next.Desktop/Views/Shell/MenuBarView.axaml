@@ -1,0 +1,72 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:nav="clr-namespace:BioFoundry.Next.Desktop.Navigation"
+             x:Class="BioFoundry.Next.Desktop.Views.Shell.MenuBarView">
+
+  <!-- 设计稿 .menubar：52px 高，白底，左侧六个大字号菜单项，右侧运行控制条与用户区 -->
+  <Border Height="{StaticResource Size.MenuBarHeight}"
+          Background="{StaticResource MenuBar.Background}"
+          BorderBrush="{StaticResource MenuBar.Border}"
+          BorderThickness="0,0,0,1">
+
+    <Grid ColumnDefinitions="Auto,*,Auto,Auto" Margin="14,0,12,0">
+
+      <!-- 主菜单。顺序由 MainWindowViewModel.Views 决定，与设计稿一致 -->
+      <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+        <Button Classes="menu" Classes.active="{Binding IsStart}" Content="Start"
+                Command="{Binding NavigateCommand}" CommandParameter="{x:Static nav:AppView.Start}" />
+        <Button Classes="menu" Classes.active="{Binding IsLayout}" Content="Layout"
+                Command="{Binding NavigateCommand}" CommandParameter="{x:Static nav:AppView.Layout}" />
+        <Button Classes="menu" Classes.active="{Binding IsProcess}" Content="Process"
+                Command="{Binding NavigateCommand}" CommandParameter="{x:Static nav:AppView.Process}" />
+        <Button Classes="menu" Classes.active="{Binding IsSchedule}" Content="Schedule"
+                Command="{Binding NavigateCommand}" CommandParameter="{x:Static nav:AppView.Schedule}" />
+        <Button Classes="menu" Classes.active="{Binding IsRun}" Content="Run"
+                Command="{Binding NavigateCommand}" CommandParameter="{x:Static nav:AppView.Run}" />
+        <Button Classes="menu" Classes.active="{Binding IsAdvanced}" Content="Advanced"
+                Command="{Binding NavigateCommand}" CommandParameter="{x:Static nav:AppView.Advanced}" />
+      </StackPanel>
+
+      <!--
+        运行控制条 (.simbar)。
+        设计稿有五个按钮：Run / Stop / Pause / Step In / Step Out。
+        这一版全部禁用——引擎还没接进来，让按钮看起来能点但什么都不做，
+        比不显示更糟（老版本就有大量这种"空壳按钮"，训练用户不信任界面）。
+      -->
+      <Border Grid.Column="2" Background="{StaticResource RunBar.Background}"
+              CornerRadius="8" Height="48" Padding="22,0,10,0" VerticalAlignment="Center"
+              Margin="0,0,16,0">
+        <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
+          <TextBlock Text="{Binding ModeLabel}"
+                     FontSize="22" FontWeight="Normal"
+                     Foreground="{StaticResource RunBar.Foreground}"
+                     VerticalAlignment="Center" Margin="0,0,8,0" />
+
+          <Button Classes="round play" IsEnabled="False" ToolTip.Tip="运行（引擎尚未接入）">
+            <Path Data="M 0,0 L 10,5.5 L 0,11 Z" Fill="White" />
+          </Button>
+          <Button Classes="round" IsEnabled="False" ToolTip.Tip="停止（引擎尚未接入）">
+            <Rectangle Width="10" Height="10" Fill="White" RadiusX="1.5" RadiusY="1.5" />
+          </Button>
+          <Button Classes="round" IsEnabled="False" ToolTip.Tip="暂停（引擎尚未接入）">
+            <StackPanel Orientation="Horizontal" Spacing="2.6">
+              <Rectangle Width="3.2" Height="10" Fill="White" />
+              <Rectangle Width="3.2" Height="10" Fill="White" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </Border>
+
+      <!-- 用户区 -->
+      <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+          <Ellipse Width="20" Height="20" Fill="#4a4a4a" HorizontalAlignment="Center" />
+          <TextBlock Text="{Binding UserDisplayName}" FontSize="10"
+                     Foreground="{StaticResource Text.Secondary}"
+                     HorizontalAlignment="Center" Margin="0,2,0,0" />
+        </StackPanel>
+      </StackPanel>
+
+    </Grid>
+  </Border>
+</UserControl>

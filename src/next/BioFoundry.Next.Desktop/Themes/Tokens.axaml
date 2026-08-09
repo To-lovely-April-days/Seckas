@@ -1,0 +1,170 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!--
+    设计令牌。全部取自 gbgscheduler.html 设计稿，注释里标了对应的 CSS 类。
+
+    规则：
+      1. 视图里禁止出现颜色字面量。要用色就在这里加令牌。
+         老代码有 212 处 hex 字面量绕过令牌层、4 个互相冲突的"主色"，不要重蹈。
+      2. 令牌分两层：Palette.* 是原始色值，其余是语义名。视图只用语义名。
+      3. 加新令牌时先搜一遍有没有同义的已存在。
+  -->
+
+  <!-- ============ Palette：原始色值，视图不要直接用 ============ -->
+  <Color x:Key="Palette.Purple900">#2f2350</Color>
+  <Color x:Key="Palette.Purple700">#3c2d63</Color>
+  <Color x:Key="Palette.PurpleTint">#cfc6e6</Color>
+  <Color x:Key="Palette.PurpleTintBright">#e6e0f5</Color>
+
+  <Color x:Key="Palette.Green600">#2f8f49</Color>
+  <Color x:Key="Palette.Green500">#3fbf5f</Color>
+  <Color x:Key="Palette.Green400">#28b44a</Color>
+  <Color x:Key="Palette.GreenWash">#f2fbf4</Color>
+  <Color x:Key="Palette.GreenWashSoft">#f8fdf9</Color>
+  <Color x:Key="Palette.GreenThumb">#f5fbf7</Color>
+
+  <Color x:Key="Palette.Blue600">#0a84c8</Color>
+  <Color x:Key="Palette.Blue500">#1a91d6</Color>
+  <Color x:Key="Palette.BlueWash">#eef7fc</Color>
+
+  <Color x:Key="Palette.Amber500">#dba32c</Color>
+  <Color x:Key="Palette.Amber700">#b5851f</Color>
+  <Color x:Key="Palette.Red600">#e02020</Color>
+  <Color x:Key="Palette.RedClose">#e81123</Color>
+
+  <Color x:Key="Palette.Ink900">#2b2b2b</Color>
+  <Color x:Key="Palette.Ink800">#333333</Color>
+  <Color x:Key="Palette.Ink700">#3b3b3b</Color>
+  <Color x:Key="Palette.Ink600">#3d3d3d</Color>
+  <Color x:Key="Palette.Ink500">#5a5a5a</Color>
+  <Color x:Key="Palette.Ink400">#6f6f6f</Color>
+  <Color x:Key="Palette.Ink300">#7a7a7a</Color>
+  <Color x:Key="Palette.Ink200">#9a9a9a</Color>
+  <Color x:Key="Palette.Ink100">#a2a2a2</Color>
+
+  <Color x:Key="Palette.Black">#151515</Color>
+  <Color x:Key="Palette.White">#ffffff</Color>
+  <Color x:Key="Palette.Gray050">#fafafa</Color>
+  <Color x:Key="Palette.Gray100">#f7f8f9</Color>
+  <Color x:Key="Palette.Gray150">#f2f2f2</Color>
+  <Color x:Key="Palette.Gray200">#ececec</Color>
+  <Color x:Key="Palette.Gray250">#e2e2e2</Color>
+  <Color x:Key="Palette.Gray300">#dcdcdc</Color>
+  <Color x:Key="Palette.Gray350">#d2d2d2</Color>
+  <Color x:Key="Palette.Gray400">#c8c8c8</Color>
+  <Color x:Key="Palette.Gray500">#a5a5a5</Color>
+  <Color x:Key="Palette.Border">#e2e4e6</Color>
+  <Color x:Key="Palette.BorderSoft">#edeef0</Color>
+  <Color x:Key="Palette.BorderHair">#e3e3e3</Color>
+
+  <!-- ============ 语义画刷：视图只用这些 ============ -->
+
+  <!-- 标题栏 (.titlebar) -->
+  <SolidColorBrush x:Key="TitleBar.Background" Color="{StaticResource Palette.Purple700}" />
+  <SolidColorBrush x:Key="TitleBar.BackgroundEnd" Color="{StaticResource Palette.Purple900}" />
+  <SolidColorBrush x:Key="TitleBar.Foreground" Color="{StaticResource Palette.White}" />
+  <SolidColorBrush x:Key="TitleBar.ForegroundMuted" Color="{StaticResource Palette.PurpleTint}" />
+  <SolidColorBrush x:Key="TitleBar.LinkForeground" Color="{StaticResource Palette.PurpleTintBright}" />
+  <SolidColorBrush x:Key="TitleBar.HoverOverlay" Color="#26ffffff" />
+  <SolidColorBrush x:Key="TitleBar.CloseHover" Color="{StaticResource Palette.RedClose}" />
+
+  <!-- 主菜单栏 (.menubar / .menu-item) -->
+  <SolidColorBrush x:Key="MenuBar.Background" Color="{StaticResource Palette.White}" />
+  <SolidColorBrush x:Key="MenuBar.Border" Color="{StaticResource Palette.BorderHair}" />
+  <SolidColorBrush x:Key="MenuItem.Foreground" Color="{StaticResource Palette.Ink700}" />
+  <SolidColorBrush x:Key="MenuItem.ForegroundHover" Color="{StaticResource Palette.Blue600}" />
+  <SolidColorBrush x:Key="MenuItem.ForegroundActive" Color="{StaticResource Palette.Blue500}" />
+
+  <!-- 运行控制条 (.simbar / .rbtn) -->
+  <SolidColorBrush x:Key="RunBar.Background" Color="{StaticResource Palette.Black}" />
+  <SolidColorBrush x:Key="RunBar.Foreground" Color="{StaticResource Palette.White}" />
+  <SolidColorBrush x:Key="RunBar.ButtonBackground" Color="#4d4d4d" />
+  <SolidColorBrush x:Key="RunBar.PlayBackground" Color="{StaticResource Palette.Green400}" />
+
+  <!-- 通用页面 -->
+  <SolidColorBrush x:Key="Page.Background" Color="{StaticResource Palette.White}" />
+  <SolidColorBrush x:Key="Panel.Background" Color="{StaticResource Palette.Gray200}" />
+  <SolidColorBrush x:Key="Panel.BackgroundSubtle" Color="{StaticResource Palette.Gray050}" />
+  <SolidColorBrush x:Key="Panel.Border" Color="{StaticResource Palette.Gray300}" />
+  <SolidColorBrush x:Key="Panel.BorderStrong" Color="{StaticResource Palette.Gray350}" />
+  <SolidColorBrush x:Key="Divider" Color="{StaticResource Palette.Gray250}" />
+
+  <SolidColorBrush x:Key="Text.Primary" Color="{StaticResource Palette.Ink900}" />
+  <SolidColorBrush x:Key="Text.Body" Color="{StaticResource Palette.Ink800}" />
+  <SolidColorBrush x:Key="Text.Heading" Color="{StaticResource Palette.Ink700}" />
+  <SolidColorBrush x:Key="Text.Secondary" Color="{StaticResource Palette.Ink300}" />
+  <SolidColorBrush x:Key="Text.Tertiary" Color="{StaticResource Palette.Ink200}" />
+  <SolidColorBrush x:Key="Text.Path" Color="{StaticResource Palette.Ink100}" />
+  <SolidColorBrush x:Key="Text.OnAccent" Color="{StaticResource Palette.White}" />
+
+  <!-- 强调色：绿色是"开始/进行"的语义色，全应用唯一主色 -->
+  <SolidColorBrush x:Key="Accent" Color="{StaticResource Palette.Green600}" />
+  <SolidColorBrush x:Key="Accent.Bright" Color="{StaticResource Palette.Green500}" />
+  <SolidColorBrush x:Key="Accent.Wash" Color="{StaticResource Palette.GreenWash}" />
+  <SolidColorBrush x:Key="Accent.WashSoft" Color="{StaticResource Palette.GreenWashSoft}" />
+
+  <!-- Start 页专用 (.rcard / .qcard / .statecard) -->
+  <SolidColorBrush x:Key="Card.Background" Color="{StaticResource Palette.White}" />
+  <SolidColorBrush x:Key="Card.Border" Color="{StaticResource Palette.Border}" />
+  <SolidColorBrush x:Key="Card.BorderHover" Color="#c6d8cb" />
+  <SolidColorBrush x:Key="Card.ThumbBackground" Color="{StaticResource Palette.Gray100}" />
+  <SolidColorBrush x:Key="Card.ThumbBackgroundActive" Color="{StaticResource Palette.GreenThumb}" />
+  <SolidColorBrush x:Key="Card.ThumbBorder" Color="{StaticResource Palette.BorderSoft}" />
+  <SolidColorBrush x:Key="Card.MetaDivider" Color="{StaticResource Palette.Gray150}" />
+  <SolidColorBrush x:Key="Nav.HoverBackground" Color="{StaticResource Palette.BlueWash}" />
+  <SolidColorBrush x:Key="Nav.HoverForeground" Color="{StaticResource Palette.Blue600}" />
+
+  <!-- 仪器状态指示灯 (.instrow .led) -->
+  <SolidColorBrush x:Key="Led.Ready" Color="{StaticResource Palette.Green500}" />
+  <SolidColorBrush x:Key="Led.ReadyBorder" Color="{StaticResource Palette.Green600}" />
+  <SolidColorBrush x:Key="Led.Idle" Color="{StaticResource Palette.Amber500}" />
+  <SolidColorBrush x:Key="Led.IdleBorder" Color="{StaticResource Palette.Amber700}" />
+  <SolidColorBrush x:Key="Led.Offline" Color="{StaticResource Palette.Gray400}" />
+  <SolidColorBrush x:Key="Led.OfflineBorder" Color="{StaticResource Palette.Gray500}" />
+  <SolidColorBrush x:Key="Led.Busy" Color="{StaticResource Palette.Blue500}" />
+  <SolidColorBrush x:Key="Led.BusyBorder" Color="{StaticResource Palette.Blue600}" />
+  <SolidColorBrush x:Key="Led.Error" Color="{StaticResource Palette.Red600}" />
+  <SolidColorBrush x:Key="Led.ErrorBorder" Color="{StaticResource Palette.Red600}" />
+
+  <!-- 置顶图钉 (.rpin)。键名对应 bool 的 ToString()，供 ResourceLookupConverter 用 -->
+  <SolidColorBrush x:Key="Pin.True" Color="{StaticResource Palette.Green600}" />
+  <SolidColorBrush x:Key="Pin.False" Color="{StaticResource Palette.Gray400}" />
+
+  <!-- 仪器类别色条 (.c-*)。与 Core 的 InstrumentCategory 一一对应 -->
+  <SolidColorBrush x:Key="Category.Storage" Color="#8a5a3b" />
+  <SolidColorBrush x:Key="Category.Incubator" Color="#dba32c" />
+  <SolidColorBrush x:Key="Category.LiquidHandler" Color="#c53a9d" />
+  <SolidColorBrush x:Key="Category.Washer" Color="#5b46bd" />
+  <SolidColorBrush x:Key="Category.Peeler" Color="#39b54a" />
+  <SolidColorBrush x:Key="Category.Sealer" Color="#f7941e" />
+  <SolidColorBrush x:Key="Category.Dispenser" Color="#f4b6c4" />
+  <SolidColorBrush x:Key="Category.Reader" Color="#ec5a24" />
+  <SolidColorBrush x:Key="Category.Robot" Color="#9aa4ab" />
+  <SolidColorBrush x:Key="Category.Misc" Color="#9aa4ab" />
+
+  <!-- ============ 排版 ============ -->
+  <!--
+    设计稿用 Segoe UI + 微软雅黑，并大量使用细字重的大字号
+    （菜单项 25px/300、页面主标题 36px/200）。这是 GBG 的辨识特征，保留。
+    Avalonia 的 FontFamily 支持逗号分隔的回退链。
+  -->
+  <FontFamily x:Key="Font.Ui">Segoe UI, Microsoft YaHei UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif</FontFamily>
+
+  <x:Double x:Key="Font.Size.Micro">10.5</x:Double>
+  <x:Double x:Key="Font.Size.Small">11.5</x:Double>
+  <x:Double x:Key="Font.Size.Base">12</x:Double>
+  <x:Double x:Key="Font.Size.Meta">13</x:Double>
+  <x:Double x:Key="Font.Size.Card">15</x:Double>
+  <x:Double x:Key="Font.Size.Nav">16</x:Double>
+  <x:Double x:Key="Font.Size.Section">19</x:Double>
+  <x:Double x:Key="Font.Size.Menu">25</x:Double>
+  <x:Double x:Key="Font.Size.Display">36</x:Double>
+
+  <!-- ============ 尺寸 ============ -->
+  <x:Double x:Key="Size.TitleBarHeight">30</x:Double>
+  <x:Double x:Key="Size.MenuBarHeight">52</x:Double>
+  <x:Double x:Key="Size.StartNavWidth">268</x:Double>
+  <x:Double x:Key="Size.StartSideWidth">344</x:Double>
+
+</ResourceDictionary>

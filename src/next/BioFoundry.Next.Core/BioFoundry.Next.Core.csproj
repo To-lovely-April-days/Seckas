@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    领域层。硬性约束：本项目不得引用任何 UI 框架（Avalonia / WPF / WinForms）。
+    老代码里 Instrument.ColorBrush 是 System.Windows.Media.Brush、
+    Process.IsInPoolVisibility 是 System.Windows.Visibility —— 那些类型不许进这里。
+    颜色一律 string(hex)，可见性一律 bool。
+  -->
+
+  <PropertyGroup>
+    <RootNamespace>BioFoundry.Next.Core</RootNamespace>
+  </PropertyGroup>
+
+</Project>
