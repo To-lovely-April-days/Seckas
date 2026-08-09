@@ -19,6 +19,7 @@ public sealed class WorkcellProcess
     public const string AuditKind = "工作站流程";
 
     private string _name;
+    private Guid? _sourceBatchId;
 
     public WorkcellProcess(Guid id, string name)
     {
@@ -52,6 +53,38 @@ public sealed class WorkcellProcess
             Raise(new ModelChange(AuditKind, Id, value, nameof(Name), old, value));
         }
     }
+
+    /// <summary>
+    /// 由哪个批次展开出来的。手写的流程为 null。
+    /// </summary>
+    /// <remarks>
+    /// 展开出来的流程<b>只能重新展开，不能手改</b>。
+    /// 允许手改的话，跑完之后就说不清这批到底按什么跑的：
+    /// 配方说 A，实际跑了被人改过的 A′，而配方文件上看不出任何痕迹。
+    ///
+    /// 单向：配方 → 批次 → 流程。反过来把手改的内容合并回配方，
+    /// 听起来方便，实际上是让配方失去"唯一真相"的地位。
+    /// </remarks>
+    public Guid? SourceBatchId
+    {
+        get => _sourceBatchId;
+        set
+        {
+            if (_sourceBatchId == value)
+            {
+                return;
+            }
+
+            var old = _sourceBatchId;
+            _sourceBatchId = value;
+
+            Raise(new ModelChange(AuditKind, Id, _name, nameof(SourceBatchId),
+                old?.ToString(), value?.ToString()));
+        }
+    }
+
+    /// <summary>展开出来的，不是手写的。界面据此把编辑入口收起来。</summary>
+    public bool IsGenerated => _sourceBatchId is not null;
 
     /// <summary>启动工序。惰化、预热、装料这类一次性准备。</summary>
     public ProcessSequence Startup { get; }

@@ -1,0 +1,343 @@
+using System.Globalization;
+using BioFoundry.Next.Core.Diagnostics;
+using BioFoundry.Next.Core.Processes;
+using BioFoundry.Next.Core.Values;
+
+namespace BioFoundry.Next.Core.Recipes;
+
+/// <summary>配方里的一条问题。</summary>
+/// <param name="Severity">严重程度。</param>
+/// <param name="Message">哪儿不对。</param>
+/// <param name="Remedy">该怎么办。<b>和问题必须分成两句</b>，理由见 LayoutIssue。</param>
+/// <param name="VariableKey">相关变量。界面据此让用户点一下就跳过去。</param>
+/// <param name="StepId">相关步骤。</param>
+public sealed record RecipeIssue(
+    IssueSeverity Severity,
+    string Message,
+    string Remedy,
+    string? VariableKey = null,
+    Guid? StepId = null);
+
+/// <summary>
+/// 配方校验。
+/// </summary>
+/// <remarks>
+/// <b>这些判据是产品的核心，不是锦上添花。</b>
+///
+/// 客户的工程师之所以不敢自己改方法，是因为改错了没人告诉他，
+/// 要等到真机上跑出问题才知道。每一条能在编辑器里当场报出来的错误，
+/// 都是一次不用打给我们的电话。
+///
+/// 判据分两类，写的时候要分清楚：
+/// 一类是"这份配方自相矛盾"（引用了不存在的变量、上下限反了），一律 Error；
+/// 一类是"这样写多半不是你想要的"（有变量没人用、没有取料步骤），一律 Warning。
+/// 把第二类报成 Error，用户会先学会绕过它，然后连第一类也一起绕过。
+/// </remarks>
+public static class RecipeValidator
+{
+    public static IReadOnlyList<RecipeIssue> Validate(Recipe recipe, IProcessOperationCatalog catalog)
+    {
+        var issues = new List<RecipeIssue>();
+
+        CheckApproval(recipe, issues);
+        CheckVariables(recipe, issues);
+        CheckSteps(recipe, catalog, issues);
+        CheckReferences(recipe, issues);
+
+        return issues;
+    }
+
+    /// <summary>已批准却被改过。</summary>
+    private static void CheckApproval(Recipe recipe, List<RecipeIssue> issues)
+    {
+        if (recipe.ApprovalBroken)
+        {
+            issues.Add(new RecipeIssue(
+                IssueSeverity.Error,
+                $"「{recipe.Name}」标着已批准，但内容在批准之后被改过",
+                "另存为新版本再改，或者请有批准权限的人重新批准。已批准的配方不该直接改"));
+        }
+    }
+
+    private static void CheckVariables(Recipe recipe, List<RecipeIssue> issues)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var v in recipe.Variables)
+        {
+            if (string.IsNullOrWhiteSpace(v.Key))
+            {
+                issues.Add(new RecipeIssue(
+                    IssueSeverity.Error,
+                    $"变量「{v.DisplayName}」没有名字",
+                    "给它起一个名字。步骤里靠这个名字引用它，例如 {温度}",
+                    v.Key));
+                continue;
+            }
+
+            if (!seen.Add(v.Key))
+            {
+                issues.Add(new RecipeIssue(
+                    IssueSeverity.Error,
+                    $"有两个变量都叫「{v.Key}」",
+                    "改掉其中一个。重名时步骤里的 {" + v.Key + "} 指向哪个是不确定的",
+                    v.Key));
+            }
+
+            // 必须由批次给出，却不允许批次修改——这个配方永远跑不起来。
+            if (v.IsRequired && !v.IsBatchEditable)
+            {
+                issues.Add(new RecipeIssue(
+                    IssueSeverity.Error,
+                    $"「{v.DisplayName}」标着必填，却不允许批次修改",
+                    "勾上「批次可改」，或者取消「必填」并在这里给一个缺省值",
+                    v.Key));
+            }
+
+            if (!v.IsRequired && string.IsNullOrWhiteSpace(v.DefaultValue))
+            {
+                issues.Add(new RecipeIssue(
+                    IssueSeverity.Warning,
+                    $"「{v.DisplayName}」既没有缺省值，也没标必填",
+                    "给一个缺省值，或者标成必填让批次去填。否则展开时这一项是空的",
+                    v.Key));
+            }
+
+            CheckBounds(v, issues);
+            CheckDefaultAgainstBounds(v, issues);
+        }
+    }
+
+    /// <summary>
+    /// 安全区必须有边界。
+    /// </summary>
+    /// <remarks>
+    /// <b>这是全套校验里最要紧的一条。</b>「批次可改」这一位如果不配边界，
+    /// 就只是把责任从写配方的人转移给了填值的人——而填值的人正是我们
+    /// 假设他不熟悉这套化学的那个人。给了边界，"可改"才真的等于"改不坏"。
+    /// </remarks>
+    private static void CheckBounds(RecipeVariable v, List<RecipeIssue> issues)
+    {
+        if (v.Minimum is { } min && v.Maximum is { } max && min > max)
+        {
+            issues.Add(new RecipeIssue(
+                IssueSeverity.Error,
+                $"「{v.DisplayName}」的下限比上限还大（{Text(min)} > {Text(max)}）",
+                "把两个数对调，或者改掉写错的那一个",
+                v.Key));
+        }
+
+        if (!v.IsBatchEditable)
+        {
+            return;
+        }
+
+        if (v.Kind.IsNumeric() && (v.Minimum is null || v.Maximum is null))
+        {
+            issues.Add(new RecipeIssue(
+                IssueSeverity.Error,
+                $"「{v.DisplayName}」允许批次修改，却没有给出上下限",
+                "填上这个参数在化学上可接受的范围。没有范围的「可改」等于没有安全区",
+                v.Key));
+        }
+
+        if (v.Kind.HasChoices() && v.Choices.Count < 2)
+        {
+            issues.Add(new RecipeIssue(
+                IssueSeverity.Error,
+                $"「{v.DisplayName}」是选项类型且允许批次修改，候选却不足两个",
+                "把可选的值都列出来。只有一个候选的话，这个变量不需要开放修改",
+                v.Key));
+        }
+
+        if (v.Kind.IsUncheckedPlaceholder())
+        {
+            issues.Add(new RecipeIssue(
+                IssueSeverity.Warning,
+                $"「{v.DisplayName}」是{v.Kind.ToDisplayName()}类型，目前只校验非空",
+                "物料库和位号体系还没接进来，这一项填错了软件发现不了。先在说明里写清楚要求",
+                v.Key));
+        }
+    }
+
+    private static void CheckDefaultAgainstBounds(RecipeVariable v, List<RecipeIssue> issues)
+    {
+        if (string.IsNullOrWhiteSpace(v.DefaultValue))
+        {
+            return;
+        }
+
+        var (ok, message) = ValueCheck.Check(v, v.DefaultValue);
+        if (!ok)
+        {
+            issues.Add(new RecipeIssue(
+                IssueSeverity.Error,
+                $"「{v.DisplayName}」的缺省值{message}",
+                "改掉缺省值，或者把范围改到能容下它",
+                v.Key));
+        }
+    }
+
+    private static void CheckSteps(Recipe recipe, IProcessOperationCatalog catalog, List<RecipeIssue> issues)
+    {
+        if (recipe.Steps.Count == 0)
+        {
+            issues.Add(new RecipeIssue(
+                IssueSeverity.Warning,
+                $"「{recipe.Name}」还没有任何步骤",
+                "从左边的动词库里拖一步进来"));
+            return;
+        }
+
+        foreach (var step in recipe.Steps)
+        {
+            var operation = catalog.Find(step.OperationId);
+            if (operation is null)
+            {
+                issues.Add(new RecipeIssue(
+                    IssueSeverity.Error,
+                    $"步骤「{step.DisplayName}」用的动词 {step.OperationId} 在本机找不到",
+                    "这份配方多半来自装了别的驱动的机器。装上对应驱动，或者换一个本机有的动词",
+                    null, step.Id));
+                continue;
+            }
+
+            foreach (var key in operation.RequiredParameterKeys)
+            {
+                if (!step.Arguments.TryGetValue(key, out var value) || string.IsNullOrWhiteSpace(value))
+                {
+                    issues.Add(new RecipeIssue(
+                        IssueSeverity.Error,
+                        $"步骤「{Label(step, operation)}」少了必填参数「{key}」",
+                        $"填上它，或者引用一个变量，例如 {{{key}}}",
+                        null, step.Id));
+                }
+            }
+
+            CheckDurations(step, operation, issues);
+            CheckMalformed(step, issues);
+        }
+
+        if (recipe.Subject == ProcessSubjectKind.Vessel
+            && !recipe.Steps.Any(s => catalog.Find(s.OperationId)?.IsEntry == true))
+        {
+            issues.Add(new RecipeIssue(
+                IssueSeverity.Warning,
+                $"「{recipe.Name}」没有取料步骤，没交代物料从哪来",
+                "在开头加一步「取料」。如果物料由上一条工序交接过来，可以忽略这条"));
+        }
+    }
+
+    /// <summary>时长写得对不对。</summary>
+    /// <remarks>
+    /// 只校验<b>不含变量</b>的时长。含变量的要等批次填了值才知道，
+    /// 那一步由 <c>BatchExpander</c> 做。在这里猜一个值去校验，
+    /// 只会报出一堆用户看不懂的假错误。
+    /// </remarks>
+    private static void CheckDurations(
+        RecipeStep step, ProcessOperation operation, List<RecipeIssue> issues)
+    {
+        foreach (var (label, text) in new[]
+                 {
+                     ("目标时长", step.Duration),
+                     ("时长下限", step.MinimumDuration),
+                     ("时长上限", step.MaximumDuration)
+                 })
+        {
+            if (string.IsNullOrWhiteSpace(text) || new ValueTemplate(text).References.Count > 0)
+            {
+                continue;
+            }
+
+            if (!DurationText.TryParse(text, null, out _))
+            {
+                issues.Add(new RecipeIssue(
+                    IssueSeverity.Error,
+                    $"步骤「{Label(step, operation)}」的{label}「{text}」读不出来",
+                    "写成带单位的形式，例如 30 min、2 h、1.5 小时，或者 00:30:00",
+                    null, step.Id));
+            }
+        }
+
+        // 硬时序却没给时长，等于告诉调度器"必须准时，但不知道要多久"。
+        if (step.Tolerance == TimingTolerance.Critical && string.IsNullOrWhiteSpace(step.Duration))
+        {
+            issues.Add(new RecipeIssue(
+                IssueSeverity.Error,
+                $"步骤「{Label(step, operation)}」是硬时序，却没有给出时长",
+                "填上目标时长。硬时序要在开跑前预留资源，不知道多久就没法预留",
+                null, step.Id));
+        }
+
+        // 保持类的步骤不给时长，排程上就是一个不知道何时结束的黑洞。
+        if (operation.Shape == OperationShape.Hold
+            && string.IsNullOrWhiteSpace(step.Duration)
+            && step.Tolerance != TimingTolerance.Critical)
+        {
+            issues.Add(new RecipeIssue(
+                IssueSeverity.Warning,
+                $"步骤「{Label(step, operation)}」会持续一段时间，但没说多久",
+                "填上时长。不填的话排程排不出这一步占多久，后面的步骤只能一直等",
+                null, step.Id));
+        }
+    }
+
+    private static void CheckMalformed(RecipeStep step, List<RecipeIssue> issues)
+    {
+        var texts = new[]
+        {
+            step.DisplayName, step.Duration, step.MinimumDuration, step.MaximumDuration
+        }.Concat(step.Arguments.Values);
+
+        if (texts.Any(t => new ValueTemplate(t).IsMalformed))
+        {
+            issues.Add(new RecipeIssue(
+                IssueSeverity.Error,
+                $"步骤「{step.DisplayName}」里的花括号没配对",
+                "变量写成 {变量名}。要打出花括号本身，写两个：{{ 和 }}",
+                null, step.Id));
+        }
+    }
+
+    /// <summary>引用了不存在的变量，以及声明了没人用的变量。</summary>
+    private static void CheckReferences(Recipe recipe, List<RecipeIssue> issues)
+    {
+        var declared = recipe.Variables
+            .Select(v => v.Key)
+            .Where(k => !string.IsNullOrWhiteSpace(k))
+            .ToHashSet(StringComparer.Ordinal);
+
+        var used = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var step in recipe.Steps)
+        {
+            foreach (var key in step.References)
+            {
+                used.Add(key);
+
+                if (!declared.Contains(key))
+                {
+                    issues.Add(new RecipeIssue(
+                        IssueSeverity.Error,
+                        $"步骤「{step.DisplayName}」引用了变量「{key}」，但配方里没有这个变量",
+                        $"在变量表里加一个叫「{key}」的变量，或者改掉这处引用",
+                        key, step.Id));
+                }
+            }
+        }
+
+        foreach (var v in recipe.Variables.Where(v => !string.IsNullOrWhiteSpace(v.Key) && !used.Contains(v.Key)))
+        {
+            issues.Add(new RecipeIssue(
+                IssueSeverity.Warning,
+                $"变量「{v.DisplayName}」声明了但没有任何步骤用到",
+                "在步骤里用 {" + v.Key + "} 引用它，或者删掉这个变量。留着会让填值的人以为它有用",
+                v.Key));
+        }
+    }
+
+    private static string Label(RecipeStep step, ProcessOperation operation)
+        => string.IsNullOrWhiteSpace(step.DisplayName) ? operation.DisplayName : step.DisplayName;
+
+    private static string Text(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
+}

@@ -1,0 +1,359 @@
+using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using System.Runtime.CompilerServices;
+using BioFoundry.Next.Core.Audit;
+using BioFoundry.Next.Core.Diagnostics;
+using BioFoundry.Next.Core.Identity;
+using BioFoundry.Next.Core.Processes;
+using BioFoundry.Next.Core.Recipes;
+using BioFoundry.Next.Core.Values;
+
+namespace BioFoundry.Next.Core.Batches;
+
+/// <summary>批次怎么从配方展开成多行。</summary>
+public enum BatchExpansion
+{
+    /// <summary>
+    /// 逐位映射。选中的每个目标位跑一行，参数都一样。
+    /// </summary>
+    /// <remarks>最常用的一种：同一个反应重复做 8 个位，只为了量。</remarks>
+    Positional,
+
+    /// <summary>
+    /// 全因子。挑几个变量，各给一串取值，做笛卡尔积。
+    /// </summary>
+    /// <remarks>
+    /// 筛条件用的：温度 4 档 × 溶剂 3 种 = 12 个位。
+    /// <b>只有配方开放了修改的变量才能当因子</b>——否则 DOE 会悄悄改掉
+    /// 配方作者认定不该动的东西，而这正是两层模型要防的事。
+    /// </remarks>
+    FullFactorial,
+
+    /// <summary>
+    /// 工作单导入。一行一个样品，列名对应变量名。
+    /// </summary>
+    /// <remarks>上游 LIMS 或者一张 Excel 排好的表，直接贴进来。</remarks>
+    Worklist
+}
+
+/// <summary>批次的状态。</summary>
+public enum BatchStatus
+{
+    /// <summary>在编。</summary>
+    Draft,
+
+    /// <summary>已发布。参数冻结，可以交给排程。</summary>
+    Released
+}
+
+/// <summary>
+/// 一个目标位。
+/// </summary>
+/// <remarks>
+/// 做成不可变记录：改目标位这件事在审计里应该显示成"移除 A-01、加入 A-02"，
+/// 而不是"某个目标位的地址属性变了"。前者读得懂，后者读不懂。
+///
+/// <see cref="Address"/> 现在是自由文本。位号体系（反应块上的 01–08）在第四刀里做，
+/// 到时候这里换成指向 Zone 的引用，其余部分不用动。
+/// </remarks>
+public sealed record BatchTarget(Guid Id, Guid? InstrumentId, string Address, string Label)
+{
+    public string Describe()
+        => string.IsNullOrWhiteSpace(Label) ? Address : $"{Label}（{Address}）";
+}
+
+/// <summary>全因子里的一个因子。</summary>
+/// <param name="VariableKey">哪个变量。必须是配方里开放修改的那些。</param>
+/// <param name="Levels">这个变量取哪几个值。</param>
+public sealed record BatchFactor(string VariableKey, IReadOnlyList<string> Levels);
+
+/// <summary>
+/// 一个批次——把配方落到具体的位置和具体的值上。
+/// </summary>
+/// <remarks>
+/// <b>批次里没有步骤。</b>这是刻意的：操作员改不了步骤，不是因为界面把它藏了，
+/// 是因为这个数据结构里根本没有存步骤的地方。权限边界和数据结构边界重合，
+/// 才不会出现"界面禁用了但接口还能调"这种事。
+///
+/// 批次钉的是配方的**某一个版本**（<see cref="RecipeId"/>），不是配方族。
+/// 配方升版之后老批次仍然指向老版本——已经跑过的批次不能因为
+/// 别人改了配方而变成另一件事。
+/// </remarks>
+public sealed class Batch
+{
+    /// <summary>审计记录里这类对象的名称。</summary>
+    public const string AuditKind = "批次";
+
+    private string _name;
+    private string _note = string.Empty;
+    private BatchExpansion _expansion = BatchExpansion.Positional;
+    private BatchStatus _status = BatchStatus.Draft;
+    private IReadOnlyDictionary<string, string> _overrides = ArgumentMap.Empty;
+    private IReadOnlyList<IReadOnlyDictionary<string, string>> _worklist
+        = Array.Empty<IReadOnlyDictionary<string, string>>();
+
+    public Batch(Guid id, string name, Guid recipeId, string recipeName, int recipeVersion)
+    {
+        Id = id;
+        _name = name;
+        RecipeId = recipeId;
+        RecipeName = recipeName;
+        RecipeVersion = recipeVersion;
+
+        Targets.CollectionChanged += OnTargetsChanged;
+        Factors.CollectionChanged += OnFactorsChanged;
+    }
+
+    public Guid Id { get; }
+
+    public string Name
+    {
+        get => _name;
+        set => Set(ref _name, value);
+    }
+
+    /// <summary>引用的配方版本。不可变——换配方等于换一件事，应该新建批次。</summary>
+    public Guid RecipeId { get; }
+
+    /// <summary>配方名的快照。配方改名之后，这里仍然是当时的名字。</summary>
+    public string RecipeName { get; }
+
+    /// <summary>配方版本号的快照。</summary>
+    public int RecipeVersion { get; }
+
+    public string Note
+    {
+        get => _note;
+        set => Set(ref _note, value);
+    }
+
+    public BatchExpansion Expansion
+    {
+        get => _expansion;
+        set => Set(ref _expansion, value);
+    }
+
+    public BatchStatus Status
+    {
+        get => _status;
+        private set => Set(ref _status, value);
+    }
+
+    /// <summary>目标位。顺序就是展开出来的行序。</summary>
+    public ObservableCollection<BatchTarget> Targets { get; } = new();
+
+    /// <summary>全因子的因子。只在 <see cref="BatchExpansion.FullFactorial"/> 下用。</summary>
+    public ObservableCollection<BatchFactor> Factors { get; } = new();
+
+    /// <summary>
+    /// 全批统一的取值覆盖。
+    /// </summary>
+    /// <remarks>
+    /// 「这一批换用甲苯」这类改动放这里，不用每行都填一遍。
+    /// 键必须是配方里 <see cref="RecipeVariable.IsBatchEditable"/> 的变量，
+    /// 否则展开时会被报成错误——这是安全区在运行前的最后一道闸。
+    /// </remarks>
+    public IReadOnlyDictionary<string, string> Overrides
+    {
+        get => _overrides;
+        set
+        {
+            var next = ArgumentMap.Copy(value);
+            if (ArgumentMap.SameContent(_overrides, next))
+            {
+                return;
+            }
+
+            var old = _overrides;
+            _overrides = next;
+
+            Raise(new ModelChange(AuditKind, Id, _name, nameof(Overrides),
+                ArgumentMap.Format(old), ArgumentMap.Format(next)));
+        }
+    }
+
+    /// <summary>改一项覆盖值。</summary>
+    public void SetOverride(string key, string? value)
+        => Overrides = ArgumentMap.With(_overrides, key, value);
+
+    /// <summary>
+    /// 工作单。只在 <see cref="BatchExpansion.Worklist"/> 下用。一项一行，键是变量名。
+    /// </summary>
+    public IReadOnlyList<IReadOnlyDictionary<string, string>> Worklist
+    {
+        get => _worklist;
+        set
+        {
+            var next = (value ?? Array.Empty<IReadOnlyDictionary<string, string>>())
+                .Select(ArgumentMap.Copy).ToArray();
+
+            if (_worklist.Count == next.Length
+                && _worklist.Zip(next).All(pair => ArgumentMap.SameContent(pair.First, pair.Second)))
+            {
+                return;
+            }
+
+            var old = _worklist;
+            _worklist = next;
+
+            Raise(new ModelChange(AuditKind, Id, _name, nameof(Worklist),
+                $"{old.Count} 行", $"{next.Length} 行"));
+        }
+    }
+
+    public event EventHandler<ModelChangedEventArgs>? Changed;
+
+    /// <summary>已发布的批次不该再改。</summary>
+    public bool IsEditable => Status == BatchStatus.Draft;
+
+    /// <summary>
+    /// 发布。参数就此冻结，可以交给排程。
+    /// </summary>
+    /// <exception cref="BatchReleaseRefusedException">
+    /// 没有权限，配方不可用，或者展开时有错误。
+    /// </exception>
+    /// <remarks>
+    /// <b>闸门在这一个方法里，不在界面上。</b>
+    /// 界面上的禁用按钮只是提前告诉用户结果，真正的拒绝在这里——
+    /// 否则将来任何一条新的调用路径（脚本、接口、定时任务）都会绕过它，
+    /// 而且绕过得悄无声息。
+    /// </remarks>
+    public BatchPlan Release(IIdentityContext identity, Recipe recipe, IProcessOperationCatalog catalog)
+    {
+        if (identity.Current is null)
+        {
+            throw new BatchReleaseRefusedException("没有登录，不能发布批次。");
+        }
+
+        if (!identity.Can(LabPermission.RunBatch))
+        {
+            throw new BatchReleaseRefusedException(
+                $"{identity.Current.DisplayName} 的角色没有发布批次的权限。");
+        }
+
+        if (recipe.Id != RecipeId)
+        {
+            throw new BatchReleaseRefusedException(
+                $"给错了配方：这个批次引用的是 {RecipeName} v{RecipeVersion}。");
+        }
+
+        if (!recipe.IsUsable)
+        {
+            throw new BatchReleaseRefusedException(recipe.ApprovalBroken
+                ? $"配方「{recipe.Name}」在批准之后被改过，签名已经对不上。要么重新批准，要么另存为新版本。"
+                : $"配方「{recipe.Name}」还没有批准放行，不能拿来跑。");
+        }
+
+        var recipeIssues = RecipeValidator.Validate(recipe, catalog);
+        if (recipeIssues.FirstOrDefault(i => i.Severity == IssueSeverity.Error) is { } recipeError)
+        {
+            throw new BatchReleaseRefusedException($"配方本身有问题：{recipeError.Message}。{recipeError.Remedy}。");
+        }
+
+        var plan = BatchExpander.Expand(this, recipe);
+        if (plan.Issues.FirstOrDefault(i => i.Severity == IssueSeverity.Error) is { } error)
+        {
+            throw new BatchReleaseRefusedException($"{error.Message}。{error.Remedy}。");
+        }
+
+        Status = BatchStatus.Released;
+        return plan;
+    }
+
+    /// <summary>
+    /// 读盘时恢复状态。<b>只有存储层该调它。</b>
+    /// </summary>
+    /// <remarks>
+    /// 读盘不能走 <see cref="Release"/>：那会重新跑一遍权限判断和展开校验，
+    /// 于是「用当年的配方发布的批次」会因为今天打开文件的人没有权限、
+    /// 或者今天的驱动少了某个动词而被拒绝，历史就此消失。
+    /// 也不往流水里记——恢复历史不是新发生的事。
+    /// </remarks>
+    public void RestoreStatus(BatchStatus status) => _status = status;
+
+    /// <summary>退回在编。</summary>
+    /// <remarks>
+    /// 单独一个动作而不是让 <see cref="Status"/> 可写：
+    /// 退回发布是一件需要在审计里看得见的事，不是一次属性赋值。
+    /// </remarks>
+    public void Reopen(string? reason = null)
+    {
+        if (Status == BatchStatus.Draft)
+        {
+            return;
+        }
+
+        Status = BatchStatus.Draft;
+
+        Raise(new ModelChange(AuditKind, Id, _name, "退回在编", null, reason ?? "（未填写理由）"));
+    }
+
+    private void OnTargetsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (e.Action == NotifyCollectionChangedAction.Reset)
+        {
+            Raise(new ModelChange(AuditKind, Id, _name, "目标位", null, "整体替换"));
+            return;
+        }
+
+        foreach (BatchTarget target in e.OldItems ?? Array.Empty<object>())
+        {
+            Raise(ModelChange.Remove("目标位", target.Id, target.Describe()));
+        }
+
+        foreach (BatchTarget target in e.NewItems ?? Array.Empty<object>())
+        {
+            Raise(ModelChange.Add("目标位", target.Id, target.Describe()));
+        }
+    }
+
+    private void OnFactorsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (e.Action == NotifyCollectionChangedAction.Reset)
+        {
+            Raise(new ModelChange(AuditKind, Id, _name, "因子", null, "整体替换"));
+            return;
+        }
+
+        foreach (BatchFactor factor in e.OldItems ?? Array.Empty<object>())
+        {
+            Raise(new ModelChange(AuditKind, Id, _name, "因子",
+                $"{factor.VariableKey}：{string.Join(" / ", factor.Levels)}", null));
+        }
+
+        foreach (BatchFactor factor in e.NewItems ?? Array.Empty<object>())
+        {
+            Raise(new ModelChange(AuditKind, Id, _name, "因子",
+                null, $"{factor.VariableKey}：{string.Join(" / ", factor.Levels)}"));
+        }
+    }
+
+    private void Set<T>(ref T field, T value, [CallerMemberName] string? property = null)
+    {
+        if (EqualityComparer<T>.Default.Equals(field, value))
+        {
+            return;
+        }
+
+        var old = field;
+        field = value;
+
+        Raise(new ModelChange(AuditKind, Id, _name, property ?? string.Empty,
+            ModelChange.Format(old), ModelChange.Format(value)));
+    }
+
+    private void Raise(ModelChange change)
+        => Changed?.Invoke(this, new ModelChangedEventArgs(change));
+}
+
+/// <summary>批次发布被拒绝。</summary>
+/// <remarks>
+/// 单独一个类型，让界面能原样把原因说给用户听。
+/// 拒绝必须说清楚为什么——含糊的拒绝会让人去找绕过的办法。
+/// </remarks>
+public sealed class BatchReleaseRefusedException : Exception
+{
+    public BatchReleaseRefusedException(string message) : base(message)
+    {
+    }
+}

@@ -1,21 +1,6 @@
+using BioFoundry.Next.Core.Diagnostics;
+
 namespace BioFoundry.Next.Core.Workcell;
-
-/// <summary>问题的严重程度。</summary>
-public enum LayoutIssueSeverity
-{
-    /// <summary>
-    /// 值得看一眼，但不一定是错的。
-    /// </summary>
-    /// <remarks>
-    /// 目前没有检查产出这一级——留着是给将来判据本身依赖估算值的检查用的。
-    /// 那类检查一律只能到这一级：拿一个估出来的数去否决用户，
-    /// 结果只会是用户学会无视所有提示，连真正的错误也一起被无视。
-    /// </remarks>
-    Warning,
-
-    /// <summary>几何上确定错了，跟任何估算值无关。</summary>
-    Error
-}
 
 /// <summary>台面布局的一条问题。</summary>
 /// <param name="Severity">严重程度。</param>
@@ -31,7 +16,7 @@ public enum LayoutIssueSeverity
 /// 本身就该重新考虑要不要做。
 /// </remarks>
 public sealed record LayoutIssue(
-    LayoutIssueSeverity Severity,
+    IssueSeverity Severity,
     string Message,
     string Remedy,
     Guid? InstrumentId = null);
@@ -107,7 +92,7 @@ public static class LayoutValidator
                 || item.Rect.Bottom > deckDepth + OverlapToleranceInMillimeters)
             {
                 issues.Add(new LayoutIssue(
-                    LayoutIssueSeverity.Error,
+                    IssueSeverity.Error,
                     $"「{item.Name}」超出了台面范围",
                     "把它拖回台面内，或者在右侧把台面尺寸改大到装得下",
                     item.Id));
@@ -134,7 +119,7 @@ public static class LayoutValidator
                 if (overlaps)
                 {
                     issues.Add(new LayoutIssue(
-                        LayoutIssueSeverity.Error,
+                        IssueSeverity.Error,
                         $"「{items[i].Name}」和「{items[j].Name}」占地重叠",
                         "把其中一台挪开。挪的时候靠近另一台会自动贴边对齐",
                         items[i].Id));

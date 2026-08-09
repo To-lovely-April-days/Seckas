@@ -59,6 +59,7 @@ public sealed class ProcessSequence
     private string _name;
     private string _vesselSpec = string.Empty;
     private ProcessSubjectKind _subject = ProcessSubjectKind.Vessel;
+    private Guid? _targetInstrumentId;
 
     public ProcessSequence(Guid id, string name, ProcessSequenceKind kind = ProcessSequenceKind.Main)
     {
@@ -99,6 +100,20 @@ public sealed class ProcessSequence
     {
         get => _vesselSpec;
         set => Set(ref _vesselSpec, value);
+    }
+
+    /// <summary>
+    /// 这条工序落在哪台设备上。
+    /// </summary>
+    /// <remarks>
+    /// 由批次展开时填进来——「第 3 行跑在反应块 A 的 03 位」。
+    /// 手写的工序留空，由调度器按能力去挑（第三刀）。
+    /// <b>存 GUID 不存名字</b>，和台面上的规矩一致。
+    /// </remarks>
+    public Guid? TargetInstrumentId
+    {
+        get => _targetInstrumentId;
+        set => Set(ref _targetInstrumentId, value);
     }
 
     public ObservableCollection<ProcessStep> Steps { get; } = new();

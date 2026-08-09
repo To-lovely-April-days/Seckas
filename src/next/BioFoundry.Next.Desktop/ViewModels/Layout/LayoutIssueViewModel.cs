@@ -1,3 +1,4 @@
+using BioFoundry.Next.Core.Diagnostics;
 using BioFoundry.Next.Core.Workcell;
 using BioFoundry.Next.Desktop.Mvvm;
 
@@ -30,7 +31,7 @@ public sealed class LayoutIssueViewModel
 
     public bool CanReveal => RevealCommand is not null;
 
-    public bool IsError => Issue.Severity == LayoutIssueSeverity.Error;
+    public bool IsError => Issue.Severity == IssueSeverity.Error;
 
     /// <summary>严重程度对应的图标资源键中间段，界面拼成 <c>Icon.Issue{0}.Stroke</c>。</summary>
     public string SeverityIconKey => IsError ? "Error" : "Warn";

@@ -67,39 +67,118 @@ BIOFOUNDRY_ROOT=/tmp/bf dotnet run --project BioFoundry.Next.Desktop
       }
     ]
   },
-  "processes": [
+  "recipes": [                       // 配方 = 模板。方法工程师的领域
     {
-      "id": "...",
-      "name": "工作站流程 1",
-      "startup":  { "id": "...", "name": "启动流程", "labware": "Default", "steps": [] },
-      "shutdown": { "id": "...", "name": "收尾流程", "labware": "Default", "steps": [] },
-      "plateProcesses": [
+      "id": "...",                   // 这个**版本**的 Id。批次钉的是它
+      "familyId": "...",             // 跨版本不变，用来串起 v1 v2 v3
+      "version": 2,
+      "name": "格氏加成通法",
+      "subject": "Vessel",           // Vessel 批式 / FlowPath 流动
+      "status": "Approved",
+      "variables": [
+        {
+          "key": "滴加温度",          // 步骤里写 {滴加温度} 引用它
+          "displayName": "滴加温度",
+          "kind": "Number",
+          "unit": "°C",
+          "defaultValue": "-10",
+          "minimum": -20, "maximum": 0,
+          "isBatchEditable": true,   // ← 安全的修改区域就是这一位
+          "isRequired": false,
+          "note": "高于 0 °C 会明显起副反应"
+        }
+      ],
+      "steps": [
         {
           "id": "...",
-          "name": "384 MTP",
-          "labware": "Default",
+          "operationId": "dosing.dropwise",
+          "displayName": "滴加格氏试剂",
+          "arguments": { "物料": "{试剂}", "加入量": "{当量} eq", "控温上限": "{滴加温度}" },
+          "duration": "{滴加时长}",   // 时长可以整段是一个变量
+          "tolerance": "Critical"
+        }
+      ],
+      "signatures": [
+        { "actorId": "...", "meaning": "Approved", "contentHash": "9F2C…", "at": "..." }
+      ]
+    }
+  ],
+  "batches": [                       // 批次 = 实例化。操作员的领域
+    {
+      "id": "...",
+      "name": "20260809-A",
+      "recipeId": "...",             // 钉死配方的某一版，不是配方族
+      "recipeName": "格氏加成通法",   // 快照，配方改名后这里仍是当时的名字
+      "recipeVersion": 2,
+      "expansion": "FullFactorial",  // Positional / FullFactorial / Worklist
+      "status": "Released",
+      "targets": [
+        { "id": "...", "instrumentId": "8f1c...", "address": "A-01", "label": "反应块A" }
+      ],
+      "factors": [
+        { "variableKey": "滴加温度", "levels": ["-15", "-10", "-5"] }
+      ],
+      "overrides": { "试剂": "苯基溴化镁" },
+      "worklist": []
+    }
+  ],
+  "processes": [                     // 流程 = 展开结果。已经没有 {变量} 了
+    {
+      "id": "...",
+      "name": "20260809-A（格氏加成通法 v2）",
+      "sourceBatchId": "...",        // 有它就说明是展开出来的，不许手改
+      "startup":  { "id": "...", "name": "启动流程", "steps": [] },
+      "shutdown": { "id": "...", "name": "收尾流程", "steps": [] },
+      "sequences": [
+        {
+          "id": "...",
+          "name": "格氏加成通法 #1 · 反应块A（A-01）",
+          "subject": "Vessel",
+          "vesselSpec": "A-01",
+          "targetInstrumentId": "8f1c...",
           "steps": [
             {
               "id": "...",
-              "operationId": "storage.get-from-hotel",
-              "instrumentId": "8f1c...",   // 指向台面上那台仪器的 GUID
-              "displayName": "Get From Hotel"
+              "operationId": "dosing.dropwise",
+              "instrumentId": "8f1c...",
+              "displayName": "滴加格氏试剂",
+              "arguments": { "物料": "苯基溴化镁", "控温上限": "-15" },
+              "targetSeconds": 1800,
+              "tolerance": "Critical"
             }
           ]
         }
       ]
     }
+  ],
+  "journal": [                       // 变更流水。黑灯运行唯一的目击者
+    {
+      "sequence": 41, "at": "...", "actorId": "...", "actorName": "张工",
+      "actorRole": "MethodEngineer", "targetKind": "配方变量",
+      "targetName": "滴加温度", "property": "Maximum", "oldValue": "5", "newValue": "0"
+    }
   ]
 }
 ```
 
-`processes` 是在 `schemaVersion` 1 上**追加**的字段，没有升版本：
-早于它的文件里没有这一项，读出来是空列表，语义正确（那时候还没有流程）。
+`processes` / `recipes` / `batches` / `journal` 都是在 `schemaVersion` 1 上**追加**的字段，
+没有升版本：早于它们的文件里没有这些项，读出来是空列表，语义正确。
 升版本要留给"读不出来或会读错"的改动，追加可选字段不算。
 
 磁盘格式（`ProgramDocument`）和运行时模型（`WorkcellProgram`）是两套类型，刻意分开：
 运行时模型可以随便重构，磁盘格式改动必须过 `schemaVersion`。
 读到比自己新的 `schemaVersion` 会拒绝打开并说明原因，不会读一半。
+
+**枚举一律存字符串字面量，映射逐个列在 `DocumentText` 里，不用 `Enum.TryParse` 兜底。**
+用 `nameof(RecipeStatus.Draft)` 或 `TryParse` 都等于把文件格式绑到 CLR 标识符上：
+有人把 `Draft` 改名，编译照过，从此写出去的是另一个字符串，
+老文件读回来静默落到兜底值——用户看到的是"打开老方法之后已批准的配方全变成草稿了"，
+而且没有任何报错。逐个列出来之后，改枚举名会在 `DocumentText` 里编译不过。
+
+读不认识的字符串一律回落到**最保守**的那一个：
+状态回落到草稿（读不懂的东西不能自动获得"可以开跑"的资格），
+角色回落到操作员（权限最小），时序容差回落到 `Bounded`
+（回落到 `Flexible` 会让本来不许挪的步骤变成调度器眼里可以随便挪的步骤）。
 
 ## 约定
 
@@ -196,20 +275,83 @@ stack），在仪器配置窗口里设，也不是台面上的东西。
 视图模型属于当前这次渲染）。重建前对旧的每一个调 `Detach()`，
 否则每来回切一次页面就在每台仪器上多挂一个处理器。
 
+### 配方 / 批次 两层
+
+**权限边界要和数据结构边界重合。** 配方是方法工程师的领域（步骤、时序、安全动作、
+哪些参数允许被改），批次是操作员的领域（在配方划出的安全区里填值、选目标位、跑）。
+操作员碰不到步骤，**不是因为界面把入口藏了，是因为 `Batch` 这个类里根本没有存步骤的地方**。
+靠界面禁用来做权限，早晚会出现"按钮灰了但接口还能调"。
+
+**"可改"必须配边界，否则等于没有安全区。** `IsBatchEditable` 单独一位是不够的：
+可改的数值必须有上下限，可改的选项必须有候选，否则只是把责任从写配方的人
+转移给了填值的人——而填值的人正是我们假设他不熟悉这套化学的那个人。
+`RecipeValidator` 把这条报成**错误**，不是警告。
+
+**同一条判据只能有一段实现。** 配方校验缺省值、批次校验填进去的值，走的都是
+`ValueCheck.Check`。分成两份的话，早晚出现"编辑器说合法、发布时说不合法"，
+或者更糟的反过来；用户从此不信任校验，而不信任的校验和没有校验是一回事。
+
+**闸门放在模型方法里，不放在界面上。** `Batch.Release()` 自己检查权限、检查配方
+是否已批准、跑一遍展开校验，不合格就抛 `BatchReleaseRefusedException`。
+界面上的禁用按钮只是提前告诉用户结果。否则将来任何一条新的调用路径
+（脚本、接口、定时任务）都会绕过它，而且绕得悄无声息。
+
+**批次钉的是配方的某一个版本，不是配方族。** 配方升版之后老批次仍然指向老版本——
+已经跑过的批次不能因为别人改了配方而变成另一件事。
+
+**已批准的配方靠内容哈希做防篡改<i>发现</i>，不做防篡改<i>阻止</i>。**
+在每个 setter 上判状态然后抛异常，要求每一个新加的字段都记得加这道判断，
+漏一个就有一条静默的绕过路径。绑内容哈希则漏不了：内容一变签名立刻对不上，
+`ApprovalBroken` 置位，校验器报错误，`Release()` 拒绝。
+这也正是电子签名在现实里的运作方式——它证明的是"签的时候内容长这样"。
+
+**读盘不能走业务方法。** `Recipe.RestoreApproval` / `Batch.RestoreStatus` 单独存在，
+就是因为读盘若走 `Approve()` / `Release()`，会当场重新签一次名（署上今天打开文件的人
+和今天的时间），或者用今天的权限重新判一遍。「打开一次文件就改一次历史」
+是审计里最不能有的事。
+
+**模板与已代入的值是两个类型。** `RecipeStep.Arguments` 允许存在 `{变量}`，
+`ProcessStep.Arguments` 不允许。合成一个类的话这条不变式就只能靠约定，
+而黑灯运行里没有人在旁边回答"这里填多少"。展开（`BatchMaterializer`）
+是唯一的通道，方向单向：配方 → 批次 → 流程，展开出来的流程不许手改。
+
+**上限只能报错，不能静默截断。** 全因子很容易失手（4 个因子各 5 档就是 625 行）。
+截断到 512 行之后界面显示 512 行，用户以为跑全了，实际少跑了一百多个条件。
+
+**参数表整表替换，不做逐项可变集合。** 审计要拿到完整的前后值，
+而逐项事件只能告诉你"某一项变了"。`SetArgument` 是便利方法，底下仍然是整表替换。
+
 ## 界面推进顺序
 
 | # | 视图 | 状态 |
 |---|---|---|
 | 1 | Start | ✅ 已完成（含新建/打开/保存/另存为，Ctrl+N/O/S/Shift+S） |
 | 2 | Layout | 🚧 台面布局可用：仪器库拖放、台面内拖动、旋转、缩放、属性编辑、随方法存盘、吸附对齐、键盘微调、重叠/超界校验 |
-| 3 | Process | 🚧 三层模型可用：工作站流程 / 板流程列 / 步骤，按台面仪器列出可用操作、点击追加、选中、上下移动、删除、随方法存盘。<br>待做：拖拽、步骤参数、启动/收尾流程展开 |
-| 4 | Advanced | 待开始 |
-| 5 | Run | 待开始 |
-| 6 | Schedule | 待开始（需自研甘特控件） |
+| 3 | Process | 🚧 三层模型可用：工作站流程 / 工序序列 / 步骤，按台面仪器列出可用操作、点击追加、选中、上下移动、删除、随方法存盘。<br>待做：拖拽、步骤参数编辑、启动/收尾流程展开 |
+| 4 | 配方 | 🚧 模型与校验已完成（见下），界面待开始 |
+| 5 | 批次 | 🚧 模型、展开、工作单导入已完成，界面待开始 |
+| 6 | Advanced | 待开始 |
+| 7 | Run | 待开始 |
+| 8 | Schedule | 待开始（需自研甘特控件） |
 
 顺序理由：Start 是全新代码，建它就必须先立起外壳、导航、令牌、真实数据绑定——
 这是走通架构的最小骨架。Schedule 排最后是因为要自研甘特图（Avalonia 生态没有现成的调度甘特），
-让它有前面五个视图的经验垫底。
+让它有前面几个视图的经验垫底。
+
+## 领域模型推进顺序
+
+界面之前先把模型立对。顺序是按"后面每一刀都要用到它"排的：
+
+| # | 内容 | 状态 |
+|---|---|---|
+| 1 | 审计 / 身份 / 权限 / 时间源 | ✅ `IClock`、`LabRole` + 权限矩阵、`ChangeJournal`、`ApprovalSignature`（绑内容哈希、职责分离由代码拒绝） |
+| 2 | 配方 / 批次 两层 | ✅ `Recipe`（变量 + 步骤模板 + 版本 + 签名）、`Batch`（逐位映射 / 全因子 / 工作单）、`BatchExpander`、`BatchMaterializer`、操作参数声明 |
+| 3 | 能力绑定 | 待做：`Capability`（开放字符串）+ 精度约束；设备声明提供哪些能力；`InstrumentId` 降级为可选固定指派；`InstrumentCategory` 降级为纯显示 |
+| 4 | Zone / 可寻址位 | 待做：反应块的 01–08，`ValueKind.Zone` 与 `BatchTarget.Address` 指向它 |
+| 5 | 报警状态机 | 待做：提示 / 警告 / 故障 / 安全停车 / 急停；`RequiresSafeStateOnFault` 从一个 bool 变成一组预先备好的安全动作 |
+
+第 5 条的要点先记在这里：黑灯场景下**安全动作必须在危险步骤开始<i>之前</i>就备好**。
+故障时才去想该怎么办是不成立的——会坏的那部分正是"想"这件事本身。
 
 ## 与设计稿的有意偏离
 

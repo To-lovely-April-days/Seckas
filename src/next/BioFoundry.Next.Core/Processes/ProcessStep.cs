@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using BioFoundry.Next.Core.Audit;
+using BioFoundry.Next.Core.Values;
 
 namespace BioFoundry.Next.Core.Processes;
 
@@ -23,6 +24,7 @@ public sealed class ProcessStep
     private Guid? _instrumentId;
     private string _displayName = string.Empty;
     private StepTiming _timing = StepTiming.Unspecified;
+    private IReadOnlyDictionary<string, string> _arguments = ArgumentMap.Empty;
 
     public ProcessStep(Guid id, string operationId)
     {
@@ -65,6 +67,37 @@ public sealed class ProcessStep
         set => Set(ref _timing, value);
     }
 
+    /// <summary>
+    /// 这一步的参数，键对应 <see cref="OperationParameter.Key"/>。
+    /// </summary>
+    /// <remarks>
+    /// <b>这里的值一定是确定的，不含 <c>{变量}</c>。</b>配方步骤才有模板，
+    /// 流程步骤是拿去跑的东西。黑灯运行没有人在旁边回答"这里填多少"，
+    /// 所以未解析的引用绝对不能流到这一层。
+    /// 由 <c>BatchMaterializer</c> 在展开时负责代入。
+    /// </remarks>
+    public IReadOnlyDictionary<string, string> Arguments
+    {
+        get => _arguments;
+        set
+        {
+            var next = ArgumentMap.Copy(value);
+            if (ArgumentMap.SameContent(_arguments, next))
+            {
+                return;
+            }
+
+            var old = _arguments;
+            _arguments = next;
+
+            Raise(nameof(Arguments), ArgumentMap.Format(old), ArgumentMap.Format(next));
+        }
+    }
+
+    /// <summary>改一个参数。底下仍然是整表替换，审计拿到的是完整前后值。</summary>
+    public void SetArgument(string key, string? value)
+        => Arguments = ArgumentMap.With(_arguments, key, value);
+
     /// <summary>变了。载荷里带着改了哪个属性、旧值和新值。见 PlacedInstrument 上的同一条说明。</summary>
     public event EventHandler<ModelChangedEventArgs>? Changed;
 
@@ -78,10 +111,10 @@ public sealed class ProcessStep
         var old = field;
         field = value;
 
-        Changed?.Invoke(this, new ModelChangedEventArgs(new ModelChange(
-            AuditKind, Id, _displayName,
-            name ?? string.Empty,
-            ModelChange.Format(old),
-            ModelChange.Format(value))));
+        Raise(name ?? string.Empty, ModelChange.Format(old), ModelChange.Format(value));
     }
+
+    private void Raise(string property, string? oldValue, string? newValue)
+        => Changed?.Invoke(this, new ModelChangedEventArgs(new ModelChange(
+            AuditKind, Id, _displayName, property, oldValue, newValue)));
 }

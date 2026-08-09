@@ -1,3 +1,4 @@
+using BioFoundry.Next.Core.Values;
 using BioFoundry.Next.Core.Workcell;
 
 namespace BioFoundry.Next.Core.Processes;
@@ -6,12 +7,21 @@ namespace BioFoundry.Next.Core.Processes;
 /// 内置的 SOP 动词目录。
 /// </summary>
 /// <remarks>
-/// 这一份是**按化学 SOP 的常识写的，不是从任何一家软件抄的**——
-/// AutoSuite 的资料我们还没有，等拿到之后要逐条比对它的模块划分，
-/// 差异处以它为准（它经过了真实产线的检验，我们的没有）。
+/// 这一份是**按化学 SOP 的常识写的，不是从任何一家软件抄的**。
+/// 我们是黑灯实验室的调度软件，设备一律以驱动插件的形式接入，
+/// 所以这里的动词必须是**跨厂商稳定**的那一层——
+/// 「滴加」在谁家的加料泵上都叫滴加，而 <c>SetDosingRate(3)</c> 不是。
 ///
 /// 收录标准：能对应到 SOP 里一句话的动作。凑数的、听起来专业但说不清
 /// 什么时候用的，一律不收——编出来的操作会让人以为设备支持，跑起来才发现没有。
+///
+/// <b>参数声明和动词一样重要。</b>「滴加」这个词本身不含信息量，
+/// 有信息量的是它要求你交代：加什么、加多少、多久加完、加的时候温度守在哪。
+/// 有了声明，编辑器才能在用户拖进来的一瞬间把该填的格子摆出来，
+/// 「这一步没填全」也才变成软件能当场发现的事实，而不是等到黑灯运行时才暴露。
+///
+/// 真实来源最终应当是驱动程序集声明"我承担这些动词、需要这些参数"。
+/// 驱动层还原之后换实现，<see cref="ProcessOperation"/> 这个类型不用变。
 /// </remarks>
 public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
 {
@@ -24,7 +34,12 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             DisplayName = "搅拌",
             Category = InstrumentCategory.Reactor,
             Description = "按设定转速搅拌一段时间",
-            Shape = OperationShape.Hold
+            Shape = OperationShape.Hold,
+            Parameters =
+            [
+                new("转速", "转速", ValueKind.Number, Unit: "rpm", IsRequired: true,
+                    Note: "太低混合不均，太高会甩壁或者搅出涡流带气")
+            ]
         },
         new()
         {
@@ -35,7 +50,16 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             Shape = OperationShape.Discrete,
             // 惰性气氛没建立起来就往下走，后面的步骤可能直接是事故。
             DefaultTolerance = TimingTolerance.Critical,
-            RequiresSafeStateOnFault = true
+            RequiresSafeStateOnFault = true,
+            Parameters =
+            [
+                new("气体", "惰性气体", ValueKind.Choice, IsRequired: true,
+                    DefaultValue: "氮气", Choices: ["氮气", "氩气"],
+                    Note: "对锂试剂、格氏试剂一类用氩气；氮气会和某些金属有机试剂反应"),
+                new("循环次数", "抽充循环次数", ValueKind.Number, Unit: "次",
+                    DefaultValue: "3", Note: "一般三次。对氧极敏感的反应做五次"),
+                new("真空度", "抽至真空度", ValueKind.Number, Unit: "mbar")
+            ]
         },
         new()
         {
@@ -44,7 +68,13 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             Category = InstrumentCategory.Reactor,
             Description = "在溶剂沸点维持回流一段时间",
             Shape = OperationShape.Hold,
-            RequiresSafeStateOnFault = true
+            RequiresSafeStateOnFault = true,
+            Parameters =
+            [
+                new("溶剂", "回流溶剂", ValueKind.Material, IsRequired: true),
+                new("冷凝温度", "冷凝器温度", ValueKind.Number, Unit: "°C",
+                    Note: "要显著低于溶剂沸点，否则跑气")
+            ]
         },
 
         // ==================== 温控 ====================
@@ -55,7 +85,13 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             Category = InstrumentCategory.Thermal,
             Description = "按设定速率把反应位调到目标温度",
             Shape = OperationShape.Ramp,
-            RequiresSafeStateOnFault = true
+            RequiresSafeStateOnFault = true,
+            Parameters =
+            [
+                new("目标温度", "目标温度", ValueKind.Number, Unit: "°C", IsRequired: true),
+                new("速率", "升降温速率", ValueKind.Number, Unit: "°C/min",
+                    Note: "放热反应降温要慢，太快会让夹套结冰或者玻璃件炸裂")
+            ]
         },
         new()
         {
@@ -64,7 +100,12 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             Category = InstrumentCategory.Thermal,
             Description = "在目标温度维持一段时间",
             Shape = OperationShape.Hold,
-            RequiresSafeStateOnFault = true
+            RequiresSafeStateOnFault = true,
+            Parameters =
+            [
+                new("温度", "保持温度", ValueKind.Number, Unit: "°C", IsRequired: true),
+                new("允差", "允许波动", ValueKind.Number, Unit: "°C", DefaultValue: "2")
+            ]
         },
 
         // ==================== 加料 ====================
@@ -74,7 +115,12 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             DisplayName = "加料",
             Category = InstrumentCategory.Dosing,
             Description = "一次性加入设定量的液体或固体",
-            Shape = OperationShape.Discrete
+            Shape = OperationShape.Discrete,
+            Parameters =
+            [
+                new("物料", "加什么", ValueKind.Material, IsRequired: true),
+                new("加入量", "加多少", ValueKind.Number, Unit: "mL", IsRequired: true)
+            ]
         },
         new()
         {
@@ -85,7 +131,19 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             Shape = OperationShape.Ramp,
             // 「0°C 下 30 分钟滴完」这类要求超时不是慢一点，是放热失控。
             DefaultTolerance = TimingTolerance.Critical,
-            RequiresSafeStateOnFault = true
+            RequiresSafeStateOnFault = true,
+            Parameters =
+            [
+                new("物料", "加什么", ValueKind.Material, IsRequired: true),
+                new("加入量", "加多少", ValueKind.Number, Unit: "mL", IsRequired: true),
+                new("速率", "滴加速率", ValueKind.Number, Unit: "mL/min",
+                    Note: "留空则按总量与时长算。填了速率就以速率为准"),
+                new("控温上限", "内温不得超过", ValueKind.Number, Unit: "°C",
+                    Note: "超过它就自动减速或停加料。放热滴加务必填"),
+                new("加料位置", "加到液面下还是液面上", ValueKind.Choice,
+                    DefaultValue: "液面上", Choices: ["液面上", "液面下"],
+                    Note: "液面下混合快、局部过热轻，但针头容易堵")
+            ]
         },
         new()
         {
@@ -95,7 +153,14 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             Description = "加入淬灭剂终止反应",
             Shape = OperationShape.Ramp,
             DefaultTolerance = TimingTolerance.Critical,
-            RequiresSafeStateOnFault = true
+            RequiresSafeStateOnFault = true,
+            Parameters =
+            [
+                new("淬灭剂", "用什么淬灭", ValueKind.Material, IsRequired: true),
+                new("加入量", "加多少", ValueKind.Number, Unit: "mL", IsRequired: true),
+                new("控温上限", "内温不得超过", ValueKind.Number, Unit: "°C",
+                    Note: "淬灭往往比主反应更放热。这一项建议一定填")
+            ]
         },
 
         // ==================== 称量 ====================
@@ -106,7 +171,13 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             Category = InstrumentCategory.Balance,
             Description = "称重并记录，用于重量法配料与物料衡算",
             Shape = OperationShape.Discrete,
-            DefaultTolerance = TimingTolerance.Flexible
+            DefaultTolerance = TimingTolerance.Flexible,
+            Parameters =
+            [
+                new("物料", "称什么", ValueKind.Material),
+                new("目标重量", "目标重量", ValueKind.Number, Unit: "g"),
+                new("允差", "允许偏差", ValueKind.Number, Unit: "%", DefaultValue: "1")
+            ]
         },
 
         // ==================== 后处理 ====================
@@ -116,7 +187,16 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             DisplayName = "过滤",
             Category = InstrumentCategory.Filtration,
             Description = "过滤并按需洗涤滤饼",
-            Shape = OperationShape.Hold
+            Shape = OperationShape.Hold,
+            Parameters =
+            [
+                new("洗涤溶剂", "洗涤溶剂", ValueKind.Material),
+                new("洗涤次数", "洗几次", ValueKind.Number, Unit: "次", DefaultValue: "2"),
+                new("每次用量", "每次用量", ValueKind.Number, Unit: "mL"),
+                new("保留", "留滤液还是留滤饼", ValueKind.Choice,
+                    DefaultValue: "滤饼", Choices: ["滤饼", "滤液", "两者都留"],
+                    Note: "填错的话，要的东西会被当废液倒掉")
+            ]
         },
         new()
         {
@@ -124,7 +204,14 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             DisplayName = "浓缩",
             Category = InstrumentCategory.Evaporation,
             Description = "减压蒸除溶剂至设定条件",
-            Shape = OperationShape.Hold
+            Shape = OperationShape.Hold,
+            Parameters =
+            [
+                new("水浴温度", "水浴温度", ValueKind.Number, Unit: "°C", DefaultValue: "40"),
+                new("真空度", "真空度", ValueKind.Number, Unit: "mbar"),
+                new("终点", "浓缩到什么程度", ValueKind.Choice,
+                    DefaultValue: "至干", Choices: ["至干", "至恒重", "至设定体积"])
+            ]
         },
 
         // ==================== 流动化学 ====================
@@ -135,7 +222,14 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             Category = InstrumentCategory.FlowPump,
             Description = "按设定流量输送物料。流量可以爬坡",
             Shape = OperationShape.Ramp,
-            RequiresSafeStateOnFault = true
+            RequiresSafeStateOnFault = true,
+            Parameters =
+            [
+                new("物料", "送什么", ValueKind.Material, IsRequired: true),
+                new("流量", "流量", ValueKind.Number, Unit: "mL/min", IsRequired: true),
+                new("起始流量", "爬坡起点", ValueKind.Number, Unit: "mL/min",
+                    Note: "留空表示不爬坡，直接到目标流量")
+            ]
         },
         new()
         {
@@ -145,7 +239,13 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             Description = "在设定温度下维持停留时间。停留时间由流量与反应器体积决定",
             Shape = OperationShape.Hold,
             DefaultTolerance = TimingTolerance.Critical,
-            RequiresSafeStateOnFault = true
+            RequiresSafeStateOnFault = true,
+            Parameters =
+            [
+                new("温度", "反应器温度", ValueKind.Number, Unit: "°C", IsRequired: true),
+                new("停留时间", "停留时间", ValueKind.Duration, Unit: "min", IsRequired: true,
+                    Note: "它和总流量、反应器体积三者只有两个是自由的")
+            ]
         },
         new()
         {
@@ -154,7 +254,12 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             Category = InstrumentCategory.BackPressure,
             Description = "维持流路压力，决定溶剂能否过热运行",
             Shape = OperationShape.Hold,
-            RequiresSafeStateOnFault = true
+            RequiresSafeStateOnFault = true,
+            Parameters =
+            [
+                new("背压", "背压", ValueKind.Number, Unit: "bar", IsRequired: true,
+                    Note: "要高于该温度下溶剂的蒸气压，否则流路里会起泡")
+            ]
         },
         new()
         {
@@ -163,7 +268,14 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             Category = InstrumentCategory.Valve,
             Description = "把流路切到指定通道，例如从放空切到收集",
             Shape = OperationShape.Discrete,
-            DefaultTolerance = TimingTolerance.Critical
+            DefaultTolerance = TimingTolerance.Critical,
+            Parameters =
+            [
+                new("通道", "切到哪个通道", ValueKind.Text, IsRequired: true),
+                new("用途", "这一路是干什么的", ValueKind.Choice,
+                    Choices: ["放空", "收集", "回流", "清洗"],
+                    Note: "只是给人看的标注，不参与执行")
+            ]
         },
 
         // ==================== 存储与转移 ====================
@@ -175,7 +287,12 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             Description = "从料架取一个容器或一份试剂，作为这条工序的起点",
             Shape = OperationShape.Discrete,
             DefaultTolerance = TimingTolerance.Flexible,
-            IsEntry = true
+            IsEntry = true,
+            Parameters =
+            [
+                new("物料", "取什么", ValueKind.Material, IsRequired: true),
+                new("来源位", "从哪个位取", ValueKind.Zone)
+            ]
         },
         new()
         {
@@ -185,7 +302,13 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             Description = "把容器放回料架，作为这条工序的终点",
             Shape = OperationShape.Discrete,
             DefaultTolerance = TimingTolerance.Flexible,
-            IsExit = true
+            IsExit = true,
+            Parameters =
+            [
+                new("目标位", "放到哪个位", ValueKind.Zone),
+                new("保存条件", "保存条件", ValueKind.Choice,
+                    Choices: ["室温", "冷藏", "冷冻", "惰气保护"])
+            ]
         },
         new()
         {
@@ -193,7 +316,15 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             DisplayName = "分液取样",
             Category = InstrumentCategory.LiquidTransfer,
             Description = "按体积转移一份液体，常用于取样送分析",
-            Shape = OperationShape.Discrete
+            Shape = OperationShape.Discrete,
+            Parameters =
+            [
+                new("体积", "取多少", ValueKind.Number, Unit: "mL", IsRequired: true),
+                new("目标位", "转移到哪", ValueKind.Zone),
+                new("稀释剂", "稀释剂", ValueKind.Material,
+                    Note: "留空表示不稀释"),
+                new("稀释倍数", "稀释倍数", ValueKind.Number)
+            ]
         },
 
         // ==================== 分析 ====================
@@ -203,7 +334,15 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             DisplayName = "在线分析",
             Category = InstrumentCategory.Analytical,
             Description = "取样并送分析仪，结果可用于判断反应是否到终点",
-            Shape = OperationShape.Discrete
+            Shape = OperationShape.Discrete,
+            Parameters =
+            [
+                new("分析方法", "分析方法", ValueKind.Choice, IsRequired: true,
+                    Choices: ["HPLC", "GC", "GC-MS", "LC-MS", "NMR", "IR", "UV"]),
+                new("取样体积", "取样体积", ValueKind.Number, Unit: "µL"),
+                new("方法名", "仪器上的方法名", ValueKind.Text,
+                    Note: "分析仪自己那套方法的名字，由驱动转交")
+            ]
         },
 
         // ==================== 不绑定硬件 ====================
@@ -213,7 +352,15 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             DisplayName = "等待条件",
             Category = InstrumentCategory.Misc,
             Description = "等到某个条件满足再往下走，例如分析结果达标或温度回落",
-            Shape = OperationShape.Hold
+            Shape = OperationShape.Hold,
+            Parameters =
+            [
+                new("条件", "等什么", ValueKind.Text, IsRequired: true,
+                    Note: "例如「转化率 ≥ 95%」「内温 ≤ 25 °C」"),
+                new("超时处置", "等超时了怎么办", ValueKind.Choice,
+                    DefaultValue: "进入安全态", Choices: ["进入安全态", "继续往下", "报警等待"],
+                    Note: "黑灯运行没人在旁边，缺省选安全态。要改成「继续往下」得想清楚")
+            ]
         },
         new()
         {
@@ -221,7 +368,11 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             DisplayName = "运行过程",
             Category = InstrumentCategory.Misc,
             Description = "运行一段自定义过程。复杂逻辑在 Advanced 页里编辑",
-            Shape = OperationShape.Discrete
+            Shape = OperationShape.Discrete,
+            Parameters =
+            [
+                new("过程名", "运行哪一段", ValueKind.Text, IsRequired: true)
+            ]
         }
     ];
 

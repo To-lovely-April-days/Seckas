@@ -1,6 +1,40 @@
+using BioFoundry.Next.Core.Values;
 using BioFoundry.Next.Core.Workcell;
 
 namespace BioFoundry.Next.Core.Processes;
+
+/// <summary>
+/// 一个操作需要填的一项参数。
+/// </summary>
+/// <remarks>
+/// <b>这是 SOP 抽象成软件模块的落点。</b>「滴加」这个动词本身不含信息量，
+/// 有信息量的是它要求你交代清楚：加什么、加多少、多久加完、加的时候维持什么温度。
+/// 把这些写进声明，编辑器才能在用户拖进一步「滴加」时立刻把该填的格子摆出来，
+/// 而不是给一个空白的备注框。
+///
+/// 声明还让"这一步没填全"变成可检查的事实。没有声明，缺参数只能等到
+/// 驱动执行时才发现——黑灯运行里那已经太晚了。
+///
+/// 目录现在是写死的。真实来源应当是驱动程序集声明"我承担这个动词，
+/// 需要这些参数"，驱动层还原后换实现，这个类型不用变。
+/// </remarks>
+/// <param name="Key">参数名，写进方法文件。形如 <c>温度</c> <c>转速</c>，对使用者可见。</param>
+/// <param name="DisplayName">界面上的标签。</param>
+/// <param name="Kind">值类型，决定用什么输入控件、怎么校验。</param>
+/// <param name="Unit">单位。数值类才有意义。</param>
+/// <param name="IsRequired">不填就不能跑。</param>
+/// <param name="DefaultValue">拖进来时预填的值。留空表示不预填。</param>
+/// <param name="Choices"><see cref="ValueKind.Choice"/> 的候选。</param>
+/// <param name="Note">给填值的人的一句提示。</param>
+public sealed record OperationParameter(
+    string Key,
+    string DisplayName,
+    ValueKind Kind,
+    string? Unit = null,
+    bool IsRequired = false,
+    string? DefaultValue = null,
+    IReadOnlyList<string>? Choices = null,
+    string? Note = null);
 
 /// <summary>
 /// 一步操作在时间上的形态。
@@ -51,6 +85,24 @@ public sealed record ProcessOperation
 
     /// <summary>时间形态。决定界面上要不要给时长和设定值，也决定调度器怎么占用资源。</summary>
     public required OperationShape Shape { get; init; }
+
+    /// <summary>
+    /// 要填哪些参数。
+    /// </summary>
+    /// <remarks>
+    /// 空列表表示这个动词不需要参数（目前只有少数几个）。
+    /// <b>不要为了"看起来完整"编参数。</b>编出来的参数会让用户以为设备支持，
+    /// 填了之后驱动根本不读，而这种失效是安静的。
+    /// </remarks>
+    public IReadOnlyList<OperationParameter> Parameters { get; init; } = Array.Empty<OperationParameter>();
+
+    /// <summary>必填参数的名字。校验器据此判断"这一步没填全"。</summary>
+    public IEnumerable<string> RequiredParameterKeys
+        => Parameters.Where(p => p.IsRequired).Select(p => p.Key);
+
+    /// <summary>按名字找一项参数声明。方法文件可能来自装了别的驱动的机器，找不到返回 null。</summary>
+    public OperationParameter? FindParameter(string key)
+        => Parameters.FirstOrDefault(p => string.Equals(p.Key, key, StringComparison.Ordinal));
 
     /// <summary>
     /// 这个操作默认的时序等级。

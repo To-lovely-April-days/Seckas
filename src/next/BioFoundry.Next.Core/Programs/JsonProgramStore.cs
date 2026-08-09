@@ -1,7 +1,9 @@
 using System.Text.Json;
 using BioFoundry.Next.Core.Audit;
+using BioFoundry.Next.Core.Batches;
 using BioFoundry.Next.Core.Identity;
 using BioFoundry.Next.Core.Processes;
+using BioFoundry.Next.Core.Recipes;
 using BioFoundry.Next.Core.Workcell;
 
 namespace BioFoundry.Next.Core.Programs;
@@ -123,11 +125,25 @@ public sealed class JsonProgramStore : IProgramStore
             });
         }
 
+        // 配方在批次之前读：批次要按 RecipeId 去核对自己引用的那一版还在不在。
+        foreach (var item in document.Recipes)
+        {
+            program.Recipes.Add(ReadRecipe(item));
+        }
+
+        foreach (var item in document.Batches)
+        {
+            program.Batches.Add(ReadBatch(item));
+        }
+
         foreach (var item in document.Processes)
         {
             var process = new WorkcellProcess(
                 item.Id == Guid.Empty ? Guid.NewGuid() : item.Id,
-                item.Name);
+                item.Name)
+            {
+                SourceBatchId = item.SourceBatchId
+            };
 
             ReadSteps(item.Startup, process.Startup);
             ReadSteps(item.Shutdown, process.Shutdown);
@@ -136,10 +152,7 @@ public sealed class JsonProgramStore : IProgramStore
             {
                 var sequence = new ProcessSequence(
                     lane.Id == Guid.Empty ? Guid.NewGuid() : lane.Id,
-                    lane.Name)
-                {
-                    VesselSpec = lane.VesselSpec
-                };
+                    lane.Name);
 
                 ReadSteps(lane, sequence);
                 process.Sequences.Add(sequence);
@@ -157,7 +170,7 @@ public sealed class JsonProgramStore : IProgramStore
             e.At,
             e.ActorId,
             e.ActorName,
-            Enum.TryParse<LabRole>(e.ActorRole, out var role) ? role : LabRole.Operator,
+            DocumentText.ToRole(e.ActorRole),
             new ModelChange(e.TargetKind, e.TargetId, e.TargetName, e.Property, e.OldValue, e.NewValue),
             e.Reason)));
 
@@ -169,6 +182,8 @@ public sealed class JsonProgramStore : IProgramStore
     private static void ReadSteps(ProcessSequenceDocument source, ProcessSequence target)
     {
         target.VesselSpec = source.VesselSpec;
+        target.Subject = DocumentText.ToSubject(source.Subject);
+        target.TargetInstrumentId = source.TargetInstrumentId;
 
         foreach (var step in source.Steps)
         {
@@ -177,9 +192,116 @@ public sealed class JsonProgramStore : IProgramStore
                 step.OperationId)
             {
                 InstrumentId = step.InstrumentId,
-                DisplayName = step.DisplayName
+                DisplayName = step.DisplayName,
+                Arguments = step.Arguments,
+                Timing = new StepTiming(
+                    Seconds(step.TargetSeconds),
+                    Seconds(step.MinimumSeconds),
+                    Seconds(step.MaximumSeconds),
+                    DocumentText.ToTolerance(step.Tolerance))
             });
         }
+    }
+
+    private static TimeSpan? Seconds(double? value)
+        => value is { } seconds ? TimeSpan.FromSeconds(seconds) : null;
+
+    private static Recipe ReadRecipe(RecipeDocument document)
+    {
+        var recipe = new Recipe(
+            document.Id == Guid.Empty ? Guid.NewGuid() : document.Id,
+            document.FamilyId == Guid.Empty ? Guid.NewGuid() : document.FamilyId,
+            document.Name,
+            document.Version <= 0 ? 1 : document.Version)
+        {
+            Description = document.Description,
+            Subject = DocumentText.ToSubject(document.Subject)
+        };
+
+        foreach (var v in document.Variables)
+        {
+            recipe.Variables.Add(new RecipeVariable(
+                v.Id == Guid.Empty ? Guid.NewGuid() : v.Id,
+                v.Key,
+                v.DisplayName,
+                DocumentText.ToValueKind(v.Kind))
+            {
+                Unit = v.Unit,
+                DefaultValue = v.DefaultValue,
+                Minimum = v.Minimum,
+                Maximum = v.Maximum,
+                Choices = v.Choices,
+                IsBatchEditable = v.IsBatchEditable,
+                IsRequired = v.IsRequired,
+                Note = v.Note
+            });
+        }
+
+        foreach (var s in document.Steps)
+        {
+            recipe.Steps.Add(new RecipeStep(
+                s.Id == Guid.Empty ? Guid.NewGuid() : s.Id,
+                s.OperationId)
+            {
+                DisplayName = s.DisplayName,
+                Arguments = s.Arguments,
+                Duration = s.Duration,
+                MinimumDuration = s.MinimumDuration,
+                MaximumDuration = s.MaximumDuration,
+                Tolerance = DocumentText.ToTolerance(s.Tolerance),
+                InstrumentId = s.InstrumentId,
+                Note = s.Note
+            });
+        }
+
+        // 状态与签名最后恢复，而且走的是专门的恢复入口，不是 Approve()。
+        // 走 Approve() 会当场重新签一次名——署上今天的人和今天的时间，
+        // 把历史抹掉。审计里最不能有的就是这种"读一次文件就改一次历史"。
+        recipe.RestoreApproval(
+            DocumentText.ToRecipeStatus(document.Status),
+            document.Signatures.Select(s => new ApprovalSignature(
+                s.ActorId,
+                s.ActorName,
+                DocumentText.ToRole(s.ActorRole),
+                s.At,
+                DocumentText.ToMeaning(s.Meaning),
+                s.ContentHash,
+                s.Reason)).ToList());
+
+        return recipe;
+    }
+
+    private static Batch ReadBatch(BatchDocument document)
+    {
+        var batch = new Batch(
+            document.Id == Guid.Empty ? Guid.NewGuid() : document.Id,
+            document.Name,
+            document.RecipeId,
+            document.RecipeName,
+            document.RecipeVersion)
+        {
+            Note = document.Note,
+            Expansion = DocumentText.ToExpansion(document.Expansion),
+            Overrides = document.Overrides,
+            Worklist = document.Worklist.Select(r => (IReadOnlyDictionary<string, string>)r).ToList()
+        };
+
+        foreach (var t in document.Targets)
+        {
+            batch.Targets.Add(new BatchTarget(
+                t.Id == Guid.Empty ? Guid.NewGuid() : t.Id,
+                t.InstrumentId,
+                t.Address,
+                t.Label));
+        }
+
+        foreach (var f in document.Factors)
+        {
+            batch.Factors.Add(new BatchFactor(f.VariableKey, f.Levels));
+        }
+
+        batch.RestoreStatus(DocumentText.ToBatchStatus(document.Status));
+        return batch;
     }
 
     private static ProgramDocument ToDocument(WorkcellProgram program) => new()
@@ -207,7 +329,7 @@ public sealed class JsonProgramStore : IProgramStore
             At = e.At,
             ActorId = e.ActorId,
             ActorName = e.ActorName,
-            ActorRole = e.ActorRole.ToString(),
+            ActorRole = DocumentText.From(e.ActorRole),
             TargetKind = e.Change.TargetKind,
             TargetId = e.Change.TargetId,
             TargetName = e.Change.TargetName,
@@ -220,10 +342,13 @@ public sealed class JsonProgramStore : IProgramStore
         {
             Id = p.Id,
             Name = p.Name,
+            SourceBatchId = p.SourceBatchId,
             Startup = ToDocument(p.Startup),
             Shutdown = ToDocument(p.Shutdown),
-            Sequences = p.Sequences.Select(ToDocument).ToList()
-        }).ToList()
+            Sequences = p.Sequences.Select(lane => ToDocument(lane)).ToList()
+        }).ToList(),
+        Recipes = program.Recipes.Select(r => ToDocument(r)).ToList(),
+        Batches = program.Batches.Select(b => ToDocument(b)).ToList()
     };
 
     private static ProcessSequenceDocument ToDocument(ProcessSequence process) => new()
@@ -231,12 +356,99 @@ public sealed class JsonProgramStore : IProgramStore
         Id = process.Id,
         Name = process.Name,
         VesselSpec = process.VesselSpec,
+        Subject = DocumentText.From(process.Subject),
+        TargetInstrumentId = process.TargetInstrumentId,
         Steps = process.Steps.Select(s => new ProcessStepDocument
         {
             Id = s.Id,
             OperationId = s.OperationId,
             InstrumentId = s.InstrumentId,
-            DisplayName = s.DisplayName
+            DisplayName = s.DisplayName,
+            Arguments = Map(s.Arguments),
+            TargetSeconds = s.Timing.Target?.TotalSeconds,
+            MinimumSeconds = s.Timing.Minimum?.TotalSeconds,
+            MaximumSeconds = s.Timing.Maximum?.TotalSeconds,
+            Tolerance = DocumentText.From(s.Timing.Tolerance)
         }).ToList()
     };
+
+    private static RecipeDocument ToDocument(Recipe recipe) => new()
+    {
+        Id = recipe.Id,
+        FamilyId = recipe.FamilyId,
+        Version = recipe.Version,
+        Name = recipe.Name,
+        Description = recipe.Description,
+        Subject = DocumentText.From(recipe.Subject),
+        Status = DocumentText.From(recipe.Status),
+        Variables = recipe.Variables.Select(v => new RecipeVariableDocument
+        {
+            Id = v.Id,
+            Key = v.Key,
+            DisplayName = v.DisplayName,
+            Kind = DocumentText.From(v.Kind),
+            Unit = v.Unit,
+            DefaultValue = v.DefaultValue,
+            Minimum = v.Minimum,
+            Maximum = v.Maximum,
+            Choices = v.Choices.ToList(),
+            IsBatchEditable = v.IsBatchEditable,
+            IsRequired = v.IsRequired,
+            Note = v.Note
+        }).ToList(),
+        Steps = recipe.Steps.Select(s => new RecipeStepDocument
+        {
+            Id = s.Id,
+            OperationId = s.OperationId,
+            DisplayName = s.DisplayName,
+            Arguments = Map(s.Arguments),
+            Duration = s.Duration,
+            MinimumDuration = s.MinimumDuration,
+            MaximumDuration = s.MaximumDuration,
+            Tolerance = DocumentText.From(s.Tolerance),
+            InstrumentId = s.InstrumentId,
+            Note = s.Note
+        }).ToList(),
+        Signatures = recipe.Signatures.Select(s => new SignatureDocument
+        {
+            ActorId = s.ActorId,
+            ActorName = s.ActorName,
+            ActorRole = DocumentText.From(s.ActorRole),
+            At = s.At,
+            Meaning = DocumentText.From(s.Meaning),
+            ContentHash = s.ContentHash,
+            Reason = s.Reason
+        }).ToList()
+    };
+
+    private static BatchDocument ToDocument(Batch batch) => new()
+    {
+        Id = batch.Id,
+        Name = batch.Name,
+        RecipeId = batch.RecipeId,
+        RecipeName = batch.RecipeName,
+        RecipeVersion = batch.RecipeVersion,
+        Expansion = DocumentText.From(batch.Expansion),
+        Status = DocumentText.From(batch.Status),
+        Note = batch.Note,
+        Targets = batch.Targets.Select(t => new BatchTargetDocument
+        {
+            Id = t.Id,
+            InstrumentId = t.InstrumentId,
+            Address = t.Address,
+            Label = t.Label
+        }).ToList(),
+        Factors = batch.Factors.Select(f => new BatchFactorDocument
+        {
+            VariableKey = f.VariableKey,
+            Levels = f.Levels.ToList()
+        }).ToList(),
+        Overrides = Map(batch.Overrides),
+        Worklist = batch.Worklist.Select(row => Map(row)).ToList()
+    };
+
+    /// <summary>只读表转成可序列化的字典。键的顺序按名字排——不排的话每次存盘 diff 都是乱的。</summary>
+    private static Dictionary<string, string> Map(IReadOnlyDictionary<string, string> map)
+        => map.OrderBy(p => p.Key, StringComparer.Ordinal)
+            .ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
 }

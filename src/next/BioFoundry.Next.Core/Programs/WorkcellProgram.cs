@@ -1,7 +1,9 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using BioFoundry.Next.Core.Audit;
+using BioFoundry.Next.Core.Batches;
 using BioFoundry.Next.Core.Processes;
+using BioFoundry.Next.Core.Recipes;
 using BioFoundry.Next.Core.Workcell;
 
 namespace BioFoundry.Next.Core.Programs;
@@ -22,6 +24,8 @@ public sealed class WorkcellProgram
         // 标脏与记账都由模型自己冒出来，不靠调用点记得调。
         Deck.Changed += OnModelChanged;
         Processes.CollectionChanged += OnProcessesChanged;
+        Recipes.CollectionChanged += OnRecipesChanged;
+        Batches.CollectionChanged += OnBatchesChanged;
     }
 
     /// <summary>
@@ -79,6 +83,94 @@ public sealed class WorkcellProgram
     /// 手册第 7 页：Workcell Process「no limit on the number that can be defined in a program」。
     /// </remarks>
     public ObservableCollection<WorkcellProcess> Processes { get; } = new();
+
+    /// <summary>
+    /// 配方库。
+    /// </summary>
+    /// <remarks>
+    /// 暂时挂在方法里。真正的配方库应该是跨方法共享的资产
+    /// （一份「格氏反应通法」不该只属于某一个方法文件），
+    /// 但共享库要先解决版本分发和引用完整性——
+    /// 方法拷到另一台机器时，它引用的配方版本必须跟着过去。
+    /// 在那之前放在方法里，至少保证自洽。
+    /// </remarks>
+    public ObservableCollection<Recipe> Recipes { get; } = new();
+
+    /// <summary>批次。每个批次钉一个配方版本。</summary>
+    public ObservableCollection<Batch> Batches { get; } = new();
+
+    /// <summary>按 Id 找一个配方版本。批次靠它找到自己引用的那一版。</summary>
+    public Recipe? FindRecipe(Guid id) => Recipes.FirstOrDefault(r => r.Id == id);
+
+    /// <summary>同一族的全部版本，从新到旧。</summary>
+    public IEnumerable<Recipe> RecipeFamily(Guid familyId)
+        => Recipes.Where(r => r.FamilyId == familyId).OrderByDescending(r => r.Version);
+
+    /// <summary>同一族里最新的那一版。配方页默认显示它。</summary>
+    public Recipe? LatestInFamily(Guid familyId) => RecipeFamily(familyId).FirstOrDefault();
+
+    private void OnRecipesChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (e.Action == NotifyCollectionChangedAction.Reset)
+        {
+            foreach (var recipe in Recipes)
+            {
+                recipe.Changed -= OnModelChanged;
+                recipe.Changed += OnModelChanged;
+            }
+
+            Journal?.Record(new ModelChange("方法", Guid.Empty, Name, "配方列表", null, "整体替换"));
+            MarkDirty();
+            return;
+        }
+
+        foreach (Recipe recipe in e.OldItems ?? Array.Empty<object>())
+        {
+            recipe.Changed -= OnModelChanged;
+            Journal?.Record(ModelChange.Remove(Recipe.AuditKind, recipe.Id, RecipeLabel(recipe)));
+        }
+
+        foreach (Recipe recipe in e.NewItems ?? Array.Empty<object>())
+        {
+            recipe.Changed += OnModelChanged;
+            Journal?.Record(ModelChange.Add(Recipe.AuditKind, recipe.Id, RecipeLabel(recipe)));
+        }
+
+        MarkDirty();
+    }
+
+    private void OnBatchesChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (e.Action == NotifyCollectionChangedAction.Reset)
+        {
+            foreach (var batch in Batches)
+            {
+                batch.Changed -= OnModelChanged;
+                batch.Changed += OnModelChanged;
+            }
+
+            Journal?.Record(new ModelChange("方法", Guid.Empty, Name, "批次列表", null, "整体替换"));
+            MarkDirty();
+            return;
+        }
+
+        foreach (Batch batch in e.OldItems ?? Array.Empty<object>())
+        {
+            batch.Changed -= OnModelChanged;
+            Journal?.Record(ModelChange.Remove(Batch.AuditKind, batch.Id, batch.Name));
+        }
+
+        foreach (Batch batch in e.NewItems ?? Array.Empty<object>())
+        {
+            batch.Changed += OnModelChanged;
+            Journal?.Record(ModelChange.Add(Batch.AuditKind, batch.Id, batch.Name));
+        }
+
+        MarkDirty();
+    }
+
+    /// <summary>审计里带上版本号。只写名字的话，同一族的几个版本在流水里分不出来。</summary>
+    private static string RecipeLabel(Recipe recipe) => $"{recipe.Name} v{recipe.Version}";
 
     private void OnProcessesChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
