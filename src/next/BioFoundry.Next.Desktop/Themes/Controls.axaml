@@ -400,10 +400,19 @@
     <Setter Property="RenderTransformOrigin" Value="50%,50%" />
     <Setter Property="Template">
       <ControlTemplate>
+        <!--
+          这里**不能**加 ClipToBounds。
+
+          Avalonia 按未旋转的布局矩形裁剪，仪器一旦旋转，边框描边在四角
+          会超出那个矩形一点点而被切掉——表现就是旋转后的仪器缺角。
+          旋转手柄故意探出底边一半，也会被一起切掉。
+
+          台面上的仪器本来也不需要裁剪：图形是 Stretch=Uniform 不会溢出，
+          标签有 TextTrimming。这个属性当初是从卡片样式抄过来的。
+        -->
         <Border Background="{TemplateBinding Background}"
                 BorderBrush="{TemplateBinding BorderBrush}"
-                BorderThickness="{TemplateBinding BorderThickness}"
-                ClipToBounds="True">
+                BorderThickness="{TemplateBinding BorderThickness}">
           <ContentPresenter Content="{TemplateBinding Content}"
                             ContentTemplate="{TemplateBinding ContentTemplate}"
                             HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
@@ -421,17 +430,18 @@
     <Setter Property="BorderThickness" Value="2" />
   </Style>
 
-  <!-- 旋转手柄。压在底边上一半，既能看清又不占仪器内部空间 -->
+  <!-- 旋转手柄。压在底边上一半，既能看清又不占仪器内部空间。
+       尺寸要够手指/鼠标好按，28px 是可点击目标的下限附近。 -->
   <Style Selector="Border.rotateHandle">
-    <Setter Property="Width" Value="22" />
-    <Setter Property="Height" Value="22" />
-    <Setter Property="CornerRadius" Value="11" />
-    <Setter Property="Margin" Value="0,0,0,-11" />
+    <Setter Property="Width" Value="28" />
+    <Setter Property="Height" Value="28" />
+    <Setter Property="CornerRadius" Value="14" />
+    <Setter Property="Margin" Value="0,0,0,-14" />
     <Setter Property="Background" Value="{StaticResource RotateHandle.Background}" />
     <Setter Property="BorderBrush" Value="{StaticResource RotateHandle.Foreground}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Cursor" Value="Hand" />
-    <Setter Property="Padding" Value="4" />
+    <Setter Property="Padding" Value="6" />
   </Style>
 
   <Style Selector="Border.rotateHandle:pointerover">
