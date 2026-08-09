@@ -276,7 +276,7 @@ public sealed class RecipeViewModel : ObservableObject
 
             VariableEditor = value is null || _recipe is null
                 ? null
-                : new VariableEditorViewModel(_recipe, value.Model, OnVariableEdited);
+                : new VariableEditorViewModel(_recipe, value.Model, _edits, OnVariableEdited);
 
             RaisePropertyChanged(nameof(HasSelectedVariable));
             RaiseCommandStates();
@@ -657,10 +657,31 @@ public sealed class RecipeViewModel : ObservableObject
         Revalidate();
     }
 
+    /// <summary>
+    /// 变量的某个属性改了。
+    /// </summary>
+    /// <remarks>
+    /// <b>不重建变量列表，也不重建变量编辑器。</b>
+    /// 重建会把视图上绑在 <see cref="VariableEditor"/> 的整棵子树换掉，
+    /// 于是在「显示名」里每打一个字，输入框就失焦一次——这一栏根本没法用。
+    ///
+    /// 行不用重建：<see cref="RecipeVariableViewModel"/> 订阅了模型的
+    /// <c>Changed</c>，自己会更新。要重建的只有增删两种情况，
+    /// 那两处各自维护集合（见 <see cref="RebuildVariableRows"/>）。
+    /// </remarks>
     private void OnVariableEdited()
     {
-        // 变量改了名之后，步骤模板里的引用已经被 Recipe.RenameVariable 一起改过；
-        // 这里只需要把界面重算一遍。
+        // 改名之后步骤模板里的引用已经被 Recipe.RenameVariable 一起改过，
+        // 这里把参数列重算一遍就够了。
+        RefreshSteps();
+        RebuildParameters();
+        RaisePropertyChanged(nameof(VariableSummary));
+        Revalidate();
+    }
+
+    /// <summary>增删变量之后重建行。只有集合本身变了才需要走这条路。</summary>
+    private void RebuildVariableRows()
+    {
         foreach (var variable in Variables)
         {
             variable.Detach();
@@ -681,10 +702,8 @@ public sealed class RecipeViewModel : ObservableObject
         _selectedVariable = null;
         SelectedVariable = Variables.FirstOrDefault(v => v.Model.Id == selectedId);
 
-        RebuildParameters();
-        RefreshSteps();
-        RaisePropertyChanged(nameof(VariableSummary));
-        Revalidate();
+        OnVariableEdited();
+        RaiseCommandStates();
     }
 
     // ==================== 校验 ====================
@@ -967,8 +986,8 @@ public sealed class RecipeViewModel : ObservableObject
         recipe.Variables.Add(variable);
 
         _edits.Push($"新增变量「{key}」",
-            () => { recipe.Variables.Remove(variable); OnVariableEdited(); },
-            () => { recipe.Variables.Add(variable); OnVariableEdited(); });
+            () => { recipe.Variables.Remove(variable); RebuildVariableRows(); },
+            () => { recipe.Variables.Add(variable); RebuildVariableRows(); });
 
         var view = new RecipeVariableViewModel(variable);
         Variables.Add(view);
@@ -1015,8 +1034,8 @@ public sealed class RecipeViewModel : ObservableObject
         recipe.Variables.Remove(model);
 
         _edits.Push($"删除变量「{model.Key}」",
-            () => { recipe.Variables.Insert(index, model); OnVariableEdited(); },
-            () => { recipe.Variables.Remove(model); OnVariableEdited(); });
+            () => { recipe.Variables.Insert(index, model); RebuildVariableRows(); },
+            () => { recipe.Variables.Remove(model); RebuildVariableRows(); });
 
         variable.Detach();
         Variables.Remove(variable);

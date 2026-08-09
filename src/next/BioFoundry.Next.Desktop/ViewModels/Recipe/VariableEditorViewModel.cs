@@ -23,15 +23,18 @@ public sealed class VariableEditorViewModel : ObservableObject
 {
     private readonly CoreRecipe _recipe;
     private readonly RecipeVariable _model;
+    private readonly EditStack _edits;
     private readonly Action _changed;
 
     private string _key;
     private string? _keyError;
 
-    public VariableEditorViewModel(CoreRecipe recipe, RecipeVariable model, Action changed)
+    public VariableEditorViewModel(
+        CoreRecipe recipe, RecipeVariable model, EditStack edits, Action changed)
     {
         _recipe = recipe;
         _model = model;
+        _edits = edits;
         _changed = changed;
         _key = model.Key;
 
@@ -79,15 +82,8 @@ public sealed class VariableEditorViewModel : ObservableObject
     public string DisplayName
     {
         get => _model.DisplayName;
-        set
-        {
-            if (!string.Equals(_model.DisplayName, value, StringComparison.Ordinal))
-            {
-                _model.DisplayName = value ?? string.Empty;
-                RaisePropertyChanged();
-                _changed();
-            }
-        }
+        set => Edit("改显示名", _model.DisplayName, value ?? string.Empty,
+            v => _model.DisplayName = v, "DisplayName");
     }
 
     public IReadOnlyList<string> KindOptions { get; } =
@@ -98,18 +94,17 @@ public sealed class VariableEditorViewModel : ObservableObject
         get => _model.Kind.ToDisplayName();
         set
         {
-            var kind = Enum.GetValues<ValueKind>().FirstOrDefault(k => k.ToDisplayName() == value);
-            if (_model.Kind == kind)
-            {
-                return;
-            }
+            // 匹配不上就什么都不做。FirstOrDefault 找不到时返回枚举的第一个值，
+            // 那会把类型悄悄改成「数值」——绑定在中间态传一次空值就够毁掉一个变量。
+            var match = Enum.GetValues<ValueKind>()
+                .Where(k => k.ToDisplayName() == value)
+                .Select(k => (ValueKind?)k)
+                .FirstOrDefault();
 
-            _model.Kind = kind;
-            RaisePropertyChanged();
-            RaisePropertyChanged(nameof(IsNumeric));
-            RaisePropertyChanged(nameof(HasChoices));
-            RaisePropertyChanged(nameof(KindHint));
-            _changed();
+            if (match is { } kind)
+            {
+                Edit("改变量类型", _model.Kind, kind, v => _model.Kind = v, "Kind");
+            }
         }
     }
 
@@ -132,51 +127,26 @@ public sealed class VariableEditorViewModel : ObservableObject
     public string Unit
     {
         get => _model.Unit;
-        set
-        {
-            if (!string.Equals(_model.Unit, value, StringComparison.Ordinal))
-            {
-                _model.Unit = value ?? string.Empty;
-                RaisePropertyChanged();
-                _changed();
-            }
-        }
+        set => Edit("改单位", _model.Unit, value ?? string.Empty, v => _model.Unit = v, "Unit");
     }
 
     public string DefaultValue
     {
         get => _model.DefaultValue;
-        set
-        {
-            if (!string.Equals(_model.DefaultValue, value, StringComparison.Ordinal))
-            {
-                _model.DefaultValue = value ?? string.Empty;
-                RaisePropertyChanged();
-                _changed();
-            }
-        }
+        set => Edit("改默认值", _model.DefaultValue, value ?? string.Empty,
+            v => _model.DefaultValue = v, "DefaultValue");
     }
 
     public string Minimum
     {
         get => Number(_model.Minimum);
-        set
-        {
-            _model.Minimum = ParseNumber(value);
-            RaisePropertyChanged();
-            _changed();
-        }
+        set => Edit("改下限", _model.Minimum, ParseNumber(value), v => _model.Minimum = v, "Minimum");
     }
 
     public string Maximum
     {
         get => Number(_model.Maximum);
-        set
-        {
-            _model.Maximum = ParseNumber(value);
-            RaisePropertyChanged();
-            _changed();
-        }
+        set => Edit("改上限", _model.Maximum, ParseNumber(value), v => _model.Maximum = v, "Maximum");
     }
 
     /// <summary>候选值，一行一个。整表替换——审计要拿到完整的前后值。</summary>
@@ -189,8 +159,22 @@ public sealed class VariableEditorViewModel : ObservableObject
                 .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .ToList();
 
+            if (_model.Choices.SequenceEqual(next, StringComparer.Ordinal))
+            {
+                return;
+            }
+
+            // 列表按内容比。EqualityComparer 对 List 是引用比较，永远"不相等"，
+            // 于是每次失焦都往撤销栈里压一条什么也没改的记录。
+            var before = _model.Choices;
             _model.Choices = next;
-            RaisePropertyChanged();
+            RaiseAll();
+
+            _edits.Push("改候选值",
+                () => { _model.Choices = before; RaiseAll(); _changed(); },
+                () => { _model.Choices = next; RaiseAll(); _changed(); },
+                $"var:{_model.Id}:Choices");
+
             _changed();
         }
     }
@@ -199,30 +183,15 @@ public sealed class VariableEditorViewModel : ObservableObject
     public bool IsBatchEditable
     {
         get => _model.IsBatchEditable;
-        set
-        {
-            if (_model.IsBatchEditable != value)
-            {
-                _model.IsBatchEditable = value;
-                RaisePropertyChanged();
-                RaisePropertyChanged(nameof(BoundsHint));
-                _changed();
-            }
-        }
+        set => Edit(value ? "开放给批次修改" : "收回批次修改权",
+            _model.IsBatchEditable, value, v => _model.IsBatchEditable = v, null);
     }
 
     public bool IsRequired
     {
         get => _model.IsRequired;
-        set
-        {
-            if (_model.IsRequired != value)
-            {
-                _model.IsRequired = value;
-                RaisePropertyChanged();
-                _changed();
-            }
-        }
+        set => Edit(value ? "标为必填" : "取消必填",
+            _model.IsRequired, value, v => _model.IsRequired = v, null);
     }
 
     /// <summary>勾了「批次可覆盖」但没给范围时的提醒。挡住是校验器的事，这里只说明。</summary>
@@ -236,15 +205,61 @@ public sealed class VariableEditorViewModel : ObservableObject
     public string Note
     {
         get => _model.Note;
-        set
+        set => Edit("改说明", _model.Note, value ?? string.Empty, v => _model.Note = v, "Note");
+    }
+
+    /// <summary>
+    /// 改一个属性：写模型 + 登记互逆动作 + 通知界面。
+    /// </summary>
+    /// <remarks>
+    /// <b>每一处属性写入都必须走这里。</b>漏掉一处，撤销就变成"部分撤销"——
+    /// 用户改完变量上限按 Ctrl+Z，退回去的是上一次的步骤编辑，
+    /// 而变量上限纹丝不动。那比不能撤糟得多。
+    /// </remarks>
+    private void Edit<T>(string label, T before, T after, Action<T> apply, string? coalesceSuffix)
+    {
+        if (EqualityComparer<T>.Default.Equals(before, after))
         {
-            if (!string.Equals(_model.Note, value, StringComparison.Ordinal))
-            {
-                _model.Note = value ?? string.Empty;
-                RaisePropertyChanged();
-                _changed();
-            }
+            return;
         }
+
+        apply(after);
+        RaiseAll();
+
+        _edits.Push(label,
+            () => { apply(before); RaiseAll(); _changed(); },
+            () => { apply(after); RaiseAll(); _changed(); },
+            coalesceSuffix is null ? null : $"var:{_model.Id}:{coalesceSuffix}");
+
+        _changed();
+    }
+
+    /// <summary>
+    /// 一次全部重发。
+    /// </summary>
+    /// <remarks>
+    /// 撤销会绕过 setter 直接写模型，所以不能靠 <c>[CallerMemberName]</c> 只发一个。
+    /// 逐个列出来又会在加字段时漏——漏了的那一项撤销之后界面不刷新，
+    /// 而下一次编辑会以界面上那个旧值为准，把刚撤销掉的改动写回去。
+    /// </remarks>
+    private void RaiseAll()
+    {
+        RaisePropertyChanged(nameof(DisplayName));
+        RaisePropertyChanged(nameof(Kind));
+        RaisePropertyChanged(nameof(IsNumeric));
+        RaisePropertyChanged(nameof(HasChoices));
+        RaisePropertyChanged(nameof(KindHint));
+        RaisePropertyChanged(nameof(HasKindHint));
+        RaisePropertyChanged(nameof(Unit));
+        RaisePropertyChanged(nameof(DefaultValue));
+        RaisePropertyChanged(nameof(Minimum));
+        RaisePropertyChanged(nameof(Maximum));
+        RaisePropertyChanged(nameof(Choices));
+        RaisePropertyChanged(nameof(IsBatchEditable));
+        RaisePropertyChanged(nameof(IsRequired));
+        RaisePropertyChanged(nameof(BoundsHint));
+        RaisePropertyChanged(nameof(HasBoundsHint));
+        RaisePropertyChanged(nameof(Note));
     }
 
     private string? Validate(string candidate)
@@ -277,7 +292,13 @@ public sealed class VariableEditorViewModel : ObservableObject
 
         // 走 Recipe 的改名入口，它会把所有步骤模板里的 {旧名} 一起改掉。
         // 直接写字段会留下一堆指向不存在变量的引用，而且展开之前不会有任何症状。
-        _recipe.RenameVariable(_model.Key, _key);
+        var before = _model.Key;
+        var after = _key;
+        _recipe.RenameVariable(before, after);
+
+        _edits.Push($"变量改名 {before} → {after}",
+            () => { _recipe.RenameVariable(after, before); _changed(); },
+            () => { _recipe.RenameVariable(before, after); _changed(); });
 
         RenameCommand.RaiseCanExecuteChanged();
         _changed();
