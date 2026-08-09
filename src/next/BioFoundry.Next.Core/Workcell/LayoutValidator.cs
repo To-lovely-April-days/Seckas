@@ -19,11 +19,21 @@ public enum LayoutIssueSeverity
 
 /// <summary>台面布局的一条问题。</summary>
 /// <param name="Severity">严重程度。</param>
-/// <param name="Message">给人看的一句话，要说清楚是哪台仪器、错在哪。</param>
+/// <param name="Message">哪儿不对。一句话，要点明是哪台仪器。</param>
+/// <param name="Remedy">
+/// 怎么办。
+/// </param>
 /// <param name="InstrumentId">相关仪器。界面据此让用户点一下就选中它。台面级问题为 null。</param>
+/// <remarks>
+/// <b>问题和处置必须分成两句。</b>只说"××超出了台面范围"，用户知道错了却不知道下一步做什么；
+/// 尤其是我们的目标用户是客户的工程师，不是天天用这个软件的人。
+/// 每加一条检查都要同时想清楚"那他该怎么办"——想不出处置办法的检查，
+/// 本身就该重新考虑要不要做。
+/// </remarks>
 public sealed record LayoutIssue(
     LayoutIssueSeverity Severity,
     string Message,
+    string Remedy,
     Guid? InstrumentId = null);
 
 /// <summary>校验用的一台仪器。</summary>
@@ -99,6 +109,7 @@ public static class LayoutValidator
                 issues.Add(new LayoutIssue(
                     LayoutIssueSeverity.Error,
                     $"「{item.Name}」超出了台面范围",
+                    "把它拖回台面内，或者在右侧把台面尺寸改大到装得下",
                     item.Id));
             }
         }
@@ -125,6 +136,7 @@ public static class LayoutValidator
                     issues.Add(new LayoutIssue(
                         LayoutIssueSeverity.Error,
                         $"「{items[i].Name}」和「{items[j].Name}」占地重叠",
+                        "把其中一台挪开。挪的时候靠近另一台会自动贴边对齐",
                         items[i].Id));
                 }
             }

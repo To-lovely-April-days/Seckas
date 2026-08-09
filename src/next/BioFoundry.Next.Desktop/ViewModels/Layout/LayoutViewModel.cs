@@ -41,6 +41,12 @@ public sealed class LayoutViewModel : ObservableObject
     /// </remarks>
     private const double SnapGridInMillimeters = 10;
 
+    /// <summary>网格线在屏幕上的最小间距。低于这个值就换更粗的档，否则画出来是一片灰。</summary>
+    private const double MinGridSpacingInPixels = 22;
+
+    /// <summary>网格可选档位（毫米）。全都是吸附步长的整数倍，格线永远落在吸附点上。</summary>
+    private static readonly double[] GridStepsInMillimeters = [10, 20, 50, 100, 200, 500, 1000];
+
     /// <summary>方向键单步（毫米）。</summary>
     public const double FineStepInMillimeters = 1;
 
@@ -57,6 +63,8 @@ public sealed class LayoutViewModel : ObservableObject
     private bool _fillViewport = true;
     private bool _snapEnabled = true;
     private bool _issuePanelOpen;
+    private bool _showGrid;
+    private double _gridStepInMillimeters = SnapGridInMillimeters;
     private Deck? _watchedDeck;
     private string _lastIssueSignature = string.Empty;
     private double _viewportWidth;
@@ -75,7 +83,12 @@ public sealed class LayoutViewModel : ObservableObject
         ZoomResetCommand = new RelayCommand(ResetZoom);
         ToggleFillModeCommand = new RelayCommand(ToggleFillMode);
         ToggleSnapCommand = new RelayCommand(() => SnapEnabled = !SnapEnabled);
-        ToggleIssuePanelCommand = new RelayCommand(() => IsIssuePanelOpen = !IsIssuePanelOpen);
+        // 没有问题时点了不展开——面板里没有内容，弹一个空白框只会让人以为坏了。
+        ToggleIssuePanelCommand = new RelayCommand(
+            () => IsIssuePanelOpen = !IsIssuePanelOpen,
+            () => Issues.Count > 0);
+
+        ToggleGridCommand = new RelayCommand(() => ShowGrid = !ShowGrid);
         ClearSelectionCommand = new RelayCommand(() => Selected = null);
 
         // 只订阅 ProgramChanged，不订阅 Changed。
@@ -98,6 +111,74 @@ public sealed class LayoutViewModel : ObservableObject
 
     /// <summary>当前布局的问题。台面一变就重算。</summary>
     public ObservableCollection<LayoutIssueViewModel> Issues { get; } = new();
+
+    /// <summary>台面底纹网格。只在打开时有内容。</summary>
+    public ObservableCollection<AlignmentGuideViewModel> GridLines { get; } = new();
+
+    public RelayCommand ToggleGridCommand { get; }
+
+    /// <summary>是否显示台面网格底纹。</summary>
+    public bool ShowGrid
+    {
+        get => _showGrid;
+        set
+        {
+            if (Set(ref _showGrid, value))
+            {
+                RebuildGrid();
+            }
+        }
+    }
+
+    public string GridTip => _showGrid
+        ? $"隐藏网格（当前每格 {_gridStepInMillimeters:0} mm）"
+        : "显示网格底纹";
+
+    /// <summary>
+    /// 重建网格线。
+    /// </summary>
+    /// <remarks>
+    /// 步长不是固定的：10mm 的格子在常见缩放下只有 4px 宽，画出来是一片灰。
+    /// 这里从吸附网格的整数倍里挑出第一个"在屏幕上不小于 22px"的，
+    /// 所以缩放变化时格子疏密会跟着换档，但永远落在吸附点上。
+    /// </remarks>
+    private void RebuildGrid()
+    {
+        GridLines.Clear();
+
+        if (!_showGrid || Deck is not { } deck || Scale <= 0)
+        {
+            RaisePropertyChanged(nameof(GridTip));
+            return;
+        }
+
+        var step = SnapGridInMillimeters;
+        foreach (var candidate in GridStepsInMillimeters)
+        {
+            step = candidate;
+            if (candidate * Scale >= MinGridSpacingInPixels)
+            {
+                break;
+            }
+        }
+
+        _gridStepInMillimeters = step;
+
+        var width = deck.WidthInMillimeters * Scale;
+        var height = deck.DepthInMillimeters * Scale;
+
+        for (var x = step; x < deck.WidthInMillimeters; x += step)
+        {
+            GridLines.Add(new AlignmentGuideViewModel(isVertical: true, x * Scale, height));
+        }
+
+        for (var y = step; y < deck.DepthInMillimeters; y += step)
+        {
+            GridLines.Add(new AlignmentGuideViewModel(isVertical: false, y * Scale, width));
+        }
+
+        RaisePropertyChanged(nameof(GridTip));
+    }
 
     public RelayCommand DeleteSelectedCommand { get; }
 
@@ -150,21 +231,49 @@ public sealed class LayoutViewModel : ObservableObject
 
     public bool HasErrors => Issues.Any(i => i.IsError);
 
-    /// <summary>摘要圆点的颜色键，界面拼成 <c>Issue.{0}</c>。</summary>
-    public string IssueSummaryKey => Issues.Count switch
-    {
-        0 => "Clean",
-        _ => HasErrors ? "Error" : "Warning"
-    };
+    /// <summary>
+    /// 悬浮钮的等级附加类：<c>ok</c> / <c>warn</c> / <c>err</c>。
+    /// </summary>
+    /// <remarks>
+    /// 只给出等级名，颜色由样式表里的 <c>.issueFab.ok/.warn/.err</c> 决定。
+    /// ViewModel 不返回画刷——那是老代码 <c>Instrument.ColorBrush</c> 的开端。
+    /// </remarks>
+    public string IssueLevel => Issues.Count == 0 ? "ok" : HasErrors ? "err" : "warn";
 
-    /// <summary>摘要。没有问题时也要显示——"检查过了、没问题"和"没检查"是两回事。</summary>
+    // 三个等级各给一个独立的布尔，而不是让视图去组合 !HasIssues / HasErrors。
+    // 组合写法要靠样式表的声明顺序来决定谁赢，那是隐式依赖，改动样式顺序就会静默出错。
+    public bool IsIssueOk => IssueLevel == "ok";
+
+    public bool IsIssueWarning => IssueLevel == "warn";
+
+    public bool IsIssueError => IssueLevel == "err";
+
+    /// <summary>徽标上的条数。</summary>
+    public string IssueCountText => Issues.Count.ToString();
+
+    /// <summary>右上角徽标只在有问题时出现。</summary>
+    public bool ShowIssueBadge => Issues.Count > 0;
+
+    /// <summary>没有问题时圆钮里画对勾，有问题时画感叹号。</summary>
+    public bool ShowIssueCheck => Issues.Count == 0;
+
+    /// <summary>面板抬头右侧的计数。</summary>
+    public string IssueCaptionCount => $"{Issues.Count} 项";
+
+    /// <summary>
+    /// 悬浮钮的提示语。
+    /// </summary>
+    /// <remarks>
+    /// 没问题时也要说出来——"检查过了、没发现问题"和"根本没检查"对用户是两回事。
+    /// 绿色对勾加这句提示，两者合起来才说全。
+    /// </remarks>
     public string IssueSummaryText
     {
         get
         {
             if (Issues.Count == 0)
             {
-                return "布局没有问题";
+                return "台面配置没有发现问题";
             }
 
             var errors = Issues.Count(i => i.IsError);
@@ -419,9 +528,24 @@ public sealed class LayoutViewModel : ObservableObject
             Issues.Add(new LayoutIssueViewModel(issue, BuildRevealCommand(issue)));
         }
 
+        // 没有问题时面板没有内容可看，收起来，免得留一个空白框。
+        if (Issues.Count == 0)
+        {
+            IsIssuePanelOpen = false;
+        }
+
+        ToggleIssuePanelCommand.RaiseCanExecuteChanged();
+
         RaisePropertyChanged(nameof(HasIssues));
         RaisePropertyChanged(nameof(HasErrors));
-        RaisePropertyChanged(nameof(IssueSummaryKey));
+        RaisePropertyChanged(nameof(IssueLevel));
+        RaisePropertyChanged(nameof(IsIssueOk));
+        RaisePropertyChanged(nameof(IsIssueWarning));
+        RaisePropertyChanged(nameof(IsIssueError));
+        RaisePropertyChanged(nameof(IssueCountText));
+        RaisePropertyChanged(nameof(ShowIssueBadge));
+        RaisePropertyChanged(nameof(ShowIssueCheck));
+        RaisePropertyChanged(nameof(IssueCaptionCount));
         RaisePropertyChanged(nameof(IssueSummaryText));
     }
 
@@ -731,6 +855,9 @@ public sealed class LayoutViewModel : ObservableObject
         RaisePropertyChanged(nameof(DeckWidth));
         RaisePropertyChanged(nameof(DeckHeight));
         RaisePropertyChanged(nameof(ZoomPercentText));
+
+        // 网格线存的是算好的像素坐标，缩放一变全都不对了，整体重画。
+        RebuildGrid();
     }
 
     private void OnDeckSizeChanged()

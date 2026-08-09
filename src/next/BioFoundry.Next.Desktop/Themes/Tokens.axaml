@@ -38,6 +38,27 @@
   <Color x:Key="Palette.Red600">#e02020</Color>
   <Color x:Key="Palette.RedClose">#e81123</Color>
 
+  <!-- 组件设计稿 uicomponents.html 引入的一组色。
+       和上面几支的区别：这些是"控件语言"用色（提示等级、交互态），
+       不是页面配色，所以单独一段列出来，改的时候不会误伤页面。 -->
+  <Color x:Key="Palette.Danger">#b03a2e</Color>
+  <Color x:Key="Palette.DangerStrong">#95291e</Color>
+  <Color x:Key="Palette.DangerWash">#fdf3f2</Color>
+  <Color x:Key="Palette.Caution">#c19a3e</Color>
+  <Color x:Key="Palette.CautionStrong">#a8842c</Color>
+  <Color x:Key="Palette.CautionWash">#fdf8ec</Color>
+  <Color x:Key="Palette.CautionFill">#f6e7bd</Color>
+  <Color x:Key="Palette.CautionInk">#8a6a22</Color>
+  <Color x:Key="Palette.OkStrong">#26783c</Color>
+  <Color x:Key="Palette.BlueTint">#e3f0f9</Color>
+  <Color x:Key="Palette.BlueTintSoft">#eaf6fd</Color>
+  <Color x:Key="Palette.BlueTintHover">#e8f4fb</Color>
+  <Color x:Key="Palette.BlueTintRow">#f6fafd</Color>
+  <Color x:Key="Palette.Steel">#4a4a4a</Color>
+  <Color x:Key="Palette.Gray550">#8b8b8b</Color>
+  <Color x:Key="Palette.Gray600">#6f6f6f</Color>
+  <Color x:Key="Palette.GridLine">#f4f5f6</Color>
+
   <Color x:Key="Palette.Ink900">#2b2b2b</Color>
   <Color x:Key="Palette.Ink800">#333333</Color>
   <Color x:Key="Palette.Ink700">#3b3b3b</Color>
@@ -207,12 +228,65 @@
   <!-- 拖动时的对齐参考线 -->
   <SolidColorBrush x:Key="Guide.Stroke" Color="{StaticResource Palette.Magenta500}" />
 
-  <!-- 布局问题。Error 是几何事实，Warning 依赖估算值——两者的颜色要能一眼分开 -->
-  <SolidColorBrush x:Key="Issue.Error" Color="{StaticResource Palette.Red600}" />
-  <SolidColorBrush x:Key="Issue.Warning" Color="{StaticResource Palette.Amber700}" />
+  <!-- 台面网格。比参考线淡一个量级：它是底纹，不是信息 -->
+  <SolidColorBrush x:Key="Grid.Line" Color="{StaticResource Palette.GridLine}" />
+
+  <!-- ============ 通用按钮 (.btn) ============ -->
+  <SolidColorBrush x:Key="Button.Background" Color="{StaticResource Palette.Gray150}" />
+  <SolidColorBrush x:Key="Button.Border" Color="{StaticResource Palette.Gray550}" />
+  <SolidColorBrush x:Key="Button.HoverBackground" Color="{StaticResource Palette.BlueTint}" />
+  <SolidColorBrush x:Key="Button.HoverBorder" Color="{StaticResource Palette.Blue500}" />
+  <SolidColorBrush x:Key="Button.DangerForeground" Color="{StaticResource Palette.Danger}" />
+  <SolidColorBrush x:Key="Button.DangerHoverBackground" Color="{StaticResource Palette.DangerWash}" />
+
+  <!-- ============ 分段控件 (.seg) ============ -->
+  <SolidColorBrush x:Key="Seg.Border" Color="#c2c2c2" />
+  <SolidColorBrush x:Key="Seg.Divider" Color="#d5d5d5" />
+  <SolidColorBrush x:Key="Seg.HoverBackground" Color="{StaticResource Palette.BlueTintSoft}" />
+  <SolidColorBrush x:Key="Seg.ActiveBackground" Color="{StaticResource Palette.BlueTint}" />
+  <SolidColorBrush x:Key="Seg.ActiveForeground" Color="{StaticResource Palette.Blue500}" />
+
+  <!-- ============ 圆形工具钮 (.tbtn) ============ -->
+  <SolidColorBrush x:Key="ToolButton.Border" Color="{StaticResource Palette.Steel}" />
+  <SolidColorBrush x:Key="ToolButton.HoverBackground" Color="{StaticResource Palette.BlueTintHover}" />
+  <SolidColorBrush x:Key="ToolButton.Foreground" Color="{StaticResource Palette.Ink800}" />
+
+  <!-- ============ 弹窗 (.dialog) ============ -->
+  <!-- 标题栏这里是**纯色**，不是主窗口那支渐变。设计稿如此：
+       弹窗只有 30px 高，渐变在这个高度上只会显脏。 -->
+  <SolidColorBrush x:Key="Dialog.TitleBackground" Color="{StaticResource Palette.Purple700}" />
+  <SolidColorBrush x:Key="Dialog.Border" Color="{StaticResource Palette.Gray600}" />
+  <SolidColorBrush x:Key="Dialog.FootDivider" Color="#d0d0d0" />
+  <SolidColorBrush x:Key="Dialog.Heading" Color="{StaticResource Palette.Ink900}" />
+  <SolidColorBrush x:Key="Dialog.Body" Color="{StaticResource Palette.Ink500}" />
+  <SolidColorBrush x:Key="Dialog.Emphasis" Color="{StaticResource Palette.Ink900}" />
+
+  <!-- 弹窗左侧的警示三角 -->
+  <SolidColorBrush x:Key="Dialog.CautionFill" Color="{StaticResource Palette.CautionFill}" />
+  <SolidColorBrush x:Key="Dialog.CautionStroke" Color="{StaticResource Palette.Caution}" />
+  <SolidColorBrush x:Key="Dialog.CautionInk" Color="{StaticResource Palette.CautionInk}" />
+
+  <!-- ============ 布局问题浮层 (.iss-*) ============ -->
+  <!-- 三个等级各有描边色 + 悬停底色。Error 是几何事实，Warning 依赖估算值，
+       Clean 表示查过了没问题——三者必须一眼分得开。 -->
+  <SolidColorBrush x:Key="Issue.Error" Color="{StaticResource Palette.Danger}" />
+  <SolidColorBrush x:Key="Issue.ErrorStrong" Color="{StaticResource Palette.DangerStrong}" />
+  <SolidColorBrush x:Key="Issue.ErrorWash" Color="{StaticResource Palette.DangerWash}" />
+  <SolidColorBrush x:Key="Issue.Warning" Color="{StaticResource Palette.Caution}" />
+  <SolidColorBrush x:Key="Issue.WarningStrong" Color="{StaticResource Palette.CautionStrong}" />
+  <SolidColorBrush x:Key="Issue.WarningWash" Color="{StaticResource Palette.CautionWash}" />
   <SolidColorBrush x:Key="Issue.Clean" Color="{StaticResource Palette.Green600}" />
+  <SolidColorBrush x:Key="Issue.CleanStrong" Color="{StaticResource Palette.OkStrong}" />
+  <SolidColorBrush x:Key="Issue.CleanWash" Color="{StaticResource Palette.GreenWash}" />
+
   <SolidColorBrush x:Key="Issue.Background" Color="{StaticResource Palette.White}" />
-  <SolidColorBrush x:Key="Issue.Border" Color="#d8dde0" />
+  <SolidColorBrush x:Key="Issue.Border" Color="#d8d8d8" />
+  <SolidColorBrush x:Key="Issue.RowHover" Color="{StaticResource Palette.BlueTintRow}" />
+  <SolidColorBrush x:Key="Issue.RowDivider" Color="#f0f0f0" />
+  <SolidColorBrush x:Key="Issue.CaptionForeground" Color="#a5a5a5" />
+  <SolidColorBrush x:Key="Issue.RemedyForeground" Color="{StaticResource Palette.Ink200}" />
+  <SolidColorBrush x:Key="Issue.LinkForeground" Color="{StaticResource Palette.Blue500}" />
+  <SolidColorBrush x:Key="Issue.BadgeForeground" Color="{StaticResource Palette.White}" />
 
   <!-- 拖动时跟随指针的仪器缩略图 -->
   <SolidColorBrush x:Key="DragGhost.Background" Color="#f2fbf4" />

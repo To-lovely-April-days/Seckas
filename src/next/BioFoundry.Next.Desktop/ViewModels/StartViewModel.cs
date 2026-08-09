@@ -306,7 +306,8 @@ public sealed class StartViewModel : ObservableObject
 
         return await _fileDialog.ConfirmAsync(
             "有未保存的修改",
-            $"「{_session.ProgramName}」有未保存的修改，继续会丢失这些改动。").ConfigureAwait(true);
+            _session.ProgramName ?? "当前方法",
+            "有未保存的修改，继续会丢失这些改动。").ConfigureAwait(true);
     }
 
     // ==================== 数据加载 ====================

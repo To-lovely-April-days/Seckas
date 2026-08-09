@@ -61,6 +61,29 @@
 
               <Panel>
 
+                <!-- 网格底纹。压在最底下，颜色比参考线淡一个量级：它是底纹，不是信息。 -->
+                <ItemsControl ItemsSource="{Binding GridLines}" IsHitTestVisible="False">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <Canvas />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+
+                  <ItemsControl.Styles>
+                    <Style Selector="ItemsControl > ContentPresenter">
+                      <Setter Property="Canvas.Left" Value="{Binding Left}" />
+                      <Setter Property="Canvas.Top" Value="{Binding Top}" />
+                    </Style>
+                  </ItemsControl.Styles>
+
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Rectangle Width="{Binding Width}" Height="{Binding Height}"
+                                 Fill="{StaticResource Grid.Line}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
                 <ItemsControl ItemsSource="{Binding PlacedInstruments}">
                   <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -179,71 +202,167 @@
         </StackPanel>
       </Border>
 
-      <!-- 左下角浮动工具条。设计稿 .stage-tools -->
+      <!--
+        左下角工具条。组件设计稿 uicomponents.html #画布工具条：
+        两组分段控件 + 分隔线 + 两个圆形工具钮 + 尺寸文字。
+      -->
       <Border Classes="stageTools" IsVisible="{Binding HasProgram}"
-              HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12">
-        <StackPanel Orientation="Horizontal" Spacing="8">
-          <Button Classes="stageTool" Command="{Binding ZoomOutCommand}" Content="−" ToolTip.Tip="缩小" />
-          <Button Classes="stageTool" Command="{Binding ZoomResetCommand}"
-                  Content="{Binding ZoomPercentText}" Width="58" ToolTip.Tip="恢复默认缩放" />
-          <Button Classes="stageTool" Command="{Binding ZoomInCommand}" Content="+" ToolTip.Tip="放大" />
-          <Button Classes="stageTool" Command="{Binding ToggleFillModeCommand}"
-                  Content="{Binding FillModeText}" Width="52"
-                  ToolTip.Tip="{Binding FillModeTip}" />
-          <Button Classes="stageTool" Classes.active="{Binding SnapEnabled}"
-                  Command="{Binding ToggleSnapCommand}"
-                  Content="{Binding SnapModeText}" Width="52"
-                  ToolTip.Tip="{Binding SnapModeTip}" />
+              HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="14">
+        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+
+          <!-- 缩放。中间那格是只读数值，不是按钮——重置缩放交给右边的「适应窗口」 -->
+          <Border Classes="seg">
+            <StackPanel Orientation="Horizontal">
+              <Button Classes="seg" Command="{Binding ZoomOutCommand}" Content="−" ToolTip.Tip="缩小" />
+              <Button Classes="seg readout" Content="{Binding ZoomPercentText}" />
+              <Button Classes="seg" Command="{Binding ZoomInCommand}" Content="+"
+                      BorderThickness="0" ToolTip.Tip="放大" />
+            </StackPanel>
+          </Border>
+
+          <!-- 显示模式与吸附。激活态与设计稿一致：浅蓝底 + 蓝字 -->
+          <Border Classes="seg">
+            <StackPanel Orientation="Horizontal">
+              <Button Classes="seg" Command="{Binding ToggleFillModeCommand}"
+                      Content="{Binding FillModeText}"
+                      ToolTip.Tip="{Binding FillModeTip}" />
+              <Button Classes="seg" Classes.on="{Binding SnapEnabled}"
+                      Command="{Binding ToggleSnapCommand}"
+                      Content="{Binding SnapModeText}"
+                      BorderThickness="0"
+                      ToolTip.Tip="{Binding SnapModeTip}" />
+            </StackPanel>
+          </Border>
+
+          <Border Width="1" Height="20" Background="{StaticResource Divider}"
+                  VerticalAlignment="Center" />
+
+          <Button Classes="tbtn" Command="{Binding ZoomResetCommand}" ToolTip.Tip="适应窗口">
+            <Viewbox Width="14" Height="14">
+              <Canvas Width="16" Height="16">
+                <Path Data="{StaticResource Icon.FitToWindow.Stroke}"
+                      Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.6" />
+              </Canvas>
+            </Viewbox>
+          </Button>
+
+          <Button Classes="tbtn" Classes.on="{Binding ShowGrid}"
+                  Command="{Binding ToggleGridCommand}" ToolTip.Tip="{Binding GridTip}">
+            <Viewbox Width="14" Height="14">
+              <Canvas Width="16" Height="16">
+                <Path Data="{StaticResource Icon.Grid.Stroke}"
+                      Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.3" />
+              </Canvas>
+            </Viewbox>
+          </Button>
+
           <TextBlock Text="{Binding DeckSizeText}" Classes="micro" VerticalAlignment="Center"
-                     Margin="8,0,4,0" />
+                     Margin="2,0,4,0" />
         </StackPanel>
       </Border>
 
       <!--
-        布局问题。放右下角，和左下角的缩放工具条分开——
-        一个是"我在怎么看"，一个是"这个布局对不对"，不该挤在一起。
+        右下角的布局问题。组件设计稿 uicomponents.html #提示浮层。
 
-        没问题时也显示一行绿色的"布局没有问题"：
-        "检查过了、没发现问题"和"根本没检查"对用户是两回事，
-        只在有问题时才出现的提示条会让人分不清这两者。
+        和左下角的缩放工具分开：一个是"我在怎么看"，一个是"这个布局对不对"。
+        收起时只有一个 34px 圆钮——没问题时是绿色对勾，有问题时是描边色的感叹号
+        加一个计数徽标。「检查过了没发现问题」和「根本没检查」对用户是两回事，
+        所以没问题时圆钮也在，不会整个消失。
       -->
-      <Border Classes="stageTools" IsVisible="{Binding HasProgram}"
-              HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="12"
-              MaxWidth="420">
-        <StackPanel Spacing="6">
+      <StackPanel IsVisible="{Binding HasProgram}"
+                  HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="14"
+                  Spacing="9">
 
-          <!-- 摘要行。点一下展开/收起详情 -->
-          <Button Classes="stageTool" Command="{Binding ToggleIssuePanelCommand}"
-                  HorizontalAlignment="Right" Padding="10,0"
-                  ToolTip.Tip="展开或收起布局检查结果">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <Ellipse Width="8" Height="8" VerticalAlignment="Center"
-                       Fill="{Binding IssueSummaryKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Issue.{0}'}" />
-              <TextBlock Text="{Binding IssueSummaryText}" VerticalAlignment="Center" />
-            </StackPanel>
+        <Border Classes="issuePanel" IsVisible="{Binding IsIssuePanelOpen}">
+          <StackPanel>
+            <Grid ColumnDefinitions="*,Auto" Margin="15,10,15,9">
+              <TextBlock Grid.Column="0" Text="台面检查" Classes="issueCaption" />
+              <TextBlock Grid.Column="1" Text="{Binding IssueCaptionCount}" Classes="issueCaption" />
+            </Grid>
+
+            <ItemsControl ItemsSource="{Binding Issues}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <!-- 能定位到具体仪器的问题做成按钮，点一下就选中它；
+                       台面级问题没有可选中的对象，命令为 null 时显式禁用。 -->
+                  <Button Classes="issueItem" Command="{Binding RevealCommand}"
+                          IsEnabled="{Binding CanReveal}">
+                    <Grid ColumnDefinitions="Auto,*">
+                      <Viewbox Grid.Column="0" Width="15" Height="15"
+                               VerticalAlignment="Top" Margin="0,1,11,0">
+                        <Canvas Width="16" Height="16">
+                          <Path Data="{Binding SeverityIconKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Icon.Issue{0}.Stroke'}"
+                                Stroke="{Binding SeverityKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Issue.{0}'}"
+                                StrokeThickness="1.4" StrokeJoin="Round" StrokeLineCap="Round" />
+                          <Path Data="{Binding SeverityIconKey, Converter={StaticResource ResourceLookupOptional}, ConverterParameter='Icon.Issue{0}.Dot'}"
+                                Fill="{Binding SeverityKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Issue.{0}'}" />
+                        </Canvas>
+                      </Viewbox>
+
+                      <StackPanel Grid.Column="1">
+                        <!-- 第一行：哪儿不对，右端悬停时露出「定位 ›」 -->
+                        <Grid ColumnDefinitions="*,Auto">
+                          <TextBlock Grid.Column="0" Text="{Binding Message}"
+                                     FontSize="12.5" TextWrapping="Wrap"
+                                     Foreground="{StaticResource Text.Primary}" />
+                          <TextBlock Grid.Column="1" Classes="reveal" Text="定位 ›"
+                                     Margin="10,0,0,0" VerticalAlignment="Top"
+                                     IsVisible="{Binding CanReveal}"
+                                     Foreground="{StaticResource Issue.LinkForeground}" />
+                        </Grid>
+
+                        <!-- 第二行：怎么办 -->
+                        <TextBlock Text="{Binding Remedy}" Margin="0,4,0,0"
+                                   FontSize="11" TextWrapping="Wrap"
+                                   Foreground="{StaticResource Issue.RemedyForeground}" />
+                      </StackPanel>
+                    </Grid>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+
+        <!-- 悬浮钮。等级由附加类决定颜色，ViewModel 只给等级名，不返回画刷。 -->
+        <Panel HorizontalAlignment="Right">
+          <Button Classes="issueFab" Classes.ok="{Binding IsIssueOk}"
+                  Classes.warn="{Binding IsIssueWarning}" Classes.err="{Binding IsIssueError}"
+                  Command="{Binding ToggleIssuePanelCommand}"
+                  ToolTip.Tip="{Binding IssueSummaryText}">
+            <Panel Width="18" Height="18">
+              <!-- 没问题：对勾 -->
+              <Viewbox IsVisible="{Binding ShowIssueCheck}" Width="17" Height="17">
+                <Canvas Width="18" Height="18">
+                  <Path Data="{StaticResource Icon.Check.Stroke}"
+                        Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="2"
+                        StrokeLineCap="Round" StrokeJoin="Round" />
+                </Canvas>
+              </Viewbox>
+
+              <!-- 有问题：感叹号 -->
+              <Viewbox IsVisible="{Binding ShowIssueBadge}" Width="17" Height="17">
+                <Canvas Width="18" Height="18">
+                  <Path Data="{StaticResource Icon.Bang.Bar}"
+                        Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="2"
+                        StrokeLineCap="Round" />
+                  <Path Data="{StaticResource Icon.Bang.Dot}"
+                        Fill="{Binding $parent[Button].Foreground}" />
+                </Canvas>
+              </Viewbox>
+            </Panel>
           </Button>
 
-          <!-- 详情。IsVisible 与 DataContext 分层，别写在同一个元素上 -->
-          <ItemsControl ItemsSource="{Binding Issues}" IsVisible="{Binding IsIssuePanelOpen}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate>
-                <!-- 能定位到具体仪器的问题做成按钮，点一下就选中它；
-                     台面级问题没有可选中的对象，命令为 null 时显式禁用。 -->
-                <Button Classes="issueItem" Command="{Binding RevealCommand}"
-                        IsEnabled="{Binding CanReveal}"
-                        HorizontalAlignment="Stretch">
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Ellipse Width="7" Height="7" VerticalAlignment="Center" Margin="0,5,0,0"
-                             Fill="{Binding SeverityKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Issue.{0}'}" />
-                    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" MaxWidth="356" />
-                  </StackPanel>
-                </Button>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
+          <!-- 计数徽标。压在圆钮右上角，不参与命中测试，否则点它不会展开面板。 -->
+          <Border Classes="issueBadge" Classes.err="{Binding IsIssueError}"
+                  IsVisible="{Binding ShowIssueBadge}" IsHitTestVisible="False">
+            <TextBlock Text="{Binding IssueCountText}" FontSize="10.5"
+                       Foreground="{StaticResource Issue.BadgeForeground}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+        </Panel>
 
-        </StackPanel>
-      </Border>
+      </StackPanel>
 
     </Grid>
 

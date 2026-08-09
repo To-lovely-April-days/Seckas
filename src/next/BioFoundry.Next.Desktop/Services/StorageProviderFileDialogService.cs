@@ -1,8 +1,8 @@
 using Avalonia.Controls;
-using Avalonia.Layout;
 using Avalonia.Platform.Storage;
 using BioFoundry.Next.Core;
 using BioFoundry.Next.Desktop.Mvvm;
+using BioFoundry.Next.Desktop.Views.Dialogs;
 
 namespace BioFoundry.Next.Desktop.Services;
 
@@ -59,73 +59,50 @@ public sealed class StorageProviderFileDialogService : IFileDialogService
     }
 
     public Task ShowMessageAsync(string title, string message)
-        => ShowDialogAsync(title, message, confirmText: "知道了", cancelText: null);
+        => ShowAsync(new MessageDialogOptions
+        {
+            Title = title,
+            Heading = title,
+            Body = message,
+            ConfirmText = "知道了"
+        });
 
-    public async Task<bool> ConfirmAsync(string title, string message)
-        => await ShowDialogAsync(title, message, confirmText: "继续", cancelText: "取消").ConfigureAwait(true);
+    public Task<bool> ConfirmAsync(string title, string message)
+        => ShowAsync(new MessageDialogOptions
+        {
+            Title = title,
+            Heading = title,
+            Body = message,
+            // 「继续」→「不保存并继续」。确认框里用户该读到的是这一下会发生什么，
+            // 不是"下一步"。设计稿 uicomponents.html 的文案注记就是这一条。
+            ConfirmText = "不保存并继续",
+            CancelText = "取消",
+            IsDestructive = true
+        });
 
-    /// <summary>
-    /// 极简对话框。
-    /// </summary>
-    /// <remarks>
-    /// Avalonia 没有内置的消息框，这里自己搭一个最小实现，
-    /// 目的是<b>不要把失败静默吞掉</b>。样式统一等做设置页时再一并处理。
-    /// </remarks>
-    private async Task<bool> ShowDialogAsync(string title, string message, string confirmText, string? cancelText)
+    /// <summary>带对象名加重的确认框。</summary>
+    public Task<bool> ConfirmAsync(string title, string emphasis, string message)
+        => ShowAsync(new MessageDialogOptions
+        {
+            Title = title,
+            Heading = title,
+            Emphasis = emphasis,
+            Body = message,
+            ConfirmText = "不保存并继续",
+            CancelText = "取消",
+            IsDestructive = true
+        });
+
+    private async Task<bool> ShowAsync(MessageDialogOptions options)
     {
         if (_windowAccessor() is not { } owner)
         {
-            AppLog.Warn($"没有可用的顶层窗口，对话框内容改为记录日志：{title} — {message}");
+            // 没有窗口时不能把内容丢掉——这些消息全都是"必须让人知道"的那一类。
+            AppLog.Warn($"没有可用的顶层窗口，对话框内容改为记录日志：{options.Title} — {options.Body}");
             return false;
         }
 
-        var result = false;
-
-        var buttons = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = HorizontalAlignment.Right,
-            Spacing = 8
-        };
-
-        var dialog = new Window
-        {
-            Title = title,
-            Width = 420,
-            SizeToContent = SizeToContent.Height,
-            CanResize = false,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            ShowInTaskbar = false
-        };
-
-        if (cancelText is not null)
-        {
-            var cancel = new Button { Content = cancelText, MinWidth = 76 };
-            cancel.Click += (_, _) => dialog.Close();
-            buttons.Children.Add(cancel);
-        }
-
-        var confirm = new Button { Content = confirmText, MinWidth = 76, IsDefault = true };
-        confirm.Click += (_, _) =>
-        {
-            result = true;
-            dialog.Close();
-        };
-        buttons.Children.Add(confirm);
-
-        dialog.Content = new StackPanel
-        {
-            Margin = new Avalonia.Thickness(20),
-            Spacing = 18,
-            Children =
-            {
-                new TextBlock { Text = message, TextWrapping = Avalonia.Media.TextWrapping.Wrap },
-                buttons
-            }
-        };
-
-        await dialog.ShowDialog(owner).ConfigureAwait(true);
-        return result;
+        return await MessageDialog.ShowAsync(owner, options).ConfigureAwait(true);
     }
 
     private static async Task<IStorageFolder?> TryGetProgramsFolderAsync(Window window)

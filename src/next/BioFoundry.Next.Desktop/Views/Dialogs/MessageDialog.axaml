@@ -1,0 +1,106 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="BioFoundry.Next.Desktop.Views.Dialogs.MessageDialog"
+        Width="452" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        FontFamily="{StaticResource Font.Ui}"
+        FontSize="{StaticResource Font.Size.Base}"
+        Background="{StaticResource Page.Background}"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaChromeHints="NoChrome"
+        ExtendClientAreaTitleBarHeightHint="-1">
+
+  <!--
+    组件设计稿 uicomponents.html #未保存确认弹窗。
+
+    原来这里是一个临时拼出来的最小窗体，只为"别把失败静默吞掉"。
+    现在按设计稿改成与主窗体同一套控件语言：30px 深紫标题栏带窗口按钮、
+    直角边框、底部分割线 + 右对齐按钮。
+
+    走 ExtendClientAreaToDecorationsHint 而不是 SystemDecorations="None"：
+    前者保留系统的窗口阴影，只是把标题栏让给我们自己画。
+    对话框不会最大化，所以不需要主窗口那个 OffScreenMargin 补偿。
+  -->
+
+  <Border BorderBrush="{StaticResource Dialog.Border}" BorderThickness="1">
+    <Grid RowDefinitions="Auto,Auto,Auto">
+
+      <!-- 标题栏 -->
+      <Border Grid.Row="0" Height="30"
+              Background="{StaticResource Dialog.TitleBackground}"
+              PointerPressed="OnTitleBarPressed">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock x:Name="TitleText" Grid.Column="0"
+                     Margin="10,0,0,0" VerticalAlignment="Center"
+                     FontSize="12.5"
+                     Foreground="{StaticResource TitleBar.Foreground}"
+                     TextTrimming="CharacterEllipsis" />
+
+          <StackPanel Grid.Column="1" Orientation="Horizontal">
+            <Button Classes="chrome" Width="34" Height="26" CornerRadius="0"
+                    Click="OnMinimize" ToolTip.Tip="最小化">
+              <Viewbox Width="10" Height="10">
+                <Canvas Width="11" Height="11">
+                  <Path Data="{StaticResource Icon.Dialog.Minimize}"
+                        Fill="{StaticResource TitleBar.Foreground}" />
+                </Canvas>
+              </Viewbox>
+            </Button>
+
+            <Button Classes="chrome close" Width="34" Height="26" CornerRadius="0"
+                    Click="OnDismiss" ToolTip.Tip="关闭">
+              <Viewbox Width="10" Height="10">
+                <Canvas Width="11" Height="11">
+                  <Path Data="{StaticResource Icon.Dialog.Close}"
+                        Stroke="{StaticResource TitleBar.Foreground}" StrokeThickness="1.3" />
+                </Canvas>
+              </Viewbox>
+            </Button>
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <!-- 正文：左侧警示图标 + 右侧标题与说明 -->
+      <Grid Grid.Row="1" ColumnDefinitions="Auto,*" Margin="24,22,24,6">
+        <Viewbox Grid.Column="0" Width="30" Height="30"
+                 VerticalAlignment="Top" Margin="0,0,16,0">
+          <Canvas Width="32" Height="32">
+            <Path Data="{StaticResource Icon.Caution.Body}"
+                  Fill="{StaticResource Dialog.CautionFill}"
+                  Stroke="{StaticResource Dialog.CautionStroke}"
+                  StrokeThickness="1.6" StrokeJoin="Round" />
+            <Path Data="{StaticResource Icon.Caution.Bar}"
+                  Stroke="{StaticResource Dialog.CautionInk}"
+                  StrokeThickness="2.2" StrokeLineCap="Round" />
+            <Path Data="{StaticResource Icon.Caution.Dot}"
+                  Fill="{StaticResource Dialog.CautionInk}" />
+          </Canvas>
+        </Viewbox>
+
+        <StackPanel Grid.Column="1">
+          <!-- 19px 大字。设计稿是 font-weight:300，但中文在 Light 下会读成禁用态，
+               所以按仓库约定改回 Normal——Light 只给 25px 以上的西文用。 -->
+          <TextBlock x:Name="HeadingText" FontSize="19" FontWeight="Normal"
+                     Foreground="{StaticResource Dialog.Heading}"
+                     TextWrapping="Wrap" LineHeight="25" />
+
+          <!-- 说明。对象名要加重，由 code-behind 拼成两段 Run。 -->
+          <TextBlock x:Name="BodyText" FontSize="12.5" Margin="0,9,0,0"
+                     Foreground="{StaticResource Dialog.Body}"
+                     TextWrapping="Wrap" LineHeight="22" />
+        </StackPanel>
+      </Grid>
+
+      <!-- 页脚 -->
+      <Border Grid.Row="2" Margin="0,26,0,0"
+              BorderBrush="{StaticResource Dialog.FootDivider}" BorderThickness="0,1,0,0"
+              Padding="20,12,20,14">
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
+          <Button x:Name="CancelButton" Classes="std" Click="OnDismiss" />
+          <Button x:Name="ConfirmButton" Classes="std" Click="OnConfirm" />
+        </StackPanel>
+      </Border>
+
+    </Grid>
+  </Border>
+</Window>

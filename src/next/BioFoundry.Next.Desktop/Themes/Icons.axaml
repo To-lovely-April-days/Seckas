@@ -99,4 +99,30 @@
   <StreamGeometry x:Key="Icon.Help.Stroke">M1,8 A7,7 0 1 1 15,8 A7,7 0 1 1 1,8 Z</StreamGeometry>
   <StreamGeometry x:Key="Icon.Tools.Stroke">M10.5,2 A3.6,3.6 0 0 0 7.3,7.2 L2,12.5 L3.5,14 L8.8,8.7 A3.6,3.6 0 1 0 10.5,2 Z</StreamGeometry>
 
+  <!-- ============ 弹窗窗口按钮 (11×11) ============ -->
+  <!-- 与主窗口标题栏的那两个不共用：这里是 11×11 坐标系，主窗口是直接画在模板里的 -->
+  <StreamGeometry x:Key="Icon.Dialog.Minimize">M1,5 H10 V6.2 H1 Z</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Dialog.Close">M1.5,1.5 L9.5,9.5 M9.5,1.5 L1.5,9.5</StreamGeometry>
+
+  <!-- ============ 弹窗警示三角 (32×32) ============ -->
+  <!-- 三段分开是为了各自上色：浅黄填充 + 深黄描边 + 深褐感叹号 -->
+  <StreamGeometry x:Key="Icon.Caution.Body">M16,4 L29,28 H3 Z</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Caution.Bar">M16,13 V20</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Caution.Dot">M14.5,24 A1.5,1.5 0 1 1 17.5,24 A1.5,1.5 0 1 1 14.5,24 Z</StreamGeometry>
+
+  <!-- ============ 画布工具条 (16×16) ============ -->
+  <StreamGeometry x:Key="Icon.FitToWindow.Stroke">M2,6 V2 H6 M14,6 V2 H10 M2,10 V14 H6 M14,10 V14 H10</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Grid.Stroke">M2,2 H14 V14 H2 Z M6,2 V14 M10,2 V14 M2,6 H14 M2,10 H14</StreamGeometry>
+
+  <!-- ============ 问题浮层 ============ -->
+  <!-- 悬浮钮里的图标 (18×18)：有问题时是感叹号，没问题时是对勾 -->
+  <StreamGeometry x:Key="Icon.Bang.Bar">M9,4.2 V10.2</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Bang.Dot">M7.85,13.4 A1.15,1.15 0 1 1 10.15,13.4 A1.15,1.15 0 1 1 7.85,13.4 Z</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Check.Stroke">M4,9.4 L7.4,12.8 L14.2,6</StreamGeometry>
+
+  <!-- 列表项左侧的等级图标 (16×16) -->
+  <StreamGeometry x:Key="Icon.IssueWarn.Stroke">M8,1.8 L14.6,13.8 H1.4 Z M8,6.2 V9.6</StreamGeometry>
+  <StreamGeometry x:Key="Icon.IssueWarn.Dot">M7.1,11.6 A0.9,0.9 0 1 1 8.9,11.6 A0.9,0.9 0 1 1 7.1,11.6 Z</StreamGeometry>
+  <StreamGeometry x:Key="Icon.IssueError.Stroke">M1.6,8 A6.4,6.4 0 1 1 14.4,8 A6.4,6.4 0 1 1 1.6,8 Z M5.8,5.8 L10.2,10.2 M10.2,5.8 L5.8,10.2</StreamGeometry>
+
 </ResourceDictionary>

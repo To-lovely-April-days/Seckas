@@ -528,8 +528,245 @@
     <Setter Property="Foreground" Value="{StaticResource Accent}" />
   </Style>
 
+  <!-- ============ 通用按钮 (.btn)。弹窗页脚、以后的对话框都用这套 ============ -->
+  <Style Selector="Button.std">
+    <Setter Property="MinWidth" Value="66" />
+    <Setter Property="Height" Value="26" />
+    <Setter Property="Padding" Value="12,0" />
+    <Setter Property="CornerRadius" Value="2" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Background" Value="{StaticResource Button.Background}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Button.Border}" />
+    <Setter Property="Foreground" Value="{StaticResource Text.Body}" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Base}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}">
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="Button.std:pointerover">
+    <Setter Property="Background" Value="{StaticResource Button.HoverBackground}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Button.HoverBorder}" />
+  </Style>
+
+  <!-- 主行动。白底 + 主色描边，不是实心填充：实心会在这套灰调界面里过分抢眼 -->
+  <Style Selector="Button.std.primary">
+    <Setter Property="Background" Value="{StaticResource Card.Background}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
+    <Setter Property="Foreground" Value="{StaticResource Accent}" />
+  </Style>
+
+  <Style Selector="Button.std.primary:pointerover">
+    <Setter Property="Background" Value="{StaticResource Accent.Wash}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
+  </Style>
+
+  <!-- 破坏性行动。会丢数据的按钮走这个，和"取消"在视觉上必须分得开 -->
+  <Style Selector="Button.std.danger">
+    <Setter Property="Background" Value="{StaticResource Card.Background}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Button.DangerForeground}" />
+    <Setter Property="Foreground" Value="{StaticResource Button.DangerForeground}" />
+  </Style>
+
+  <Style Selector="Button.std.danger:pointerover">
+    <Setter Property="Background" Value="{StaticResource Button.DangerHoverBackground}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Button.DangerForeground}" />
+  </Style>
+
+  <!-- ============ 分段控件 (.seg) ============ -->
+  <!-- 外框由 Border.seg 提供并裁掉圆角外的部分，段之间的分隔线由每段自己的右边框画。
+       最后一段的右边框要在使用处去掉（BorderThickness="0"），XAML 没有 :last-child。 -->
+  <Style Selector="Border.seg">
+    <Setter Property="BorderBrush" Value="{StaticResource Seg.Border}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="Background" Value="{StaticResource Card.Background}" />
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+
+  <Style Selector="Button.seg">
+    <Setter Property="MinWidth" Value="30" />
+    <Setter Property="Height" Value="24" />
+    <Setter Property="Padding" Value="10,0" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="BorderThickness" Value="0,0,1,0" />
+    <Setter Property="BorderBrush" Value="{StaticResource Seg.Divider}" />
+    <Setter Property="Background" Value="{StaticResource Card.Background}" />
+    <Setter Property="Foreground" Value="{StaticResource Text.Body}" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Base}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                Padding="{TemplateBinding Padding}">
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="Button.seg:pointerover">
+    <Setter Property="Background" Value="{StaticResource Seg.HoverBackground}" />
+  </Style>
+
+  <Style Selector="Button.seg.on">
+    <Setter Property="Background" Value="{StaticResource Seg.ActiveBackground}" />
+    <Setter Property="Foreground" Value="{StaticResource Seg.ActiveForeground}" />
+  </Style>
+
+  <!-- 只读的数值段（缩放百分比）。不是按钮语义，所以不给手型也不给悬停反馈 -->
+  <Style Selector="Button.seg.readout">
+    <Setter Property="MinWidth" Value="52" />
+    <Setter Property="Cursor" Value="Arrow" />
+    <Setter Property="IsHitTestVisible" Value="False" />
+    <Setter Property="Foreground" Value="{StaticResource Text.Body}" />
+  </Style>
+
+  <!-- ============ 圆形工具钮 (.tbtn) ============ -->
+  <Style Selector="Button.tbtn">
+    <Setter Property="Width" Value="28" />
+    <Setter Property="Height" Value="28" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="14" />
+    <Setter Property="BorderThickness" Value="1.6" />
+    <Setter Property="BorderBrush" Value="{StaticResource ToolButton.Border}" />
+    <Setter Property="Background" Value="{StaticResource Card.Background}" />
+    <Setter Property="Foreground" Value="{StaticResource ToolButton.Foreground}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}">
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="Button.tbtn:pointerover">
+    <Setter Property="Background" Value="{StaticResource ToolButton.HoverBackground}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Button.HoverBorder}" />
+  </Style>
+
+  <Style Selector="Button.tbtn.on">
+    <Setter Property="Background" Value="{StaticResource Seg.ActiveBackground}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Seg.ActiveForeground}" />
+    <Setter Property="Foreground" Value="{StaticResource Seg.ActiveForeground}" />
+  </Style>
+
+  <!-- ============ 问题浮层 (.iss-fab / .iss-item) ============ -->
   <!--
-    布局问题列表里的一条。
+    悬浮钮。34px 圆钮，描边颜色表示当前最高等级。
+    颜色不写死在样式里——三个等级各一条 .ok/.warn/.err 附加类，
+    这样 ViewModel 只需要给出一个等级键，不用返回画刷。
+  -->
+  <Style Selector="Button.issueFab">
+    <Setter Property="Width" Value="34" />
+    <Setter Property="Height" Value="34" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="17" />
+    <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="Background" Value="{StaticResource Card.Background}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}">
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="Button.issueFab.ok">
+    <Setter Property="BorderBrush" Value="{StaticResource Issue.Clean}" />
+    <Setter Property="Foreground" Value="{StaticResource Issue.Clean}" />
+  </Style>
+  <Style Selector="Button.issueFab.ok:pointerover">
+    <Setter Property="Background" Value="{StaticResource Issue.CleanWash}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Issue.CleanStrong}" />
+  </Style>
+
+  <Style Selector="Button.issueFab.warn">
+    <Setter Property="BorderBrush" Value="{StaticResource Issue.Warning}" />
+    <Setter Property="Foreground" Value="{StaticResource Issue.WarningStrong}" />
+  </Style>
+  <Style Selector="Button.issueFab.warn:pointerover">
+    <Setter Property="Background" Value="{StaticResource Issue.WarningWash}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Issue.WarningStrong}" />
+  </Style>
+
+  <Style Selector="Button.issueFab.err">
+    <Setter Property="BorderBrush" Value="{StaticResource Issue.Error}" />
+    <Setter Property="Foreground" Value="{StaticResource Issue.Error}" />
+  </Style>
+  <Style Selector="Button.issueFab.err:pointerover">
+    <Setter Property="Background" Value="{StaticResource Issue.ErrorWash}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Issue.ErrorStrong}" />
+  </Style>
+
+  <!-- 计数徽标。压在圆钮右上角，2px 白边把它从描边圆上"切"出来 -->
+  <Style Selector="Border.issueBadge">
+    <Setter Property="MinWidth" Value="17" />
+    <Setter Property="Height" Value="17" />
+    <Setter Property="CornerRadius" Value="9" />
+    <Setter Property="Padding" Value="4,0" />
+    <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="BorderBrush" Value="{StaticResource Card.Background}" />
+    <Setter Property="Background" Value="{StaticResource Issue.Warning}" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="Margin" Value="0,-4,-4,0" />
+  </Style>
+
+  <Style Selector="Border.issueBadge.err">
+    <Setter Property="Background" Value="{StaticResource Issue.Error}" />
+  </Style>
+
+  <!-- 面板抬头「台面检查 · N 项」。刻意做得很轻：它是分区标签，不是内容 -->
+  <Style Selector="TextBlock.issueCaption">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Foreground" Value="{StaticResource Issue.CaptionForeground}" />
+  </Style>
+
+  <Style Selector="Border.issuePanel">
+    <Setter Property="Width" Value="322" />
+    <Setter Property="Background" Value="{StaticResource Issue.Background}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Issue.Border}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+
+  <!--
+    列表里的一条。
     做成按钮是因为多数条目点一下能选中对应仪器；台面级问题没有可选对象，
     那时命令为 null，绑定处显式禁用（Avalonia 里 Command=null 的按钮仍是启用态）。
     左对齐、可换行：这里的文字是完整句子，不是标签。
@@ -537,16 +774,16 @@
   <Style Selector="Button.issueItem">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Padding" Value="4,3" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Padding" Value="15,9,15,12" />
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Base}" />
     <Setter Property="Foreground" Value="{StaticResource Text.Body}" />
-    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="VerticalContentAlignment" Value="Top" />
     <Setter Property="Template">
       <ControlTemplate>
         <Border Background="{TemplateBinding Background}"
-                CornerRadius="3"
                 Padding="{TemplateBinding Padding}">
           <ContentPresenter Content="{TemplateBinding Content}"
                             HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
@@ -557,12 +794,21 @@
   </Style>
 
   <Style Selector="Button.issueItem:pointerover">
-    <Setter Property="Background" Value="{StaticResource Accent.WashSoft}" />
+    <Setter Property="Background" Value="{StaticResource Issue.RowHover}" />
   </Style>
 
   <Style Selector="Button.issueItem:disabled">
     <!-- 台面级问题不可点，但文字必须照常可读——它和其他条一样重要 -->
     <Setter Property="Cursor" Value="Arrow" />
+  </Style>
+
+  <!-- 「定位 ›」平时不占视觉，悬停才出现 -->
+  <Style Selector="Button.issueItem /template/ ContentPresenter TextBlock.reveal">
+    <Setter Property="Opacity" Value="0" />
+  </Style>
+
+  <Style Selector="Button.issueItem:pointerover /template/ ContentPresenter TextBlock.reveal">
+    <Setter Property="Opacity" Value="1" />
   </Style>
 
   <!-- ============ 属性表单 (.frow / .finput) ============ -->
