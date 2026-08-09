@@ -28,6 +28,11 @@ public sealed class LayoutViewModel : ObservableObject
     private double _fitScale = FallbackScale;
     private double _zoom = 1.0;
     private bool _followViewport = true;
+
+    /// <summary>
+    /// true = 铺满视口（覆盖，长边溢出可滚动）；false = 完整显示台面（适应，会有留白）。
+    /// </summary>
+    private bool _fillViewport = true;
     private PlacedInstrumentViewModel? _selected;
     private bool _hasLoaded;
 
@@ -39,6 +44,7 @@ public sealed class LayoutViewModel : ObservableObject
         ZoomInCommand = new RelayCommand(() => Zoom *= 1.25);
         ZoomOutCommand = new RelayCommand(() => Zoom /= 1.25);
         ZoomResetCommand = new RelayCommand(ResetZoom);
+        ToggleFillModeCommand = new RelayCommand(ToggleFillMode);
         ClearSelectionCommand = new RelayCommand(() => Selected = null);
     }
 
@@ -56,7 +62,17 @@ public sealed class LayoutViewModel : ObservableObject
 
     public RelayCommand ZoomResetCommand { get; }
 
+    /// <summary>在「铺满」和「完整」之间切换。</summary>
+    public RelayCommand ToggleFillModeCommand { get; }
+
     public RelayCommand ClearSelectionCommand { get; }
+
+    /// <summary>工具条上按钮的文字：显示的是"点了会切到哪个模式"。</summary>
+    public string FillModeText => _fillViewport ? "完整" : "铺满";
+
+    public string FillModeTip => _fillViewport
+        ? "切换到完整显示：一屏看全整个台面，宽高比不同处会有留白"
+        : "切换到铺满视口：短边贴边，长边溢出可滚动";
 
     /// <summary>
     /// 缩放倍数。1.0 表示台面正好铺满视口——这才是用户心里的「100%」。
@@ -172,11 +188,18 @@ public sealed class LayoutViewModel : ObservableObject
             return;
         }
 
-        // 取两个方向的较小值：等比缩放，台面贴住较紧的那条边，
-        // 另一方向的富余留白属于"台面之外"，靠背景色区分开。
-        var fit = Math.Min(
-            usableWidth / Deck.WidthInMillimeters,
-            usableHeight / Deck.DepthInMillimeters);
+        // 取两个方向缩放比的**较大值**（覆盖），台面上下左右都铺满，
+        // 短边正好贴边、长边溢出由 ScrollViewer 滚动。
+        //
+        // 注意这仍然是等比缩放：毫米比例精确，只是把看不下的部分留给滚动，
+        // **不是拉伸**——拉伸会让 1200mm 的仪器画成别的形状，摆位就不可信了。
+        //
+        // 需要一眼看全整个台面时，用工具条上的「完整」按钮切到"适应"（取较小值）。
+        var widthRatio = usableWidth / Deck.WidthInMillimeters;
+        var heightRatio = usableHeight / Deck.DepthInMillimeters;
+        var fit = _fillViewport
+            ? Math.Max(widthRatio, heightRatio)
+            : Math.Min(widthRatio, heightRatio);
 
         if (Math.Abs(fit - _fitScale) < 1e-6 && _followViewport)
         {
@@ -199,10 +222,25 @@ public sealed class LayoutViewModel : ObservableObject
     private void ResetZoom()
     {
         _followViewport = true;
-        if (Set(ref _zoom, 1.0))
-        {
-            ApplyScale();
-        }
+        Set(ref _zoom, 1.0);
+
+        // 即使 zoom 本来就是 1.0，也要重算——手动缩放过之后 _followViewport 是 false，
+        // 这次要把它恢复成跟随视口。
+        RecomputeFit();
+        ApplyScale();
+    }
+
+    private void ToggleFillMode()
+    {
+        _fillViewport = !_fillViewport;
+        _followViewport = true;
+        Set(ref _zoom, 1.0);
+
+        RaisePropertyChanged(nameof(FillModeText));
+        RaisePropertyChanged(nameof(FillModeTip));
+
+        RecomputeFit();
+        ApplyScale();
     }
 
     private void ApplyScale()

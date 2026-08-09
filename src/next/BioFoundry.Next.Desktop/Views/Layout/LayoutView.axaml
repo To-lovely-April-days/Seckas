@@ -114,6 +114,9 @@
           <Button Classes="stageTool" Command="{Binding ZoomResetCommand}"
                   Content="{Binding ZoomPercentText}" Width="58" ToolTip.Tip="恢复默认缩放" />
           <Button Classes="stageTool" Command="{Binding ZoomInCommand}" Content="+" ToolTip.Tip="放大" />
+          <Button Classes="stageTool" Command="{Binding ToggleFillModeCommand}"
+                  Content="{Binding FillModeText}" Width="52"
+                  ToolTip.Tip="{Binding FillModeTip}" />
           <TextBlock Text="{Binding DeckSizeText}" Classes="micro" VerticalAlignment="Center"
                      Margin="8,0,4,0" />
         </StackPanel>
