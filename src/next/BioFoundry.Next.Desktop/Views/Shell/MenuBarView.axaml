@@ -76,14 +76,32 @@
         </StackPanel>
       </Border>
 
-      <!-- 用户区 -->
-      <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+      <!-- 用户区。设计稿 .userzone：机械臂图标 + 头像 + 用户名 -->
+      <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
+
+        <!-- 机械臂标识，设计稿 .userzone .robot -->
+        <Viewbox Width="40" Height="34" VerticalAlignment="Center">
+          <Canvas Width="44" Height="36">
+            <Path Data="M6,30 H36 M9,30 V17 L18,8 L24,14 M22,10 H34 V18 H22 Z"
+                  Stroke="{StaticResource Text.Heading}" StrokeThickness="2.2"
+                  StrokeLineCap="Round" StrokeJoin="Round" />
+            <Path Data="M15,8 A3,3 0 1 1 21,8 A3,3 0 1 1 15,8 Z"
+                  Fill="{StaticResource Text.Heading}" />
+          </Canvas>
+        </Viewbox>
+
         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-          <Ellipse Width="20" Height="20" Fill="#4a4a4a" HorizontalAlignment="Center" />
+          <Viewbox Width="26" Height="26" HorizontalAlignment="Center">
+            <Canvas Width="26" Height="26">
+              <Path Data="M8,8 A5,5 0 1 1 18,8 A5,5 0 1 1 8,8 Z M3,25 C3,19 7.5,16 13,16 C18.5,16 23,19 23,25 Z"
+                    Fill="#4a4a4a" />
+            </Canvas>
+          </Viewbox>
           <TextBlock Text="{Binding UserDisplayName}" FontSize="10"
                      Foreground="{StaticResource Text.Secondary}"
-                     HorizontalAlignment="Center" Margin="0,2,0,0" />
+                     HorizontalAlignment="Center" Margin="0,-2,0,0" />
         </StackPanel>
+
       </StackPanel>
 
     </Grid>

@@ -30,7 +30,9 @@
                       ToolTip.Tip="{Binding Hint}"
                       HorizontalAlignment="Stretch">
                 <StackPanel Orientation="Horizontal" Spacing="14">
-                  <Viewbox Width="18" Height="18" VerticalAlignment="Center">
+                  <!-- 容器宽 22px 是设计稿 .snav .si 的规格，图标本身 18px 居中放置。
+                       容器宽度决定文字的起始位置，写窄了整列文字会左移。 -->
+                  <Viewbox Width="22" Height="18" VerticalAlignment="Center" Stretch="Uniform">
                     <Canvas Width="16" Height="16">
                       <Path Data="{Binding IconKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Icon.{0}.Stroke'}"
                             Stroke="{Binding $parent[Button].Foreground}"
@@ -180,7 +182,9 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate>
               <Button Classes="card quick" Margin="0,0,12,12" Command="{Binding Command}">
-                <StackPanel Spacing="4">
+                <!-- 间距按设计稿 .qcard .qt{margin:8px 0 4px}：图标→标题 8px，标题→描述 4px。
+                     不要在 StackPanel 上加 Spacing，否则会和 Margin 叠加。 -->
+                <StackPanel>
                   <Viewbox Width="26" Height="26" HorizontalAlignment="Left">
                     <Canvas Width="26" Height="26">
                       <Path Data="{Binding IconKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Icon.Quick.{0}.Stroke'}"
@@ -189,7 +193,7 @@
                             StrokeLineCap="Round" StrokeJoin="Round" />
                     </Canvas>
                   </Viewbox>
-                  <TextBlock Classes="cardTitle" FontSize="14" Text="{Binding Title}" Margin="0,8,0,0" />
+                  <TextBlock Classes="cardTitle" FontSize="14" Text="{Binding Title}" Margin="0,8,0,4" />
                   <TextBlock Classes="note" Text="{Binding Description}" />
                 </StackPanel>
               </Button>
