@@ -24,6 +24,24 @@ public sealed class Deck
     public PlacedInstrument? Find(Guid id) => Instruments.FirstOrDefault(i => i.Id == id);
 
     /// <summary>
+    /// 把一个落点约束在台面范围内。
+    /// </summary>
+    /// <remarks>
+    /// 按未旋转的占地矩形算。旋转后的实际包围盒会更大，这里不追求精确——
+    /// 目的是防止仪器被拖到台面外面找不回来，不是做碰撞检测。
+    /// 仪器比台面还大时退化为贴左上角，而不是产生负数坐标。
+    /// </remarks>
+    public (double Left, double Top) Clamp(double leftInMillimeters, double topInMillimeters,
+        double itemWidthInMillimeters, double itemDepthInMillimeters)
+    {
+        var maxLeft = Math.Max(0, WidthInMillimeters - itemWidthInMillimeters);
+        var maxTop = Math.Max(0, DepthInMillimeters - itemDepthInMillimeters);
+
+        return (Math.Clamp(leftInMillimeters, 0, maxLeft),
+                Math.Clamp(topInMillimeters, 0, maxTop));
+    }
+
+    /// <summary>
     /// 生成一个不重复的实例名，形如「Incubator」「Incubator 2」。
     /// </summary>
     /// <remarks>

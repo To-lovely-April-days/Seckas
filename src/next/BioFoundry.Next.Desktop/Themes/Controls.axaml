@@ -421,6 +421,22 @@
     <Setter Property="BorderThickness" Value="2" />
   </Style>
 
+  <!-- 旋转手柄。压在底边上一半，既能看清又不占仪器内部空间 -->
+  <Style Selector="Border.rotateHandle">
+    <Setter Property="Width" Value="14" />
+    <Setter Property="Height" Value="14" />
+    <Setter Property="CornerRadius" Value="7" />
+    <Setter Property="Margin" Value="0,0,0,-7" />
+    <Setter Property="Background" Value="{StaticResource Card.Background}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
+    <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+
+  <Style Selector="Border.rotateHandle:pointerover">
+    <Setter Property="Background" Value="{StaticResource Accent}" />
+  </Style>
+
   <Style Selector="TextBlock.deckLabel">
     <Setter Property="FontSize" Value="10" />
     <Setter Property="Foreground" Value="{StaticResource Text.Body}" />

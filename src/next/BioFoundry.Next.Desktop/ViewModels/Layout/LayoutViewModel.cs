@@ -340,6 +340,30 @@ public sealed class LayoutViewModel : ObservableObject
             top += stepInMillimeters;
         }
 
+        PlaceAt(definition, left, top);
+    }
+
+    /// <summary>
+    /// 把一个型号放到指定毫米坐标（拖拽落点走这里）。
+    /// </summary>
+    /// <param name="centerOnPoint">
+    /// true 表示传入的是希望的中心点，会自动换算成左上角——
+    /// 拖拽时鼠标在仪器中间，用中心对齐才不会跳一下。
+    /// </param>
+    public PlacedInstrumentViewModel PlaceAt(
+        InstrumentDefinition definition, double leftInMillimeters, double topInMillimeters,
+        bool centerOnPoint = false)
+    {
+        if (centerOnPoint)
+        {
+            leftInMillimeters -= definition.WidthInMillimeters / 2;
+            topInMillimeters -= definition.DepthInMillimeters / 2;
+        }
+
+        var (left, top) = Deck.Clamp(
+            leftInMillimeters, topInMillimeters,
+            definition.WidthInMillimeters, definition.DepthInMillimeters);
+
         var model = new PlacedInstrument(Guid.NewGuid(), definition.Id)
         {
             InstanceName = Deck.SuggestInstanceName(definition.Model),
@@ -355,7 +379,44 @@ public sealed class LayoutViewModel : ObservableObject
 
         RaisePropertyChanged(nameof(IsEmpty));
         AppLog.Info($"放置仪器 {model.InstanceName} ({definition.Id}) @ {model.LeftInMillimeters},{model.TopInMillimeters} mm");
+
+        return viewModel;
     }
+
+    /// <summary>按 ID 找型号定义。拖放时从数据里拿到的是 Id。</summary>
+    public InstrumentDefinition? FindDefinition(string definitionId)
+        => _definitionsById.GetValueOrDefault(definitionId);
+
+    /// <summary>
+    /// 把一台仪器移到指定毫米坐标，自动约束在台面内。
+    /// </summary>
+    /// <remarks>
+    /// 拖动和属性面板输入最终都走这里，保证约束只有一处实现。
+    /// </remarks>
+    public void MoveTo(PlacedInstrumentViewModel instrument, double leftInMillimeters, double topInMillimeters)
+    {
+        var (left, top) = Deck.Clamp(
+            leftInMillimeters, topInMillimeters,
+            instrument.WidthInMillimeters, instrument.DepthInMillimeters);
+
+        instrument.LeftInMillimeters = Math.Round(left, 1);
+        instrument.TopInMillimeters = Math.Round(top, 1);
+    }
+
+    /// <summary>设置旋转角，归一化到 [0, 360)。</summary>
+    public static void Rotate(PlacedInstrumentViewModel instrument, double degrees)
+    {
+        var normalized = degrees % 360;
+        if (normalized < 0)
+        {
+            normalized += 360;
+        }
+
+        instrument.RotationInDegrees = Math.Round(normalized);
+    }
+
+    /// <summary>像素增量换算成毫米增量。拖动时用。</summary>
+    public double PixelsToMillimeters(double pixels) => Scale > 0 ? pixels / Scale : 0;
 
     private void DeleteSelected()
     {
