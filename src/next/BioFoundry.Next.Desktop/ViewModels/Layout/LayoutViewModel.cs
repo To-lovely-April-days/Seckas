@@ -387,9 +387,7 @@ public sealed class LayoutViewModel : ObservableObject
                 instrument.InstanceName,
                 new FootprintRect(
                     instrument.LeftInMillimeters, instrument.TopInMillimeters,
-                    instrument.WidthInMillimeters, instrument.DepthInMillimeters),
-                instrument.IsRobot,
-                instrument.EffectiveReachInMillimeters));
+                    instrument.WidthInMillimeters, instrument.DepthInMillimeters)));
         }
 
         var found = Deck is { } deck

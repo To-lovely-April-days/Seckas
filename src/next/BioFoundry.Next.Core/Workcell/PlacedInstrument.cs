@@ -10,7 +10,6 @@ public sealed class PlacedInstrument : INotifyPropertyChanged
     private double _leftInMillimeters;
     private double _topInMillimeters;
     private double _rotationInDegrees;
-    private double? _reachInMillimeters;
 
     public PlacedInstrument(Guid id, string definitionId)
     {
@@ -59,19 +58,6 @@ public sealed class PlacedInstrument : INotifyPropertyChanged
     {
         get => _rotationInDegrees;
         set => Set(ref _rotationInDegrees, value);
-    }
-
-    /// <summary>
-    /// 这一台的实际作业半径（毫米）。null 表示沿用型号的默认值。
-    /// </summary>
-    /// <remarks>
-    /// 单独存一份而不是只用型号默认值：同一型号装在不同高度、配不同夹爪、
-    /// 加不加导轨，可达范围都不一样。这是只有现场知道的数，必须能改并且要存下来。
-    /// </remarks>
-    public double? ReachInMillimeters
-    {
-        get => _reachInMillimeters;
-        set => Set(ref _reachInMillimeters, value);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;

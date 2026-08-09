@@ -30,19 +30,6 @@ public sealed record InstrumentDefinition
     public required string ShapeKey { get; init; }
 
     /// <summary>
-    /// 机械臂的作业半径（毫米，自中心起算）。非机械臂为 null。
-    /// </summary>
-    /// <remarks>
-    /// 这是**默认值**，实际值可以在每台仪器上单独改（<see cref="PlacedInstrument.ReachInMillimeters"/>）——
-    /// 同一型号装在不同高度、配不同夹爪，可达范围并不一样，这件事只有现场知道。
-    ///
-    /// 内置目录里的数字和占地尺寸一样是估的（<see cref="DimensionsVerified"/> 同时管着这两者）。
-    /// 正因为不准，「够不着」只报警告不报错误——拿一个估算值去否决用户的摆位，
-    /// 结果只会是用户学会无视所有提示。
-    /// </remarks>
-    public double? ReachInMillimeters { get; init; }
-
-    /// <summary>
     /// 占地尺寸是否已按厂商规格核实。
     /// </summary>
     /// <remarks>

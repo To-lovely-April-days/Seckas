@@ -61,36 +61,6 @@
 
               <Panel>
 
-                <!--
-                  机械臂作业半径。画在仪器**底下**——它是背景信息，
-                  盖在仪器上会让台面读不清。非机械臂的项 IsVisible 为 false，
-                  所以这里直接绑全量集合，不另建一个过滤集合。
-                -->
-                <ItemsControl ItemsSource="{Binding PlacedInstruments}" IsHitTestVisible="False">
-                  <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                      <Canvas />
-                    </ItemsPanelTemplate>
-                  </ItemsControl.ItemsPanel>
-
-                  <ItemsControl.Styles>
-                    <Style Selector="ItemsControl > ContentPresenter">
-                      <Setter Property="Canvas.Left" Value="{Binding ReachLeft}" />
-                      <Setter Property="Canvas.Top" Value="{Binding ReachTop}" />
-                    </Style>
-                  </ItemsControl.Styles>
-
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                      <Ellipse Width="{Binding ReachDiameter}" Height="{Binding ReachDiameter}"
-                               IsVisible="{Binding HasReach}"
-                               Fill="{StaticResource Reach.Fill}"
-                               Stroke="{StaticResource Reach.Stroke}"
-                               StrokeThickness="1" StrokeDashArray="4,4" />
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-
                 <ItemsControl ItemsSource="{Binding PlacedInstruments}">
                   <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -348,21 +318,6 @@
                 <TextBlock Grid.Column="0" Classes="formLabel" Text="旋转角 (°)" />
                 <TextBox Grid.Column="1" Classes="formInput" Text="{Binding RotationInDegrees}" />
               </Grid>
-
-              <!--
-                作业半径只对机械臂有意义，其余仪器整块不显示。
-                留空 = 沿用型号默认值，填 0 = 够不着任何东西，两者不是一回事。
-              -->
-              <StackPanel IsVisible="{Binding IsRobot}">
-                <Grid Classes="formRow" ColumnDefinitions="118,*">
-                  <TextBlock Grid.Column="0" Classes="formLabel" Text="作业半径 (mm)" />
-                  <TextBox Grid.Column="1" Classes="formInput" Text="{Binding ReachInMillimeters}"
-                           Watermark="{Binding ReachText}" />
-                </Grid>
-
-                <TextBlock Classes="note" Margin="0,2,0,6"
-                           Text="留空则沿用型号默认值。默认值是估算的——同型号换了夹爪、抬高底座、上导轨，实际半径都不一样，请按现场实测填。" />
-              </StackPanel>
 
               <!-- 快捷键要写出来。台面上没有任何视觉线索能让人猜到方向键可以微调。 -->
               <TextBlock Classes="note" Margin="0,2,0,0"

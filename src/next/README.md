@@ -105,9 +105,22 @@ BIOFOUNDRY_ROOT=/tmp/bf dotnet run --project BioFoundry.Next.Desktop
 后者只在**换了方法**时触发。重建列表这类操作只能订阅后者——
 订阅前者会导致拖动仪器的第一下就把整个画布清空重建，拖动对象半路消失。
 
-**校验的严重程度要对得起判据。** 判据本身依赖估算值的检查（比如"够不够得着"，
-作业半径是估的）一律只报**警告**；只有几何上确定的事实（超出台面、占地重叠）才报**错误**。
-拿估算值去否决用户的摆位，结果是用户学会无视所有提示——那样连真错误也一起被无视了。
+**台面是示意图，不是物理模型。** 官方手册（GBG 2015 用户手册第 8、11 页）写得很明确：
+「no measurements are used; **distances between instruments do not need to be to scale**」、
+「**instrument locations do not have to reflect actual positions** ... distances between
+instruments are not used except for visual effect」。板子怎么在仪器间流转由 Process 页
+的声明式流程定义，跟台面坐标无关；"Zone" 指的是**某台仪器内部的分区**（比如转盘的哪几个
+stack），在仪器配置窗口里设，也不是台面上的东西。
+
+同一份手册又写了「**Hardware dimensions are to scale**」——仪器**尺寸**是真的，
+只有**相对位置**是示意的。这条线划分了我们做什么、不做什么：
+
+- 只依赖尺寸的检查照做：占地重叠、超出台面。它们说的是"这张图画错了"。
+- 依赖相对位置的检查一律不做：机械臂够不够得着、走位距离。用户按示意随手摆是被允许的，
+  这类检查只会一直响，最后连真问题也一起被无视。
+
+**校验的严重程度要对得起判据。** 只有几何上确定的事实才报**错误**。
+判据本身依赖估算值的检查（将来如果有）只能报**警告**。
 
 **几何口径三处必须一致。** `Deck.Clamp`、`DeckSnapper`、`LayoutValidator` 都按
 **未旋转**的占地矩形算。不一致会立刻表现为"吸到边缘又被推回来"或者
@@ -127,7 +140,7 @@ BIOFOUNDRY_ROOT=/tmp/bf dotnet run --project BioFoundry.Next.Desktop
 | # | 视图 | 状态 |
 |---|---|---|
 | 1 | Start | ✅ 已完成（含新建/打开/保存/另存为，Ctrl+N/O/S/Shift+S） |
-| 2 | Layout | 🚧 台面布局可用：仪器库拖放、台面内拖动、旋转、缩放、属性编辑、随方法存盘、吸附对齐、键盘微调、作业半径与布局校验。<br>待做：连接路径（语义待确认）、取放位建模 |
+| 2 | Layout | 🚧 台面布局可用：仪器库拖放、台面内拖动、旋转、缩放、属性编辑、随方法存盘、吸附对齐、键盘微调、重叠/超界校验 |
 | 3 | Process | 待开始 |
 | 4 | Advanced | 待开始 |
 | 5 | Run | 待开始 |

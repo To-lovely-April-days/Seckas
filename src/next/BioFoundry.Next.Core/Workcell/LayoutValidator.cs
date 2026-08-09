@@ -7,9 +7,9 @@ public enum LayoutIssueSeverity
     /// 值得看一眼，但不一定是错的。
     /// </summary>
     /// <remarks>
-    /// 判据本身依赖估算值（比如作业半径）的检查一律只到这一级。
-    /// 拿一个估出来的数去否决用户的摆位，结果只会是用户学会无视所有提示——
-    /// 那样连真正的错误也一起被无视了。
+    /// 目前没有检查产出这一级——留着是给将来判据本身依赖估算值的检查用的。
+    /// 那类检查一律只能到这一级：拿一个估出来的数去否决用户，
+    /// 结果只会是用户学会无视所有提示，连真正的错误也一起被无视。
     /// </remarks>
     Warning,
 
@@ -27,12 +27,7 @@ public sealed record LayoutIssue(
     Guid? InstrumentId = null);
 
 /// <summary>校验用的一台仪器。</summary>
-public readonly record struct PlacedFootprint(
-    Guid Id,
-    string Name,
-    FootprintRect Rect,
-    bool IsRobot,
-    double? ReachInMillimeters);
+public readonly record struct PlacedFootprint(Guid Id, string Name, FootprintRect Rect);
 
 /// <summary>
 /// 台面布局校验。
@@ -40,6 +35,17 @@ public readonly record struct PlacedFootprint(
 /// <remarks>
 /// 和 <see cref="DeckSnapper"/> 一样做成纯函数：这些判据将来会被
 /// 流程页、运行前检查复用，不能长在某个 ViewModel 上。
+///
+/// <b>只检查画得对不对，不检查摆得对不对。</b>
+/// 官方手册（GBG 2015，第 8、11 页）明确写着台面是一张示意图：
+/// 「no measurements are used; distances between instruments do not need to be to scale」、
+/// 「instrument locations do not have to reflect actual positions ...
+/// distances between instruments are not used except for visual effect」。
+/// 所以任何依赖**相对位置为真**的判据（比如机械臂够不够得着）都不做——
+/// 用户按示意随手摆是被允许的，那种检查只会一直响，最后连真问题也被无视。
+///
+/// 但同一份手册也写了「Hardware dimensions are to scale」：仪器**尺寸**是真的。
+/// 重叠和超界只依赖尺寸，所以留着——它们说的是"这张图画错了"，不是"这个工作站搭错了"。
 ///
 /// 全部按**未旋转**的占地矩形算，与 <see cref="Deck.Clamp"/>、
 /// <see cref="DeckSnapper"/> 三处口径一致。
@@ -70,7 +76,6 @@ public static class LayoutValidator
 
         CheckBounds(items, deckWidthInMillimeters, deckDepthInMillimeters, issues);
         CheckOverlap(items, issues);
-        CheckReach(items, issues);
 
         return issues;
     }
@@ -122,50 +127,6 @@ public static class LayoutValidator
                         $"「{items[i].Name}」和「{items[j].Name}」占地重叠",
                         items[i].Id));
                 }
-            }
-        }
-    }
-
-    /// <summary>机械臂够不够得着。</summary>
-    /// <remarks>
-    /// 用中心到中心的距离近似。真正的约束是机械臂能否够到那台仪器的**取放位**，
-    /// 而取放位现在还没有建模（示教点是驱动层的事）。
-    /// 在那之前这只是个粗筛，所以只报警告。
-    /// </remarks>
-    private static void CheckReach(IReadOnlyList<PlacedFootprint> items, List<LayoutIssue> issues)
-    {
-        var robots = items.Where(i => i.IsRobot && i.ReachInMillimeters is > 0).ToList();
-
-        if (robots.Count == 0)
-        {
-            issues.Add(new LayoutIssue(
-                LayoutIssueSeverity.Warning,
-                items.Any(i => i.IsRobot)
-                    ? "台面上的机械臂没有填作业半径，无法判断其他仪器够不够得着"
-                    : "台面上没有机械臂，板子没法在仪器之间转移"));
-            return;
-        }
-
-        foreach (var item in items)
-        {
-            if (item.IsRobot)
-            {
-                continue;
-            }
-
-            var reachable = robots.Any(robot =>
-            {
-                var dx = robot.Rect.CenterX - item.Rect.CenterX;
-                var dy = robot.Rect.CenterY - item.Rect.CenterY;
-                return Math.Sqrt(dx * dx + dy * dy) <= robot.ReachInMillimeters!.Value;
-            });
-
-            if (!reachable)
-            {
-                issues.Add(new LayoutIssue(
-                    LayoutIssueSeverity.Warning,
-                    $"「{item.Name}」不在任何机械臂的作业半径内",
-                    item.Id));
             }
         }
     }

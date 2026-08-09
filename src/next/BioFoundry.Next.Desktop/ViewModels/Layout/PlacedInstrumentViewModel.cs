@@ -109,46 +109,6 @@ public sealed class PlacedInstrumentViewModel : ObservableObject
 
     public double DepthInMillimeters => Definition.DepthInMillimeters;
 
-    public bool IsRobot => Definition.Category == InstrumentCategory.Robot;
-
-    /// <summary>
-    /// 这一台的作业半径（毫米）。留空表示沿用型号默认值。
-    /// </summary>
-    /// <remarks>
-    /// 属性面板直接绑这个。填 0 和留空是两回事：0 表示"够不着任何东西"，
-    /// 留空表示"按型号默认值算"。所以类型是可空的，不能用 0 当哨兵值。
-    /// </remarks>
-    public double? ReachInMillimeters
-    {
-        get => _model.ReachInMillimeters;
-        set
-        {
-            _model.ReachInMillimeters = value;
-            RaisePropertyChanged();
-        }
-    }
-
-    /// <summary>实际生效的作业半径：优先用这一台的覆盖值，否则用型号默认值。</summary>
-    public double? EffectiveReachInMillimeters
-        => _model.ReachInMillimeters ?? Definition.ReachInMillimeters;
-
-    /// <summary>有作业半径可画。</summary>
-    public bool HasReach => EffectiveReachInMillimeters is > 0;
-
-    public string ReachText => EffectiveReachInMillimeters is { } reach
-        ? $"{reach:0} mm"
-        : "—";
-
-    // ---- 作业半径圆环（像素，相对台面左上角）----
-
-    public double ReachDiameter => (EffectiveReachInMillimeters ?? 0) * 2 * _scale;
-
-    public double ReachLeft => (_model.LeftInMillimeters + Definition.WidthInMillimeters / 2
-                                - (EffectiveReachInMillimeters ?? 0)) * _scale;
-
-    public double ReachTop => (_model.TopInMillimeters + Definition.DepthInMillimeters / 2
-                               - (EffectiveReachInMillimeters ?? 0)) * _scale;
-
     /// <summary>形如 "1200 × 800 mm"，属性面板与提示上用。</summary>
     public string FootprintText =>
         $"{Definition.WidthInMillimeters:0} × {Definition.DepthInMillimeters:0} mm";
@@ -196,14 +156,5 @@ public sealed class PlacedInstrumentViewModel : ObservableObject
         RaisePropertyChanged(nameof(LeftInMillimeters));
         RaisePropertyChanged(nameof(TopInMillimeters));
         RaisePropertyChanged(nameof(RotationInDegrees));
-
-        // 作业半径圆环跟着仪器走，位置和大小都要重算。
-        RaisePropertyChanged(nameof(ReachInMillimeters));
-        RaisePropertyChanged(nameof(EffectiveReachInMillimeters));
-        RaisePropertyChanged(nameof(HasReach));
-        RaisePropertyChanged(nameof(ReachText));
-        RaisePropertyChanged(nameof(ReachDiameter));
-        RaisePropertyChanged(nameof(ReachLeft));
-        RaisePropertyChanged(nameof(ReachTop));
     }
 }

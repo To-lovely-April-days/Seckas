@@ -55,7 +55,4 @@ public sealed class PlacedInstrumentDocument
     public double TopInMillimeters { get; set; }
 
     public double RotationInDegrees { get; set; }
-
-    /// <summary>作业半径覆盖值。null 表示沿用型号默认值——不要写成 0，0 是"够不着任何东西"。</summary>
-    public double? ReachInMillimeters { get; set; }
 }
