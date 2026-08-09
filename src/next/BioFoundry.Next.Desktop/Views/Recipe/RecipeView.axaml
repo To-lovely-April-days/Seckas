@@ -258,15 +258,15 @@
                         </Grid>
                         <TextBlock Classes="note" TextWrapping="Wrap" MaxWidth="250"
                                    Text="写能力不写设备型号。写死型号的话，换一台设备方法就得重写。" />
-                        <Grid Classes="formRow" ColumnDefinitions="76,*">
+                        <Grid Classes="formRow" ColumnDefinitions="76,Auto">
                           <TextBlock Grid.Column="0" Text="超时后果" Classes="formLabel" />
-                          <ComboBox Grid.Column="1" Classes="pick" HorizontalAlignment="Stretch"
+                          <ComboBox Grid.Column="1" Classes="pick" Width="150"
                                     ItemsSource="{Binding ToleranceOptions}"
                                     SelectedItem="{Binding SelectedTolerance}" />
                         </Grid>
-                        <Grid Classes="formRow" ColumnDefinitions="76,*">
+                        <Grid Classes="formRow" ColumnDefinitions="76,Auto">
                           <TextBlock Grid.Column="0" Text="说明" Classes="formLabel" />
-                          <TextBox Grid.Column="1" Classes="formInput"
+                          <TextBox Grid.Column="1" Classes="formInput" Width="220"
                                    Text="{Binding SelectedStepNote}"
                                    Watermark="给操作和复核的人看的一句话" />
                         </Grid>
@@ -282,26 +282,25 @@
                         <ItemsControl.ItemTemplate>
                           <DataTemplate>
                             <StackPanel Margin="0,0,0,9" Spacing="3">
-                              <Grid Classes="formRow" ColumnDefinitions="76,*,Auto,Auto">
+                              <Grid Classes="formRow" ColumnDefinitions="76,Auto,Auto,Auto">
                                 <TextBlock Grid.Column="0" Text="{Binding DisplayName}"
                                            Classes="formLabel"
                                            Classes.required="{Binding IsMissingRequired}" />
 
                                 <!-- 选项类用下拉，其余用输入框（输入框里才能写 {变量}） -->
-                                <ComboBox Grid.Column="1" Classes="pick" HorizontalAlignment="Stretch"
+                                <ComboBox Grid.Column="1" Classes="pick" Width="150"
                                           IsVisible="{Binding IsChoice}"
                                           ItemsSource="{Binding Choices}"
                                           SelectedItem="{Binding Value}" />
-                                <TextBox Grid.Column="1" Classes="formInput"
+                                <TextBox Grid.Column="1" Classes="formInput" Width="150"
                                          IsVisible="{Binding IsFreeText}"
                                          Text="{Binding Value}"
                                          Watermark="值，或 {变量}" />
 
                                 <TextBlock Grid.Column="2" Text="{Binding Unit}" Classes="unit"
-                                           Margin="7,0,0,0" IsVisible="{Binding HasUnit}" />
+                                           IsVisible="{Binding HasUnit}" />
 
                                 <Button Grid.Column="3" Classes="std small" Content="变量 ▾"
-                                        Margin="7,0,0,0"
                                         IsVisible="{Binding HasVariableOptions}"
                                         ToolTip.Tip="用一个配方变量代替固定值。想让批次能安全地改这一项，唯一的办法就是把它提成变量">
                                   <Button.Flyout>
@@ -339,12 +338,11 @@
                         <ItemsControl ItemsSource="{Binding Timings}">
                           <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                              <Grid Classes="formRow" ColumnDefinitions="76,*,Auto" Margin="0,0,0,9">
+                              <Grid Classes="formRow" ColumnDefinitions="76,Auto,Auto">
                                 <TextBlock Grid.Column="0" Text="{Binding DisplayName}" Classes="formLabel" />
-                                <TextBox Grid.Column="1" Classes="formInput" Text="{Binding Value}"
+                                <TextBox Grid.Column="1" Classes="formInput" Width="150" Text="{Binding Value}"
                                          Watermark="30 min / 2 h / {变量}" />
                                 <Button Grid.Column="2" Classes="std small" Content="变量 ▾"
-                                        Margin="7,0,0,0"
                                         IsVisible="{Binding HasVariableOptions}">
                                   <Button.Flyout>
                                     <Flyout Placement="Bottom">

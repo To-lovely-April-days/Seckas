@@ -365,6 +365,9 @@
   <SolidColorBrush x:Key="Check.Fill" Color="{StaticResource Palette.Green600}" />
   <SolidColorBrush x:Key="Check.Glyph" Color="{StaticResource Palette.White}" />
 
+  <!-- 分区里成组的勾选/单选的文字色（原型 .rd 的 c-text2） -->
+  <SolidColorBrush x:Key="Choice.Foreground" Color="{StaticResource Palette.Ink500}" />
+
   <SolidColorBrush x:Key="Radio.Border" Color="{StaticResource Palette.Gray500}" />
   <SolidColorBrush x:Key="Radio.BorderHover" Color="{StaticResource Palette.Gray550}" />
   <SolidColorBrush x:Key="Radio.Fill" Color="{StaticResource Palette.Blue500}" />
