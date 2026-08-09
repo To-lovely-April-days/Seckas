@@ -274,6 +274,16 @@ public sealed class RecipeViewModel : ObservableObject
 
     public string IssueTabText => Issues.Count == 0 ? "校验" : $"校验 {Issues.Count}";
 
+    /// <summary>
+    /// 有没有问题要报。
+    /// </summary>
+    /// <remarks>
+    /// 单独一个布尔，不在 XAML 里写 <c>{Binding !Issues.Count}</c>——
+    /// Avalonia 的 <c>!</c> 取反要的是布尔值，整数转不过去，
+    /// 而转换失败在绑定层是<b>静默的</b>：那一块就永远不显示，也不会有任何提示。
+    /// </remarks>
+    public bool HasIssues => Issues.Count > 0;
+
     public bool HasErrors => Issues.Any(i => i.IsError);
 
     public string VariableSummary => _recipe is null
@@ -530,6 +540,7 @@ public sealed class RecipeViewModel : ObservableObject
         }
 
         RaisePropertyChanged(nameof(IssueTabText));
+        RaisePropertyChanged(nameof(HasIssues));
         RaisePropertyChanged(nameof(HasErrors));
     }
 

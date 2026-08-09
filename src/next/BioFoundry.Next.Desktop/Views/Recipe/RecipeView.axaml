@@ -59,7 +59,7 @@
 
           <Button Classes="tbtn" Command="{Binding RemoveStepCommand}" ToolTip.Tip="删除步骤">
             <Path Data="{StaticResource Icon.Trash.Stroke}" Stroke="{StaticResource Text.Primary}"
-                  StrokeThickness="1.4" StrokeLineJoin="Round" Width="16" Height="16" Stretch="Uniform" />
+                  StrokeThickness="1.4" StrokeJoin="Round" Width="16" Height="16" Stretch="Uniform" />
           </Button>
           <Button Classes="tbtn" Command="{Binding MoveStepUpCommand}" ToolTip.Tip="上移">
             <Path Data="{StaticResource Icon.MoveUp.Stroke}" Stroke="{StaticResource Text.Primary}"
@@ -95,7 +95,7 @@
           <Button Classes="tbtn" Command="{Binding DeleteRecipeCommand}"
                   ToolTip.Tip="{Binding DeleteRecipeHint}">
             <Path Data="{StaticResource Icon.Trash.Stroke}" Stroke="{StaticResource Issue.Error}"
-                  StrokeThickness="1.4" StrokeLineJoin="Round" Width="16" Height="16" Stretch="Uniform" />
+                  StrokeThickness="1.4" StrokeJoin="Round" Width="16" Height="16" Stretch="Uniform" />
           </Button>
 
           <Panel Width="1" />
@@ -216,7 +216,7 @@
             <!-- 校验页签 -->
             <ScrollViewer IsVisible="{Binding IsIssueTab}">
               <StackPanel Margin="18,15,18,18">
-                <TextBlock Classes="note" IsVisible="{Binding !Issues.Count}"
+                <TextBlock Classes="note" IsVisible="{Binding !HasIssues}"
                            Text="没有发现问题。" />
 
                 <ItemsControl ItemsSource="{Binding Issues}">
@@ -228,7 +228,7 @@
                           <Path Grid.Column="0" Width="15" Height="15" Margin="0,2,10,0" Stretch="Uniform"
                                 Data="{Binding SeverityIconKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Icon.Issue{0}.Stroke'}"
                                 Stroke="{Binding SeverityKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Issue.{0}'}"
-                                StrokeThickness="1.4" StrokeLineJoin="Round" />
+                                StrokeThickness="1.4" StrokeJoin="Round" />
                           <StackPanel Grid.Column="1" Spacing="4">
                             <TextBlock Text="{Binding Message}" Classes="body" TextWrapping="Wrap" />
                             <TextBlock Text="{Binding Remedy}" Classes="note" TextWrapping="Wrap" />
