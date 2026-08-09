@@ -1143,17 +1143,25 @@
 
   <!-- 下拉 .sel -->
   <!--
-    下拉 .sel.sm。
-    <b>只调属性，不整模板重做。</b>ComboBox 的模板里有 Popup、ItemsPresenter
-    这些必需部件，名字写错一个下拉就打不开——而我这边编译不了，
-    验证不了的重做不值得冒这个险。代价是箭头字形还是 Fluent 自带的那个。
+    下拉 .sel.sm —— 这回是整模板重做。
+
+    <b>之前几版只调属性，问题就出在这儿。</b>Fluent 的模板自己有一套结构：
+    右边留 32 宽的箭头列、内容用它自己的内边距、弹层是它自己的圆角和阴影。
+    我在外面设 Padding / Height，是叠在那套结构之上，不是替换它——
+    右边先有 32 的箭头列，再加我给的 24 内边距，文字被挤到只剩一半宽。
+    所以叠加式的调法到这一步就到头了，必须换掉整张模板。
+
+    <b>唯一必须叫对名字的是 PART_Popup</b>：ComboBox 应用模板时用
+    NameScope.Get&lt;Popup&gt;("PART_Popup") 取它，取不到直接抛异常，
+    整页崩掉——不是"下拉打不开"这么轻。PART_ItemsPresenter 取不到不抛，
+    但列表会是空的。这两个名字我有把握，其余都是纯外观。
+    万一真的报错，把这一段 Template 的 Setter 删掉即可回到 Fluent 的模板，
+    别的样式都不受影响。
   -->
   <Style Selector="ComboBox.pick">
     <Setter Property="Height" Value="23" />
     <Setter Property="MinHeight" Value="23" />
-    <!-- 原型 .sel{padding:0 24px 0 8px}：右边那 24 是留给箭头的，
-         不留的话长选项会一直顶到箭头底下 -->
-    <Setter Property="Padding" Value="8,0,24,0" />
+    <Setter Property="Padding" Value="8,0" />
     <Setter Property="FontSize" Value="11.5" />
     <Setter Property="Background" Value="{StaticResource Input.Background}" />
     <Setter Property="Foreground" Value="{StaticResource Input.Foreground}" />
@@ -1162,34 +1170,87 @@
     <Setter Property="CornerRadius" Value="2" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
     <Setter Property="MaxDropDownHeight" Value="320" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <!-- 箭头列 24 宽，对应原型 .sel{padding-right:24px}。
+             这回是"一共 24"，不是"在 Fluent 的 32 上再加 24" -->
+        <Grid ColumnDefinitions="*,24">
+          <Border Name="Shell" Grid.Column="0" Grid.ColumnSpan="2"
+                  Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}"
+                  CornerRadius="{TemplateBinding CornerRadius}" />
+
+          <TextBlock Name="Placeholder" Grid.Column="0"
+                     Text="{TemplateBinding PlaceholderText}"
+                     Margin="{TemplateBinding Padding}"
+                     FontSize="{TemplateBinding FontSize}"
+                     Foreground="{StaticResource Input.Watermark}"
+                     VerticalAlignment="Center"
+                     TextTrimming="CharacterEllipsis"
+                     IsVisible="{TemplateBinding SelectionBoxItem,
+                                 Converter={x:Static conv:ObjectConverters.IsNull}}" />
+
+          <ContentPresenter Name="Selection" Grid.Column="0"
+                            Content="{TemplateBinding SelectionBoxItem}"
+                            ContentTemplate="{TemplateBinding ItemTemplate}"
+                            Margin="{TemplateBinding Padding}"
+                            FontSize="{TemplateBinding FontSize}"
+                            Foreground="{TemplateBinding Foreground}"
+                            VerticalAlignment="Center"
+                            HorizontalAlignment="Left" />
+
+          <!-- 原型的箭头就是描边折线，不是实心三角：
+               <path d="M1 3l4 4 4-4" stroke="#555" stroke-width="1.4" fill="none"/> -->
+          <Path Name="Chevron" Grid.Column="1"
+                Data="M1,3 L5,7 L9,3"
+                Stroke="{StaticResource Input.Chevron}" StrokeThickness="1.4"
+                StrokeJoin="Round" Stretch="Uniform"
+                Width="9" Height="5"
+                HorizontalAlignment="Center" VerticalAlignment="Center" />
+
+          <Popup Name="PART_Popup"
+                 IsOpen="{TemplateBinding IsDropDownOpen, Mode=TwoWay}"
+                 MinWidth="{Binding Bounds.Width,
+                            RelativeSource={RelativeSource TemplatedParent}}"
+                 MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                 Placement="BottomEdgeAlignedLeft"
+                 IsLightDismissEnabled="True">
+            <Border Name="PopupShell"
+                    Background="{StaticResource Popup.Background}"
+                    BorderBrush="{StaticResource Popup.Border}"
+                    BorderThickness="1" CornerRadius="2" Padding="0,3">
+              <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                            VerticalScrollBarVisibility="Auto"
+                            AllowAutoHide="False">
+                <ItemsPresenter Name="PART_ItemsPresenter"
+                                ItemsPanel="{TemplateBinding ItemsPanel}" />
+              </ScrollViewer>
+            </Border>
+          </Popup>
+        </Grid>
+      </ControlTemplate>
+    </Setter>
   </Style>
 
-  <Style Selector="ComboBox.pick:pointerover">
+  <Style Selector="ComboBox.pick:pointerover /template/ Border#Shell">
     <Setter Property="BorderBrush" Value="{StaticResource Input.BorderHover}" />
   </Style>
 
-  <Style Selector="ComboBox.pick:focus">
+  <Style Selector="ComboBox.pick:focus /template/ Border#Shell">
     <Setter Property="BorderBrush" Value="{StaticResource Input.BorderFocus}" />
   </Style>
 
-  <!--
-    下拉箭头。原型是右侧 7px 处一个 10×10 的 SVG：
-      <path d="M1 3l4 4 4-4" stroke="#555" stroke-width="1.4" fill="none"/>
-    这里画成闭合的填充折角——PathIcon 是用 Foreground 填充的，
-    描边式的三点折线填出来会是一根尖三角，不是箭头。
+  <!-- 展开时边框保持蓝色：不然弹层开着、框却是灰的，看着像两个控件 -->
+  <Style Selector="ComboBox.pick:dropdownopen /template/ Border#Shell">
+    <Setter Property="BorderBrush" Value="{StaticResource Input.BorderFocus}" />
+  </Style>
 
-    <b>按类型选，不按名字选。</b>Fluent 的 ComboBox 模板里只有这一个 PathIcon，
-    按类型命中比赌它叫什么名字稳。万一根本不是 PathIcon，这条选择器
-    就是不命中——不命中的样式不会报错、不会崩，只是没效果。
-    <b>这也是我不整模板重做 ComboBox 的原因</b>：模板里的 PART_Popup
-    名字写错，下拉就永远打不开，而那种错静态查不出来。
-  -->
-  <Style Selector="ComboBox.pick /template/ PathIcon">
-    <Setter Property="Width" Value="10" />
-    <Setter Property="Height" Value="10" />
-    <Setter Property="Foreground" Value="{StaticResource Input.Chevron}" />
-    <Setter Property="Data" Value="M0.7,2.2 L1.7,1.2 L5,4.5 L8.3,1.2 L9.3,2.2 L5,6.5 Z" />
+  <Style Selector="ComboBox.pick:disabled /template/ Border#Shell">
+    <Setter Property="Background" Value="{StaticResource Input.DisabledBackground}" />
   </Style>
 
   <!--
@@ -1234,11 +1295,10 @@
   <!--
     勾选 .ck —— 13×13 的方框，勾上填绿、白勾。
 
-    <b>这个可以整模板重做，ComboBox 不行。</b>区别在于必需部件：
-    ComboBox 的下拉靠 PART_Popup 才打得开，名字写错就再也打不开；
-    CheckBox / RadioButton / ComboBoxItem 的模板是纯视觉的，
-    勾选状态由控件自己维护，模板里没有任何"必须叫这个名字"的东西。
-    所以这三个重做是安全的，我这边编译不了也敢动。
+    <b>这三个重做没有风险</b>：CheckBox / RadioButton / ComboBoxItem 的模板
+    是纯视觉的，勾选状态由控件自己维护，模板里没有任何"必须叫这个名字"的东西。
+    （ComboBox 就不一样，它要靠 PART_Popup 才打得开——那一处的取舍
+      写在下面 ComboBox.pick 的注释里。）
   -->
   <Style Selector="CheckBox.std">
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Base}" />
