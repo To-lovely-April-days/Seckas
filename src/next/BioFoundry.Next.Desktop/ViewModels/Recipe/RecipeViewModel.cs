@@ -940,6 +940,7 @@ public sealed class RecipeViewModel : ObservableObject
         // 在它自己那一层里删。用 recipe.Steps 的话，块里的步骤根本找不到，
         // IndexOf 返回 -1、Remove 什么也不做，界面上按了删除毫无反应。
         var model = step.Model;
+        var parent = recipe.FindParent(model);          // 删之前拿，删完就找不到了
         var siblings = recipe.SiblingsOf(model);
         var index = siblings.IndexOf(model);
         siblings.Remove(model);
@@ -949,7 +950,18 @@ public sealed class RecipeViewModel : ObservableObject
             () => { siblings.Remove(model); RenumberSteps(); });
 
         RenumberSteps();
-        SelectedStep = Steps.ElementAtOrDefault(Math.Min(index, Steps.Count - 1));
+
+        // 删完选谁：同一层里顶上来的那一个；这一层空了就退到它所在的块。
+        //
+        // <b>不能拿 index 去 Steps 里取。</b>index 是它在<b>兄弟列表</b>里的位置，
+        // 而 Steps 是摊平之后的显示行——嵌套之后这两个下标早就不是一回事了。
+        // 删掉块里的一步会跳去选中一个毫不相干的行，而那一步看起来完全正常。
+        var next = siblings.ElementAtOrDefault(Math.Min(index, siblings.Count - 1))
+                   ?? parent;
+
+        SelectedStep = next is null
+            ? Steps.FirstOrDefault()
+            : Steps.FirstOrDefault(s => s.Model == next);
     }
 
     private bool CanMoveStep(int delta)
