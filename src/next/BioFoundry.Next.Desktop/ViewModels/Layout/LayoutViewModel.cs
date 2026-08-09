@@ -103,7 +103,14 @@ public sealed class LayoutViewModel : ObservableObject
 
     public bool HasProgram => _session.Program is not null;
 
-    public ObservableCollection<InstrumentLibraryItemViewModel> Library { get; } = new();
+    /// <summary>
+    /// 仪器库，<b>按功能分组</b>。原型左栏就是这个形态：一条分组栏，下面三列网格。
+    /// </summary>
+    /// <remarks>
+    /// 平铺成一长列的话，十几台设备就是十几屏滚动；而人找设备时脑子里想的是
+    /// "我要一个加料的"，不是"它排第几"。
+    /// </remarks>
+    public ObservableCollection<InstrumentLibraryGroupViewModel> Library { get; } = new();
 
     public ObservableCollection<PlacedInstrumentViewModel> PlacedInstruments { get; } = new();
 
@@ -416,12 +423,20 @@ public sealed class LayoutViewModel : ObservableObject
                 Library.Clear();
                 _definitionsById.Clear();
 
+                var items = new List<InstrumentLibraryItemViewModel>();
+
                 foreach (var definition in definitions)
                 {
-                    _definitionsById[definition.Id] = definition;
-                    Library.Add(new InstrumentLibraryItemViewModel(
-                        definition,
-                        new RelayCommand(() => Place(definition))));
+                    var captured = definition;
+                    _definitionsById[captured.Id] = captured;
+                    items.Add(new InstrumentLibraryItemViewModel(
+                        captured,
+                        new RelayCommand(() => Place(captured))));
+                }
+
+                foreach (var group in InstrumentLibraryGroups.Build(items))
+                {
+                    Library.Add(group);
                 }
             }
             catch (Exception ex)

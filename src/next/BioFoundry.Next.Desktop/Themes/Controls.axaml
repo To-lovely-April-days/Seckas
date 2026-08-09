@@ -1304,4 +1304,101 @@
     <Setter Property="Foreground" Value="{StaticResource Issue.Error}" />
   </Style>
 
+  <!-- ═══════════════════ 仪器库分组网格 ═══════════════════ -->
+
+  <!-- 分组栏 .gbar：可折叠，右侧带数量 -->
+  <Style Selector="Button.groupBar">
+    <Setter Property="Padding" Value="12,8" />
+    <Setter Property="Background" Value="{StaticResource Panel.BackgroundSubtle}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Panel.Border}" />
+    <Setter Property="BorderThickness" Value="0,1,0,1" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                Padding="{TemplateBinding Padding}">
+          <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Stretch" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="Button.groupBar:pointerover">
+    <Setter Property="Background" Value="{StaticResource Nav.HoverBackground}" />
+  </Style>
+
+  <Style Selector="TextBlock.groupCaret">
+    <Setter Property="FontSize" Value="9" />
+    <Setter Property="Foreground" Value="{StaticResource Text.Tertiary}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!--
+    仪器库卡片 .li。三列：栏宽 212 减去左右各 4 的内边距 = 204，
+    每格 68 正好三列。宽度写死而不是靠 UniformGrid，
+    是因为分组之后每组都要独立排布，UniformGrid 得给每组算一遍列数。
+  -->
+  <Style Selector="Button.libCard">
+    <Setter Property="Width" Value="66" />
+    <Setter Property="Margin" Value="1" />
+    <Setter Property="Padding" Value="2,4,2,5" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}">
+          <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="Button.libCard:pointerover">
+    <Setter Property="Background" Value="{StaticResource TaskCard.HoverBackground}" />
+  </Style>
+
+  <Style Selector="Button.libCard:pointerover Border.libThumbBox">
+    <Setter Property="BorderBrush" Value="{StaticResource TaskCard.HoverBorder}" />
+  </Style>
+
+  <Style Selector="Button.libCard:disabled">
+    <Setter Property="Opacity" Value="0.45" />
+  </Style>
+
+  <Style Selector="Border.libThumbBox">
+    <Setter Property="Height" Value="36" />
+    <Setter Property="Background" Value="{StaticResource Library.ThumbBackground}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Library.ThumbBorder}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+
+  <!--
+    说明只有一行半的空间。字号取 9.5——原型是 8.5px，
+    但那是浏览器里的西文优先渲染；中文到 8.5 就糊了。
+    「CJK 一律不用比 9.5 更小的字号」这条和「CJK 一律 Normal 字重」是同一类规矩：
+    看不清的信息等于没有信息。
+  -->
+  <Style Selector="TextBlock.libCardCaption">
+    <Setter Property="FontSize" Value="9.5" />
+    <Setter Property="LineHeight" Value="12" />
+    <Setter Property="Foreground" Value="{StaticResource Text.Secondary}" />
+    <Setter Property="TextAlignment" Value="Center" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="MaxLines" Value="2" />
+    <Setter Property="Height" Value="24" />
+    <Setter Property="Margin" Value="0,3,0,0" />
+  </Style>
+
 </Styles>

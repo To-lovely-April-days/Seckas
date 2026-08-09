@@ -375,7 +375,7 @@
   <x:Double x:Key="Size.MenuBarHeight">52</x:Double>
   <x:Double x:Key="Size.StartNavWidth">268</x:Double>
   <x:Double x:Key="Size.StartSideWidth">344</x:Double>
-  <x:Double x:Key="Size.LibraryWidth">104</x:Double>
+  <x:Double x:Key="Size.LibraryWidth">212</x:Double>
   <x:Double x:Key="Size.PropertiesWidth">342</x:Double>
 
 </ResourceDictionary>

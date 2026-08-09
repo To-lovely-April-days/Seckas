@@ -18,22 +18,55 @@
               IsEnabled="{Binding HasProgram}"
               Background="{StaticResource Library.Background}"
               BorderBrush="{StaticResource Panel.Border}" BorderThickness="0,0,1,0">
-        <ScrollViewer>
-          <ItemsControl x:Name="LibraryList" ItemsSource="{Binding Library}" Margin="0,6,0,40">
+        <!--
+          分组 + 三列网格，照原型 .lib / .gbar / .libg。
+          外层保持叫 LibraryList：拖拽的指针处理器挂在它身上，
+          靠 e.Source 往上找 DataContext 认出被拖的型号——嵌套多深都找得到。
+        -->
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+          <ItemsControl x:Name="LibraryList" ItemsSource="{Binding Library}" Margin="0,0,0,36">
             <ItemsControl.ItemTemplate>
               <DataTemplate>
-                <!-- 拖到台面上放到落点；直接点一下则放到台面中心。设计稿 .lib-item{cursor:grab} -->
-                <Button Classes="libItem" Command="{Binding PlaceCommand}"
-                        ToolTip.Tip="{Binding ToolTipText}">
-                  <StackPanel Width="88">
-                    <Border Classes="libThumb">
-                      <Image Width="76" Height="44"
-                             Source="{Binding ShapeKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Shape.{0}'}" />
-                    </Border>
-                    <TextBlock Text="{Binding Vendor}" Classes="libCaption" />
-                    <TextBlock Text="{Binding Model}" Classes="libCaption" FontWeight="Medium" />
-                  </StackPanel>
-                </Button>
+                <StackPanel>
+
+                  <!-- 分组栏 .gbar -->
+                  <Button Classes="groupBar" Command="{Binding ToggleCommand}"
+                          HorizontalAlignment="Stretch">
+                    <Grid ColumnDefinitions="12,*,Auto">
+                      <TextBlock Grid.Column="0" Text="{Binding CaretGlyph}" Classes="groupCaret" />
+                      <TextBlock Grid.Column="1" Text="{Binding DisplayName}" Classes="groupTitle"
+                                 Margin="7,0,0,0" />
+                      <TextBlock Grid.Column="2" Text="{Binding Count}" Classes="groupCount" />
+                    </Grid>
+                  </Button>
+
+                  <!-- 三列网格 .libg -->
+                  <ItemsControl ItemsSource="{Binding Items}" IsVisible="{Binding IsExpanded}"
+                                Margin="4,5,4,8">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <!-- 拖到台面上放到落点；直接点一下则放到台面中心 -->
+                        <Button Classes="libCard" Command="{Binding PlaceCommand}"
+                                ToolTip.Tip="{Binding ToolTipText}">
+                          <StackPanel>
+                            <Border Classes="libThumbBox">
+                              <Image Width="56" Height="30"
+                                     Source="{Binding ShapeKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Shape.{0}'}" />
+                            </Border>
+                            <!-- 只写型号名。厂商放进悬停提示——
+                                 三列格子里塞两行字，两行都会被截断，等于两行都读不到 -->
+                            <TextBlock Text="{Binding Model}" Classes="libCardCaption" />
+                          </StackPanel>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
