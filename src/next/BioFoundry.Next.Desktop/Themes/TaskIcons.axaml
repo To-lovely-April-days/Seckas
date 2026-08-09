@@ -323,4 +323,108 @@
     </DrawingGroup>
   </DrawingImage>
 
+
+  <!-- ============ 逻辑指令 ============ -->
+
+  <!-- 标记：书签 -->
+  <DrawingImage x:Key="TaskIcon.Label">
+    <DrawingGroup>
+      <GeometryDrawing Brush="#eef4fb" Geometry="M8,3 H24 V29 L16,22 L8,29 Z">
+        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.7" LineJoin="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- 条件跳转：菱形判定 + 回跳箭头 -->
+  <DrawingImage x:Key="TaskIcon.GotoIf">
+    <DrawingGroup>
+      <GeometryDrawing Brush="#eef4fb" Geometry="M16,3 L27,13 L16,23 L5,13 Z">
+        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.7" LineJoin="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M6,28 H26 M10,24 L6,28 L10,32">
+        <GeometryDrawing.Pen><Pen Brush="#2f8f49" Thickness="1.8" LineCap="Round" LineJoin="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- 重复：环形箭头 + 计数 -->
+  <DrawingImage x:Key="TaskIcon.Repeat">
+    <DrawingGroup>
+      <GeometryDrawing Geometry="M26,16 A10,10 0 1 1 23,8.8">
+        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="2" LineCap="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Brush="#3a3a3a" Geometry="M18,7 L26,5 L25,13 Z" />
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- 进入安全态：盾牌 + 对勾。黑灯场景最要紧的一条指令 -->
+  <DrawingImage x:Key="TaskIcon.SafeState">
+    <DrawingGroup>
+      <GeometryDrawing Brush="#eaf6ee" Geometry="M16,3 L27,7 V16 C27,23 22,27 16,29 C10,27 5,23 5,16 V7 Z">
+        <GeometryDrawing.Pen><Pen Brush="#2f8f49" Thickness="1.8" LineJoin="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M11,16 L15,20 L22,11">
+        <GeometryDrawing.Pen><Pen Brush="#2f8f49" Thickness="2.2" LineCap="Round" LineJoin="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- 报警：铃铛 -->
+  <DrawingImage x:Key="TaskIcon.Alarm">
+    <DrawingGroup>
+      <GeometryDrawing Brush="#fdf8ec" Geometry="M16,4 C21,4 24,8 24,13 V19 L27,23 H5 L8,19 V13 C8,8 11,4 16,4 Z">
+        <GeometryDrawing.Pen><Pen Brush="#c19a3e" Thickness="1.7" LineJoin="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M13,26 A3,3 0 0 0 19,26">
+        <GeometryDrawing.Pen><Pen Brush="#c19a3e" Thickness="1.7" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- 抛出异常：警告三角 -->
+  <DrawingImage x:Key="TaskIcon.Raise">
+    <DrawingGroup>
+      <GeometryDrawing Brush="#f6e7bd" Geometry="M16,4 L29,28 H3 Z">
+        <GeometryDrawing.Pen><Pen Brush="#c9a24a" Thickness="1.6" LineJoin="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M16,13 V20">
+        <GeometryDrawing.Pen><Pen Brush="#8a6a22" Thickness="2.4" LineCap="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Brush="#8a6a22" Geometry="M14.6,24 A1.4,1.4 0 1 1 17.4,24 A1.4,1.4 0 1 1 14.6,24 Z" />
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- 等待放行：手掌 -->
+  <DrawingImage x:Key="TaskIcon.Hold">
+    <DrawingGroup>
+      <GeometryDrawing Brush="#eef1f4" Geometry="M11,15 V6 A2,2 0 0 1 15,6 V14 M15,14 V4 A2,2 0 0 1 19,4 V14 M19,14 V6 A2,2 0 0 1 23,6 V19 C23,25 19,29 15,29 C11,29 8,26 8,21 V14 A2,2 0 0 1 11,14">
+        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" LineJoin="Round" LineCap="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- 记录检查点：旗标 -->
+  <DrawingImage x:Key="TaskIcon.Checkpoint">
+    <DrawingGroup>
+      <GeometryDrawing Geometry="M9,3 V29">
+        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="2" LineCap="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Brush="#eef4fb" Geometry="M9,5 H26 L22,11 L26,17 H9 Z">
+        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" LineJoin="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- 结束程序：实心叉 -->
+  <DrawingImage x:Key="TaskIcon.End">
+    <DrawingGroup>
+      <GeometryDrawing Brush="#d9695c" Geometry="M4,16 A12,12 0 1 1 28,16 A12,12 0 1 1 4,16 Z">
+        <GeometryDrawing.Pen><Pen Brush="#b02b21" Thickness="1.4" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M11,11 L21,21 M21,11 L11,21">
+        <GeometryDrawing.Pen><Pen Brush="#ffffff" Thickness="2.6" LineCap="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
 </ResourceDictionary>

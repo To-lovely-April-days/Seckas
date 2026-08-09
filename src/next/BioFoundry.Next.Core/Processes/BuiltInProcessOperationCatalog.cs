@@ -390,7 +390,16 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             ]
         },
 
-        // ==================== 不绑定硬件 ====================
+        // ==================== 逻辑指令 ====================
+        //
+        // 不绑定硬件，RequiredCapability 一律为 null。界面按这一位把它们
+        // 单列成「逻辑指令」组——它们回答的是"接下来做什么"，
+        // 而 SOP 动词回答的是"对物料做什么"，两类东西混在一个库里很难找。
+        //
+        // <b>分支用「标记 + 条件跳转」表达，不做嵌套块。</b>
+        // 嵌套块要把步骤列表改成步骤树，那是另一刀的事；而 SOP 本身就是线性的，
+        // 化学流程里的分支绝大多数是"到终点就往下、没到就再等一轮"这种回跳。
+        // 真需要嵌套时再改结构，不要为了将来可能用上的东西先把数据结构复杂化。
         new()
         {
             Id = "workflow.wait-until",
@@ -402,10 +411,152 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             Parameters =
             [
                 new("条件", "等什么", ValueKind.Text, IsRequired: true,
-                    Note: "例如「转化率 ≥ 95%」「内温 ≤ 25 °C」"),
+                    Note: "例如「转化率 ≥ 95%」「内温 ≤ 25 °C」。目前由驱动解释，没有表达式求值器"),
+                new("超时", "最多等多久", ValueKind.Duration, Unit: "min",
+                    Note: "留空表示无限等待。黑灯运行里无限等待等于这条工序永远占着设备"),
                 new("超时处置", "等超时了怎么办", ValueKind.Choice,
-                    DefaultValue: "进入安全态", Choices: ["进入安全态", "继续往下", "报警等待"],
+                    DefaultValue: "进入安全态", Choices: ["进入安全态", "继续往下", "抛出异常"],
                     Note: "黑灯运行没人在旁边，缺省选安全态。要改成「继续往下」得想清楚")
+            ]
+        },
+        new()
+        {
+            Id = "logic.label",
+            DisplayName = "标记",
+            Category = InstrumentCategory.Misc,
+            RequiredCapability = null,
+            Description = "给这个位置起个名，供条件跳转和重复回到这里",
+            Shape = OperationShape.Discrete,
+            DefaultTolerance = TimingTolerance.Flexible,
+            Parameters =
+            [
+                new("标记名", "标记名", ValueKind.Text, IsRequired: true,
+                    Note: "在同一份配方里唯一。跳转靠这个名字找位置")
+            ]
+        },
+        new()
+        {
+            Id = "logic.goto-if",
+            DisplayName = "条件跳转",
+            Category = InstrumentCategory.Misc,
+            RequiredCapability = null,
+            Description = "条件满足时跳到某个标记，否则往下走",
+            Shape = OperationShape.Discrete,
+            DefaultTolerance = TimingTolerance.Flexible,
+            Parameters =
+            [
+                new("条件", "什么条件", ValueKind.Text, IsRequired: true,
+                    Note: "例如「转化率 < 95%」。写不出条件的分支，多半是还没想清楚判据"),
+                new("目标标记", "跳到哪个标记", ValueKind.Text, IsRequired: true),
+                new("最多跳几次", "最多跳几次", ValueKind.Number, Unit: "次", DefaultValue: "10",
+                    Note: "回跳必须有上限。条件永远不满足时，没有上限就是死循环——"
+                        + "黑灯运行里那台设备会一直被占着，直到有人第二天早上发现")
+            ]
+        },
+        new()
+        {
+            Id = "logic.repeat",
+            DisplayName = "重复",
+            Category = InstrumentCategory.Misc,
+            RequiredCapability = null,
+            Description = "从某个标记起重复若干次，例如「萃取三次」",
+            Shape = OperationShape.Discrete,
+            DefaultTolerance = TimingTolerance.Flexible,
+            Parameters =
+            [
+                new("起始标记", "从哪个标记开始重复", ValueKind.Text, IsRequired: true),
+                new("次数", "一共做几次", ValueKind.Number, Unit: "次", IsRequired: true,
+                    DefaultValue: "3")
+            ]
+        },
+        new()
+        {
+            Id = "logic.safe-state",
+            DisplayName = "进入安全态",
+            Category = InstrumentCategory.Misc,
+            RequiredCapability = null,
+            Description = "把这条工序立刻带到安全状态：切热、停加料、泄压、保惰气",
+            Shape = OperationShape.Discrete,
+            DefaultTolerance = TimingTolerance.Critical,
+            Parameters =
+            [
+                new("切断热源", "切断热源", ValueKind.Boolean, DefaultValue: "是"),
+                new("停止加料", "停止加料", ValueKind.Boolean, DefaultValue: "是"),
+                new("泄压", "泄压", ValueKind.Boolean, DefaultValue: "否",
+                    Note: "带压体系必须泄。常压反应泄压反而会把溶剂抽走"),
+                new("保持惰气", "保持惰性气氛", ValueKind.Boolean, DefaultValue: "是"),
+                new("降温至", "降温至", ValueKind.Number, Unit: "°C",
+                    Note: "留空表示只切热不主动降温")
+            ]
+        },
+        new()
+        {
+            Id = "logic.alarm",
+            DisplayName = "报警",
+            Category = InstrumentCategory.Misc,
+            RequiredCapability = null,
+            Description = "发一条告警。可以选择继续跑还是停下",
+            Shape = OperationShape.Discrete,
+            DefaultTolerance = TimingTolerance.Flexible,
+            Parameters =
+            [
+                new("级别", "级别", ValueKind.Choice, IsRequired: true,
+                    DefaultValue: "警告", Choices: ["提示", "警告", "故障"]),
+                new("消息", "写什么", ValueKind.Text, IsRequired: true,
+                    Note: "写给半夜收到推送的人看。「异常」这种词等于什么都没说"),
+                new("是否中断", "报完还继续吗", ValueKind.Choice,
+                    DefaultValue: "继续", Choices: ["继续", "中断这条工序"])
+            ]
+        },
+        new()
+        {
+            Id = "logic.raise",
+            DisplayName = "抛出异常",
+            Category = InstrumentCategory.Misc,
+            RequiredCapability = null,
+            Description = "中断这条工序并进入安全态",
+            Shape = OperationShape.Discrete,
+            DefaultTolerance = TimingTolerance.Critical,
+            RequiresSafeStateOnFault = true,
+            Parameters =
+            [
+                new("消息", "为什么中断", ValueKind.Text, IsRequired: true),
+                new("代号", "代号", ValueKind.Text,
+                    Note: "便于按代号统计同一类失败。留空也能跑")
+            ]
+        },
+        new()
+        {
+            Id = "logic.hold",
+            DisplayName = "等待放行",
+            Category = InstrumentCategory.Misc,
+            RequiredCapability = null,
+            Description = "停下来等人确认再往下走",
+            Shape = OperationShape.Hold,
+            Parameters =
+            [
+                new("提示语", "让人看什么、确认什么", ValueKind.Text, IsRequired: true),
+                new("超时", "最多等多久", ValueKind.Duration, Unit: "min",
+                    Note: "黑灯运行里必须填。没人在场时无限等待，这条工序会一直占着反应位"),
+                new("超时处置", "没人来怎么办", ValueKind.Choice,
+                    DefaultValue: "进入安全态", Choices: ["进入安全态", "继续往下", "抛出异常"])
+            ]
+        },
+        new()
+        {
+            Id = "logic.checkpoint",
+            DisplayName = "记录检查点",
+            Category = InstrumentCategory.Misc,
+            RequiredCapability = null,
+            Description = "往批记录里写一条，供事后追溯",
+            Shape = OperationShape.Discrete,
+            DefaultTolerance = TimingTolerance.Flexible,
+            Parameters =
+            [
+                new("名称", "这个点叫什么", ValueKind.Text, IsRequired: true,
+                    Note: "例如「加料完毕」「达到反应温度」"),
+                new("记录内容", "要记下什么", ValueKind.Text,
+                    Note: "留空表示只记时刻。黑灯运行没有目击者，检查点就是事后唯一的时间线")
             ]
         },
         new()
@@ -414,12 +565,23 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             DisplayName = "运行过程",
             Category = InstrumentCategory.Misc,
             RequiredCapability = null,
-            Description = "运行一段自定义过程。复杂逻辑在 Advanced 页里编辑",
+            Description = "调用另一份配方作为子过程",
             Shape = OperationShape.Discrete,
             Parameters =
             [
-                new("过程名", "运行哪一段", ValueKind.Text, IsRequired: true)
+                new("过程名", "调用哪一份配方", ValueKind.Text, IsRequired: true)
             ]
+        },
+        new()
+        {
+            Id = "logic.end",
+            DisplayName = "结束程序",
+            Category = InstrumentCategory.Misc,
+            RequiredCapability = null,
+            Description = "正常结束这条工序，后面的步骤不再执行",
+            Shape = OperationShape.Discrete,
+            DefaultTolerance = TimingTolerance.Flexible,
+            Parameters = []
         }
     ];
 

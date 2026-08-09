@@ -84,7 +84,16 @@ public static class TaskIcons
         ["storage.take"] = "Take",
         ["storage.store"] = "Store",
         ["workflow.wait-until"] = "Wait",
-        ["workflow.run-procedure"] = "Macro"
+        ["workflow.run-procedure"] = "Macro",
+        ["logic.label"] = "Label",
+        ["logic.goto-if"] = "GotoIf",
+        ["logic.repeat"] = "Repeat",
+        ["logic.safe-state"] = "SafeState",
+        ["logic.alarm"] = "Alarm",
+        ["logic.raise"] = "Raise",
+        ["logic.hold"] = "Hold",
+        ["logic.checkpoint"] = "Checkpoint",
+        ["logic.end"] = "End"
     };
 
     public static string KeyFor(ProcessOperation operation)

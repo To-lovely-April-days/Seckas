@@ -39,16 +39,23 @@ public sealed class RecipeViewModel : ObservableObject
     private bool _previewValues;
     private int _panelTab;
 
+    private readonly EditStack _edits = new();
+
     public RecipeViewModel(IWorkcellSession session, IProcessOperationCatalog operations)
     {
         _session = session;
         _operations = operations;
 
+        // 按"要不要设备"分成两组。SOP 动词回答"对物料做什么"，
+        // 逻辑指令回答"接下来做什么"——混在一个库里很难找。
+        // 判据用现成的 IsWorkflow（RequiredCapability 为空），不另设标志位。
         foreach (var operation in _operations.All)
         {
             var captured = operation;
-            Tasks.Add(new TaskLibraryItemViewModel(
-                captured, new RelayCommand(() => AddStep(captured), () => _recipe is not null)));
+            var item = new TaskLibraryItemViewModel(
+                captured, new RelayCommand(() => AddStep(captured), () => _recipe is not null));
+
+            (captured.IsWorkflow ? LogicTasks : Tasks).Add(item);
         }
 
         NewRecipeCommand = new RelayCommand(NewRecipe, () => HasProgram);
@@ -86,16 +93,50 @@ public sealed class RecipeViewModel : ObservableObject
             }
         });
 
+        UndoCommand = new RelayCommand(_edits.Undo, () => _edits.CanUndo);
+        RedoCommand = new RelayCommand(_edits.Redo, () => _edits.CanRedo);
+
+        _edits.Changed += (_, _) =>
+        {
+            UndoCommand.RaiseCanExecuteChanged();
+            RedoCommand.RaiseCanExecuteChanged();
+            RaisePropertyChanged(nameof(UndoHint));
+            RaisePropertyChanged(nameof(RedoHint));
+        };
+
         _session.ProgramChanged += (_, _) => Rebuild();
     }
+
+    public RelayCommand UndoCommand { get; }
+
+    public RelayCommand RedoCommand { get; }
+
+    /// <summary>按之前就告诉人会退回什么。「撤销」两个字本身不含信息量。</summary>
+    public string UndoHint => _edits.UndoLabel is { } label ? $"撤销：{label}" : "没有可撤销的操作";
+
+    public string RedoHint => _edits.RedoLabel is { } label ? $"重做：{label}" : "没有可重做的操作";
 
     public bool HasProgram => _session.Program is not null;
 
     /// <summary>顶部下拉：方法里的全部配方版本。</summary>
     public ObservableCollection<RecipeSummaryViewModel> Recipes { get; } = new();
 
-    /// <summary>左栏动词库。</summary>
+    /// <summary>左栏 SOP 动词库：对物料做什么。</summary>
     public ObservableCollection<TaskLibraryItemViewModel> Tasks { get; } = new();
+
+    /// <summary>
+    /// 左栏逻辑指令：接下来做什么。
+    /// </summary>
+    /// <remarks>
+    /// 不绑定硬件的那些——标记、条件跳转、重复、进入安全态、报警、
+    /// 抛出异常、等待放行、记录检查点、结束程序。
+    ///
+    /// <b>分支用「标记 + 条件跳转」表达，不做嵌套块。</b>
+    /// 嵌套块要把步骤列表改成步骤树，那是独立的一刀；
+    /// 而 SOP 本身就是线性的，化学流程里的分支绝大多数是
+    /// "到终点就往下、没到就再等一轮"这种回跳。
+    /// </remarks>
+    public ObservableCollection<TaskLibraryItemViewModel> LogicTasks { get; } = new();
 
     /// <summary>
     /// 宏任务库——<b>本方法里其它的配方</b>。点一下插一步「运行过程」去调用它。
@@ -169,6 +210,9 @@ public sealed class RecipeViewModel : ObservableObject
             }
 
             _recipe = value?.Model;
+
+            // 换了配方就清栈：跨配方撤销退回去的是另一份配方的状态，那是错的。
+            _edits.Clear();
             RebuildRecipe();
         }
     }
@@ -193,6 +237,9 @@ public sealed class RecipeViewModel : ObservableObject
             {
                 value.IsSelected = true;
             }
+
+            // 换一步去编就是一次新的编辑，不再和上一格的连续输入合并。
+            _edits.Break();
 
             RaisePropertyChanged(nameof(HasSelectedStep));
             RaisePropertyChanged(nameof(ParameterTabText));
@@ -535,7 +582,14 @@ public sealed class RecipeViewModel : ObservableObject
                 () => step.Arguments.TryGetValue(key, out var value) ? value : string.Empty,
                 value =>
                 {
+                    var before = step.Arguments.TryGetValue(key, out var old) ? old : string.Empty;
                     step.SetArgument(key, value);
+
+                    _edits.Push($"改「{parameter.DisplayName}」",
+                        () => { step.SetArgument(key, before); ReloadAfterUndo(); },
+                        () => { step.SetArgument(key, value); ReloadAfterUndo(); },
+                        $"arg:{step.Id}:{key}");
+
                     OnStepEdited();
                 }));
         }
@@ -557,7 +611,14 @@ public sealed class RecipeViewModel : ObservableObject
             Array.Empty<string>(), options, read,
             value =>
             {
+                var before = read();
                 write(value);
+
+                _edits.Push($"改「{label}」",
+                    () => { write(before); ReloadAfterUndo(); },
+                    () => { write(value); ReloadAfterUndo(); },
+                    $"dur:{label}");
+
                 OnStepEdited();
             });
 
@@ -566,6 +627,29 @@ public sealed class RecipeViewModel : ObservableObject
         => _recipe is null
             ? Array.Empty<string>()
             : _recipe.Variables.Select(v => "{" + v.Key + "}").ToList();
+
+    /// <summary>
+    /// 撤销/重做改的是模型，界面上的输入框拿不到通知，要主动重读。
+    /// </summary>
+    /// <remarks>
+    /// 不重读的话，撤销之后模型已经退回去了、格子里还显示着旧文字——
+    /// 而下一次编辑会以格子里那个值为准，把刚撤销掉的改动又写回去。
+    /// </remarks>
+    private void ReloadAfterUndo()
+    {
+        foreach (var parameter in Parameters)
+        {
+            parameter.Reload();
+        }
+
+        foreach (var timing in Timings)
+        {
+            timing.Reload();
+        }
+
+        RefreshSteps();
+        Revalidate();
+    }
 
     private void OnStepEdited()
     {
@@ -787,6 +871,10 @@ public sealed class RecipeViewModel : ObservableObject
         var at = _selectedStep is null ? recipe.Steps.Count : recipe.Steps.IndexOf(_selectedStep.Model) + 1;
         recipe.Steps.Insert(at, step);
 
+        _edits.Push($"插入「{operation.DisplayName}」",
+            () => { recipe.Steps.Remove(step); RenumberSteps(); },
+            () => { recipe.Steps.Insert(at, step); RenumberSteps(); });
+
         RenumberSteps();
         SelectedStep = Steps.FirstOrDefault(s => s.Model == step);
         PanelTab = 0;
@@ -800,7 +888,12 @@ public sealed class RecipeViewModel : ObservableObject
         }
 
         var index = recipe.Steps.IndexOf(step.Model);
-        recipe.Steps.Remove(step.Model);
+        var model = step.Model;
+        recipe.Steps.Remove(model);
+
+        _edits.Push($"删除「{step.OperationName}」",
+            () => { recipe.Steps.Insert(index, model); RenumberSteps(); },
+            () => { recipe.Steps.Remove(model); RenumberSteps(); });
 
         RenumberSteps();
         SelectedStep = Steps.ElementAtOrDefault(Math.Min(index, Steps.Count - 1));
@@ -825,7 +918,12 @@ public sealed class RecipeViewModel : ObservableObject
         }
 
         var index = recipe.Steps.IndexOf(step.Model);
-        recipe.Steps.Move(index, index + delta);
+        var target = index + delta;
+        recipe.Steps.Move(index, target);
+
+        _edits.Push(delta < 0 ? "上移步骤" : "下移步骤",
+            () => { recipe.Steps.Move(target, index); RenumberSteps(); },
+            () => { recipe.Steps.Move(index, target); RenumberSteps(); });
 
         RenumberSteps();
         SelectedStep = Steps.FirstOrDefault(s => s.Model == step.Model);
@@ -868,6 +966,10 @@ public sealed class RecipeViewModel : ObservableObject
 
         recipe.Variables.Add(variable);
 
+        _edits.Push($"新增变量「{key}」",
+            () => { recipe.Variables.Remove(variable); OnVariableEdited(); },
+            () => { recipe.Variables.Add(variable); OnVariableEdited(); });
+
         var view = new RecipeVariableViewModel(variable);
         Variables.Add(view);
         SelectedVariable = view;
@@ -908,7 +1010,14 @@ public sealed class RecipeViewModel : ObservableObject
             return;
         }
 
-        recipe.Variables.Remove(variable.Model);
+        var model = variable.Model;
+        var index = recipe.Variables.IndexOf(model);
+        recipe.Variables.Remove(model);
+
+        _edits.Push($"删除变量「{model.Key}」",
+            () => { recipe.Variables.Insert(index, model); OnVariableEdited(); },
+            () => { recipe.Variables.Remove(model); OnVariableEdited(); });
+
         variable.Detach();
         Variables.Remove(variable);
 

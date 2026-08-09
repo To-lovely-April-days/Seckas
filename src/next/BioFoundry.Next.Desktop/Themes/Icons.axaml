@@ -138,4 +138,9 @@
   <!-- 另存为副本：两张叠起来的纸 -->
   <StreamGeometry x:Key="Icon.Duplicate.Stroke">M2,2 H10 V12 H2 Z M6,5 H14 V14 H6 Z</StreamGeometry>
 
+
+  <!-- 撤销 / 重做：回转箭头 -->
+  <StreamGeometry x:Key="Icon.Undo.Stroke">M3,8 H10 A4,4 0 1 1 6,12.5 M3,8 L6.5,4.5 M3,8 L6.5,11.5</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Redo.Stroke">M13,8 H6 A4,4 0 1 0 10,12.5 M13,8 L9.5,4.5 M13,8 L9.5,11.5</StreamGeometry>
+
 </ResourceDictionary>
