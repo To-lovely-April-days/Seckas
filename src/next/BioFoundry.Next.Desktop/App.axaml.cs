@@ -32,6 +32,9 @@ public partial class App : Application
 
             var library = new FileSystemProgramLibrary();
 
+            // 方法文件读写。JSON 格式，沿用 .pro 扩展名。
+            var store = new JsonProgramStore();
+
             // 窗口还没建出来，所以文件对话框拿的是延迟求值的 TopLevel。
             var window = new MainWindow();
             var fileDialog = new StorageProviderFileDialogService(() => window);
@@ -44,6 +47,7 @@ public partial class App : Application
             var viewModel = new MainWindowViewModel(
                 library,
                 session,
+                store,
                 catalog,
                 fileDialog,
                 requestExit: () => desktop.Shutdown());

@@ -14,7 +14,9 @@
   <Grid ColumnDefinitions="Auto,*,Auto" Background="{StaticResource Page.Background}">
 
     <!-- ============ 左栏：仪器库 ============ -->
+    <!-- 没打开方法时整栏禁用。留着能点但点了没反应，就是老版本那种"空壳按钮"。 -->
     <Border Grid.Column="0" Width="{StaticResource Size.LibraryWidth}"
+            IsEnabled="{Binding HasProgram}"
             Background="{StaticResource Library.Background}"
             BorderBrush="{StaticResource Panel.Border}" BorderThickness="0,0,1,0">
       <ScrollViewer>
@@ -125,18 +127,33 @@
         </Panel>
       </ScrollViewer>
 
-      <!-- 空状态 -->
+      <!--
+        两种空状态要分开说。
+        「没打开方法」和「打开了但台面是空的」对用户是完全不同的两件事，
+        合并成一句话会让人在没打开方法时以为拖仪器就能开始干活，
+        结果拖了没反应——台面根本没地方可存。
+      -->
+      <Border IsVisible="{Binding !HasProgram}" IsHitTestVisible="False"
+              HorizontalAlignment="Center" VerticalAlignment="Center">
+        <StackPanel Spacing="6" MaxWidth="420">
+          <TextBlock Classes="section" Text="还没有打开方法" HorizontalAlignment="Center" />
+          <TextBlock Classes="note" TextAlignment="Center"
+                     Text="台面属于某一个方法，不是独立存在的。回到 Start 页新建或打开一个方法，再回来摆仪器。" />
+        </StackPanel>
+      </Border>
+
       <Border IsVisible="{Binding IsEmpty}" IsHitTestVisible="False"
               HorizontalAlignment="Center" VerticalAlignment="Center">
         <StackPanel Spacing="6" MaxWidth="380">
           <TextBlock Classes="section" Text="台面还是空的" HorizontalAlignment="Center" />
           <TextBlock Classes="note" TextAlignment="Center"
-                     Text="从左边仪器库点一个型号，它会落在台面中心。位置和角度可以在右侧面板里改。" />
+                     Text="从左边仪器库拖一个型号到台面上，或者点一下让它落在台面中心。位置和角度可以在右侧面板里改。" />
         </StackPanel>
       </Border>
 
       <!-- 左下角浮动工具条。设计稿 .stage-tools -->
-      <Border Classes="stageTools" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12">
+      <Border Classes="stageTools" IsVisible="{Binding HasProgram}"
+              HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12">
         <StackPanel Orientation="Horizontal" Spacing="8">
           <Button Classes="stageTool" Command="{Binding ZoomOutCommand}" Content="−" ToolTip.Tip="缩小" />
           <Button Classes="stageTool" Command="{Binding ZoomResetCommand}"
@@ -154,6 +171,7 @@
 
     <!-- ============ 右栏：属性 ============ -->
     <Border Grid.Column="2" Width="{StaticResource Size.PropertiesWidth}"
+            IsEnabled="{Binding HasProgram}"
             Background="{StaticResource Panel.Background}"
             BorderBrush="{StaticResource Panel.BorderStrong}" BorderThickness="1,0,0,0">
       <Grid RowDefinitions="*,Auto">
@@ -167,7 +185,7 @@
               默认的 3000×1800 只是占位。台面在视口里剩多少空白取决于
               它的宽深比与视口宽高比之差，改尺寸就能看到铺满程度变化。
             -->
-            <StackPanel IsVisible="{Binding !HasSelection}">
+            <StackPanel IsVisible="{Binding ShowDeckProperties}">
               <TextBlock Classes="section" Text="台面" HorizontalAlignment="Center" Margin="0,0,0,2" />
               <TextBlock Classes="note" TextAlignment="Center" Margin="0,0,0,14"
                          Text="工作站的实际台面尺寸。选中一台仪器可以改它的名称、位置和角度。" />

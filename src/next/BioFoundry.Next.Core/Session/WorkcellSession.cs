@@ -14,20 +14,61 @@ namespace BioFoundry.Next.Core.Session;
 /// </remarks>
 public sealed class WorkcellSession : IWorkcellSession
 {
+    private Programs.WorkcellProgram? _program;
     private string? _programPath;
     private bool _isSimulation = true;
     private string? _userDisplayName;
     private RunState _runState = RunState.Idle;
     private IReadOnlyList<InstrumentSnapshot> _instruments = Array.Empty<InstrumentSnapshot>();
 
-    public string? ProgramPath
+    public Programs.WorkcellProgram? Program => _program;
+
+    /// <summary>
+    /// 换上一个方法。path 为 null 表示新建但尚未保存。
+    /// </summary>
+    public void SetProgram(Programs.WorkcellProgram? program, string? path)
     {
-        get => _programPath;
-        set => Set(ref _programPath, value);
+        var swapped = !ReferenceEquals(_program, program);
+
+        if (swapped)
+        {
+            if (_program is not null)
+            {
+                _program.DirtyChanged -= OnProgramDirtyChanged;
+            }
+
+            _program = program;
+
+            if (_program is not null)
+            {
+                _program.DirtyChanged += OnProgramDirtyChanged;
+            }
+        }
+
+        _programPath = path;
+
+        Changed?.Invoke(this, EventArgs.Empty);
+
+        // 只在方法真的换了的时候通知重建。另存为会用同一个 program 实例再调一次，
+        // 那种情况下重建台面是纯粹的浪费，还会顺手清掉当前选中项。
+        if (swapped)
+        {
+            ProgramChanged?.Invoke(this, EventArgs.Empty);
+        }
     }
 
-    public string? ProgramName =>
-        string.IsNullOrEmpty(_programPath) ? null : Path.GetFileNameWithoutExtension(_programPath);
+    public string? ProgramPath => _programPath;
+
+    /// <summary>方法名优先取方法自身的名字，没有再退回文件名。</summary>
+    public string? ProgramName => _program?.Name
+                                 ?? (string.IsNullOrEmpty(_programPath)
+                                     ? null
+                                     : Path.GetFileNameWithoutExtension(_programPath));
+
+    public bool HasUnsavedChanges => _program?.IsDirty ?? false;
+
+    private void OnProgramDirtyChanged(object? sender, EventArgs e)
+        => Changed?.Invoke(this, EventArgs.Empty);
 
     public bool IsSimulation
     {
@@ -54,6 +95,8 @@ public sealed class WorkcellSession : IWorkcellSession
     }
 
     public event EventHandler? Changed;
+
+    public event EventHandler? ProgramChanged;
 
     private void Set<T>(ref T field, T value)
     {

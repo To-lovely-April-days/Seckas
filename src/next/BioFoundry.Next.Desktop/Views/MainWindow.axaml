@@ -16,6 +16,18 @@
         ExtendClientAreaTitleBarHeightHint="-1">
 
   <!--
+    文件快捷键。有"保存"这个功能就必须有 Ctrl+S——
+    没有的话用户会以为改动是自动保存的，然后在关窗口时才发现不是。
+    命令转发到 Start 页，不在这里另写一份实现。
+  -->
+  <Window.KeyBindings>
+    <KeyBinding Gesture="Ctrl+N" Command="{Binding NewProgramCommand}" />
+    <KeyBinding Gesture="Ctrl+O" Command="{Binding OpenProgramCommand}" />
+    <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveCommand}" />
+    <KeyBinding Gesture="Ctrl+Shift+S" Command="{Binding SaveAsCommand}" />
+  </Window.KeyBindings>
+
+  <!--
     自绘标题栏。老版本用 WPF 的 WindowChrome 做同样的事，那个决定是对的
     （最大化不遮任务栏、Aero Snap、系统缩放边框都还在），Avalonia 的对应物就是
     ExtendClientAreaToDecorationsHint。不要退回 SystemDecorations="None" 手写 resize。

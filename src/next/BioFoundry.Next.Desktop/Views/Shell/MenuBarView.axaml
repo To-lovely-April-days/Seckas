@@ -15,7 +15,10 @@
       <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
         <Button Classes="menu" Classes.active="{Binding IsStart}" Content="Start"
                 Command="{Binding NavigateCommand}" CommandParameter="{x:Static nav:AppView.Start}" />
+        <!-- 没打开方法时台面无从谈起，禁用而不是让人点进一个空页面 -->
         <Button Classes="menu" Classes.active="{Binding IsLayout}" Content="Layout"
+                IsEnabled="{Binding HasProgram}"
+                ToolTip.Tip="{Binding LayoutMenuHint}"
                 Command="{Binding NavigateCommand}" CommandParameter="{x:Static nav:AppView.Layout}" />
         <Button Classes="menu" Classes.active="{Binding IsProcess}" Content="Process"
                 Command="{Binding NavigateCommand}" CommandParameter="{x:Static nav:AppView.Process}" />

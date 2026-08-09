@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using BioFoundry.Next.Core.Programs;
 using BioFoundry.Next.Desktop.Mvvm;
 
@@ -10,17 +11,21 @@ public sealed class RecentProgramViewModel : ObservableObject
     private bool _isPinned;
     private bool _isSelected;
 
-    public RecentProgramViewModel(ProgramSummary summary, IProgramLibrary library)
+    public RecentProgramViewModel(ProgramSummary summary, IProgramLibrary library, ICommand openCommand)
     {
         _library = library;
         Summary = summary;
         _isPinned = summary.IsPinned;
         _isSelected = summary.IsCurrent;
 
+        OpenCommand = openCommand;
         TogglePinCommand = new AsyncRelayCommand(TogglePinAsync);
     }
 
     public ProgramSummary Summary { get; }
+
+    /// <summary>点卡片就打开这个方法。命令由 StartViewModel 提供，路径已经绑好。</summary>
+    public ICommand OpenCommand { get; }
 
     public string Name => Summary.Name;
 

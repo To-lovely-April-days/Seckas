@@ -1,19 +1,18 @@
 using System.Collections.ObjectModel;
+using BioFoundry.Next.Core.Session;
 using BioFoundry.Next.Core.Workcell;
 using BioFoundry.Next.Desktop.Mvvm;
 
 namespace BioFoundry.Next.Desktop.ViewModels.Layout;
 
 /// <summary>Layout 页——台面布局。</summary>
+/// <remarks>
+/// 台面属于当前打开的方法，不属于这个页面。没打开方法时页面显示空状态，
+/// 而不是给一个凭空存在、保存不了的台面。
+/// </remarks>
 public sealed class LayoutViewModel : ObservableObject
 {
-    /// <summary>
-    /// 台面四周留白（像素）。
-    /// </summary>
-    /// <remarks>
-    /// 取 0：台面要贴着视口边缘。留白会让人以为"台面就这么大"，
-    /// 而实际上剩下的空间只是宽高比不同导致的——那部分不属于台面。
-    /// </remarks>
+    /// <summary>台面四周留白（像素）。取 0：台面要贴住视口边缘。</summary>
     private const double StagePaddingInPixels = 0;
 
     /// <summary>还不知道视口大小时的兜底缩放，第一次 SetViewport 后就会被替换。</summary>
@@ -23,22 +22,22 @@ public sealed class LayoutViewModel : ObservableObject
     public const double MaxZoom = 8.0;
 
     private readonly IInstrumentCatalog _catalog;
+    private readonly IWorkcellSession _session;
     private readonly Dictionary<string, InstrumentDefinition> _definitionsById = new(StringComparer.Ordinal);
 
     private double _fitScale = FallbackScale;
     private double _zoom = 1.0;
     private bool _followViewport = true;
-
-    /// <summary>
-    /// true = 铺满视口（覆盖，长边溢出可滚动）；false = 完整显示台面（适应，会有留白）。
-    /// </summary>
     private bool _fillViewport = true;
+    private double _viewportWidth;
+    private double _viewportHeight;
     private PlacedInstrumentViewModel? _selected;
-    private bool _hasLoaded;
+    private bool _catalogLoaded;
 
-    public LayoutViewModel(IInstrumentCatalog catalog)
+    public LayoutViewModel(IInstrumentCatalog catalog, IWorkcellSession session)
     {
         _catalog = catalog;
+        _session = session;
 
         DeleteSelectedCommand = new RelayCommand(DeleteSelected, () => Selected is not null);
         ZoomInCommand = new RelayCommand(() => Zoom *= 1.25);
@@ -46,9 +45,17 @@ public sealed class LayoutViewModel : ObservableObject
         ZoomResetCommand = new RelayCommand(ResetZoom);
         ToggleFillModeCommand = new RelayCommand(ToggleFillMode);
         ClearSelectionCommand = new RelayCommand(() => Selected = null);
+
+        // 只订阅 ProgramChanged，不订阅 Changed。
+        // Changed 连"内容改脏了"也会触发，而拖动过程中每动一下模型就会变脏——
+        // 订阅 Changed 会导致拖第一下就把 PlacedInstruments 清空重建，拖动对象半路消失。
+        _session.ProgramChanged += (_, _) => RebuildFromSession();
     }
 
-    public Deck Deck { get; } = new();
+    /// <summary>当前方法的台面。没打开方法时为 null。</summary>
+    public Deck? Deck => _session.Program?.Deck;
+
+    public bool HasProgram => _session.Program is not null;
 
     public ObservableCollection<InstrumentLibraryItemViewModel> Library { get; } = new();
 
@@ -62,25 +69,11 @@ public sealed class LayoutViewModel : ObservableObject
 
     public RelayCommand ZoomResetCommand { get; }
 
-    /// <summary>在「铺满」和「完整」之间切换。</summary>
     public RelayCommand ToggleFillModeCommand { get; }
 
     public RelayCommand ClearSelectionCommand { get; }
 
-    /// <summary>工具条上按钮的文字：显示的是"点了会切到哪个模式"。</summary>
-    public string FillModeText => _fillViewport ? "完整" : "铺满";
-
-    public string FillModeTip => _fillViewport
-        ? "切换到完整显示：一屏看全整个台面，宽高比不同处会有留白"
-        : "切换到铺满视口：短边贴边，长边溢出可滚动";
-
-    /// <summary>
-    /// 缩放倍数。1.0 表示台面正好铺满视口——这才是用户心里的「100%」。
-    /// </summary>
-    /// <remarks>
-    /// 不用「1mm = 1px」当 100%：3000mm 的台面会变成 3000px，一屏根本放不下，
-    /// 那个 100% 对用户没有意义。适应视口才是布局工具里有意义的基准。
-    /// </remarks>
+    /// <summary>缩放倍数。1.0 表示台面正好铺满视口。</summary>
     public double Zoom
     {
         get => _zoom;
@@ -98,35 +91,43 @@ public sealed class LayoutViewModel : ObservableObject
         }
     }
 
-    /// <summary>像素每毫米。由「适应视口的比例 × 缩放倍数」得出。</summary>
+    /// <summary>像素每毫米。由「铺满视口的比例 × 缩放倍数」得出。</summary>
     public double Scale => _fitScale * _zoom;
 
-    public double DeckWidth => Deck.WidthInMillimeters * Scale;
+    public double DeckWidth => (Deck?.WidthInMillimeters ?? 0) * Scale;
 
-    public double DeckHeight => Deck.DepthInMillimeters * Scale;
+    public double DeckHeight => (Deck?.DepthInMillimeters ?? 0) * Scale;
 
-    public string DeckSizeText => $"{Deck.WidthInMillimeters:0} × {Deck.DepthInMillimeters:0} mm";
+    public string DeckSizeText => Deck is { } deck
+        ? $"{deck.WidthInMillimeters:0} × {deck.DepthInMillimeters:0} mm"
+        : "—";
 
-    /// <summary>
-    /// 台面宽度（毫米）。
-    /// </summary>
-    /// <remarks>
-    /// 这是工作站的真实物理尺寸，必须由用户按自己的台子填，默认值只是个占位。
-    /// 台面在视口里剩多少空白，取决于它的宽深比与视口宽高比的差，
-    /// <b>不能靠拉伸去铺满</b>——那会让毫米比例失真，台面布局就失去意义了。
-    /// </remarks>
+    public string ZoomPercentText => $"{_zoom * 100:0}%";
+
+    public string FillModeText => _fillViewport ? "完整" : "铺满";
+
+    public string FillModeTip => _fillViewport
+        ? "切换到完整显示：一屏看全整个台面，宽高比不同处会有留白"
+        : "切换到铺满视口：短边贴边，长边溢出可滚动";
+
+    /// <summary>台面宽度（毫米）。工作站的真实物理尺寸，由用户按自己的台子填。</summary>
     public double DeckWidthInMillimeters
     {
-        get => Deck.WidthInMillimeters;
+        get => Deck?.WidthInMillimeters ?? 0;
         set
         {
-            var clamped = Math.Clamp(value, 100, 20000);
-            if (Math.Abs(Deck.WidthInMillimeters - clamped) < 1e-6)
+            if (Deck is not { } deck)
             {
                 return;
             }
 
-            Deck.WidthInMillimeters = clamped;
+            var clamped = Math.Clamp(value, 100, 20000);
+            if (Math.Abs(deck.WidthInMillimeters - clamped) < 1e-6)
+            {
+                return;
+            }
+
+            deck.WidthInMillimeters = clamped;
             OnDeckSizeChanged();
         }
     }
@@ -134,127 +135,23 @@ public sealed class LayoutViewModel : ObservableObject
     /// <summary>台面进深（毫米）。</summary>
     public double DeckDepthInMillimeters
     {
-        get => Deck.DepthInMillimeters;
+        get => Deck?.DepthInMillimeters ?? 0;
         set
         {
-            var clamped = Math.Clamp(value, 100, 20000);
-            if (Math.Abs(Deck.DepthInMillimeters - clamped) < 1e-6)
+            if (Deck is not { } deck)
             {
                 return;
             }
 
-            Deck.DepthInMillimeters = clamped;
+            var clamped = Math.Clamp(value, 100, 20000);
+            if (Math.Abs(deck.DepthInMillimeters - clamped) < 1e-6)
+            {
+                return;
+            }
+
+            deck.DepthInMillimeters = clamped;
             OnDeckSizeChanged();
         }
-    }
-
-    private double _viewportWidth;
-    private double _viewportHeight;
-
-    private void OnDeckSizeChanged()
-    {
-        RaisePropertyChanged(nameof(DeckWidthInMillimeters));
-        RaisePropertyChanged(nameof(DeckDepthInMillimeters));
-        RaisePropertyChanged(nameof(DeckSizeText));
-
-        // 台面尺寸变了，"铺满"对应的比例也得跟着变。
-        RecomputeFit();
-    }
-
-    public string ZoomPercentText => $"{_zoom * 100:0}%";
-
-    /// <summary>
-    /// 视口尺寸变化时由视图调用，重算「铺满」对应的比例。
-    /// </summary>
-    /// <remarks>
-    /// 用户还没手动缩放过时，窗口变大变小台面跟着重新铺满；
-    /// 一旦手动缩放过就固定下来，不再被窗口尺寸干扰。
-    /// </remarks>
-    public void SetViewport(double widthInPixels, double heightInPixels)
-    {
-        _viewportWidth = widthInPixels;
-        _viewportHeight = heightInPixels;
-        RecomputeFit();
-    }
-
-    private void RecomputeFit()
-    {
-        var usableWidth = _viewportWidth - StagePaddingInPixels * 2;
-        var usableHeight = _viewportHeight - StagePaddingInPixels * 2;
-
-        if (usableWidth <= 0 || usableHeight <= 0
-            || Deck.WidthInMillimeters <= 0 || Deck.DepthInMillimeters <= 0)
-        {
-            return;
-        }
-
-        // 取两个方向缩放比的**较大值**（覆盖），台面上下左右都铺满，
-        // 短边正好贴边、长边溢出由 ScrollViewer 滚动。
-        //
-        // 注意这仍然是等比缩放：毫米比例精确，只是把看不下的部分留给滚动，
-        // **不是拉伸**——拉伸会让 1200mm 的仪器画成别的形状，摆位就不可信了。
-        //
-        // 需要一眼看全整个台面时，用工具条上的「完整」按钮切到"适应"（取较小值）。
-        var widthRatio = usableWidth / Deck.WidthInMillimeters;
-        var heightRatio = usableHeight / Deck.DepthInMillimeters;
-        var fit = _fillViewport
-            ? Math.Max(widthRatio, heightRatio)
-            : Math.Min(widthRatio, heightRatio);
-
-        if (Math.Abs(fit - _fitScale) < 1e-6 && _followViewport)
-        {
-            return;
-        }
-
-        _fitScale = fit;
-
-        if (_followViewport)
-        {
-            ApplyScale();
-        }
-        else
-        {
-            // 没跟随视口时缩放倍数不变，但台面像素尺寸仍要按新的基准重算。
-            ApplyScale();
-        }
-    }
-
-    private void ResetZoom()
-    {
-        _followViewport = true;
-        Set(ref _zoom, 1.0);
-
-        // 即使 zoom 本来就是 1.0，也要重算——手动缩放过之后 _followViewport 是 false，
-        // 这次要把它恢复成跟随视口。
-        RecomputeFit();
-        ApplyScale();
-    }
-
-    private void ToggleFillMode()
-    {
-        _fillViewport = !_fillViewport;
-        _followViewport = true;
-        Set(ref _zoom, 1.0);
-
-        RaisePropertyChanged(nameof(FillModeText));
-        RaisePropertyChanged(nameof(FillModeTip));
-
-        RecomputeFit();
-        ApplyScale();
-    }
-
-    private void ApplyScale()
-    {
-        var scale = Scale;
-        foreach (var instrument in PlacedInstruments)
-        {
-            instrument.ApplyScale(scale);
-        }
-
-        RaisePropertyChanged(nameof(Scale));
-        RaisePropertyChanged(nameof(DeckWidth));
-        RaisePropertyChanged(nameof(DeckHeight));
-        RaisePropertyChanged(nameof(ZoomPercentText));
     }
 
     public PlacedInstrumentViewModel? Selected
@@ -280,60 +177,100 @@ public sealed class LayoutViewModel : ObservableObject
 
             DeleteSelectedCommand.RaiseCanExecuteChanged();
             RaisePropertyChanged(nameof(HasSelection));
+            RaisePropertyChanged(nameof(ShowDeckProperties));
         }
     }
 
     public bool HasSelection => Selected is not null;
 
-    public bool IsEmpty => _hasLoaded && PlacedInstruments.Count == 0;
+    /// <summary>右栏显示台面自身的属性：打开了方法、且没选中任何仪器。</summary>
+    public bool ShowDeckProperties => HasProgram && !HasSelection;
+
+    /// <summary>打开了方法但台面上还没有仪器。</summary>
+    public bool IsEmpty => HasProgram && PlacedInstruments.Count == 0;
 
     public async Task LoadAsync()
     {
-        if (_hasLoaded)
+        if (!_catalogLoaded)
+        {
+            try
+            {
+                var definitions = await _catalog.GetAllAsync().ConfigureAwait(true);
+
+                Library.Clear();
+                _definitionsById.Clear();
+
+                foreach (var definition in definitions)
+                {
+                    _definitionsById[definition.Id] = definition;
+                    Library.Add(new InstrumentLibraryItemViewModel(
+                        definition,
+                        new RelayCommand(() => Place(definition))));
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("加载仪器目录失败", ex);
+            }
+            finally
+            {
+                _catalogLoaded = true;
+            }
+        }
+
+        RebuildFromSession();
+    }
+
+    /// <summary>换了方法之后，按新台面重建画布上的仪器。</summary>
+    private void RebuildFromSession()
+    {
+        Selected = null;
+
+        // 先断订阅再清空。模型比这些视图模型活得久，不断开就会越切页面挂得越多。
+        foreach (var stale in PlacedInstruments)
+        {
+            stale.Detach();
+        }
+
+        PlacedInstruments.Clear();
+
+        // 目录还没加载完就先不铺仪器。这时 _definitionsById 是空的，
+        // 硬铺只会给每台仪器刷一条"型号不在目录中"的假警告。
+        // 用户第一次进 Layout 页时 LoadAsync 会再调一次这里，那时才是真的。
+        if (_catalogLoaded && Deck is { } deck)
+        {
+            foreach (var model in deck.Instruments)
+            {
+                if (_definitionsById.TryGetValue(model.DefinitionId, out var definition))
+                {
+                    PlacedInstruments.Add(new PlacedInstrumentViewModel(model, definition, Scale));
+                }
+                else
+                {
+                    // 目录里没有这个型号——多半是方法来自装了别的驱动的机器。
+                    // 如实记下来，不要静默丢掉一台仪器。
+                    AppLog.Warn($"方法里的仪器型号不在目录中，已跳过: {model.DefinitionId} ({model.InstanceName})");
+                }
+            }
+        }
+
+        RecomputeFit();
+        RaiseDeckPropertiesChanged();
+    }
+
+    /// <summary>把一个型号放到台面中心。</summary>
+    public void Place(InstrumentDefinition definition)
+    {
+        if (Deck is not { } deck)
         {
             return;
         }
 
-        try
-        {
-            var definitions = await _catalog.GetAllAsync().ConfigureAwait(true);
-
-            Library.Clear();
-            _definitionsById.Clear();
-
-            foreach (var definition in definitions)
-            {
-                _definitionsById[definition.Id] = definition;
-                Library.Add(new InstrumentLibraryItemViewModel(
-                    definition,
-                    new RelayCommand(() => Place(definition))));
-            }
-        }
-        catch (Exception ex)
-        {
-            AppLog.Error("加载仪器目录失败", ex);
-        }
-        finally
-        {
-            _hasLoaded = true;
-            RaisePropertyChanged(nameof(IsEmpty));
-        }
-    }
-
-    /// <summary>
-    /// 把一个型号放到台面上。
-    /// </summary>
-    /// <remarks>
-    /// 落点从台面中心开始，已被占用就沿对角线错开，避免新放的仪器完全盖住旧的。
-    /// 这不是自动布局，只是让"放下去看得见"这件事成立；真正的位置由用户拖或改属性决定。
-    /// </remarks>
-    public void Place(InstrumentDefinition definition)
-    {
-        var left = (Deck.WidthInMillimeters - definition.WidthInMillimeters) / 2;
-        var top = (Deck.DepthInMillimeters - definition.DepthInMillimeters) / 2;
+        var left = (deck.WidthInMillimeters - definition.WidthInMillimeters) / 2;
+        var top = (deck.DepthInMillimeters - definition.DepthInMillimeters) / 2;
 
         const double stepInMillimeters = 40;
-        while (Deck.Instruments.Any(i =>
+        while (deck.Instruments.Any(i =>
                    Math.Abs(i.LeftInMillimeters - left) < 1 && Math.Abs(i.TopInMillimeters - top) < 1))
         {
             left += stepInMillimeters;
@@ -343,35 +280,35 @@ public sealed class LayoutViewModel : ObservableObject
         PlaceAt(definition, left, top);
     }
 
-    /// <summary>
-    /// 把一个型号放到指定毫米坐标（拖拽落点走这里）。
-    /// </summary>
-    /// <param name="centerOnPoint">
-    /// true 表示传入的是希望的中心点，会自动换算成左上角——
-    /// 拖拽时鼠标在仪器中间，用中心对齐才不会跳一下。
-    /// </param>
-    public PlacedInstrumentViewModel PlaceAt(
+    /// <summary>把一个型号放到指定毫米坐标（拖拽落点走这里）。</summary>
+    /// <param name="centerOnPoint">true 表示传入的是希望的中心点，会换算成左上角。</param>
+    public PlacedInstrumentViewModel? PlaceAt(
         InstrumentDefinition definition, double leftInMillimeters, double topInMillimeters,
         bool centerOnPoint = false)
     {
+        if (Deck is not { } deck)
+        {
+            return null;
+        }
+
         if (centerOnPoint)
         {
             leftInMillimeters -= definition.WidthInMillimeters / 2;
             topInMillimeters -= definition.DepthInMillimeters / 2;
         }
 
-        var (left, top) = Deck.Clamp(
+        var (left, top) = deck.Clamp(
             leftInMillimeters, topInMillimeters,
             definition.WidthInMillimeters, definition.DepthInMillimeters);
 
         var model = new PlacedInstrument(Guid.NewGuid(), definition.Id)
         {
-            InstanceName = Deck.SuggestInstanceName(definition.Model),
+            InstanceName = deck.SuggestInstanceName(definition.Model),
             LeftInMillimeters = Math.Round(left),
             TopInMillimeters = Math.Round(top)
         };
 
-        Deck.Instruments.Add(model);
+        deck.Instruments.Add(model);
 
         var viewModel = new PlacedInstrumentViewModel(model, definition, Scale);
         PlacedInstruments.Add(viewModel);
@@ -383,19 +320,19 @@ public sealed class LayoutViewModel : ObservableObject
         return viewModel;
     }
 
-    /// <summary>按 ID 找型号定义。拖放时从数据里拿到的是 Id。</summary>
+    /// <summary>按 Id 找型号定义。拖放时从数据里拿到的是 Id。</summary>
     public InstrumentDefinition? FindDefinition(string definitionId)
         => _definitionsById.GetValueOrDefault(definitionId);
 
-    /// <summary>
-    /// 把一台仪器移到指定毫米坐标，自动约束在台面内。
-    /// </summary>
-    /// <remarks>
-    /// 拖动和属性面板输入最终都走这里，保证约束只有一处实现。
-    /// </remarks>
+    /// <summary>把一台仪器移到指定毫米坐标，自动约束在台面内。</summary>
     public void MoveTo(PlacedInstrumentViewModel instrument, double leftInMillimeters, double topInMillimeters)
     {
-        var (left, top) = Deck.Clamp(
+        if (Deck is not { } deck)
+        {
+            return;
+        }
+
+        var (left, top) = deck.Clamp(
             leftInMillimeters, topInMillimeters,
             instrument.WidthInMillimeters, instrument.DepthInMillimeters);
 
@@ -404,7 +341,7 @@ public sealed class LayoutViewModel : ObservableObject
     }
 
     /// <summary>设置旋转角，归一化到 [0, 360)。</summary>
-    public static void Rotate(PlacedInstrumentViewModel instrument, double degrees)
+    public void Rotate(PlacedInstrumentViewModel instrument, double degrees)
     {
         var normalized = degrees % 360;
         if (normalized < 0)
@@ -418,20 +355,108 @@ public sealed class LayoutViewModel : ObservableObject
     /// <summary>像素增量换算成毫米增量。拖动时用。</summary>
     public double PixelsToMillimeters(double pixels) => Scale > 0 ? pixels / Scale : 0;
 
-    private void DeleteSelected()
+    /// <summary>视口尺寸变化时由视图调用，重算「铺满」对应的比例。</summary>
+    public void SetViewport(double widthInPixels, double heightInPixels)
     {
-        if (Selected is not { } target)
+        _viewportWidth = widthInPixels;
+        _viewportHeight = heightInPixels;
+        RecomputeFit();
+    }
+
+    private void RecomputeFit()
+    {
+        if (Deck is not { } deck)
         {
             return;
         }
 
-        var model = Deck.Find(target.Id);
+        var usableWidth = _viewportWidth - StagePaddingInPixels * 2;
+        var usableHeight = _viewportHeight - StagePaddingInPixels * 2;
+
+        if (usableWidth <= 0 || usableHeight <= 0
+            || deck.WidthInMillimeters <= 0 || deck.DepthInMillimeters <= 0)
+        {
+            return;
+        }
+
+        // 覆盖模式取两个方向缩放比的较大值，台面四边都铺满，长边溢出交给滚动。
+        // 仍然是等比缩放：毫米比例精确，不是拉伸。
+        var widthRatio = usableWidth / deck.WidthInMillimeters;
+        var heightRatio = usableHeight / deck.DepthInMillimeters;
+        _fitScale = _fillViewport
+            ? Math.Max(widthRatio, heightRatio)
+            : Math.Min(widthRatio, heightRatio);
+
+        ApplyScale();
+    }
+
+    private void ResetZoom()
+    {
+        _followViewport = true;
+        Set(ref _zoom, 1.0);
+        RecomputeFit();
+    }
+
+    private void ToggleFillMode()
+    {
+        _fillViewport = !_fillViewport;
+        _followViewport = true;
+        Set(ref _zoom, 1.0);
+
+        RaisePropertyChanged(nameof(FillModeText));
+        RaisePropertyChanged(nameof(FillModeTip));
+
+        RecomputeFit();
+    }
+
+    private void ApplyScale()
+    {
+        var scale = Scale;
+        foreach (var instrument in PlacedInstruments)
+        {
+            instrument.ApplyScale(scale);
+        }
+
+        RaisePropertyChanged(nameof(Scale));
+        RaisePropertyChanged(nameof(DeckWidth));
+        RaisePropertyChanged(nameof(DeckHeight));
+        RaisePropertyChanged(nameof(ZoomPercentText));
+    }
+
+    private void OnDeckSizeChanged()
+    {
+        RaiseDeckPropertiesChanged();
+        RecomputeFit();
+    }
+
+    private void RaiseDeckPropertiesChanged()
+    {
+        RaisePropertyChanged(nameof(Deck));
+        RaisePropertyChanged(nameof(HasProgram));
+        RaisePropertyChanged(nameof(ShowDeckProperties));
+        RaisePropertyChanged(nameof(IsEmpty));
+        RaisePropertyChanged(nameof(DeckWidthInMillimeters));
+        RaisePropertyChanged(nameof(DeckDepthInMillimeters));
+        RaisePropertyChanged(nameof(DeckSizeText));
+        RaisePropertyChanged(nameof(DeckWidth));
+        RaisePropertyChanged(nameof(DeckHeight));
+    }
+
+    private void DeleteSelected()
+    {
+        if (Selected is not { } target || Deck is not { } deck)
+        {
+            return;
+        }
+
+        var model = deck.Find(target.Id);
         if (model is not null)
         {
-            Deck.Instruments.Remove(model);
+            deck.Instruments.Remove(model);
         }
 
         PlacedInstruments.Remove(target);
+        target.Detach();
         Selected = null;
 
         RaisePropertyChanged(nameof(IsEmpty));

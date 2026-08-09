@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using BioFoundry.Next.Core.Workcell;
 using BioFoundry.Next.Desktop.Mvvm;
 
@@ -21,7 +22,29 @@ public sealed class PlacedInstrumentViewModel : ObservableObject
         Definition = definition;
         _scale = scale;
 
-        _model.PropertyChanged += (_, _) => RaiseGeometryChanged();
+        _model.PropertyChanged += OnModelPropertyChanged;
+    }
+
+    /// <summary>
+    /// 断开与模型的订阅。重建画布前必须对旧的每一个都调一次。
+    /// </summary>
+    /// <remarks>
+    /// 模型比视图模型活得久（模型属于方法，视图模型属于当前这次渲染）。
+    /// 不断开的话，每来回切一次页面就在每台仪器上多挂一个处理器，
+    /// 旧视图模型也被事件列表拽着不放——回调次数和内存都会随切换次数线性涨。
+    /// </remarks>
+    public void Detach() => _model.PropertyChanged -= OnModelPropertyChanged;
+
+    private void OnModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        // 名字不参与几何计算，单独转发，免得每改一个字就把四个像素值全刷一遍。
+        if (e.PropertyName == nameof(PlacedInstrument.InstanceName))
+        {
+            RaisePropertyChanged(nameof(InstanceName));
+            return;
+        }
+
+        RaiseGeometryChanged();
     }
 
     public InstrumentDefinition Definition { get; }

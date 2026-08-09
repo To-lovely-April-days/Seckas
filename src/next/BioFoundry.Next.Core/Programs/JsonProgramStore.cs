@@ -1,0 +1,134 @@
+using System.Text.Json;
+using BioFoundry.Next.Core.Workcell;
+
+namespace BioFoundry.Next.Core.Programs;
+
+/// <summary>
+/// 以 JSON 存方法文件。
+/// </summary>
+/// <remarks>
+/// 沿用 <c>.pro</c> 扩展名（团队和目录扫描都已经习惯了），但内容是 JSON，
+/// 与老版本 XmlSerializer 产物完全不同。老文件打开时会给出明确提示而不是崩溃。
+///
+/// 选 JSON 而不是继续用 XML 序列化：现在还没有客户，是唯一能自由定格式的窗口。
+/// </remarks>
+public sealed class JsonProgramStore : IProgramStore
+{
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+    };
+
+    public async Task<WorkcellProgram> LoadAsync(string path, CancellationToken ct = default)
+    {
+        string json;
+        try
+        {
+            json = await File.ReadAllTextAsync(path, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new ProgramFormatException($"读取失败：{Path.GetFileName(path)}", ex);
+        }
+
+        ProgramDocument? document;
+        try
+        {
+            document = JsonSerializer.Deserialize<ProgramDocument>(json, Options);
+        }
+        catch (JsonException ex)
+        {
+            // 大概率是老版本的 XML 方法文件。说清楚，不要让人以为文件坏了。
+            throw new ProgramFormatException(
+                $"{Path.GetFileName(path)} 不是本版本的方法文件。" +
+                "老版本的 .pro 是 XML 格式，本版本用 JSON，两者不通用。", ex);
+        }
+
+        if (document is null || document.Kind != ProgramDocument.DocumentKind)
+        {
+            throw new ProgramFormatException(
+                $"{Path.GetFileName(path)} 不是本版本的方法文件。");
+        }
+
+        if (document.SchemaVersion > ProgramDocument.CurrentSchemaVersion)
+        {
+            throw new ProgramFormatException(
+                $"{Path.GetFileName(path)} 由更新版本的软件保存（格式版本 {document.SchemaVersion}），" +
+                $"当前版本最高支持 {ProgramDocument.CurrentSchemaVersion}。");
+        }
+
+        return ToRuntime(document, path);
+    }
+
+    public async Task SaveAsync(WorkcellProgram program, string path, CancellationToken ct = default)
+    {
+        var document = ToDocument(program);
+        var json = JsonSerializer.Serialize(document, Options);
+
+        var directory = Path.GetDirectoryName(path);
+        if (!string.IsNullOrEmpty(directory))
+        {
+            AppPaths.EnsureDirectory(directory);
+        }
+
+        // 先写临时文件再替换：写到一半断电不会毁掉原来那份。
+        var temp = path + ".tmp";
+        await File.WriteAllTextAsync(temp, json, ct).ConfigureAwait(false);
+        File.Move(temp, path, overwrite: true);
+
+        program.MarkClean();
+    }
+
+    private static WorkcellProgram ToRuntime(ProgramDocument document, string path)
+    {
+        var program = new WorkcellProgram
+        {
+            Name = string.IsNullOrWhiteSpace(document.Name)
+                ? Path.GetFileNameWithoutExtension(path)
+                : document.Name
+        };
+
+        program.Deck.WidthInMillimeters = document.Deck.WidthInMillimeters;
+        program.Deck.DepthInMillimeters = document.Deck.DepthInMillimeters;
+
+        foreach (var item in document.Deck.Instruments)
+        {
+            // Id 为空的老数据补一个，但正常情况下不该发生——补了就意味着
+            // 这台仪器和它原有的示教点、库存表失去了关联。
+            var id = item.Id == Guid.Empty ? Guid.NewGuid() : item.Id;
+
+            program.Deck.Instruments.Add(new PlacedInstrument(id, item.DefinitionId)
+            {
+                InstanceName = item.InstanceName,
+                LeftInMillimeters = item.LeftInMillimeters,
+                TopInMillimeters = item.TopInMillimeters,
+                RotationInDegrees = item.RotationInDegrees
+            });
+        }
+
+        program.MarkClean();
+        return program;
+    }
+
+    private static ProgramDocument ToDocument(WorkcellProgram program) => new()
+    {
+        SchemaVersion = ProgramDocument.CurrentSchemaVersion,
+        Kind = ProgramDocument.DocumentKind,
+        Name = program.Name,
+        Deck = new DeckDocument
+        {
+            WidthInMillimeters = program.Deck.WidthInMillimeters,
+            DepthInMillimeters = program.Deck.DepthInMillimeters,
+            Instruments = program.Deck.Instruments.Select(i => new PlacedInstrumentDocument
+            {
+                Id = i.Id,
+                DefinitionId = i.DefinitionId,
+                InstanceName = i.InstanceName,
+                LeftInMillimeters = i.LeftInMillimeters,
+                TopInMillimeters = i.TopInMillimeters,
+                RotationInDegrees = i.RotationInDegrees
+            }).ToList()
+        }
+    };
+}

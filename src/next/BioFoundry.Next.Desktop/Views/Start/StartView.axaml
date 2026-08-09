@@ -37,10 +37,10 @@
                       IsEnabled="{Binding IsImplemented}"
                       ToolTip.Tip="{Binding Hint}"
                       HorizontalAlignment="Stretch">
-                <StackPanel Orientation="Horizontal" Spacing="14">
+                <Grid ColumnDefinitions="Auto,*,Auto">
                   <!-- 容器宽 22px 是设计稿 .snav .si 的规格，图标本身 18px 居中放置。
                        容器宽度决定文字的起始位置，写窄了整列文字会左移。 -->
-                  <Viewbox Width="22" Height="18" VerticalAlignment="Center" Stretch="Uniform">
+                  <Viewbox Grid.Column="0" Width="22" Height="18" VerticalAlignment="Center" Stretch="Uniform">
                     <Canvas Width="16" Height="16">
                       <Path Data="{Binding IconKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Icon.{0}.Stroke'}"
                             Stroke="{Binding $parent[Button].Foreground}"
@@ -50,8 +50,15 @@
                             Fill="{Binding $parent[Button].Foreground}" />
                     </Canvas>
                   </Viewbox>
-                  <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
-                </StackPanel>
+
+                  <TextBlock Grid.Column="1" Text="{Binding Title}"
+                             Margin="14,0,0,0" VerticalAlignment="Center" />
+
+                  <!-- 快捷键写在这一行的右端。不写出来就等于没有——
+                       没人会去猜哪些命令有快捷键。 -->
+                  <TextBlock Grid.Column="2" Text="{Binding Shortcut}"
+                             Classes="micro" VerticalAlignment="Center" Margin="10,0,2,0" />
+                </Grid>
               </Button>
             </DataTemplate>
 
@@ -124,6 +131,8 @@
               <Grid Classes="recentCard" Width="292" Margin="0,0,14,14">
 
                 <Button Classes="card" Classes.active="{Binding IsSelected}"
+                        Command="{Binding OpenCommand}"
+                        ToolTip.Tip="打开这个方法"
                         HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
                   <StackPanel>
 

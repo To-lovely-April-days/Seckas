@@ -270,7 +270,7 @@ public partial class LayoutView : UserControl
             var centerY = (rotating.TopInMillimeters + rotating.DepthInMillimeters / 2) * model.Scale;
 
             var angle = Math.Atan2(point.X - centerX, centerY - point.Y) * 180 / Math.PI;
-            LayoutViewModel.Rotate(rotating, angle + 180);
+            model.Rotate(rotating, angle + 180);
             return;
         }
 

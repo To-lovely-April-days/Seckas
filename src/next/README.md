@@ -40,6 +40,40 @@ BIOFOUNDRY_ROOT=/tmp/bf dotnet run --project BioFoundry.Next.Desktop
 
 首次运行会自动建目录。往里放几个 `.pro` 文件，Start 页就会列出来。
 
+## 方法文件格式
+
+沿用 `.pro` 扩展名，但内容是 **JSON**，与老版本 `XmlSerializer` 的产物不通用。
+打开老文件时会明确提示"这不是本版本的方法文件"，而不是崩溃或读出半个方法。
+
+现在没有客户在用，这是唯一能自由定格式的窗口，所以趁早换掉：
+老格式把 CLR 类名直接当 XML 元素名，重命名任何一个类都会让历史文件读不出来。
+
+```jsonc
+{
+  "schemaVersion": 1,
+  "kind": "biofoundry.program",
+  "name": "示例方法",
+  "deck": {
+    "widthInMillimeters": 3000,
+    "depthInMillimeters": 1800,
+    "instruments": [
+      {
+        "id": "8f1c...",          // 稳定 GUID，所有引用都走它，不许用名字
+        "definitionId": "beckman.biomek-i5",
+        "instanceName": "Biomek i5",
+        "leftInMillimeters": 900,
+        "topInMillimeters": 500,
+        "rotationInDegrees": 0
+      }
+    ]
+  }
+}
+```
+
+磁盘格式（`ProgramDocument`）和运行时模型（`WorkcellProgram`）是两套类型，刻意分开：
+运行时模型可以随便重构，磁盘格式改动必须过 `schemaVersion`。
+读到比自己新的 `schemaVersion` 会拒绝打开并说明原因，不会读一半。
+
 ## 约定
 
 **颜色。** 视图里禁止出现颜色字面量。所有颜色进 `Themes/Tokens.axaml`，
@@ -62,12 +96,25 @@ BIOFOUNDRY_ROOT=/tmp/bf dotnet run --project BioFoundry.Next.Desktop
 **长任务命令用 `AsyncRelayCommand`。** 它执行期间自动禁用自己。
 老代码 `RunViewModel.Run` 因反编译遗留的 `goto` 落穿，一次点击触发两条启动路径。
 
+**标脏从模型往外冒，不靠调用点自觉。** 改动 `Deck`（尺寸、增删仪器、改某台仪器的
+名称/位置/角度）会触发 `Deck.Changed`，`WorkcellProgram` 订阅它并自己 `MarkDirty()`。
+不要在 ViewModel 里手动调 `MarkDirty()`——那样每加一条修改路径都得记得补一次，
+漏一条用户就会在关窗口时被无声吞掉改动。加新的子模型时照 `Deck` 的样子把事件接上去。
+
+**区分 `IWorkcellSession.Changed` 和 `ProgramChanged`。** 前者连"内容变脏了"都会触发，
+后者只在**换了方法**时触发。重建列表这类操作只能订阅后者——
+订阅前者会导致拖动仪器的第一下就把整个画布清空重建，拖动对象半路消失。
+
+**视图模型订阅模型事件时要能断开。** 模型比视图模型活得久（模型属于方法，
+视图模型属于当前这次渲染）。重建前对旧的每一个调 `Detach()`，
+否则每来回切一次页面就在每台仪器上多挂一个处理器。
+
 ## 界面推进顺序
 
 | # | 视图 | 状态 |
 |---|---|---|
-| 1 | Start | ✅ 已完成 |
-| 2 | Layout | 待开始 |
+| 1 | Start | ✅ 已完成（含新建/打开/保存/另存为，Ctrl+N/O/S/Shift+S） |
+| 2 | Layout | 🚧 台面布局可用：仪器库拖放、台面内拖动、旋转、缩放、属性编辑、随方法存盘。<br>待做：吸附对齐、机械臂可达范围、连接路径 |
 | 3 | Process | 待开始 |
 | 4 | Advanced | 待开始 |
 | 5 | Run | 待开始 |

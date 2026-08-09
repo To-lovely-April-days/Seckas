@@ -13,7 +13,8 @@ namespace BioFoundry.Next.Desktop.ViewModels;
 public sealed class StartViewModel : ObservableObject
 {
     private readonly IProgramLibrary _library;
-    private readonly IWorkcellSession _session;
+    private readonly WorkcellSession _session;
+    private readonly IProgramStore _store;
     private readonly INavigator _navigator;
     private readonly IFileDialogService _fileDialog;
     private readonly Action _requestExit;
@@ -22,42 +23,49 @@ public sealed class StartViewModel : ObservableObject
 
     public StartViewModel(
         IProgramLibrary library,
-        IWorkcellSession session,
+        WorkcellSession session,
+        IProgramStore store,
         INavigator navigator,
         IFileDialogService fileDialog,
         Action requestExit)
     {
         _library = library;
         _session = session;
+        _store = store;
         _navigator = navigator;
         _fileDialog = fileDialog;
         _requestExit = requestExit;
 
         RefreshCommand = new AsyncRelayCommand(LoadAsync);
 
-        QuickActions = new[]
-        {
+        // 这四个既挂在左侧命令栏上，也挂在主窗口的快捷键上，所以要有名字。
+        NewProgramCommand = new AsyncRelayCommand(NewProgramAsync);
+        OpenProgramCommand = new AsyncRelayCommand(OpenProgramAsync);
+        SaveCommand = new AsyncRelayCommand(SaveAsync);
+        SaveAsCommand = new AsyncRelayCommand(SaveAsAsync);
+
+        QuickActions =
+        [
             Quick("搭建工作站", "把仪器拖到台面上，设置机械臂的可达范围。", "Layout", AppView.Layout),
             Quick("定义流程", "把耗材步骤串成调度器能跑的工作站流程。", "Process", AppView.Process),
             Quick("安排作业", "选一个开始时间，让调度器把运行排进日历。", "Schedule", AppView.Schedule),
             Quick("运行与监控", "跟着甘特图和仪器状态看这一批跑到哪了。", "Run", AppView.Run)
-        };
+        ];
 
-        // 已经能真正做到的先接上；做不到的保持 Command 为 null，
-        // 界面上会禁用并提示"尚未实现"，而不是点了没反应。
-        OpenProgramItem = new StartCommandViewModel(
-            "打开方法", "OpenProgram", new AsyncRelayCommand(OpenProgramAsync))
+        OpenProgramItem = new StartCommandViewModel("打开方法", "OpenProgram", OpenProgramCommand, "Ctrl+O")
         {
-            // 设计稿默认高亮第一项，作为视觉锚点
             IsActive = true
         };
 
-        FileCommands = new object[]
-        {
+        _saveItem = new StartCommandViewModel("保存", "Save", SaveCommand, "Ctrl+S");
+        _saveAsItem = new StartCommandViewModel("另存为", "SaveAs", SaveAsCommand, "Ctrl+Shift+S");
+
+        FileCommands =
+        [
             OpenProgramItem,
-            new StartCommandViewModel("新建方法", "NewProgram"),
-            new StartCommandViewModel("保存", "Save"),
-            new StartCommandViewModel("另存为", "SaveAs"),
+            new StartCommandViewModel("新建方法", "NewProgram", NewProgramCommand, "Ctrl+N"),
+            _saveItem,
+            _saveAsItem,
             new StartCommandSeparator(),
             new StartCommandViewModel("导入工作站", "ImportWorkcell"),
             new StartCommandViewModel("导出工作站", "ExportWorkcell"),
@@ -65,46 +73,30 @@ public sealed class StartViewModel : ObservableObject
             new StartCommandSeparator(),
             new StartCommandViewModel("关于", "About"),
             new StartCommandViewModel("退出", "Exit", new RelayCommand(() => _requestExit()))
-        };
+        ];
 
         _session.Changed += OnSessionChanged;
+
+        // 先按当前状态刷一次，否则启动时"保存/另存为"会是可点的（构造时默认可用），
+        // 而那时根本没有打开的方法。
+        OnSessionChanged(this, EventArgs.Empty);
     }
+
+    private readonly StartCommandViewModel _saveItem;
+    private readonly StartCommandViewModel _saveAsItem;
+
+    public AsyncRelayCommand NewProgramCommand { get; }
+
+    public AsyncRelayCommand OpenProgramCommand { get; }
+
+    public AsyncRelayCommand SaveCommand { get; }
+
+    public AsyncRelayCommand SaveAsCommand { get; }
 
     /// <summary>左侧命令导航。混装 <see cref="StartCommandViewModel"/> 与分隔线。</summary>
     public IReadOnlyList<object> FileCommands { get; }
 
-    /// <summary>「打开方法」项。单独留个引用是为了在打开成功后取消它的选中态。</summary>
     private StartCommandViewModel OpenProgramItem { get; }
-
-    /// <summary>
-    /// 打开一个方法文件。
-    /// </summary>
-    /// <remarks>
-    /// 目前只做到"记住打开了哪个文件"——标题栏、工作站状态卡、最近方法列表的当前标记
-    /// 都会跟着更新。<b>还没有解析 .pro 的内容</b>，所以流程数、仪器数这些仍然是空的。
-    /// 解析要等领域模型还原到那一步，不要在这里塞一个临时的 XML 读取。
-    /// </remarks>
-    private async Task OpenProgramAsync()
-    {
-        var path = await _fileDialog.PickProgramAsync().ConfigureAwait(true);
-        if (path is null)
-        {
-            return;
-        }
-
-        if (_session is WorkcellSession session)
-        {
-            session.ProgramPath = path;
-        }
-
-        if (_library is FileSystemProgramLibrary library)
-        {
-            library.CurrentProgramPath = path;
-        }
-
-        AppLog.Info($"打开方法: {path}");
-        await LoadAsync().ConfigureAwait(true);
-    }
 
     public ObservableCollection<RecentProgramViewModel> RecentPrograms { get; } = new();
 
@@ -152,14 +144,172 @@ public sealed class StartViewModel : ObservableObject
         _ => "—"
     };
 
-    /// <summary>
-    /// 运行历史要等追溯域建起来才有。在那之前如实显示"—"。
-    /// </summary>
+    /// <summary>运行历史要等追溯域建起来才有。在那之前如实显示"—"。</summary>
     public string LastRunText => "—";
 
     public string NextJobText => "—";
 
     public string ProgramsDirectory => AppPaths.Programs;
+
+    // ==================== 方法的新建 / 打开 / 保存 ====================
+
+    private async Task NewProgramAsync()
+    {
+        if (!await ConfirmDiscardAsync().ConfigureAwait(true))
+        {
+            return;
+        }
+
+        var program = new WorkcellProgram();
+        _session.SetProgram(program, path: null);
+
+        if (_library is FileSystemProgramLibrary library)
+        {
+            library.CurrentProgramPath = null;
+        }
+
+        AppLog.Info("新建方法");
+
+        // 不在这里导航。打开/新建之后去布局页这件事统一由 MainWindowViewModel
+        // 订阅 ProgramChanged 处理，否则每加一条打开方法的路径都得记着补一次导航。
+        await LoadAsync().ConfigureAwait(true);
+    }
+
+    private async Task OpenProgramAsync()
+    {
+        if (!await ConfirmDiscardAsync().ConfigureAwait(true))
+        {
+            return;
+        }
+
+        var path = await _fileDialog.PickProgramAsync().ConfigureAwait(true);
+        if (path is null)
+        {
+            return;
+        }
+
+        await OpenPathAsync(path, alreadyConfirmed: true).ConfigureAwait(true);
+    }
+
+    /// <summary>按路径打开。文件选择框和最近方法卡片都走这里。</summary>
+    private async Task OpenPathAsync(string path, bool alreadyConfirmed = false)
+    {
+        if (!alreadyConfirmed && !await ConfirmDiscardAsync().ConfigureAwait(true))
+        {
+            return;
+        }
+
+        try
+        {
+            var program = await _store.LoadAsync(path).ConfigureAwait(true);
+            _session.SetProgram(program, path);
+
+            if (_library is FileSystemProgramLibrary library)
+            {
+                library.CurrentProgramPath = path;
+            }
+
+            AppLog.Info($"打开方法 {path}");
+        }
+        catch (ProgramFormatException ex)
+        {
+            // 格式不对是可预期的（比如挑了老版本的 XML 文件），说人话，不要抛技术细节。
+            await _fileDialog.ShowMessageAsync("打不开这个方法", ex.Message).ConfigureAwait(true);
+            AppLog.Warn($"打开方法失败: {path}", ex);
+            return;
+        }
+        catch (Exception ex)
+        {
+            // 文件被删了、盘符掉了、权限没了——最近方法列表里的路径随时可能失效。
+            await _fileDialog.ShowMessageAsync("打不开这个方法", $"{path}\n\n{ex.Message}").ConfigureAwait(true);
+            AppLog.Error($"打开方法失败: {path}", ex);
+            return;
+        }
+
+        await LoadAsync().ConfigureAwait(true);
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_session.Program is null)
+        {
+            return;
+        }
+
+        // 没保存过的方法走另存为，否则不知道往哪写。
+        if (string.IsNullOrEmpty(_session.ProgramPath))
+        {
+            await SaveAsAsync().ConfigureAwait(true);
+            return;
+        }
+
+        await SaveToAsync(_session.ProgramPath).ConfigureAwait(true);
+    }
+
+    private async Task SaveAsAsync()
+    {
+        if (_session.Program is not { } program)
+        {
+            return;
+        }
+
+        var path = await _fileDialog
+            .PickSaveProgramAsync(program.Name + AppPaths.ProgramExtension)
+            .ConfigureAwait(true);
+
+        if (path is null)
+        {
+            return;
+        }
+
+        await SaveToAsync(path).ConfigureAwait(true);
+    }
+
+    private async Task SaveToAsync(string path)
+    {
+        if (_session.Program is not { } program)
+        {
+            return;
+        }
+
+        try
+        {
+            await _store.SaveAsync(program, path).ConfigureAwait(true);
+            _session.SetProgram(program, path);
+
+            if (_library is FileSystemProgramLibrary library)
+            {
+                library.CurrentProgramPath = path;
+            }
+
+            AppLog.Info($"保存方法 {path}");
+        }
+        catch (Exception ex)
+        {
+            // 保存失败必须让人知道。老代码把保存错误静默吞掉，
+            // 用户以为存上了、实际没存——这是最不能容忍的一类静默失败。
+            await _fileDialog.ShowMessageAsync("保存失败", $"{path}\n\n{ex.Message}").ConfigureAwait(true);
+            AppLog.Error($"保存方法失败: {path}", ex);
+            return;
+        }
+
+        await LoadAsync().ConfigureAwait(true);
+    }
+
+    /// <summary>有未保存修改时先问一句。返回 false 表示用户取消了当前操作。</summary>
+    public async Task<bool> ConfirmDiscardAsync()
+    {
+        if (!_session.HasUnsavedChanges)
+        {
+            return true;
+        }
+
+        return await _fileDialog.ConfirmAsync(
+            "有未保存的修改",
+            $"「{_session.ProgramName}」有未保存的修改，继续会丢失这些改动。").ConfigureAwait(true);
+    }
+
+    // ==================== 数据加载 ====================
 
     public async Task LoadAsync()
     {
@@ -171,7 +321,9 @@ public sealed class StartViewModel : ObservableObject
             RecentPrograms.Clear();
             foreach (var summary in recents)
             {
-                RecentPrograms.Add(new RecentProgramViewModel(summary, _library));
+                var path = summary.Path;
+                RecentPrograms.Add(new RecentProgramViewModel(
+                    summary, _library, new AsyncRelayCommand(() => OpenPathAsync(path))));
             }
 
             RefreshInstruments();
@@ -206,6 +358,12 @@ public sealed class StartViewModel : ObservableObject
         RaisePropertyChanged(nameof(WorkcellText));
         RaisePropertyChanged(nameof(UserText));
         RaisePropertyChanged(nameof(RunStateText));
+
+        // 没打开方法时保存无意义，禁用掉而不是点了没反应。
+        var hasProgram = _session.Program is not null;
+        _saveItem.IsEnabledOverride = hasProgram;
+        _saveAsItem.IsEnabledOverride = hasProgram;
+
         RefreshInstruments();
     }
 

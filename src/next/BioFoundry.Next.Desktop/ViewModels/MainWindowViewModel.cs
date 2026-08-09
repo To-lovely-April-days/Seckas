@@ -15,15 +15,16 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
 
     public MainWindowViewModel(
         IProgramLibrary library,
-        IWorkcellSession session,
+        WorkcellSession session,
+        IProgramStore store,
         IInstrumentCatalog catalog,
         IFileDialogService fileDialog,
         Action requestExit)
     {
         _session = session;
 
-        Start = new StartViewModel(library, session, this, fileDialog, requestExit);
-        Layout = new LayoutViewModel(catalog);
+        Start = new StartViewModel(library, session, store, this, fileDialog, requestExit);
+        Layout = new LayoutViewModel(catalog, session);
 
         NavigateCommand = new RelayCommand(
             parameter =>
@@ -46,9 +47,22 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
         _session.Changed += (_, _) =>
         {
             RaisePropertyChanged(nameof(WindowTitle));
+            RaisePropertyChanged(nameof(HasProgram));
+            RaisePropertyChanged(nameof(HasUnsavedChanges));
+            RaisePropertyChanged(nameof(LayoutMenuHint));
             RaisePropertyChanged(nameof(UserDisplayName));
             RaisePropertyChanged(nameof(IsSimulation));
             RaisePropertyChanged(nameof(ModeLabel));
+        };
+
+        // 打开/新建方法后自动去布局页——那是新方法唯一能往下走的地方。
+        // 留在 Start 页会让人以为什么都没发生。
+        _session.ProgramChanged += (_, _) =>
+        {
+            if (_session.Program is not null)
+            {
+                NavigateTo(AppView.Layout);
+            }
         };
     }
 
@@ -57,6 +71,16 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
     public Layout.LayoutViewModel Layout { get; }
 
     public RelayCommand NavigateCommand { get; }
+
+    // 快捷键要绑到这里。转发给 Start 页而不是复制一份实现——
+    // 保存这条路径只能有一个，两份迟早会走岔。
+    public AsyncRelayCommand NewProgramCommand => Start.NewProgramCommand;
+
+    public AsyncRelayCommand OpenProgramCommand => Start.OpenProgramCommand;
+
+    public AsyncRelayCommand SaveCommand => Start.SaveCommand;
+
+    public AsyncRelayCommand SaveAsCommand => Start.SaveAsCommand;
 
     /// <summary>菜单栏按这个顺序渲染。</summary>
     public IReadOnlyList<AppView> Views { get; } = Enum.GetValues<AppView>();
@@ -91,11 +115,24 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
         get
         {
             var program = _session.ProgramName;
-            return string.IsNullOrEmpty(program)
-                ? "BioFoundry Scheduler"
-                : $"BioFoundry Scheduler — {program}";
+            if (string.IsNullOrEmpty(program))
+            {
+                return "BioFoundry Scheduler";
+            }
+
+            // 未保存标记用星号，和绝大多数编辑器一致，不用额外解释。
+            var marker = _session.HasUnsavedChanges ? "*" : string.Empty;
+            return $"BioFoundry Scheduler — {program}{marker}";
         }
     }
+
+    /// <summary>有方法打开着。没打开时 Layout 之后的页面都无从谈起。</summary>
+    public bool HasProgram => _session.Program is not null;
+
+    public bool HasUnsavedChanges => _session.HasUnsavedChanges;
+
+    /// <summary>Layout 菜单不可用时的说明。可用时返回 null，那样就不会弹提示。</summary>
+    public string? LayoutMenuHint => HasProgram ? null : "先在 Start 页新建或打开一个方法";
 
     public string UserDisplayName => _session.UserDisplayName ?? "未登录";
 
@@ -114,6 +151,9 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
             _ = Layout.LoadAsync();
         }
     }
+
+    /// <summary>方法未保存时问一句。窗口关闭时由 MainWindow 调。</summary>
+    public Task<bool> ConfirmDiscardAsync() => Start.ConfirmDiscardAsync();
 
     private static readonly string[] ViewFlagNames =
     [

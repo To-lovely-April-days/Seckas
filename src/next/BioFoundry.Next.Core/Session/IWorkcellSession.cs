@@ -12,11 +12,19 @@ namespace BioFoundry.Next.Core.Session;
 /// </remarks>
 public interface IWorkcellSession
 {
+    /// <summary>当前打开的方法。没打开时为 null。</summary>
+    Programs.WorkcellProgram? Program { get; }
+
     /// <summary>当前打开的方法名。没打开时为 null。</summary>
     string? ProgramName { get; }
 
-    /// <summary>当前打开的方法完整路径。没打开时为 null。</summary>
+    /// <summary>
+    /// 当前方法的文件路径。新建但还没保存过时为 null。
+    /// </summary>
     string? ProgramPath { get; }
+
+    /// <summary>当前方法有未保存的修改。</summary>
+    bool HasUnsavedChanges { get; }
 
     /// <summary>是否处于仿真模式（不接真实硬件）。</summary>
     bool IsSimulation { get; }
@@ -32,6 +40,16 @@ public interface IWorkcellSession
 
     /// <summary>上述任意一项变化时触发。界面只需订阅这一个事件。</summary>
     event EventHandler? Changed;
+
+    /// <summary>
+    /// 打开的方法被换掉了（新建、打开、关闭）时触发。
+    /// </summary>
+    /// <remarks>
+    /// 必须和 <see cref="Changed"/> 分开。<see cref="Changed"/> 连"内容改脏了"也会触发，
+    /// 而重建台面这类操作只能在方法**换了**的时候做——
+    /// 否则用户拖动仪器的第一下就会把整个列表清空重建，拖动对象在半路消失。
+    /// </remarks>
+    event EventHandler? ProgramChanged;
 }
 
 /// <summary>
