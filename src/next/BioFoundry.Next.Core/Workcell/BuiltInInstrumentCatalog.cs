@@ -1,3 +1,5 @@
+using BioFoundry.Next.Core.Capabilities;
+
 namespace BioFoundry.Next.Core.Workcell;
 
 /// <summary>
@@ -24,7 +26,18 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             Category = InstrumentCategory.Reactor,
             WidthInMillimeters = 420,
             DepthInMillimeters = 320,
-            ShapeKey = "Reactor"
+            ShapeKey = "Reactor",
+            // 八位平行反应块。Concurrency = 8 直接决定排程能压多紧：
+            // 当成 1 的话，八个批次会被排成串行，一天的活跑成一周。
+            Capabilities =
+            [
+                new(CapabilityIds.Stir, [new("转速", 100, 1200, "rpm", 10)], Concurrency: 8),
+                new(CapabilityIds.ThermalControl,
+                    [new("目标温度", -20, 180, "°C", 0.5), new("温度", -20, 180, "°C", 0.5)],
+                    Concurrency: 8,
+                    Note: "整块共用一路温控，八个位子只能同温"),
+                new(CapabilityIds.InertAtmosphere, Concurrency: 8)
+            ]
         },
         new()
         {
@@ -34,7 +47,15 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             Category = InstrumentCategory.Reactor,
             WidthInMillimeters = 360,
             DepthInMillimeters = 360,
-            ShapeKey = "Reactor"
+            ShapeKey = "Reactor",
+            Capabilities =
+            [
+                new(CapabilityIds.Stir, [new("转速", 30, 800, "rpm", 5)]),
+                new(CapabilityIds.ThermalControl,
+                    [new("目标温度", -40, 200, "°C", 0.1), new("温度", -40, 200, "°C", 0.1)]),
+                new(CapabilityIds.InertAtmosphere),
+                new(CapabilityIds.Reflux, [new("冷凝温度", -20, 20, "°C", 1)])
+            ]
         },
         new()
         {
@@ -44,7 +65,13 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             Category = InstrumentCategory.Thermal,
             WidthInMillimeters = 340,
             DepthInMillimeters = 500,
-            ShapeKey = "Thermal"
+            ShapeKey = "Thermal",
+            Capabilities =
+            [
+                new(CapabilityIds.ThermalControl,
+                    [new("目标温度", -40, 200, "°C", 0.1), new("温度", -40, 200, "°C", 0.1)],
+                    Note: "低于 −25 °C 需要外接冷阱，制冷功率会明显下降")
+            ]
         },
         new()
         {
@@ -54,7 +81,14 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             Category = InstrumentCategory.Dosing,
             WidthInMillimeters = 260,
             DepthInMillimeters = 180,
-            ShapeKey = "Pump"
+            ShapeKey = "Pump",
+            Capabilities =
+            [
+                new(CapabilityIds.DoseLiquid, [new("加入量", 0.01, 50, "mL", 0.001)]),
+                new(CapabilityIds.DoseLiquidRate,
+                    [new("加入量", 0.01, 50, "mL", 0.001), new("速率", 0.001, 10, "mL/min", 0.001)],
+                    Note: "低于 0.01 mL/min 时脉动明显，放热滴加要留意")
+            ]
         },
         new()
         {
@@ -64,7 +98,13 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             Category = InstrumentCategory.Dosing,
             WidthInMillimeters = 300,
             DepthInMillimeters = 300,
-            ShapeKey = "Dispenser"
+            ShapeKey = "Dispenser",
+            // 限值单位是 g，而「加液」动词的加入量是 mL。
+            // 匹配器发现单位对不上会直接判不通过，不会拿 5 g 去和 5 mL 比大小。
+            Capabilities =
+            [
+                new(CapabilityIds.DoseSolid, [new("加入量", 0.001, 5, "g", 0.0005)])
+            ]
         },
         new()
         {
@@ -74,7 +114,11 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             Category = InstrumentCategory.Balance,
             WidthInMillimeters = 240,
             DepthInMillimeters = 340,
-            ShapeKey = "Balance"
+            ShapeKey = "Balance",
+            Capabilities =
+            [
+                new(CapabilityIds.Weigh, [new("目标重量", 0.0001, 220, "g", 0.0001)])
+            ]
         },
         new()
         {
@@ -84,7 +128,11 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             Category = InstrumentCategory.Filtration,
             WidthInMillimeters = 300,
             DepthInMillimeters = 280,
-            ShapeKey = "Filter"
+            ShapeKey = "Filter",
+            Capabilities =
+            [
+                new(CapabilityIds.Filter, [new("每次用量", 1, 500, "mL")])
+            ]
         },
         new()
         {
@@ -94,7 +142,12 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             Category = InstrumentCategory.Evaporation,
             WidthInMillimeters = 420,
             DepthInMillimeters = 380,
-            ShapeKey = "Evaporator"
+            ShapeKey = "Evaporator",
+            Capabilities =
+            [
+                new(CapabilityIds.Evaporate,
+                    [new("水浴温度", 20, 95, "°C", 1), new("真空度", 1, 1013, "mbar", 1)])
+            ]
         },
 
         // ==================== 流动 ====================
@@ -106,7 +159,12 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             Category = InstrumentCategory.FlowPump,
             WidthInMillimeters = 220,
             DepthInMillimeters = 340,
-            ShapeKey = "Pump"
+            ShapeKey = "Pump",
+            Capabilities =
+            [
+                new(CapabilityIds.FlowPump,
+                    [new("流量", 0.01, 25, "mL/min", 0.01), new("起始流量", 0.01, 25, "mL/min", 0.01)])
+            ]
         },
         new()
         {
@@ -116,7 +174,13 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             Category = InstrumentCategory.FlowReactor,
             WidthInMillimeters = 300,
             DepthInMillimeters = 300,
-            ShapeKey = "Coil"
+            ShapeKey = "Coil",
+            Capabilities =
+            [
+                new(CapabilityIds.FlowReside,
+                    [new("温度", -10, 250, "°C", 1)],
+                    Note: "停留时间由盘管体积与总流量决定，不能单独设定")
+            ]
         },
         new()
         {
@@ -126,7 +190,11 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             Category = InstrumentCategory.BackPressure,
             WidthInMillimeters = 140,
             DepthInMillimeters = 120,
-            ShapeKey = "Valve"
+            ShapeKey = "Valve",
+            Capabilities =
+            [
+                new(CapabilityIds.BackPressure, [new("背压", 1, 100, "bar", 0.1)])
+            ]
         },
         new()
         {
@@ -136,7 +204,11 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             Category = InstrumentCategory.Valve,
             WidthInMillimeters = 160,
             DepthInMillimeters = 160,
-            ShapeKey = "Valve"
+            ShapeKey = "Valve",
+            Capabilities =
+            [
+                new(CapabilityIds.FlowSwitch)
+            ]
         },
 
         // ==================== 共用 ====================
@@ -148,7 +220,11 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             Category = InstrumentCategory.Storage,
             WidthInMillimeters = 480,
             DepthInMillimeters = 300,
-            ShapeKey = "Rack"
+            ShapeKey = "Rack",
+            Capabilities =
+            [
+                new(CapabilityIds.Store, Concurrency: 24, Note: "24 个瓶位")
+            ]
         },
         new()
         {
@@ -158,7 +234,11 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             Category = InstrumentCategory.Analytical,
             WidthInMillimeters = 400,
             DepthInMillimeters = 520,
-            ShapeKey = "Analytical"
+            ShapeKey = "Analytical",
+            Capabilities =
+            [
+                new(CapabilityIds.Analyze, [new("取样体积", 1, 100, "µL", 0.5)])
+            ]
         },
         new()
         {
@@ -168,7 +248,14 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             Category = InstrumentCategory.Robot,
             WidthInMillimeters = 260,
             DepthInMillimeters = 260,
-            ShapeKey = "Robot"
+            ShapeKey = "Robot",
+            // 没有任何 SOP 动词要求搬运——搬运是调度器为了满足别的步骤
+            // 自己插进去的，不是化学家会写在 SOP 里的一句话。
+            // 声明在这里，是为了让调度器知道这个工作站有没有搬运手段。
+            Capabilities =
+            [
+                new(CapabilityIds.Transport)
+            ]
         },
         new()
         {
@@ -178,7 +265,12 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             Category = InstrumentCategory.LiquidTransfer,
             WidthInMillimeters = 380,
             DepthInMillimeters = 300,
-            ShapeKey = "Transfer"
+            ShapeKey = "Transfer",
+            Capabilities =
+            [
+                new(CapabilityIds.TransferLiquid,
+                    [new("体积", 0.005, 25, "mL", 0.001), new("稀释倍数", 1, 1000)])
+            ]
         }
     ];
 

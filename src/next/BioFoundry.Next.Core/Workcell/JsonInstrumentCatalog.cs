@@ -51,10 +51,27 @@ public sealed class JsonInstrumentCatalog : IInstrumentCatalog
 
             if (parsed is { Count: > 0 })
             {
-                return parsed;
+                // 能力声明是在第三刀加进来的。之前版本写出去的文件里一台设备都没有能力，
+                // 照单全收的话，台面上每台设备都"什么活都接不了"——
+                // 界面上表现为处处「没有可用设备」，而且不会有任何报错。
+                //
+                // 一个能力都没有的目录，无论是老文件还是手写漏了，结论都一样：它不能用。
+                // 所以宁可退回内置目录并大声说出来，也不要安静地交出一份废目录。
+                if (parsed.All(d => d.Capabilities.Count == 0))
+                {
+                    _onWarning?.Invoke(
+                        $"仪器目录里没有任何能力声明，多半是旧版本写出去的。已回退到内置目录。" +
+                        $"删掉 {_filePath} 后重启，会重新写出一份带能力声明的。", null);
+                }
+                else
+                {
+                    return parsed;
+                }
             }
-
-            _onWarning?.Invoke($"仪器目录为空，回退到内置目录: {_filePath}", null);
+            else
+            {
+                _onWarning?.Invoke($"仪器目录为空，回退到内置目录: {_filePath}", null);
+            }
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {

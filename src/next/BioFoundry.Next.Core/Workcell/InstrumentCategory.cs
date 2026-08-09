@@ -1,20 +1,22 @@
 namespace BioFoundry.Next.Core.Workcell;
 
 /// <summary>
-/// 仪器类别——这台硬件是干什么的。
+/// 仪器类别——<b>纯显示用途</b>：图标、色条、仪器库分组。
 /// </summary>
 /// <remarks>
-/// <b>类别回答"这是什么设备"，不回答"它能做什么工序"。</b>
-/// 后者是 <c>ProcessOperation</c> 的职责。分开是因为一台设备常常能做多件事
-/// （带温控的反应位既能加热也能制冷也能保温），把工序塞进类别里会立刻爆炸。
+/// <b>这个枚举不参与任何判断。</b>「谁能做这件事」一律由
+/// <c>InstrumentDefinition.Capabilities</c> 回答。
+/// 任何一处对它 <c>switch</c> 出行为的代码都是回头路，看见就改掉。
 ///
-/// 这一版从生物板处理（揭膜/封膜/读板/孵箱）整体换成化学合成。
-/// 老代码的调度器把整个世界压缩成 <c>ProcessCategory</c> 的六个值——
+/// 为什么这么严：老代码的调度器把整个世界压缩成 <c>ProcessCategory</c> 的六个值——
 /// GetPlate / ReturnPlate / Incubate / MultiPlate / Standard / NonPlateProcess，
-/// 2136 行调度逻辑的每一处特例判断都建立在这六个值上。那是"板中心"最深的地方，
-/// 比界面深得多，所以要换就得从这一层换起。
+/// 2136 行调度逻辑的每一处特例判断都建立在这六个值上。
+/// 结果是接入一台不属于这六类的设备意味着改调度器，而不是装一个驱动。
+/// 我们要的是"任何设备都能以驱动插件接入"，那就不能让设备的种类
+/// 出现在调度逻辑的条件里——哪怕只出现一次。
 ///
-/// 批式与流动两套硬件都在这里，用 <see cref="IsFlowOnly"/> 区分。
+/// 留着这个枚举，只是因为界面确实需要把设备分组、给不同的图标和颜色。
+/// 那是人看的，不是机器判的。
 /// </remarks>
 public enum InstrumentCategory
 {
@@ -68,29 +70,4 @@ public enum InstrumentCategory
 
     /// <summary>液体转移。移液、取样、淬灭——与 <see cref="Dosing"/> 的区别是它按体积一次性转移，不控速率。</summary>
     LiquidTransfer
-}
-
-/// <summary>类别的辅助判断。</summary>
-public static class InstrumentCategoryExtensions
-{
-    /// <summary>只在流动化学里出现的硬件。批式方法的仪器库里不该列出来。</summary>
-    public static bool IsFlowOnly(this InstrumentCategory category) => category
-        is InstrumentCategory.FlowPump
-        or InstrumentCategory.FlowReactor
-        or InstrumentCategory.BackPressure;
-
-    /// <summary>
-    /// 这类设备的动作可能长时间持续并带设定值轨迹（升温曲线、滴加速率）。
-    /// </summary>
-    /// <remarks>
-    /// 调度器要用它区分"这一步几秒钟就完了"和"这一步会占着这台设备两小时"。
-    /// 老调度器只有 Incubate 一个长时程类别，化学里长时程才是常态。
-    /// </remarks>
-    public static bool RunsLong(this InstrumentCategory category) => category
-        is InstrumentCategory.Reactor
-        or InstrumentCategory.Thermal
-        or InstrumentCategory.Dosing
-        or InstrumentCategory.FlowPump
-        or InstrumentCategory.FlowReactor
-        or InstrumentCategory.Evaporation;
 }

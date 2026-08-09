@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using BioFoundry.Next.Core.Capabilities;
 using BioFoundry.Next.Core.Processes;
 using BioFoundry.Next.Core.Session;
 using BioFoundry.Next.Core.Workcell;
@@ -218,6 +219,11 @@ public sealed class ProcessViewModel : ObservableObject
             return;
         }
 
+        // 每次重建一个快照，不订阅台面事件。让它跟着台面增量更新，
+        // 等于再造一份需要同步的状态，而这类"影子状态"不同步时不会报错，
+        // 只会安静地给出过时的答案。
+        var index = new DeckCapabilityIndex(program.Deck, _definitionsById.Values.ToList());
+
         foreach (var placed in program.Deck.Instruments)
         {
             if (!_definitionsById.TryGetValue(placed.DefinitionId, out var definition))
@@ -227,7 +233,9 @@ public sealed class ProcessViewModel : ObservableObject
                 continue;
             }
 
-            var operations = _operations.GetForCategory(definition.Category)
+            // 按**能力**列动词，不按类别。按类别列的话，一台声明了控温能力的
+            // 反应块会因为类别是 Reactor 而列不出"保温"，而它明明做得到。
+            var operations = index.OperationsFor(placed.Id, _operations.All)
                 .Select(op => new ProcessOperationViewModel(
                     op, new RelayCommand(() => AddStep(op, placed.Id))))
                 .ToList();

@@ -1,3 +1,5 @@
+using BioFoundry.Next.Core.Capabilities;
+
 namespace BioFoundry.Next.Core.Workcell;
 
 /// <summary>
@@ -18,7 +20,20 @@ public sealed record InstrumentDefinition
     /// <summary>型号名。</summary>
     public required string Model { get; init; }
 
+    /// <summary>类别。<b>纯显示用途</b>：图标、色条、仪器库分组。不参与任何匹配判断。</summary>
     public required InstrumentCategory Category { get; init; }
+
+    /// <summary>
+    /// 这台设备能做什么，以及做到什么程度。
+    /// </summary>
+    /// <remarks>
+    /// <b>调度与匹配只看这一项。</b>「这是一台温控设备」帮不上忙，
+    /// 「它能在 −40 ~ 200 °C 之间控温、分辨率 0.1 °C、一次带一路」才帮得上。
+    ///
+    /// 空列表表示这台设备什么活都接不了。那多半不是事实，而是能力声明还没写——
+    /// 界面上要能看出这两者的区别，否则用户只会看到"没有可用设备"而不知道为什么。
+    /// </remarks>
+    public IReadOnlyList<CapabilityGrant> Capabilities { get; init; } = Array.Empty<CapabilityGrant>();
 
     /// <summary>占地宽度（毫米，左右方向）。</summary>
     public required double WidthInMillimeters { get; init; }

@@ -77,8 +77,28 @@ public sealed record ProcessOperation
     /// <summary>SOP 里的说法。</summary>
     public required string DisplayName { get; init; }
 
-    /// <summary>由哪类硬件承担。<see cref="InstrumentCategory.Misc"/> 表示不绑定硬件的流程控制步骤。</summary>
+    /// <summary>
+    /// 在动词库里归到哪一组。<b>纯显示用途</b>——分组、色条、图标。
+    /// </summary>
+    /// <remarks>
+    /// <b>不许拿它做任何调度或匹配判断。</b>"谁能做这件事"由
+    /// <see cref="RequiredCapability"/> 回答，那是唯一的依据。
+    ///
+    /// 老代码把整个调度世界压进 <c>ProcessCategory</c> 的六个值，
+    /// 2136 行调度逻辑的每一处特例都建立在那六个值上。
+    /// 接入一台不属于那六类的设备，意味着改调度器。那不是插件架构。
+    /// </remarks>
     public required InstrumentCategory Category { get; init; }
+
+    /// <summary>
+    /// 承担这个动词需要的能力。<c>null</c> 表示不绑定硬件的流程控制步骤。
+    /// </summary>
+    /// <remarks>
+    /// 标成 <c>required</c> 而不是给一个缺省值：<b>每个动词都必须表态</b>。
+    /// 忘了填就默认成"不需要设备"的话，一个真正要设备的动词会被
+    /// 静默当成流程控制步骤——排程时不占用任何资源，运行时才发现没人执行它。
+    /// </remarks>
+    public required string? RequiredCapability { get; init; }
 
     /// <summary>一句话说明它干什么。</summary>
     public required string Description { get; init; }
@@ -127,11 +147,18 @@ public sealed record ProcessOperation
     /// <summary>存回步骤：物料由此离开这条工序。</summary>
     public bool IsExit { get; init; }
 
-    /// <summary>只在流动化学里可用。</summary>
-    public bool IsFlowOnly => Category.IsFlowOnly();
+    /// <summary>
+    /// 只在流动化学里可用，批式配方的动词库里不该列出来。
+    /// </summary>
+    /// <remarks>
+    /// 明写一位，不从类别推。从类别推的话，加一个既能批式又能流动的动词
+    /// （比如在线分析）就得先去改类别的语义，而类别是给人看的分组，
+    /// 不该因为一个动词的可用范围而变形。
+    /// </remarks>
+    public bool IsFlowOnly { get; init; }
 
     /// <summary>不绑定硬件的流程控制步骤。</summary>
-    public bool IsWorkflow => Category == InstrumentCategory.Misc;
+    public bool IsWorkflow => RequiredCapability is null;
 
     /// <summary>
     /// 这一步失败时是否需要立刻进入安全态，而不是停下来等人。
@@ -146,10 +173,16 @@ public sealed record ProcessOperation
 }
 
 /// <summary>流程操作目录。</summary>
+/// <remarks>
+/// <b>这里没有"按类别取动词"的方法，是有意的。</b>
+/// 「哪台设备能做哪些动词」由能力匹配回答（见 <c>DeckCapabilityIndex.OperationsFor</c>），
+/// 目录这一层只管"有哪些动词"。留一个按类别筛的入口，
+/// 就等于给回到类别驱动留了一条路。
+/// </remarks>
 public interface IProcessOperationCatalog
 {
-    /// <summary>取某一类硬件能承担的全部 SOP 动词。</summary>
-    IReadOnlyList<ProcessOperation> GetForCategory(InstrumentCategory category);
+    /// <summary>全部动词。配方编辑器要用——配方不依赖任何台面，所以不能按设备筛。</summary>
+    IReadOnlyList<ProcessOperation> All { get; }
 
     /// <summary>不绑定硬件的流程控制步骤。</summary>
     IReadOnlyList<ProcessOperation> GetWorkflowOperations();
