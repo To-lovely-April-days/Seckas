@@ -9,7 +9,7 @@ using BioFoundry.Next.Desktop.Mvvm;
 using BioFoundry.Next.Desktop.Navigation;
 using BioFoundry.Next.Desktop.Services;
 using BioFoundry.Next.Desktop.ViewModels.Layout;
-using BioFoundry.Next.Desktop.ViewModels.Process;
+using BioFoundry.Next.Desktop.ViewModels.Recipe;
 
 namespace BioFoundry.Next.Desktop.ViewModels;
 
@@ -36,7 +36,7 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
 
         Start = new StartViewModel(library, session, store, clock, identity, this, fileDialog, requestExit);
         Layout = new LayoutViewModel(catalog, session);
-        Process = new ProcessViewModel(session, operations, catalog);
+        Recipe = new RecipeViewModel(session, operations);
 
         NavigateCommand = new RelayCommand(
             parameter =>
@@ -62,7 +62,8 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
             RaisePropertyChanged(nameof(HasProgram));
             RaisePropertyChanged(nameof(HasUnsavedChanges));
             RaisePropertyChanged(nameof(LayoutMenuHint));
-            RaisePropertyChanged(nameof(ProcessMenuHint));
+            RaisePropertyChanged(nameof(RecipeMenuHint));
+            RaisePropertyChanged(nameof(BatchMenuHint));
             RaisePropertyChanged(nameof(UserDisplayName));
             RaisePropertyChanged(nameof(RoleText));
             RaisePropertyChanged(nameof(IsSimulation));
@@ -84,7 +85,7 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
 
     public LayoutViewModel Layout { get; }
 
-    public ProcessViewModel Process { get; }
+    public RecipeViewModel Recipe { get; }
 
     public RelayCommand NavigateCommand { get; }
 
@@ -118,13 +119,14 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
 
     public bool IsStart => Current == AppView.Start;
     public bool IsLayout => Current == AppView.Layout;
-    public bool IsProcess => Current == AppView.Process;
+    public bool IsRecipe => Current == AppView.Recipe;
+    public bool IsBatch => Current == AppView.Batch;
     public bool IsSchedule => Current == AppView.Schedule;
     public bool IsRun => Current == AppView.Run;
-    public bool IsAdvanced => Current == AppView.Advanced;
+    public bool IsEngineering => Current == AppView.Engineering;
 
     /// <summary>还没实现的页面走统一的占位视图。已实现的页面加进上面的判断后，从这里去掉。</summary>
-    public bool IsPlaceholderView => !IsStart && !IsLayout && !IsProcess;
+    public bool IsPlaceholderView => !IsStart && !IsLayout && !IsRecipe;
 
     public string WindowTitle
     {
@@ -150,8 +152,11 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
     /// <summary>Layout 菜单不可用时的说明。可用时返回 null，那样就不会弹提示。</summary>
     public string? LayoutMenuHint => HasProgram ? null : "先在 Start 页新建或打开一个方法";
 
-    /// <summary>Process 菜单不可用时的说明。和 Layout 同一个道理：流程属于方法。</summary>
-    public string? ProcessMenuHint => LayoutMenuHint;
+    /// <summary>配方菜单不可用时的说明。和台面同一个道理：配方属于方法。</summary>
+    public string? RecipeMenuHint => LayoutMenuHint;
+
+    /// <summary>批次菜单不可用时的说明。</summary>
+    public string? BatchMenuHint => LayoutMenuHint;
 
     /// <summary>标题栏右侧显示的人。身份来自 IIdentityContext，不再由会话兼职。</summary>
     public string UserDisplayName => _identity.Current?.DisplayName ?? "未登录";
@@ -182,9 +187,9 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
         {
             _ = Layout.LoadAsync();
         }
-        else if (view == AppView.Process)
+        else if (view == AppView.Recipe)
         {
-            _ = Process.LoadAsync();
+            _ = Recipe.LoadAsync();
         }
     }
 
@@ -193,7 +198,7 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
 
     private static readonly string[] ViewFlagNames =
     [
-        nameof(Current), nameof(IsStart), nameof(IsLayout), nameof(IsProcess),
-        nameof(IsSchedule), nameof(IsRun), nameof(IsAdvanced), nameof(IsPlaceholderView)
+        nameof(Current), nameof(IsStart), nameof(IsLayout), nameof(IsRecipe), nameof(IsBatch),
+        nameof(IsSchedule), nameof(IsRun), nameof(IsEngineering), nameof(IsPlaceholderView)
     ];
 }

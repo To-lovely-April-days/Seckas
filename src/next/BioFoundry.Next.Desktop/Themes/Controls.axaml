@@ -958,4 +958,350 @@
     <Setter Property="BorderBrush" Value="{StaticResource Step.SelectedBorder}" />
   </Style>
 
+  <!-- ═══════════════════ 配方页 ═══════════════════ -->
+
+  <!-- 分组栏 .gbar -->
+  <Style Selector="Border.groupBar">
+    <Setter Property="Background" Value="{StaticResource Panel.BackgroundSubtle}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Panel.Border}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="Padding" Value="12,8" />
+  </Style>
+
+  <Style Selector="TextBlock.groupTitle">
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Base}" />
+    <Setter Property="Foreground" Value="{StaticResource Text.Heading}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="TextBlock.groupCount">
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Micro}" />
+    <Setter Property="Foreground" Value="{StaticResource Text.Tertiary}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!-- 动词库卡片 .tk。三列排布靠固定宽度，不用 UniformGrid——
+       WrapPanel 在窄侧栏里会自己折行，比写死列数更耐得住宽度变化 -->
+  <Style Selector="Button.taskCard">
+    <Setter Property="Width" Value="92" />
+    <Setter Property="Height" Value="80" />
+    <Setter Property="Padding" Value="3,9,3,4" />
+    <Setter Property="Margin" Value="1" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}">
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            HorizontalAlignment="Center" VerticalAlignment="Top" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="Button.taskCard:pointerover">
+    <Setter Property="Background" Value="{StaticResource TaskCard.HoverBackground}" />
+    <Setter Property="BorderBrush" Value="{StaticResource TaskCard.HoverBorder}" />
+  </Style>
+
+  <Style Selector="Button.taskCard:disabled">
+    <Setter Property="Opacity" Value="0.4" />
+  </Style>
+
+  <Style Selector="TextBlock.taskCaption">
+    <Setter Property="FontSize" Value="10" />
+    <Setter Property="Foreground" Value="{StaticResource Text.Secondary}" />
+    <Setter Property="TextAlignment" Value="Center" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,5,0,0" />
+    <Setter Property="MaxWidth" Value="82" />
+  </Style>
+
+  <!-- 工具条竖分隔 .vdiv -->
+  <Style Selector="Border.vdiv">
+    <Setter Property="Width" Value="1" />
+    <Setter Property="Height" Value="19" />
+    <Setter Property="Margin" Value="4,0" />
+    <Setter Property="Background" Value="{StaticResource Divider}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!-- 下拉 .sel -->
+  <Style Selector="ComboBox.pick">
+    <Setter Property="Height" Value="26" />
+    <Setter Property="MinHeight" Value="26" />
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Base}" />
+    <Setter Property="Background" Value="{StaticResource Panel.Surface}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Button.Border}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="2" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+
+  <!-- 勾选 .ck -->
+  <Style Selector="CheckBox.std">
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Base}" />
+    <Setter Property="Foreground" Value="{StaticResource Text.Body}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="MinHeight" Value="0" />
+  </Style>
+
+  <!-- 小号按钮 -->
+  <Style Selector="Button.std.small">
+    <Setter Property="Height" Value="23" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="Padding" Value="9,0" />
+    <Setter Property="FontSize" Value="11.5" />
+  </Style>
+
+  <!-- 底部面板页签 .ppt -->
+  <Style Selector="Button.ptab">
+    <Setter Property="Padding" Value="16,6" />
+    <Setter Property="Margin" Value="0,0,4,-1" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="Foreground" Value="{StaticResource Tab.Foreground}" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="1,1,1,0" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="CornerRadius" Value="3,3,0,0" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}">
+          <ContentPresenter Content="{TemplateBinding Content}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="Button.ptab:pointerover">
+    <Setter Property="Background" Value="{StaticResource Nav.HoverBackground}" />
+  </Style>
+
+  <Style Selector="Button.ptab.on">
+    <Setter Property="Background" Value="{StaticResource Panel.Surface}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Panel.BorderStrong}" />
+    <Setter Property="Foreground" Value="{StaticResource Tab.ActiveForeground}" />
+  </Style>
+
+  <!-- 分区框 .fs -->
+  <Style Selector="Border.fieldset">
+    <Setter Property="BorderBrush" Value="{StaticResource Panel.BorderStrong}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="Padding" Value="14,13" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+  </Style>
+
+  <Style Selector="TextBlock.capability">
+    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="Foreground" Value="{StaticResource Capability.Foreground}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="TextBlock.unit">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Foreground" Value="{StaticResource Text.Tertiary}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!-- 必填却空着：标签标红。错误要出现在填它的地方 -->
+  <Style Selector="TextBlock.formLabel.required">
+    <Setter Property="Foreground" Value="{StaticResource Issue.Error}" />
+  </Style>
+
+  <!-- 表头 .thead -->
+  <Style Selector="TextBlock.th">
+    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="Foreground" Value="{StaticResource Text.Heading}" />
+    <Setter Property="Padding" Value="11,7" />
+  </Style>
+
+  <!-- 步骤行 .tr -->
+  <Style Selector="Button.stepRow">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="MinHeight" Value="30" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="BorderBrush" Value="{StaticResource Table.RowDivider}" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                Padding="{TemplateBinding Padding}">
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            HorizontalAlignment="Stretch" VerticalAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="Button.stepRow:pointerover">
+    <Setter Property="Background" Value="{StaticResource Table.RowHover}" />
+  </Style>
+
+  <!-- 选中用绿色实底，悬停用蓝色。两者不能混：蓝色是"鼠标在这"，绿色是"当前编的是这个" -->
+  <Style Selector="Button.stepRow.selected">
+    <Setter Property="Background" Value="{StaticResource Table.RowSelected}" />
+  </Style>
+
+  <Style Selector="Button.stepRow.selected:pointerover">
+    <Setter Property="Background" Value="{StaticResource Table.RowSelected}" />
+  </Style>
+
+  <Style Selector="TextBlock.stepNo">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Foreground" Value="{StaticResource Text.Tertiary}" />
+    <Setter Property="MinWidth" Value="15" />
+  </Style>
+
+  <Style Selector="TextBlock.td">
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Base}" />
+    <Setter Property="Foreground" Value="{StaticResource Text.Primary}" />
+    <Setter Property="Padding" Value="11,5" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+
+  <Style Selector="TextBlock.td.dim">
+    <Setter Property="Foreground" Value="{StaticResource Text.Secondary}" />
+  </Style>
+
+  <!-- 本机没有这个动词。方法多半来自装了别的驱动的机器 -->
+  <Style Selector="TextBlock.td.missing">
+    <Setter Property="Foreground" Value="{StaticResource Issue.Error}" />
+  </Style>
+
+  <!-- 参数列里的字面量与胶囊 -->
+  <Style Selector="TextBlock.segLiteral">
+    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="Foreground" Value="{StaticResource Text.Body}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="Border.segChip">
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="Padding" Value="4,0" />
+    <Setter Property="Margin" Value="0,1" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="Border.segChip TextBlock">
+    <Setter Property="FontSize" Value="11" />
+  </Style>
+
+  <Style Selector="Border.segChip.reference">
+    <Setter Property="Background" Value="{StaticResource Chip.ReferenceBackground}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Chip.ReferenceBorder}" />
+  </Style>
+
+  <Style Selector="Border.segChip.reference TextBlock">
+    <Setter Property="Foreground" Value="{StaticResource Chip.ReferenceForeground}" />
+  </Style>
+
+  <Style Selector="Border.segChip.resolved">
+    <Setter Property="Background" Value="{StaticResource Chip.ResolvedBackground}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Chip.ResolvedBorder}" />
+  </Style>
+
+  <Style Selector="Border.segChip.resolved TextBlock">
+    <Setter Property="Foreground" Value="{StaticResource Chip.ResolvedForeground}" />
+  </Style>
+
+  <Style Selector="Border.segChip.missing">
+    <Setter Property="Background" Value="{StaticResource Chip.MissingBackground}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Chip.MissingBorder}" />
+  </Style>
+
+  <Style Selector="Border.segChip.missing TextBlock">
+    <Setter Property="Foreground" Value="{StaticResource Chip.MissingForeground}" />
+  </Style>
+
+  <!-- 变量行 .vrow -->
+  <Style Selector="Button.varRow">
+    <Setter Property="Padding" Value="13,9" />
+    <Setter Property="Background" Value="{StaticResource Panel.Surface}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="BorderBrush" Value="{StaticResource Card.MetaDivider}" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                Padding="{TemplateBinding Padding}">
+          <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Stretch" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="Button.varRow:pointerover">
+    <Setter Property="Background" Value="{StaticResource Table.RowHover}" />
+  </Style>
+
+  <Style Selector="Button.varRow.selected">
+    <Setter Property="Background" Value="{StaticResource VarRow.SelectedBackground}" />
+    <Setter Property="BorderThickness" Value="3,0,0,1" />
+    <Setter Property="BorderBrush" Value="{StaticResource VarRow.SelectedBar}" />
+  </Style>
+
+  <Style Selector="TextBlock.varKey">
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="Foreground" Value="{StaticResource Text.Primary}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+
+  <!-- 「批次可覆盖 / 配方固定」标签。整页最该被一眼看见的东西 -->
+  <Style Selector="Border.scopeTag">
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="{StaticResource Scope.FixedBorder}" />
+    <Setter Property="CornerRadius" Value="9" />
+    <Setter Property="Padding" Value="8,1" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="Border.scopeTag TextBlock">
+    <Setter Property="FontSize" Value="10.5" />
+    <Setter Property="Foreground" Value="{StaticResource Scope.FixedForeground}" />
+  </Style>
+
+  <Style Selector="Border.scopeTag.editable">
+    <Setter Property="Background" Value="{StaticResource Scope.EditableBackground}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Scope.EditableBackground}" />
+  </Style>
+
+  <Style Selector="Border.scopeTag.editable TextBlock">
+    <Setter Property="Foreground" Value="{StaticResource Scope.EditableForeground}" />
+  </Style>
+
+  <Style Selector="TextBlock.micro.dim">
+    <Setter Property="Foreground" Value="{StaticResource Text.Tertiary}" />
+  </Style>
+
+  <Style Selector="TextBlock.note.error">
+    <Setter Property="Foreground" Value="{StaticResource Issue.Error}" />
+  </Style>
+
 </Styles>

@@ -15,11 +15,14 @@
         <ResourceInclude Source="avares://BioFoundry.Next.Desktop/Themes/Tokens.axaml" />
         <ResourceInclude Source="avares://BioFoundry.Next.Desktop/Themes/Icons.axaml" />
         <ResourceInclude Source="avares://BioFoundry.Next.Desktop/Themes/InstrumentShapes.axaml" />
+        <ResourceInclude Source="avares://BioFoundry.Next.Desktop/Themes/TaskIcons.axaml" />
       </ResourceDictionary.MergedDictionaries>
 
       <conv:ResourceLookupConverter x:Key="ResourceLookup" />
       <!-- 用于图标的 .Fill 部分——大多数图标没有填充层，查不到是正常的，不要告警 -->
       <conv:ResourceLookupConverter x:Key="ResourceLookupOptional" WarnIfMissing="False" />
+      <!-- 值等于参数吗。用来把一个字符串状态摊成几个互斥的样式类 -->
+      <conv:IsEqualConverter x:Key="IsEqual" />
     </ResourceDictionary>
   </Application.Resources>
 

@@ -1,0 +1,902 @@
+using System.Collections.ObjectModel;
+using BioFoundry.Next.Core.Processes;
+using BioFoundry.Next.Core.Recipes;
+using BioFoundry.Next.Core.Session;
+using BioFoundry.Next.Core.Values;
+using BioFoundry.Next.Desktop.Mvvm;
+using CoreRecipe = BioFoundry.Next.Core.Recipes.Recipe;
+using CoreRecipeStep = BioFoundry.Next.Core.Recipes.RecipeStep;
+using CoreRecipeVariable = BioFoundry.Next.Core.Recipes.RecipeVariable;
+
+namespace BioFoundry.Next.Desktop.ViewModels.Recipe;
+
+/// <summary>
+/// 配方页——把 SOP 写成带变量的模板。
+/// </summary>
+/// <remarks>
+/// 三栏，照原型：
+///   左  动词库：全部 SOP 动词，点一下插到当前步骤之后
+///   中  步骤表 + 底部参数面板（参数 / 校验两个页签）
+///   右  变量表 + 变量编辑器
+///
+/// <b>这一页是整个产品的主战场。</b>目标是让客户的工程师能自己完成常见修改，
+/// 而不是每次都请我们改。所以这一页上每一处都要回答"我能不能动这里"：
+/// 变量上的「批次可覆盖」标签、参数里的变量胶囊、校验页签里的处置办法，
+/// 说的都是同一件事。
+///
+/// 左栏<b>不按台面上的设备过滤</b>——配方是模板，要能拷到别的工作站去跑。
+/// 台面上有没有设备能做，是运行前检查那一关的事（第三刀的 ReadinessValidator）。
+/// </remarks>
+public sealed class RecipeViewModel : ObservableObject
+{
+    private readonly IWorkcellSession _session;
+    private readonly IProcessOperationCatalog _operations;
+
+    private CoreRecipe? _recipe;
+    private RecipeStepViewModel? _selectedStep;
+    private RecipeVariableViewModel? _selectedVariable;
+    private VariableEditorViewModel? _variableEditor;
+    private bool _previewValues;
+    private int _panelTab;
+
+    public RecipeViewModel(IWorkcellSession session, IProcessOperationCatalog operations)
+    {
+        _session = session;
+        _operations = operations;
+
+        foreach (var operation in _operations.All)
+        {
+            var captured = operation;
+            Tasks.Add(new TaskLibraryItemViewModel(
+                captured, new RelayCommand(() => AddStep(captured), () => _recipe is not null)));
+        }
+
+        NewRecipeCommand = new RelayCommand(NewRecipe, () => HasProgram);
+        DuplicateRecipeCommand = new RelayCommand(DuplicateRecipe, () => _recipe is not null);
+        DeleteRecipeCommand = new RelayCommand(DeleteRecipe, () => _recipe is not null);
+
+        RemoveStepCommand = new RelayCommand(RemoveStep, () => SelectedStep is not null);
+        MoveStepUpCommand = new RelayCommand(() => MoveStep(-1), () => CanMoveStep(-1));
+        MoveStepDownCommand = new RelayCommand(() => MoveStep(1), () => CanMoveStep(1));
+
+        AddVariableCommand = new RelayCommand(AddVariable, () => _recipe is not null);
+        RemoveVariableCommand = new RelayCommand(RemoveVariable, () => SelectedVariable is not null);
+
+        SelectStepCommand = new RelayCommand(parameter =>
+        {
+            if (parameter is RecipeStepViewModel step)
+            {
+                SelectedStep = step;
+            }
+        });
+
+        SelectVariableCommand = new RelayCommand(parameter =>
+        {
+            if (parameter is RecipeVariableViewModel variable)
+            {
+                SelectedVariable = variable;
+            }
+        });
+
+        SelectTabCommand = new RelayCommand(parameter =>
+        {
+            if (parameter is string text && int.TryParse(text, out var index))
+            {
+                PanelTab = index;
+            }
+        });
+
+        _session.ProgramChanged += (_, _) => Rebuild();
+    }
+
+    public bool HasProgram => _session.Program is not null;
+
+    /// <summary>顶部下拉：方法里的全部配方版本。</summary>
+    public ObservableCollection<RecipeSummaryViewModel> Recipes { get; } = new();
+
+    /// <summary>左栏动词库。</summary>
+    public ObservableCollection<TaskLibraryItemViewModel> Tasks { get; } = new();
+
+    /// <summary>中间的步骤表。</summary>
+    public ObservableCollection<RecipeStepViewModel> Steps { get; } = new();
+
+    /// <summary>右栏变量表。</summary>
+    public ObservableCollection<RecipeVariableViewModel> Variables { get; } = new();
+
+    /// <summary>底部「参数」页签的内容。</summary>
+    public ObservableCollection<StepParameterViewModel> Parameters { get; } = new();
+
+    /// <summary>底部「校验」页签的内容。</summary>
+    public ObservableCollection<RecipeIssueViewModel> Issues { get; } = new();
+
+    public RelayCommand NewRecipeCommand { get; }
+
+    public RelayCommand DuplicateRecipeCommand { get; }
+
+    public RelayCommand DeleteRecipeCommand { get; }
+
+    public RelayCommand RemoveStepCommand { get; }
+
+    public RelayCommand MoveStepUpCommand { get; }
+
+    public RelayCommand MoveStepDownCommand { get; }
+
+    public RelayCommand AddVariableCommand { get; }
+
+    public RelayCommand RemoveVariableCommand { get; }
+
+    public RelayCommand SelectStepCommand { get; }
+
+    public RelayCommand SelectVariableCommand { get; }
+
+    public RelayCommand SelectTabCommand { get; }
+
+    private RecipeSummaryViewModel? _selectedRecipe;
+
+    public RecipeSummaryViewModel? SelectedRecipe
+    {
+        get => _selectedRecipe;
+        set
+        {
+            if (!Set(ref _selectedRecipe, value))
+            {
+                return;
+            }
+
+            _recipe = value?.Model;
+            RebuildRecipe();
+        }
+    }
+
+    public RecipeStepViewModel? SelectedStep
+    {
+        get => _selectedStep;
+        set
+        {
+            var previous = _selectedStep;
+            if (!Set(ref _selectedStep, value))
+            {
+                return;
+            }
+
+            if (previous is not null)
+            {
+                previous.IsSelected = false;
+            }
+
+            if (value is not null)
+            {
+                value.IsSelected = true;
+            }
+
+            RaisePropertyChanged(nameof(HasSelectedStep));
+            RaisePropertyChanged(nameof(SelectedStepTitle));
+            RaisePropertyChanged(nameof(SelectedStepNote));
+            RaisePropertyChanged(nameof(SelectedCapability));
+            RaisePropertyChanged(nameof(ToleranceOptions));
+            RaisePropertyChanged(nameof(SelectedTolerance));
+            RebuildParameters();
+            RaiseCommandStates();
+        }
+    }
+
+    public RecipeVariableViewModel? SelectedVariable
+    {
+        get => _selectedVariable;
+        set
+        {
+            var previous = _selectedVariable;
+            if (!Set(ref _selectedVariable, value))
+            {
+                return;
+            }
+
+            if (previous is not null)
+            {
+                previous.IsSelected = false;
+            }
+
+            if (value is not null)
+            {
+                value.IsSelected = true;
+            }
+
+            VariableEditor = value is null || _recipe is null
+                ? null
+                : new VariableEditorViewModel(_recipe, value.Model, OnVariableEdited);
+
+            RaisePropertyChanged(nameof(HasSelectedVariable));
+            RaiseCommandStates();
+        }
+    }
+
+    /// <summary>右栏下半部分的变量编辑器。没选中变量时为 null。</summary>
+    public VariableEditorViewModel? VariableEditor
+    {
+        get => _variableEditor;
+        private set
+        {
+            if (Set(ref _variableEditor, value))
+            {
+                RaisePropertyChanged(nameof(HasVariableEditor));
+            }
+        }
+    }
+
+    public bool HasVariableEditor => _variableEditor is not null;
+
+    public bool HasSelectedStep => _selectedStep is not null;
+
+    public bool HasSelectedVariable => _selectedVariable is not null;
+
+    public bool HasRecipe => _recipe is not null;
+
+    /// <summary>打开了方法但一份配方都还没建。</summary>
+    public bool IsEmpty => HasProgram && Recipes.Count == 0;
+
+    /// <summary>
+    /// 代入默认值预览。
+    /// </summary>
+    /// <remarks>
+    /// 关着的时候参数列显示 <c>{反应温度}</c>（蓝色胶囊），
+    /// 开着的时候显示 <c>80</c>（绿色胶囊）。
+    /// 两种视图各有用处：编模板时要看见引用，交付前要看见实际会跑成什么样。
+    /// </remarks>
+    public bool PreviewValues
+    {
+        get => _previewValues;
+        set
+        {
+            if (Set(ref _previewValues, value))
+            {
+                RefreshSteps();
+            }
+        }
+    }
+
+    /// <summary>底部面板页签：0 参数，1 校验。</summary>
+    public int PanelTab
+    {
+        get => _panelTab;
+        set
+        {
+            if (Set(ref _panelTab, value))
+            {
+                RaisePropertyChanged(nameof(IsParameterTab));
+                RaisePropertyChanged(nameof(IsIssueTab));
+            }
+        }
+    }
+
+    public bool IsParameterTab => PanelTab == 0;
+
+    public bool IsIssueTab => PanelTab == 1;
+
+    public string IssueTabText => Issues.Count == 0 ? "校验" : $"校验 {Issues.Count}";
+
+    public bool HasErrors => Issues.Any(i => i.IsError);
+
+    public string VariableSummary => _recipe is null
+        ? string.Empty
+        : $"{_recipe.Variables.Count} 个 · {_recipe.Variables.Count(v => v.IsBatchEditable)} 个批次可覆盖";
+
+    public string SelectedStepTitle => _selectedStep?.OperationName ?? "没有选中步骤";
+
+    public string SelectedStepNote
+    {
+        get => _selectedStep?.Model.Note ?? string.Empty;
+        set
+        {
+            if (_selectedStep is { } step && !string.Equals(step.Model.Note, value, StringComparison.Ordinal))
+            {
+                step.Model.Note = value ?? string.Empty;
+                RaisePropertyChanged();
+                Revalidate();
+            }
+        }
+    }
+
+    /// <summary>这一步需要什么能力。<b>写能力，不写设备型号</b>——写死型号，换一台设备方法就得重写。</summary>
+    public string SelectedCapability => _selectedStep?.Operation?.RequiredCapability ?? "不绑定硬件";
+
+    public IReadOnlyList<string> ToleranceOptions { get; } = ["可随调度器安排", "有上下限，超了报警", "硬约束，排不进就不许开跑"];
+
+    public string SelectedTolerance
+    {
+        get => _selectedStep is { } step ? ToleranceText(step.Model.Tolerance) : ToleranceOptions[1];
+        set
+        {
+            if (_selectedStep is not { } step)
+            {
+                return;
+            }
+
+            var tolerance = ToleranceOf(value);
+            if (step.Model.Tolerance == tolerance)
+            {
+                return;
+            }
+
+            step.Model.Tolerance = tolerance;
+            RaisePropertyChanged();
+            Revalidate();
+        }
+    }
+
+    public Task LoadAsync()
+    {
+        Rebuild();
+        return Task.CompletedTask;
+    }
+
+    // ==================== 重建 ====================
+
+    private void Rebuild()
+    {
+        Recipes.Clear();
+
+        if (_session.Program is { } program)
+        {
+            foreach (var recipe in program.Recipes)
+            {
+                Recipes.Add(new RecipeSummaryViewModel(recipe));
+            }
+        }
+
+        SelectedRecipe = Recipes.FirstOrDefault();
+
+        RaisePropertyChanged(nameof(HasProgram));
+        RaisePropertyChanged(nameof(IsEmpty));
+        RaiseCommandStates();
+    }
+
+    private void RebuildRecipe()
+    {
+        foreach (var step in Steps)
+        {
+            step.Detach();
+        }
+
+        foreach (var variable in Variables)
+        {
+            variable.Detach();
+        }
+
+        Steps.Clear();
+        Variables.Clear();
+        SelectedStep = null;
+        SelectedVariable = null;
+
+        if (_recipe is { } recipe)
+        {
+            var number = 1;
+            foreach (var step in recipe.Steps)
+            {
+                Steps.Add(new RecipeStepViewModel(step, _operations.Find(step.OperationId), number++));
+            }
+
+            foreach (var variable in recipe.Variables)
+            {
+                Variables.Add(new RecipeVariableViewModel(variable));
+            }
+        }
+
+        RefreshSteps();
+        SelectedStep = Steps.FirstOrDefault();
+
+        RaisePropertyChanged(nameof(HasRecipe));
+        RaisePropertyChanged(nameof(IsEmpty));
+        RaisePropertyChanged(nameof(VariableSummary));
+        Revalidate();
+        RaiseCommandStates();
+    }
+
+    /// <summary>重算每一步的参数列。变量改了、预览开关变了、值改了都要走这里。</summary>
+    private void RefreshSteps()
+    {
+        var values = PreviewValues ? DefaultValues() : null;
+
+        foreach (var step in Steps)
+        {
+            step.Refresh(FindVariable, values);
+        }
+    }
+
+    /// <summary>预览用的取值：全部取变量的默认值。必填的没有默认值，显示成空。</summary>
+    private IReadOnlyDictionary<string, string> DefaultValues()
+    {
+        var values = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        if (_recipe is { } recipe)
+        {
+            foreach (var variable in recipe.Variables)
+            {
+                values[variable.Key] = ValueCheck.Normalize(variable, variable.DefaultValue);
+            }
+        }
+
+        return values;
+    }
+
+    private CoreRecipeVariable? FindVariable(string key) => _recipe?.FindVariable(key);
+
+    // ==================== 底部参数面板 ====================
+
+    private void RebuildParameters()
+    {
+        Parameters.Clear();
+
+        if (_selectedStep is not { } view || view.Operation is not { } operation)
+        {
+            return;
+        }
+
+        var step = view.Model;
+        var options = VariableTokens();
+
+        foreach (var parameter in operation.Parameters)
+        {
+            var key = parameter.Key;
+
+            Parameters.Add(new StepParameterViewModel(
+                key,
+                parameter.DisplayName,
+                parameter.Kind,
+                parameter.Unit,
+                parameter.IsRequired,
+                parameter.Note,
+                parameter.Choices ?? Array.Empty<string>(),
+                options,
+                () => step.Arguments.TryGetValue(key, out var value) ? value : string.Empty,
+                value =>
+                {
+                    step.SetArgument(key, value);
+                    OnStepEdited();
+                }));
+        }
+
+        // 三个时长不是参数声明的一部分，但它们决定这一步占多久，
+        // 必须和参数摆在一起填。分开放会让人以为时长是可选的。
+        Parameters.Add(Duration("目标时长", () => step.Duration, v => step.Duration = v, options,
+            "整段可以是一个变量，例如 {滴加时间}"));
+        Parameters.Add(Duration("时长下限", () => step.MinimumDuration, v => step.MinimumDuration = v, options, null));
+        Parameters.Add(Duration("时长上限", () => step.MaximumDuration, v => step.MaximumDuration = v, options, null));
+    }
+
+    private StepParameterViewModel Duration(
+        string label, Func<string> read, Action<string> write, IReadOnlyList<string> options, string? note)
+        => new(label, label, ValueKind.Duration, null, false, note,
+            Array.Empty<string>(), options, read,
+            value =>
+            {
+                write(value);
+                OnStepEdited();
+            });
+
+    /// <summary>可以插进参数里的变量引用。</summary>
+    private IReadOnlyList<string> VariableTokens()
+        => _recipe is null
+            ? Array.Empty<string>()
+            : _recipe.Variables.Select(v => "{" + v.Key + "}").ToList();
+
+    private void OnStepEdited()
+    {
+        RefreshSteps();
+        Revalidate();
+    }
+
+    private void OnVariableEdited()
+    {
+        // 变量改了名之后，步骤模板里的引用已经被 Recipe.RenameVariable 一起改过；
+        // 这里只需要把界面重算一遍。
+        foreach (var variable in Variables)
+        {
+            variable.Detach();
+        }
+
+        Variables.Clear();
+
+        if (_recipe is { } recipe)
+        {
+            foreach (var variable in recipe.Variables)
+            {
+                Variables.Add(new RecipeVariableViewModel(variable));
+            }
+        }
+
+        // 重建之后原来那个选中项已经不在列表里了，按 Id 找回来。
+        var selectedId = _selectedVariable?.Model.Id;
+        _selectedVariable = null;
+        SelectedVariable = Variables.FirstOrDefault(v => v.Model.Id == selectedId);
+
+        RebuildParameters();
+        RefreshSteps();
+        RaisePropertyChanged(nameof(VariableSummary));
+        Revalidate();
+    }
+
+    // ==================== 校验 ====================
+
+    private void Revalidate()
+    {
+        Issues.Clear();
+
+        if (_recipe is { } recipe)
+        {
+            foreach (var issue in RecipeValidator.Validate(recipe, _operations))
+            {
+                Issues.Add(new RecipeIssueViewModel(issue, RevealCommandFor(issue)));
+            }
+        }
+
+        RaisePropertyChanged(nameof(IssueTabText));
+        RaisePropertyChanged(nameof(HasErrors));
+    }
+
+    /// <summary>点一条问题就跳到出问题的地方。跳不过去的返回 null，界面上不显示"定位"。</summary>
+    private RelayCommand? RevealCommandFor(RecipeIssue issue)
+    {
+        if (issue.StepId is { } stepId)
+        {
+            return new RelayCommand(() =>
+            {
+                if (Steps.FirstOrDefault(s => s.Model.Id == stepId) is { } step)
+                {
+                    SelectedStep = step;
+                    PanelTab = 0;
+                }
+            });
+        }
+
+        if (issue.VariableKey is { } key && !string.IsNullOrWhiteSpace(key))
+        {
+            return new RelayCommand(() =>
+            {
+                if (Variables.FirstOrDefault(v => v.Key == key) is { } variable)
+                {
+                    SelectedVariable = variable;
+                }
+            });
+        }
+
+        return null;
+    }
+
+    // ==================== 编辑 ====================
+
+    private void NewRecipe()
+    {
+        if (_session.Program is not { } program)
+        {
+            return;
+        }
+
+        var id = Guid.NewGuid();
+        var recipe = new CoreRecipe(id, Guid.NewGuid(), SuggestName(program));
+
+        program.Recipes.Add(recipe);
+
+        var summary = new RecipeSummaryViewModel(recipe);
+        Recipes.Add(summary);
+        SelectedRecipe = summary;
+
+        RaisePropertyChanged(nameof(IsEmpty));
+        RaiseCommandStates();
+    }
+
+    private static string SuggestName(Core.Programs.WorkcellProgram program)
+    {
+        const string baseName = "新配方";
+
+        if (program.Recipes.All(r => r.Name != baseName))
+        {
+            return baseName;
+        }
+
+        for (var n = 2; ; n++)
+        {
+            var candidate = $"{baseName} {n}";
+            if (program.Recipes.All(r => r.Name != candidate))
+            {
+                return candidate;
+            }
+        }
+    }
+
+    /// <summary>
+    /// 另存为下一个版本。
+    /// </summary>
+    /// <remarks>
+    /// 已批准的配方要改就走这条路——直接改会让签名对不上。
+    /// 变量与步骤的 Id 原样保留，好让两个版本能摆在一起逐条对比。
+    /// </remarks>
+    private void DuplicateRecipe()
+    {
+        if (_session.Program is not { } program || _recipe is not { } source)
+        {
+            return;
+        }
+
+        var next = source.CreateNextVersion(Guid.NewGuid());
+        program.Recipes.Add(next);
+
+        var summary = new RecipeSummaryViewModel(next);
+        Recipes.Add(summary);
+        SelectedRecipe = summary;
+
+        RaiseCommandStates();
+    }
+
+    /// <summary>
+    /// 删除配方。
+    /// </summary>
+    /// <remarks>
+    /// 被批次引用着的不能删——删了之后那个批次就说不清是按什么跑的。
+    /// 这里只是不做，界面上按钮的 ToolTip 会说明原因。
+    /// </remarks>
+    private void DeleteRecipe()
+    {
+        if (_session.Program is not { } program || _recipe is not { } recipe)
+        {
+            return;
+        }
+
+        if (program.Batches.Any(b => b.RecipeId == recipe.Id))
+        {
+            return;
+        }
+
+        program.Recipes.Remove(recipe);
+
+        if (Recipes.FirstOrDefault(r => r.Model == recipe) is { } summary)
+        {
+            Recipes.Remove(summary);
+        }
+
+        SelectedRecipe = Recipes.FirstOrDefault();
+        RaisePropertyChanged(nameof(IsEmpty));
+        RaiseCommandStates();
+    }
+
+    /// <summary>配方被批次引用着，删不了。界面据此给出说明而不是一个点了没反应的按钮。</summary>
+    public string? DeleteRecipeHint
+    {
+        get
+        {
+            if (_session.Program is not { } program || _recipe is not { } recipe)
+            {
+                return null;
+            }
+
+            var count = program.Batches.Count(b => b.RecipeId == recipe.Id);
+            return count == 0 ? null : $"被 {count} 个批次引用，不能删除";
+        }
+    }
+
+    private void AddStep(ProcessOperation operation)
+    {
+        if (_recipe is not { } recipe)
+        {
+            return;
+        }
+
+        var step = new CoreRecipeStep(Guid.NewGuid(), operation.Id)
+        {
+            // 时序等级取动词自带的默认。滴加、淬灭这类默认就是硬约束——
+            // 指望用户自己想起来去调高，等于指望没人会忘。
+            Tolerance = operation.DefaultTolerance
+        };
+
+        // 参数里有缺省值的先填上，省得每一步都从空白开始。
+        foreach (var parameter in operation.Parameters.Where(p => !string.IsNullOrWhiteSpace(p.DefaultValue)))
+        {
+            step.SetArgument(parameter.Key, parameter.DefaultValue!);
+        }
+
+        var at = _selectedStep is null ? recipe.Steps.Count : recipe.Steps.IndexOf(_selectedStep.Model) + 1;
+        recipe.Steps.Insert(at, step);
+
+        RenumberSteps();
+        SelectedStep = Steps.FirstOrDefault(s => s.Model == step);
+        PanelTab = 0;
+    }
+
+    private void RemoveStep()
+    {
+        if (_recipe is not { } recipe || _selectedStep is not { } step)
+        {
+            return;
+        }
+
+        var index = recipe.Steps.IndexOf(step.Model);
+        recipe.Steps.Remove(step.Model);
+
+        RenumberSteps();
+        SelectedStep = Steps.ElementAtOrDefault(Math.Min(index, Steps.Count - 1));
+    }
+
+    private bool CanMoveStep(int delta)
+    {
+        if (_recipe is not { } recipe || _selectedStep is not { } step)
+        {
+            return false;
+        }
+
+        var target = recipe.Steps.IndexOf(step.Model) + delta;
+        return target >= 0 && target < recipe.Steps.Count;
+    }
+
+    private void MoveStep(int delta)
+    {
+        if (_recipe is not { } recipe || _selectedStep is not { } step)
+        {
+            return;
+        }
+
+        var index = recipe.Steps.IndexOf(step.Model);
+        recipe.Steps.Move(index, index + delta);
+
+        RenumberSteps();
+        SelectedStep = Steps.FirstOrDefault(s => s.Model == step.Model);
+    }
+
+    /// <summary>序号跟着顺序走，所以重排之后整表重建。步骤数是几十的量级，不值得做增量。</summary>
+    private void RenumberSteps()
+    {
+        foreach (var step in Steps)
+        {
+            step.Detach();
+        }
+
+        Steps.Clear();
+        _selectedStep = null;
+
+        if (_recipe is { } recipe)
+        {
+            var number = 1;
+            foreach (var step in recipe.Steps)
+            {
+                Steps.Add(new RecipeStepViewModel(step, _operations.Find(step.OperationId), number++));
+            }
+        }
+
+        RefreshSteps();
+        Revalidate();
+        RaiseCommandStates();
+    }
+
+    private void AddVariable()
+    {
+        if (_recipe is not { } recipe)
+        {
+            return;
+        }
+
+        var key = SuggestVariableKey(recipe);
+        var variable = new CoreRecipeVariable(Guid.NewGuid(), key, key, ValueKind.Number);
+
+        recipe.Variables.Add(variable);
+
+        var view = new RecipeVariableViewModel(variable);
+        Variables.Add(view);
+        SelectedVariable = view;
+
+        RaisePropertyChanged(nameof(VariableSummary));
+        Revalidate();
+        RaiseCommandStates();
+    }
+
+    private static string SuggestVariableKey(CoreRecipe recipe)
+    {
+        for (var n = 1; ; n++)
+        {
+            var candidate = $"变量{n}";
+            if (recipe.FindVariable(candidate) is null)
+            {
+                return candidate;
+            }
+        }
+    }
+
+    /// <summary>
+    /// 删除变量。
+    /// </summary>
+    /// <remarks>
+    /// 还被步骤引用着的不删——删了之后那些步骤会指向一个不存在的变量，
+    /// 而且要到展开成批次时才看得出来。界面上会说清楚被几个步骤用着。
+    /// </remarks>
+    private void RemoveVariable()
+    {
+        if (_recipe is not { } recipe || _selectedVariable is not { } variable)
+        {
+            return;
+        }
+
+        if (UsageCount(recipe, variable.Key) > 0)
+        {
+            return;
+        }
+
+        recipe.Variables.Remove(variable.Model);
+        variable.Detach();
+        Variables.Remove(variable);
+
+        SelectedVariable = null;
+        RaisePropertyChanged(nameof(VariableSummary));
+        RebuildParameters();
+        Revalidate();
+        RaiseCommandStates();
+    }
+
+    /// <summary>选中的变量被几个步骤引用着。删不掉时界面据此说明原因。</summary>
+    public string? RemoveVariableHint
+    {
+        get
+        {
+            if (_recipe is not { } recipe || _selectedVariable is not { } variable)
+            {
+                return null;
+            }
+
+            var count = UsageCount(recipe, variable.Key);
+            return count == 0 ? null : $"被 {count} 个步骤引用，不能删除";
+        }
+    }
+
+    private static int UsageCount(CoreRecipe recipe, string key)
+        => recipe.Steps.Count(s => s.References.Contains(key, StringComparer.Ordinal));
+
+    private static string ToleranceText(TimingTolerance tolerance) => tolerance switch
+    {
+        TimingTolerance.Flexible => "可随调度器安排",
+        TimingTolerance.Critical => "硬约束，排不进就不许开跑",
+        _ => "有上下限，超了报警"
+    };
+
+    private static TimingTolerance ToleranceOf(string text) => text switch
+    {
+        "可随调度器安排" => TimingTolerance.Flexible,
+        "硬约束，排不进就不许开跑" => TimingTolerance.Critical,
+        _ => TimingTolerance.Bounded
+    };
+
+    private void RaiseCommandStates()
+    {
+        NewRecipeCommand.RaiseCanExecuteChanged();
+        DuplicateRecipeCommand.RaiseCanExecuteChanged();
+        DeleteRecipeCommand.RaiseCanExecuteChanged();
+        RemoveStepCommand.RaiseCanExecuteChanged();
+        MoveStepUpCommand.RaiseCanExecuteChanged();
+        MoveStepDownCommand.RaiseCanExecuteChanged();
+        AddVariableCommand.RaiseCanExecuteChanged();
+        RemoveVariableCommand.RaiseCanExecuteChanged();
+
+        foreach (var task in Tasks)
+        {
+            task.AddCommand.RaiseCanExecuteChanged();
+        }
+
+        RaisePropertyChanged(nameof(DeleteRecipeHint));
+        RaisePropertyChanged(nameof(RemoveVariableHint));
+    }
+}
+
+/// <summary>顶部下拉里的一项。</summary>
+public sealed class RecipeSummaryViewModel
+{
+    public RecipeSummaryViewModel(CoreRecipe model) => Model = model;
+
+    public CoreRecipe Model { get; }
+
+    /// <summary>「铃木偶联 v2 · 已批准」。<b>版本号必须显示</b>——同一族的几个版本只看名字分不出来。</summary>
+    public string DisplayName => $"{Model.Name} v{Model.Version} · {StatusText}";
+
+    public string StatusText => Model.Status switch
+    {
+        RecipeStatus.Draft => "草稿",
+        RecipeStatus.InReview => "复核中",
+        RecipeStatus.Approved => Model.ApprovalBroken ? "已批准（内容被改过）" : "已批准",
+        RecipeStatus.Retired => "已停用",
+        _ => Model.Status.ToString()
+    };
+}

@@ -328,6 +328,48 @@
   <SolidColorBrush x:Key="Step.SelectedBorder" Color="{StaticResource Palette.Purple700}" />
   <SolidColorBrush x:Key="Step.Foreground" Color="#1f1f1f" />
 
+  <!-- ============ 配方页 ============ -->
+
+  <!-- 面板底色。原型 .pw / .pp 是纯白，.side 是浅灰 -->
+  <SolidColorBrush x:Key="Panel.Surface" Color="{StaticResource Palette.White}" />
+  <SolidColorBrush x:Key="Table.HeaderBackground" Color="{StaticResource Palette.Gray050}" />
+  <SolidColorBrush x:Key="Table.RowHover" Color="{StaticResource Palette.BlueTintSoft}" />
+  <!-- 选中行用绿色实底（原型 .tr.on 的 —c-green-p）。蓝色留给悬停，两者不能混 -->
+  <SolidColorBrush x:Key="Table.RowSelected" Color="#CFE6B8" />
+  <SolidColorBrush x:Key="Table.RowDivider" Color="#F6F6F6" />
+
+  <!-- 动词库卡片 -->
+  <SolidColorBrush x:Key="TaskCard.HoverBackground" Color="{StaticResource Palette.BlueTintSoft}" />
+  <SolidColorBrush x:Key="TaskCard.HoverBorder" Color="#9ED3F0" />
+
+  <!-- 变量引用胶囊。三种颜色对应三件不同的事，不能合并成一个"高亮" -->
+  <SolidColorBrush x:Key="Chip.ReferenceBackground" Color="#EEF4FB" />
+  <SolidColorBrush x:Key="Chip.ReferenceBorder" Color="#CFE0F0" />
+  <SolidColorBrush x:Key="Chip.ReferenceForeground" Color="#1A70B8" />
+  <SolidColorBrush x:Key="Chip.ResolvedBackground" Color="{StaticResource Palette.GreenWash}" />
+  <SolidColorBrush x:Key="Chip.ResolvedBorder" Color="#CBE4D3" />
+  <SolidColorBrush x:Key="Chip.ResolvedForeground" Color="{StaticResource Palette.Green600}" />
+  <SolidColorBrush x:Key="Chip.MissingBackground" Color="{StaticResource Palette.DangerWash}" />
+  <SolidColorBrush x:Key="Chip.MissingBorder" Color="#E8C4BF" />
+  <SolidColorBrush x:Key="Chip.MissingForeground" Color="{StaticResource Palette.Danger}" />
+
+  <!-- 「批次可覆盖」标签。这一枚是整页最该被看见的东西 -->
+  <SolidColorBrush x:Key="Scope.FixedForeground" Color="{StaticResource Palette.Ink400}" />
+  <SolidColorBrush x:Key="Scope.FixedBorder" Color="{StaticResource Palette.Border}" />
+  <SolidColorBrush x:Key="Scope.EditableBackground" Color="{StaticResource Palette.Green600}" />
+  <SolidColorBrush x:Key="Scope.EditableForeground" Color="{StaticResource Palette.White}" />
+
+  <!-- 变量行 -->
+  <SolidColorBrush x:Key="VarRow.SelectedBackground" Color="{StaticResource Palette.GreenWash}" />
+  <SolidColorBrush x:Key="VarRow.SelectedBar" Color="{StaticResource Palette.Green600}" />
+
+  <!-- 底部面板页签 -->
+  <SolidColorBrush x:Key="Tab.Foreground" Color="{StaticResource Palette.Ink600}" />
+  <SolidColorBrush x:Key="Tab.ActiveForeground" Color="{StaticResource Palette.Blue600}" />
+
+  <!-- 能力标识用等宽感的蓝色。写能力不写型号，这一处要看得出是"标识符"而不是散文 -->
+  <SolidColorBrush x:Key="Capability.Foreground" Color="{StaticResource Palette.Blue600}" />
+
   <!-- ============ 尺寸 ============ -->
   <x:Double x:Key="Size.TitleBarHeight">30</x:Double>
   <x:Double x:Key="Size.MenuBarHeight">52</x:Double>

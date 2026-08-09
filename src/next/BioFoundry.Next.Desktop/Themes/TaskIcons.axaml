@@ -1,0 +1,326 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!--
+    SOP 动词图标。坐标系统一 32×32，照原型 orrery.html 的 TASKS 图标改写。
+
+    键名规则：TaskIcon.{key}，key 由 TaskIcons.KeyFor 给出——
+    默认取动词的**类别**（类别从第三刀起就是纯显示用途，给图标分组正是它该干的活），
+    个别长得该不一样的动词单独覆盖（加液是注射器、加固体是天平勺，两者都在 Dosing 下）。
+
+    <b>驱动带来的陌生动词会落到类别图标上。</b>所以这里必须把
+    InstrumentCategory 的每一个值都画出来，一个都不能少——
+    缺一个，那一类的动词在库里就是一张空白卡，看起来像加载失败。
+
+    画法：单色线稿，描边 #3a3a3a，作用端用一支强调色。
+    不跟随主题——它们是器物，不是界面元素。
+  -->
+
+  <!-- ============ 类别图标（每个 InstrumentCategory 都要有） ============ -->
+
+  <!-- 其他 / 不绑定硬件：流程节点 -->
+  <DrawingImage x:Key="TaskIcon.Misc">
+    <DrawingGroup>
+      <GeometryDrawing Geometry="M6,9 H26 M6,16 H26 M6,23 H18">
+        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.8" LineCap="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- 反应位：容器 + 搅拌旋涡 -->
+  <DrawingImage x:Key="TaskIcon.Reactor">
+    <DrawingGroup>
+      <GeometryDrawing Brush="#eef4fb" Geometry="M9,5 H23 V20 A7,7 0 0 1 9,20 Z">
+        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" LineJoin="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M12,18 A4,4 0 0 0 20,18">
+        <GeometryDrawing.Pen><Pen Brush="#5b7f95" Thickness="1.4" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M6,5 H26">
+        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.8" LineCap="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- 温控：温度计 + 刻度 -->
+  <DrawingImage x:Key="TaskIcon.Thermal">
+    <DrawingGroup>
+      <GeometryDrawing Brush="#ffffff" Geometry="M11,4 A5,5 0 0 1 21,4 V21 A5,5 0 0 1 11,21 Z">
+        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Brush="#f0dcd8" Geometry="M11,24 A5,5 0 1 1 21,24 A5,5 0 1 1 11,24 Z">
+        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M16,9 V22">
+        <GeometryDrawing.Pen><Pen Brush="#c0392b" Thickness="2.4" LineCap="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M23,9 H28 M23,14 H28 M23,19 H28">
+        <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1.3" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- 加料：注射器 -->
+  <DrawingImage x:Key="TaskIcon.Dosing">
+    <DrawingGroup>
+      <GeometryDrawing Brush="#eef4fb" Geometry="M6,10 H21 V19 H6 Z">
+        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" LineJoin="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M21,14.5 H28 M3,10 V19 M10,10 V19 M14,10 V19">
+        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" LineCap="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- 称量：天平 -->
+  <DrawingImage x:Key="TaskIcon.Balance">
+    <DrawingGroup>
+      <GeometryDrawing Geometry="M16,5 V23 M8,27 H24 M6,12 H26">
+        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" LineCap="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Brush="#eef1f4" Geometry="M6,12 L3,19 H9 Z">
+        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.2" LineJoin="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Brush="#eef1f4" Geometry="M26,12 L29,19 H23 Z">
+        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.2" LineJoin="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- 过滤：漏斗 -->
+  <DrawingImage x:Key="TaskIcon.Filtration">
+    <DrawingGroup>
+      <GeometryDrawing Brush="#edf4ed" Geometry="M6,5 H26 L19,15 V26 H13 V15 Z">
+        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" LineJoin="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M11,10 H21">
+        <GeometryDrawing.Pen><Pen Brush="#5b7f95" Thickness="1.3" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- 浓缩：烧瓶 + 蒸汽 -->
+  <DrawingImage x:Key="TaskIcon.Evaporation">
+    <DrawingGroup>
+      <GeometryDrawing Brush="#eef1f4" Geometry="M16,12 C21,19 24,21 24,24 A8,8 0 0 1 8,24 C8,21 11,19 16,12 Z">
+        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" LineJoin="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M13,3 C15,5 15,7 13,9 M19,3 C21,5 21,7 19,9">
+        <GeometryDrawing.Pen><Pen Brush="#7a9ab0" Thickness="1.4" LineCap="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- 输液泵：泵头 + 流向 -->
+  <DrawingImage x:Key="TaskIcon.FlowPump">
+    <DrawingGroup>
+      <GeometryDrawing Brush="#eef4fb" Geometry="M6,10 A10,10 0 1 1 26,10 A10,10 0 1 1 6,10 Z">
+        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M16,10 L23,5">
+        <GeometryDrawing.Pen><Pen Brush="#2f8f49" Thickness="2" LineCap="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M4,25 H28 M24,21 L28,25 L24,29">
+        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" LineCap="Round" LineJoin="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- 流动反应器：盘管 -->
+  <DrawingImage x:Key="TaskIcon.FlowReactor">
+    <DrawingGroup>
+      <GeometryDrawing Geometry="M3,8 H22 A4,4 0 0 1 22,16 H10 A4,4 0 0 0 10,24 H29">
+        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.8" LineCap="Round" LineJoin="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- 背压阀：压力表 -->
+  <DrawingImage x:Key="TaskIcon.BackPressure">
+    <DrawingGroup>
+      <GeometryDrawing Brush="#ffffff" Geometry="M5,15 A11,11 0 1 1 27,15 A11,11 0 1 1 5,15 Z">
+        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M16,15 L22,10">
+        <GeometryDrawing.Pen><Pen Brush="#c0392b" Thickness="2" LineCap="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M16,4 V7 M27,15 H24 M16,26 V23 M5,15 H8">
+        <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1.4" LineCap="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- 切换阀 -->
+  <DrawingImage x:Key="TaskIcon.Valve">
+    <DrawingGroup>
+      <GeometryDrawing Brush="#eef1f4" Geometry="M3,12 H29 V20 H3 Z">
+        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" LineJoin="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M16,12 V5 M11,5 H21 M16,20 V27">
+        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.8" LineCap="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- 存储：料架 -->
+  <DrawingImage x:Key="TaskIcon.Storage">
+    <DrawingGroup>
+      <GeometryDrawing Brush="#ffffff" Geometry="M4,6 H28 V26 H4 Z">
+        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" LineJoin="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M4,16 H28 M12,6 V26 M20,6 V26">
+        <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1.3" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- 分析：仪器 + 谱图 -->
+  <DrawingImage x:Key="TaskIcon.Analytical">
+    <DrawingGroup>
+      <GeometryDrawing Brush="#eef1f4" Geometry="M4,6 H28 V26 H4 Z">
+        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" LineJoin="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M7,21 L11,21 L13,11 L16,23 L19,15 L21,21 L25,21">
+        <GeometryDrawing.Pen><Pen Brush="#2f8f49" Thickness="1.6" LineCap="Round" LineJoin="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- 机械臂 / 搬运 -->
+  <DrawingImage x:Key="TaskIcon.Robot">
+    <DrawingGroup>
+      <GeometryDrawing Geometry="M4,27 H28 M8,27 V15 L15,7 L20,12">
+        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.9" LineCap="Round" LineJoin="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Brush="#eef1f4" Geometry="M19,9 H28 V16 H19 Z">
+        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.7" LineJoin="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Brush="#3a3a3a" Geometry="M12,7 A3,3 0 1 1 18,7 A3,3 0 1 1 12,7 Z" />
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- 液体转移：移液头 -->
+  <DrawingImage x:Key="TaskIcon.LiquidTransfer">
+    <DrawingGroup>
+      <GeometryDrawing Brush="#eef4fb" Geometry="M12,3 H20 V14 L17,20 V26 H15 V20 L12,14 Z">
+        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" LineJoin="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M5,26 H27">
+        <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1.4" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- ============ 单独覆盖的动词 ============ -->
+
+  <!-- 加固体：勺 + 粉料 -->
+  <DrawingImage x:Key="TaskIcon.DoseSolid">
+    <DrawingGroup>
+      <GeometryDrawing Brush="#eee6d6" Geometry="M5,17 A7,5 0 1 1 19,17 A7,5 0 1 1 5,17 Z">
+        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M19,15 L28,7">
+        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.8" LineCap="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Brush="#8a7550" Geometry="M9,25 A1.2,1.2 0 1 1 11.4,25 A1.2,1.2 0 1 1 9,25 Z M14,27 A1.2,1.2 0 1 1 16.4,27 A1.2,1.2 0 1 1 14,27 Z" />
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- 滴加：滴管 + 液滴。控速加料，和一次性加液不是一回事 -->
+  <DrawingImage x:Key="TaskIcon.Dropwise">
+    <DrawingGroup>
+      <GeometryDrawing Brush="#eef4fb" Geometry="M11,3 H21 V13 L17,17 H15 L11,13 Z">
+        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" LineJoin="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Brush="#1a91d6" Geometry="M16,20 C18,23 19,24.5 19,26 A3,3 0 1 1 13,26 C13,24.5 14,23 16,20 Z" />
+      <GeometryDrawing Geometry="M4,17 H8 M24,17 H28">
+        <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1.3" LineCap="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- 淬灭：加料 + 停止 -->
+  <DrawingImage x:Key="TaskIcon.Quench">
+    <DrawingGroup>
+      <GeometryDrawing Brush="#eef4fb" Geometry="M9,3 H19 V12 L15,17 H13 L9,12 Z">
+        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" LineJoin="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Brush="#d9695c" Geometry="M15,23 A8,8 0 1 1 31,23 A8,8 0 1 1 15,23 Z">
+        <GeometryDrawing.Pen><Pen Brush="#b02b21" Thickness="1.4" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M19,23 H27">
+        <GeometryDrawing.Pen><Pen Brush="#ffffff" Thickness="2.2" LineCap="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- 保温：温度计 + 水平线（守住一个值） -->
+  <DrawingImage x:Key="TaskIcon.ThermalHold">
+    <DrawingGroup>
+      <GeometryDrawing Brush="#ffffff" Geometry="M8,4 A4,4 0 0 1 16,4 V20 A4,4 0 0 1 8,20 Z">
+        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Brush="#f0dcd8" Geometry="M7.5,24 A4.5,4.5 0 1 1 16.5,24 A4.5,4.5 0 1 1 7.5,24 Z">
+        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M12,9 V22">
+        <GeometryDrawing.Pen><Pen Brush="#c0392b" Thickness="2.2" LineCap="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M19,14 H29">
+        <GeometryDrawing.Pen><Pen Brush="#2f8f49" Thickness="2" LineCap="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- 取料：从料架取出 -->
+  <DrawingImage x:Key="TaskIcon.Take">
+    <DrawingGroup>
+      <GeometryDrawing Brush="#ffffff" Geometry="M3,10 H15 V26 H3 Z">
+        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" LineJoin="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M3,18 H15 M9,10 V26">
+        <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1.2" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M18,17 H29 M25,12 L30,17 L25,22">
+        <GeometryDrawing.Pen><Pen Brush="#2f8f49" Thickness="2" LineCap="Round" LineJoin="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- 存回：放回料架 -->
+  <DrawingImage x:Key="TaskIcon.Store">
+    <DrawingGroup>
+      <GeometryDrawing Brush="#ffffff" Geometry="M17,10 H29 V26 H17 Z">
+        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" LineJoin="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M17,18 H29 M23,10 V26">
+        <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1.2" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M14,17 H3 M7,12 L2,17 L7,22">
+        <GeometryDrawing.Pen><Pen Brush="#2f8f49" Thickness="2" LineCap="Round" LineJoin="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- 等待条件：沙漏 -->
+  <DrawingImage x:Key="TaskIcon.Wait">
+    <DrawingGroup>
+      <GeometryDrawing Brush="#f4ecd8" Geometry="M11,3 C11,10 21,13 21,16 C21,19 11,22 11,29 H21 C21,22 11,19 11,16 C11,13 21,10 21,3 Z">
+        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" LineJoin="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M9,3 H23 M9,29 H23">
+        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.8" LineCap="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- 运行过程：宏 -->
+  <DrawingImage x:Key="TaskIcon.Macro">
+    <DrawingGroup>
+      <GeometryDrawing Brush="#5b7fbf" Geometry="M4,7 H20 L27,16 L20,25 H4 L11,16 Z">
+        <GeometryDrawing.Pen><Pen Brush="#3f5c8f" Thickness="1.3" LineJoin="Round" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+</ResourceDictionary>

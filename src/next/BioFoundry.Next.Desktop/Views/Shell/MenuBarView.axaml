@@ -13,23 +13,27 @@
 
       <!-- 主菜单。顺序由 MainWindowViewModel.Views 决定，与设计稿一致 -->
       <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-        <Button Classes="menu" Classes.active="{Binding IsStart}" Content="Start"
+        <Button Classes="menu" Classes.active="{Binding IsStart}" Content="起始"
                 Command="{Binding NavigateCommand}" CommandParameter="{x:Static nav:AppView.Start}" />
-        <!-- 没打开方法时台面无从谈起，禁用而不是让人点进一个空页面 -->
-        <Button Classes="menu" Classes.active="{Binding IsLayout}" Content="Layout"
+        <!-- 没打开方法时后面几页都无从谈起，禁用而不是让人点进一个空页面 -->
+        <Button Classes="menu" Classes.active="{Binding IsLayout}" Content="台面"
                 IsEnabled="{Binding HasProgram}"
                 ToolTip.Tip="{Binding LayoutMenuHint}"
                 Command="{Binding NavigateCommand}" CommandParameter="{x:Static nav:AppView.Layout}" />
-        <Button Classes="menu" Classes.active="{Binding IsProcess}" Content="Process"
+        <Button Classes="menu" Classes.active="{Binding IsRecipe}" Content="配方"
                 IsEnabled="{Binding HasProgram}"
-                ToolTip.Tip="{Binding ProcessMenuHint}"
-                Command="{Binding NavigateCommand}" CommandParameter="{x:Static nav:AppView.Process}" />
-        <Button Classes="menu" Classes.active="{Binding IsSchedule}" Content="Schedule"
+                ToolTip.Tip="{Binding RecipeMenuHint}"
+                Command="{Binding NavigateCommand}" CommandParameter="{x:Static nav:AppView.Recipe}" />
+        <Button Classes="menu" Classes.active="{Binding IsBatch}" Content="批次"
+                IsEnabled="{Binding HasProgram}"
+                ToolTip.Tip="{Binding BatchMenuHint}"
+                Command="{Binding NavigateCommand}" CommandParameter="{x:Static nav:AppView.Batch}" />
+        <Button Classes="menu" Classes.active="{Binding IsSchedule}" Content="排程"
                 Command="{Binding NavigateCommand}" CommandParameter="{x:Static nav:AppView.Schedule}" />
-        <Button Classes="menu" Classes.active="{Binding IsRun}" Content="Run"
+        <Button Classes="menu" Classes.active="{Binding IsRun}" Content="运行"
                 Command="{Binding NavigateCommand}" CommandParameter="{x:Static nav:AppView.Run}" />
-        <Button Classes="menu" Classes.active="{Binding IsAdvanced}" Content="Advanced"
-                Command="{Binding NavigateCommand}" CommandParameter="{x:Static nav:AppView.Advanced}" />
+        <Button Classes="menu" Classes.active="{Binding IsEngineering}" Content="工程"
+                Command="{Binding NavigateCommand}" CommandParameter="{x:Static nav:AppView.Engineering}" />
       </StackPanel>
 
       <!--
