@@ -29,7 +29,17 @@ public sealed class LayoutViewModel : ObservableObject
     /// 这个距离在屏幕上应该恒定。定成毫米的话，放大到 400% 时容差会大得
     /// 满台面乱吸，缩小到 25% 时又几乎吸不上。
     /// </remarks>
-    private const double SnapToleranceInPixels = 6;
+    private const double SnapToleranceInPixels = 10;
+
+    /// <summary>
+    /// 网格步长（毫米）。没吸上基准线时坐标退到网格上。
+    /// </summary>
+    /// <remarks>
+    /// 这才是吸附里真正天天生效的那一半。基准线（台面边、中线、其他仪器的边）
+    /// 在台面上只有寥寥十几条，只有一两台仪器时随手拖能吸上的位置不到 6%，
+    /// 用户的体感就是"点了没用"。有网格之后，拖完的坐标一定是 10 的整数倍。
+    /// </remarks>
+    private const double SnapGridInMillimeters = 10;
 
     /// <summary>方向键单步（毫米）。</summary>
     public const double FineStepInMillimeters = 1;
@@ -123,8 +133,9 @@ public sealed class LayoutViewModel : ObservableObject
     public string SnapModeText => _snapEnabled ? "吸附" : "自由";
 
     public string SnapModeTip => _snapEnabled
-        ? "已开启吸附：拖动时自动对齐台面边缘、中线和其他仪器。按住 Alt 可临时关闭"
-        : "已关闭吸附：拖动时不做任何对齐";
+        ? $"已开启吸附：坐标落在 {SnapGridInMillimeters:0} mm 网格上；" +
+          "靠近台面边缘、中线或其他仪器时改为对齐它们并画出参考线。按住 Alt 可临时关闭"
+        : "已关闭吸附：拖到哪就是哪，坐标不取整";
 
     public RelayCommand ToggleIssuePanelCommand { get; }
 
@@ -600,7 +611,8 @@ public sealed class LayoutViewModel : ObservableObject
             others,
             deck.WidthInMillimeters,
             deck.DepthInMillimeters,
-            SnapToleranceInPixels / Scale);
+            SnapToleranceInPixels / Scale,
+            SnapGridInMillimeters);
 
         var deckWidthInPixels = deck.WidthInMillimeters * Scale;
         var deckDepthInPixels = deck.DepthInMillimeters * Scale;

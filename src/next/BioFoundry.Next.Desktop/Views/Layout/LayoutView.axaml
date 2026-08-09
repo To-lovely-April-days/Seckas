@@ -190,7 +190,8 @@
           <Button Classes="stageTool" Command="{Binding ToggleFillModeCommand}"
                   Content="{Binding FillModeText}" Width="52"
                   ToolTip.Tip="{Binding FillModeTip}" />
-          <Button Classes="stageTool" Command="{Binding ToggleSnapCommand}"
+          <Button Classes="stageTool" Classes.active="{Binding SnapEnabled}"
+                  Command="{Binding ToggleSnapCommand}"
                   Content="{Binding SnapModeText}" Width="52"
                   ToolTip.Tip="{Binding SnapModeTip}" />
           <TextBlock Text="{Binding DeckSizeText}" Classes="micro" VerticalAlignment="Center"

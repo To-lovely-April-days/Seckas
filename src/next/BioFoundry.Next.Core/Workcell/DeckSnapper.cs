@@ -37,16 +37,29 @@ public readonly record struct SnapOutcome(
 /// </remarks>
 public static class DeckSnapper
 {
+    /// <param name="gridInMillimeters">
+    /// 网格步长。没吸上任何基准线时，坐标退到最近的网格点上；传 0 表示不用网格。
+    /// </param>
+    /// <remarks>
+    /// <b>网格是吸附的主体，对齐是点缀。</b>
+    /// 基准线只有台面的 3 条加每台仪器的 3 条——台面上只有一两台仪器时，
+    /// 3000mm 宽的台面上能吸的位置不到 6%，用户的体感就是"点了没用"。
+    /// 网格覆盖每一个位置，才让"拖完坐标一定是整数"这件事成立。
+    /// </remarks>
     public static SnapOutcome Snap(
         FootprintRect moving,
         IReadOnlyList<FootprintRect> others,
         double deckWidthInMillimeters,
         double deckDepthInMillimeters,
-        double toleranceInMillimeters)
+        double toleranceInMillimeters,
+        double gridInMillimeters = 0)
     {
         if (toleranceInMillimeters <= 0)
         {
-            return new SnapOutcome(moving.Left, moving.Top, null, null);
+            return new SnapOutcome(
+                SnapToGrid(moving.Left, gridInMillimeters),
+                SnapToGrid(moving.Top, gridInMillimeters),
+                null, null);
         }
 
         // 台面本身的三条基准线：左边缘、中线、右边缘（纵向同理）。
@@ -76,12 +89,21 @@ public static class DeckSnapper
         var x = FindBest([moving.Left, moving.CenterX, moving.Right], targetsX, toleranceInMillimeters);
         var y = FindBest([moving.Top, moving.CenterY, moving.Bottom], targetsY, toleranceInMillimeters);
 
+        // 两个方向各自决定：吸上了基准线就用基准线（并画参考线），
+        // 没吸上才退到网格。基准线优先——对齐到另一台仪器的边，
+        // 比对齐到一个看不见的网格点有意义得多。
         return new SnapOutcome(
-            moving.Left + (x?.Delta ?? 0),
-            moving.Top + (y?.Delta ?? 0),
+            x is { } vx ? moving.Left + vx.Delta : SnapToGrid(moving.Left, gridInMillimeters),
+            y is { } vy ? moving.Top + vy.Delta : SnapToGrid(moving.Top, gridInMillimeters),
             x?.Guide,
             y?.Guide);
     }
+
+    /// <summary>退到最近的网格点。网格不画参考线——满屏的线比没有线还难看。</summary>
+    private static double SnapToGrid(double value, double gridInMillimeters)
+        => gridInMillimeters > 0
+            ? Math.Round(value / gridInMillimeters) * gridInMillimeters
+            : value;
 
     /// <summary>
     /// 在容差内找最近的一对「移动边 ↔ 目标线」。

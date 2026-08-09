@@ -518,6 +518,17 @@
   </Style>
 
   <!--
+    开关型工具按钮的"开"态。
+    只靠文字换字（吸附/自由）不足以表达开关状态——用户点一下看到字变了，
+    也不确定现在是开还是关。加上底色和边框，"开"就是一眼能认的。
+  -->
+  <Style Selector="Button.stageTool.active">
+    <Setter Property="Background" Value="{StaticResource Accent.Wash}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
+    <Setter Property="Foreground" Value="{StaticResource Accent}" />
+  </Style>
+
+  <!--
     布局问题列表里的一条。
     做成按钮是因为多数条目点一下能选中对应仪器；台面级问题没有可选对象，
     那时命令为 null，绑定处显式禁用（Avalonia 里 Command=null 的按钮仍是启用态）。
