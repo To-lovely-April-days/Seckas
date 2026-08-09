@@ -106,6 +106,20 @@
     <Setter Property="Opacity" Value="0.82" />
   </Style>
 
+  <!-- 自定义 Template 不带 FluentTheme 的禁用态，所以要自己给一个可见的信号，
+       否则禁用的按钮看起来能点却没反应——那正是要避免的空壳按钮。 -->
+  <Style Selector="Button.round:disabled">
+    <Setter Property="Opacity" Value="0.4" />
+  </Style>
+
+  <Style Selector="Button.chrome:disabled">
+    <Setter Property="Opacity" Value="0.5" />
+  </Style>
+
+  <Style Selector="Button.snav:disabled">
+    <Setter Property="Opacity" Value="0.45" />
+  </Style>
+
   <!-- ============ 左侧命令导航 (.snav) ============ -->
   <Style Selector="Button.snav">
     <Setter Property="Background" Value="Transparent" />
@@ -157,10 +171,13 @@
     <Setter Property="VerticalContentAlignment" Value="Stretch" />
     <Setter Property="Template">
       <ControlTemplate>
+        <!-- Padding 必须传下来。漏了它 + ClipToBounds 的结果是内容被裁在边框上，
+             引导卡的描述文字会整段被切掉。 -->
         <Border Background="{TemplateBinding Background}"
                 BorderBrush="{TemplateBinding BorderBrush}"
                 BorderThickness="{TemplateBinding BorderThickness}"
                 CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}"
                 ClipToBounds="True">
           <ContentPresenter Content="{TemplateBinding Content}"
                             ContentTemplate="{TemplateBinding ContentTemplate}"

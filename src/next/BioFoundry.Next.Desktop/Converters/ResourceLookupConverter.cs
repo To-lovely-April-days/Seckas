@@ -18,6 +18,12 @@ namespace BioFoundry.Next.Desktop.Converters;
 /// </remarks>
 public sealed class ResourceLookupConverter : IValueConverter
 {
+    /// <summary>
+    /// 查不到资源时是否记一条警告。
+    /// 图标的 <c>.Fill</c> 部分是可选的（大多数图标只有描边），那种查询用不告警的实例。
+    /// </summary>
+    public bool WarnIfMissing { get; set; } = true;
+
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
         if (value is null || parameter is not string format)
@@ -32,9 +38,13 @@ public sealed class ResourceLookupConverter : IValueConverter
             return resource;
         }
 
-        // 找不到就返回 null 让绑定回退到默认值，同时留一条日志——
-        // 静默失败正是老代码里最难查的一类问题。
-        Mvvm.AppLog.Warn($"资源键未找到: {key}");
+        // 找不到就返回 null 让绑定回退到默认值。除非明确声明是可选查询，
+        // 否则留一条日志——静默失败正是老代码里最难查的一类问题。
+        if (WarnIfMissing)
+        {
+            Mvvm.AppLog.Warn($"资源键未找到: {key}");
+        }
+
         return null;
     }
 

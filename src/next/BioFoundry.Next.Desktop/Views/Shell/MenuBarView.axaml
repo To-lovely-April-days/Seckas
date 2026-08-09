@@ -54,6 +54,25 @@
               <Rectangle Width="3.2" Height="10" Fill="White" />
             </StackPanel>
           </Button>
+
+          <!-- 单步进入 / 单步跳出。设计稿有这两个，老代码里 StepForward / StepBack
+               在 RunViewModel 有声明但界面上完全没有入口——这次补上位置，等引擎接进来再启用 -->
+          <Button Classes="round" IsEnabled="False" ToolTip.Tip="单步进入（引擎尚未接入）">
+            <Viewbox Width="17" Height="15">
+              <Canvas Width="18" Height="15">
+                <Path Data="M2,2 V13 M4,7.5 H13" Stroke="White" StrokeThickness="1.6" StrokeLineCap="Round" />
+                <Path Data="M11,4 L15,7.5 L11,11 Z" Fill="White" />
+              </Canvas>
+            </Viewbox>
+          </Button>
+          <Button Classes="round" IsEnabled="False" ToolTip.Tip="单步跳出（引擎尚未接入）">
+            <Viewbox Width="17" Height="15">
+              <Canvas Width="18" Height="15">
+                <Path Data="M16,2 V13 M4,7.5 H13" Stroke="White" StrokeThickness="1.6" StrokeLineCap="Round" />
+                <Path Data="M7,4 L3,7.5 L7,11 Z" Fill="White" />
+              </Canvas>
+            </Viewbox>
+          </Button>
         </StackPanel>
       </Border>
 

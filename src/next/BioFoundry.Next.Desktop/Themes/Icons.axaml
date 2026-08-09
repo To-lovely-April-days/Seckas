@@ -1,0 +1,71 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!--
+    图标几何。逐个从设计稿 gbgscheduler.html 的内联 SVG 转换而来。
+
+    转换规则：
+      <rect x y w h>        →  M x,y H x+w V y+h H x Z
+      <circle cx cy r>      →  M cx-r,cy A r,r 0 1 1 cx+r,cy A r,r 0 1 1 cx-r,cy Z
+      <path d="...">        →  原样（Avalonia 的路径语法与 SVG 的 d 属性兼容）
+
+    命名约定：
+      Icon.<名字>.Stroke    描边部分，坐标系见下方注释
+      Icon.<名字>.Fill      填充部分（没有就不定义，模板会跳过）
+
+    左侧命令导航图标是 16×16 坐标系，引导卡图标是 26×26。
+    两者分别由各自的 DataTemplate 用对应尺寸的 Canvas 承载，不要混用。
+  -->
+
+  <!-- ============ 左侧命令导航 (16×16) ============ -->
+
+  <!-- 打开方法：圆圈 + 实心三角 -->
+  <StreamGeometry x:Key="Icon.OpenProgram.Stroke">M1.6,8 A6.4,6.4 0 1 1 14.4,8 A6.4,6.4 0 1 1 1.6,8 Z</StreamGeometry>
+  <StreamGeometry x:Key="Icon.OpenProgram.Fill">M6,4.6 L11,8 L6,11.4 Z</StreamGeometry>
+
+  <!-- 新建方法：加号 -->
+  <StreamGeometry x:Key="Icon.NewProgram.Stroke">M8,2 V14 M2,8 H14</StreamGeometry>
+
+  <!-- 保存：软盘轮廓 + 上方实心插槽 + 下方标签框 -->
+  <StreamGeometry x:Key="Icon.Save.Stroke">M2,2 H11 L14,5 V14 H2 Z M4,9 H12 V14 H4 Z</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Save.Fill">M5,2 H10 V6 H5 Z</StreamGeometry>
+
+  <!-- 另存为：文档 + 对勾 -->
+  <StreamGeometry x:Key="Icon.SaveAs.Stroke">M2,2 H10 L13,5 V13 H2 Z M10,9.5 L12.4,11.9 L15,7.7</StreamGeometry>
+
+  <!-- 导入工作站：文件夹 + 向上箭头 -->
+  <StreamGeometry x:Key="Icon.ImportWorkcell.Stroke">M2,4 H7 L8.6,6 H14 V14 H2 Z M8,12 V7.5 M5.8,9.6 L8,7.4 L10.2,9.6</StreamGeometry>
+
+  <!-- 导出工作站：文件夹 + 向下箭头 -->
+  <StreamGeometry x:Key="Icon.ExportWorkcell.Stroke">M2,4 H7 L8.6,6 H14 V14 H2 Z M8,7.4 V12 M5.8,9.8 L8,12 L10.2,9.8</StreamGeometry>
+
+  <!-- 设置：同心双圆（设计稿外圈是虚线，这里用实线，小尺寸下虚线会糊成一团） -->
+  <StreamGeometry x:Key="Icon.Settings.Stroke">M5.6,8 A2.4,2.4 0 1 1 10.4,8 A2.4,2.4 0 1 1 5.6,8 Z M2.4,8 A5.6,5.6 0 1 1 13.6,8 A5.6,5.6 0 1 1 2.4,8 Z</StreamGeometry>
+
+  <!-- 关于：圆圈 + 实心感叹号 -->
+  <StreamGeometry x:Key="Icon.About.Stroke">M1.6,8 A6.4,6.4 0 1 1 14.4,8 A6.4,6.4 0 1 1 1.6,8 Z</StreamGeometry>
+  <StreamGeometry x:Key="Icon.About.Fill">M7.2,6.6 H8.8 V11.6 H7.2 Z M7.2,4 H8.8 V5.6 H7.2 Z</StreamGeometry>
+
+  <!-- 退出：门 + 向右箭头 -->
+  <StreamGeometry x:Key="Icon.Exit.Stroke">M10,2 H3 V14 H10 M8,8 H15 M12,5 L15,8 L12,11</StreamGeometry>
+
+  <!-- ============ 引导卡 (26×26)，全部只有描边 ============ -->
+
+  <!-- 搭建工作站：三个方块 + 一个圆（台面上的仪器与机械臂） -->
+  <StreamGeometry x:Key="Icon.Quick.Layout.Stroke">M2,2 H11 V11 H2 Z M15,2 H24 V11 H15 Z M2,15 H11 V24 H2 Z M15,19.5 A4.5,4.5 0 1 1 24,19.5 A4.5,4.5 0 1 1 15,19.5 Z</StreamGeometry>
+
+  <!-- 定义流程：三条横向泳道 -->
+  <StreamGeometry x:Key="Icon.Quick.Process.Stroke">M3,2 H23 V8 H3 Z M3,10 H23 V16 H3 Z M3,18 H23 V24 H3 Z</StreamGeometry>
+
+  <!-- 安排作业：日历 -->
+  <StreamGeometry x:Key="Icon.Quick.Schedule.Stroke">M2.5,4 H23.5 V23 H2.5 Z M2.5,10 H23.5 M8,2 V6 M18,2 V6</StreamGeometry>
+
+  <!-- 运行与监控：柱状图（甘特/利用率） -->
+  <StreamGeometry x:Key="Icon.Quick.Run.Stroke">M2,22 H24 M4,14 H8 V20 H4 Z M11,9 H15 V20 H11 Z M18,4 H22 V20 H18 Z</StreamGeometry>
+
+  <!-- ============ 标题栏链接 (16×16) ============ -->
+
+  <StreamGeometry x:Key="Icon.Help.Stroke">M1,8 A7,7 0 1 1 15,8 A7,7 0 1 1 1,8 Z</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Tools.Stroke">M10.5,2 A3.6,3.6 0 0 0 7.3,7.2 L2,12.5 L3.5,14 L8.8,8.7 A3.6,3.6 0 1 0 10.5,2 Z</StreamGeometry>
+
+</ResourceDictionary>

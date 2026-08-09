@@ -68,6 +68,7 @@
   <SolidColorBrush x:Key="TitleBar.LinkForeground" Color="{StaticResource Palette.PurpleTintBright}" />
   <SolidColorBrush x:Key="TitleBar.HoverOverlay" Color="#26ffffff" />
   <SolidColorBrush x:Key="TitleBar.CloseHover" Color="{StaticResource Palette.RedClose}" />
+  <SolidColorBrush x:Key="TitleBar.AppMark" Color="#8ec63f" />
 
   <!-- 主菜单栏 (.menubar / .menu-item) -->
   <SolidColorBrush x:Key="MenuBar.Background" Color="{StaticResource Palette.White}" />

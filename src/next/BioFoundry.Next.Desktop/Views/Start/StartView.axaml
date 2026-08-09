@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:BioFoundry.Next.Desktop.ViewModels"
              x:Class="BioFoundry.Next.Desktop.Views.Start.StartView">
 
   <!--
@@ -19,23 +20,37 @@
             Background="{StaticResource Panel.BackgroundSubtle}"
             BorderBrush="{StaticResource Panel.Border}" BorderThickness="0,0,1,0">
       <ScrollViewer>
-        <StackPanel Margin="0,10,0,0">
-          <Button Classes="snav active" Content="打开方法" />
-          <Button Classes="snav" Content="新建方法" />
-          <Button Classes="snav" Content="保存" />
-          <Button Classes="snav" Content="另存为" />
+        <ItemsControl ItemsSource="{Binding FileCommands}" Margin="0,10,0,0">
+          <ItemsControl.DataTemplates>
 
-          <Border Height="1" Background="{StaticResource Divider}" Margin="22,10" />
+            <!-- 命令项：图标 + 14px 间距 + 文字，选中时左侧 3px 绿边 -->
+            <DataTemplate DataType="{x:Type vm:StartCommandViewModel}">
+              <Button Classes="snav" Classes.active="{Binding IsActive}"
+                      Command="{Binding Command}"
+                      ToolTip.Tip="{Binding Hint}"
+                      HorizontalAlignment="Stretch">
+                <StackPanel Orientation="Horizontal" Spacing="14">
+                  <Viewbox Width="18" Height="18" VerticalAlignment="Center">
+                    <Canvas Width="16" Height="16">
+                      <Path Data="{Binding IconKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Icon.{0}.Stroke'}"
+                            Stroke="{Binding $parent[Button].Foreground}"
+                            StrokeThickness="1.4"
+                            StrokeLineCap="Round" StrokeJoin="Round" />
+                      <Path Data="{Binding IconKey, Converter={StaticResource ResourceLookupOptional}, ConverterParameter='Icon.{0}.Fill'}"
+                            Fill="{Binding $parent[Button].Foreground}" />
+                    </Canvas>
+                  </Viewbox>
+                  <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+            </DataTemplate>
 
-          <Button Classes="snav" Content="导入工作站" />
-          <Button Classes="snav" Content="导出工作站" />
-          <Button Classes="snav" Content="设置" />
+            <DataTemplate DataType="{x:Type vm:StartCommandSeparator}">
+              <Border Height="1" Background="{StaticResource Divider}" Margin="22,10" />
+            </DataTemplate>
 
-          <Border Height="1" Background="{StaticResource Divider}" Margin="22,10" />
-
-          <Button Classes="snav" Content="关于" />
-          <Button Classes="snav" Content="退出" />
-        </StackPanel>
+          </ItemsControl.DataTemplates>
+        </ItemsControl>
       </ScrollViewer>
     </Border>
 
@@ -166,6 +181,14 @@
             <DataTemplate>
               <Button Classes="card quick" Margin="0,0,12,12" Command="{Binding Command}">
                 <StackPanel Spacing="4">
+                  <Viewbox Width="26" Height="26" HorizontalAlignment="Left">
+                    <Canvas Width="26" Height="26">
+                      <Path Data="{Binding IconKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Icon.Quick.{0}.Stroke'}"
+                            Stroke="{StaticResource Accent}"
+                            StrokeThickness="1.6"
+                            StrokeLineCap="Round" StrokeJoin="Round" />
+                    </Canvas>
+                  </Viewbox>
                   <TextBlock Classes="cardTitle" FontSize="14" Text="{Binding Title}" Margin="0,8,0,0" />
                   <TextBlock Classes="note" Text="{Binding Description}" />
                 </StackPanel>
