@@ -17,16 +17,33 @@
     <!-- ═══════════ 左：动词库 ═══════════ -->
     <Border Grid.Column="0" Background="{StaticResource Library.Background}"
             BorderBrush="{StaticResource Panel.Border}" BorderThickness="0,0,1,0">
-      <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-          <StackPanel>
+      <!--
+        每一段自己滚，不是整栏一条滚动条。对应原型的
+          .tsec{display:flex;flex-direction:column;min-height:0}
+          .tsec.g{flex:1}
+          .tgrid{overflow-y:auto}
+        ——分组标题钉住不动，格子在各自的框里滚。
+
+        整栏一条滚动条看着更"顺"，但代价是找宏任务要先把二十个动词滚过去，
+        而且滚到中间时三个标题全跑出视野，不知道自己在哪一类里。
+        分组本来就是为了快速定位，把它滚走等于把分组取消了。
+
+        份额 2 : 1 : Auto。原型只有两段、各 flex:1，上面那段正好五行；
+        我们多了一段逻辑指令，所以给动词双份，把"上面五行"保住。
+        宏任务库用 Auto + MaxHeight：没有宏任务时收成 0 不占地方，
+        有的时候按内容长，最多两行。
+      -->
+      <Grid RowDefinitions="Auto,2*,Auto,1*,Auto,Auto">
 
             <!-- SOP 动词：对物料做什么 -->
-            <Border Classes="groupBar">
+            <Border Grid.Row="0" Classes="groupBar">
               <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Grid.Column="0" Text="SOP 动词" Classes="groupTitle" />
                 <TextBlock Grid.Column="1" Text="{Binding Tasks.Count}" Classes="groupCount" />
               </Grid>
             </Border>
+            <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled"
+                          VerticalScrollBarVisibility="Auto">
             <ItemsControl ItemsSource="{Binding Tasks}" Margin="6,6,6,10">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
@@ -46,18 +63,21 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
+            </ScrollViewer>
 
             <!--
               逻辑指令：接下来做什么。
               和 SOP 动词分开，因为它们回答的是两个不同的问题——
               混在一个库里，找「进入安全态」得从三十个动词里挑。
             -->
-            <Border Classes="groupBar">
+            <Border Grid.Row="2" Classes="groupBar">
               <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Grid.Column="0" Text="逻辑指令" Classes="groupTitle" />
                 <TextBlock Grid.Column="1" Text="{Binding LogicTasks.Count}" Classes="groupCount" />
               </Grid>
             </Border>
+            <ScrollViewer Grid.Row="3" HorizontalScrollBarVisibility="Disabled"
+                          VerticalScrollBarVisibility="Auto">
             <ItemsControl ItemsSource="{Binding LogicTasks}" Margin="6,6,6,10">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
@@ -77,19 +97,22 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
+            </ScrollViewer>
 
             <!--
-              宏任务库并进同一条滚动，不停靠在底部。
-              停靠会一直占着高度——即使一条宏任务都没有，上面那段也只剩几行的地方。
-              原型里它就是跟在动词后面往下排的。
+              宏任务库。一条宏任务都没有的时候整段收掉——
+              这里用 Auto 行而不是 * 行：星号行即使孩子隐藏了也照样占着那一份高度，
+              上面两段会平白少一截。
             -->
-            <StackPanel IsVisible="{Binding HasMacros}">
-              <Border Classes="groupBar">
+            <Border Grid.Row="4" Classes="groupBar" IsVisible="{Binding HasMacros}">
                 <Grid ColumnDefinitions="*,Auto">
                   <TextBlock Grid.Column="0" Text="宏任务库" Classes="groupTitle" />
                   <TextBlock Grid.Column="1" Text="{Binding Macros.Count}" Classes="groupCount" />
                 </Grid>
-              </Border>
+            </Border>
+            <ScrollViewer Grid.Row="5" IsVisible="{Binding HasMacros}" MaxHeight="180"
+                          HorizontalScrollBarVisibility="Disabled"
+                          VerticalScrollBarVisibility="Auto">
               <ItemsControl ItemsSource="{Binding Macros}" Margin="6,6,6,16">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate>
@@ -109,9 +132,9 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
-            </StackPanel>
-          </StackPanel>
-      </ScrollViewer>
+            </ScrollViewer>
+
+      </Grid>
     </Border>
 
     <!-- ═══════════ 中：步骤表 ═══════════ -->
