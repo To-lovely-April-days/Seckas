@@ -172,10 +172,30 @@
   <x:Double x:Key="Font.Size.Menu">25</x:Double>
   <x:Double x:Key="Font.Size.Display">36</x:Double>
 
+  <!-- ============ Layout 页 ============ -->
+  <SolidColorBrush x:Key="Library.Background" Color="#f4f4f4" />
+  <SolidColorBrush x:Key="Library.ThumbBackground" Color="{StaticResource Palette.White}" />
+  <SolidColorBrush x:Key="Library.ThumbBorder" Color="#cfcfcf" />
+  <SolidColorBrush x:Key="Library.ThumbBorderHover" Color="{StaticResource Palette.Green400}" />
+
+  <SolidColorBrush x:Key="Stage.Background" Color="{StaticResource Palette.White}" />
+  <!-- 台面本体。浅灰底 + 虚线感的边框，让"台面范围"这件事看得见 -->
+  <SolidColorBrush x:Key="Deck.Background" Color="#fbfbfb" />
+  <SolidColorBrush x:Key="Deck.Border" Color="#c8c8c8" />
+  <SolidColorBrush x:Key="DeckItem.Background" Color="{StaticResource Palette.White}" />
+  <SolidColorBrush x:Key="DeckItem.Border" Color="#b5b5b5" />
+
+  <!-- 警示。用于"尺寸未核实"这类必须说出来但不阻断操作的提示 -->
+  <SolidColorBrush x:Key="Warning.Wash" Color="#fdf6e3" />
+  <SolidColorBrush x:Key="Warning.Border" Color="#e8d9a8" />
+  <SolidColorBrush x:Key="Warning.Foreground" Color="#8a6d1f" />
+
   <!-- ============ 尺寸 ============ -->
   <x:Double x:Key="Size.TitleBarHeight">30</x:Double>
   <x:Double x:Key="Size.MenuBarHeight">52</x:Double>
   <x:Double x:Key="Size.StartNavWidth">268</x:Double>
   <x:Double x:Key="Size.StartSideWidth">344</x:Double>
+  <x:Double x:Key="Size.LibraryWidth">104</x:Double>
+  <x:Double x:Key="Size.PropertiesWidth">342</x:Double>
 
 </ResourceDictionary>

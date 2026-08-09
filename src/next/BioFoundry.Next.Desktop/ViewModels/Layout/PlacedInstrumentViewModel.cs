@@ -1,0 +1,137 @@
+using BioFoundry.Next.Core.Workcell;
+using BioFoundry.Next.Desktop.Mvvm;
+
+namespace BioFoundry.Next.Desktop.ViewModels.Layout;
+
+/// <summary>台面画布上的一台仪器。</summary>
+/// <remarks>
+/// 模型里只有毫米，像素只存在于这一层。缩放变化时由 <see cref="ApplyScale"/> 重算，
+/// 不用 MultiBinding + 转换器——那样每个属性都要挂一套转换链，
+/// 出错时也很难查是哪一环。
+/// </remarks>
+public sealed class PlacedInstrumentViewModel : ObservableObject
+{
+    private readonly PlacedInstrument _model;
+    private double _scale;
+    private bool _isSelected;
+
+    public PlacedInstrumentViewModel(PlacedInstrument model, InstrumentDefinition definition, double scale)
+    {
+        _model = model;
+        Definition = definition;
+        _scale = scale;
+
+        _model.PropertyChanged += (_, _) => RaiseGeometryChanged();
+    }
+
+    public InstrumentDefinition Definition { get; }
+
+    public Guid Id => _model.Id;
+
+    public string InstanceName
+    {
+        get => _model.InstanceName;
+        set
+        {
+            if (_model.InstanceName != value)
+            {
+                _model.InstanceName = value;
+                RaisePropertyChanged();
+            }
+        }
+    }
+
+    /// <summary>类别键，界面拼成 <c>Category.{0}</c> 取色条颜色。</summary>
+    public string CategoryKey => Definition.Category.ToString();
+
+    /// <summary>矢量图形键，界面拼成 <c>Shape.{0}</c>。</summary>
+    public string ShapeKey => Definition.ShapeKey;
+
+    /// <summary>占地尺寸未经厂商规格核实。界面要把这件事说出来。</summary>
+    public bool DimensionsUnverified => !Definition.DimensionsVerified;
+
+    // ---- 毫米（权威值，双向绑定到属性面板）----
+
+    public double LeftInMillimeters
+    {
+        get => _model.LeftInMillimeters;
+        set
+        {
+            _model.LeftInMillimeters = value;
+            RaisePropertyChanged();
+        }
+    }
+
+    public double TopInMillimeters
+    {
+        get => _model.TopInMillimeters;
+        set
+        {
+            _model.TopInMillimeters = value;
+            RaisePropertyChanged();
+        }
+    }
+
+    public double RotationInDegrees
+    {
+        get => _model.RotationInDegrees;
+        set
+        {
+            _model.RotationInDegrees = value;
+            RaisePropertyChanged();
+        }
+    }
+
+    public double WidthInMillimeters => Definition.WidthInMillimeters;
+
+    public double DepthInMillimeters => Definition.DepthInMillimeters;
+
+    /// <summary>形如 "1200 × 800 mm"，属性面板与提示上用。</summary>
+    public string FootprintText =>
+        $"{Definition.WidthInMillimeters:0} × {Definition.DepthInMillimeters:0} mm";
+
+    // ---- 像素（由毫米 × 缩放推出，只读）----
+
+    public double Left => _model.LeftInMillimeters * _scale;
+
+    public double Top => _model.TopInMillimeters * _scale;
+
+    public double Width => Definition.WidthInMillimeters * _scale;
+
+    public double Height => Definition.DepthInMillimeters * _scale;
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set => Set(ref _isSelected, value);
+    }
+
+    public void ApplyScale(double scale)
+    {
+        if (Math.Abs(_scale - scale) < double.Epsilon)
+        {
+            return;
+        }
+
+        _scale = scale;
+        RaiseGeometryChanged();
+    }
+
+    /// <summary>按毫米平移。拖拽和方向键都走这里，保证模型永远是权威值。</summary>
+    public void MoveBy(double deltaXInMillimeters, double deltaYInMillimeters)
+    {
+        LeftInMillimeters += deltaXInMillimeters;
+        TopInMillimeters += deltaYInMillimeters;
+    }
+
+    private void RaiseGeometryChanged()
+    {
+        RaisePropertyChanged(nameof(Left));
+        RaisePropertyChanged(nameof(Top));
+        RaisePropertyChanged(nameof(Width));
+        RaisePropertyChanged(nameof(Height));
+        RaisePropertyChanged(nameof(LeftInMillimeters));
+        RaisePropertyChanged(nameof(TopInMillimeters));
+        RaisePropertyChanged(nameof(RotationInDegrees));
+    }
+}

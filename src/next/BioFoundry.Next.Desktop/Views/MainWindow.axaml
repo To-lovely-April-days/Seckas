@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:BioFoundry.Next.Desktop.Views.Shell"
         xmlns:start="clr-namespace:BioFoundry.Next.Desktop.Views.Start"
+        xmlns:layout="clr-namespace:BioFoundry.Next.Desktop.Views.Layout"
         x:Class="BioFoundry.Next.Desktop.Views.MainWindow"
         Title="{Binding WindowTitle}"
         Width="1440" Height="900"
@@ -51,7 +52,11 @@
         <start:StartView DataContext="{Binding Start}" />
       </Panel>
 
-      <ContentControl IsVisible="{Binding !IsStart}">
+      <Panel IsVisible="{Binding IsLayout}">
+        <layout:LayoutView DataContext="{Binding Layout}" />
+      </Panel>
+
+      <ContentControl IsVisible="{Binding IsPlaceholderView}">
         <Border Background="{StaticResource Page.Background}">
           <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10" MaxWidth="520">
             <TextBlock Classes="section" HorizontalAlignment="Center"

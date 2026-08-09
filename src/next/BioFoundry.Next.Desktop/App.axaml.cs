@@ -36,9 +36,15 @@ public partial class App : Application
             var window = new MainWindow();
             var fileDialog = new StorageProviderFileDialogService(() => window);
 
+            // 仪器目录先走 AppData/instruments.json，文件不存在时把内置目录写一份出去，
+            // 团队可以直接编辑那个文件加型号、改占地尺寸。驱动层还原后换实现即可。
+            var catalog = new JsonInstrumentCatalog(
+                onWarning: (message, ex) => AppLog.Warn(message, ex));
+
             var viewModel = new MainWindowViewModel(
                 library,
                 session,
+                catalog,
                 fileDialog,
                 requestExit: () => desktop.Shutdown());
 

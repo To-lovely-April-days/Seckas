@@ -1,5 +1,6 @@
 using BioFoundry.Next.Core.Programs;
 using BioFoundry.Next.Core.Session;
+using BioFoundry.Next.Core.Workcell;
 using BioFoundry.Next.Desktop.Mvvm;
 using BioFoundry.Next.Desktop.Navigation;
 using BioFoundry.Next.Desktop.Services;
@@ -15,12 +16,14 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
     public MainWindowViewModel(
         IProgramLibrary library,
         IWorkcellSession session,
+        IInstrumentCatalog catalog,
         IFileDialogService fileDialog,
         Action requestExit)
     {
         _session = session;
 
         Start = new StartViewModel(library, session, this, fileDialog, requestExit);
+        Layout = new LayoutViewModel(catalog);
 
         NavigateCommand = new RelayCommand(
             parameter =>
@@ -51,6 +54,8 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
 
     public StartViewModel Start { get; }
 
+    public Layout.LayoutViewModel Layout { get; }
+
     public RelayCommand NavigateCommand { get; }
 
     /// <summary>菜单栏按这个顺序渲染。</summary>
@@ -78,6 +83,9 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
     public bool IsRun => Current == AppView.Run;
     public bool IsAdvanced => Current == AppView.Advanced;
 
+    /// <summary>还没实现的页面走统一的占位视图。已实现的页面加进上面的判断后，从这里去掉。</summary>
+    public bool IsPlaceholderView => !IsStart && !IsLayout;
+
     public string WindowTitle
     {
         get
@@ -95,11 +103,21 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
 
     public string ModeLabel => _session.IsSimulation ? "仿真模式" : "实机模式";
 
-    public void NavigateTo(AppView view) => Current = view;
+    public void NavigateTo(AppView view)
+    {
+        Current = view;
+
+        // 各页的数据按需加载，别在启动时把所有页都拉一遍。
+        // LoadAsync 自己做了幂等，重复导航不会重复加载。
+        if (view == AppView.Layout)
+        {
+            _ = Layout.LoadAsync();
+        }
+    }
 
     private static readonly string[] ViewFlagNames =
     [
         nameof(Current), nameof(IsStart), nameof(IsLayout), nameof(IsProcess),
-        nameof(IsSchedule), nameof(IsRun), nameof(IsAdvanced)
+        nameof(IsSchedule), nameof(IsRun), nameof(IsAdvanced), nameof(IsPlaceholderView)
     ];
 }

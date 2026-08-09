@@ -1,0 +1,199 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="BioFoundry.Next.Desktop.Views.Layout.LayoutView">
+
+  <!--
+    设计稿 #view-layout：三栏 104 / * / 342。
+
+    这一版（第一刀）做到：仪器库、点击放置、毫米坐标渲染、选中、缩放、属性面板编辑。
+    拖拽放置、旋转手柄、吸附对齐、连接路径留到后面。
+  -->
+
+  <Grid ColumnDefinitions="Auto,*,Auto" Background="{StaticResource Page.Background}">
+
+    <!-- ============ 左栏：仪器库 ============ -->
+    <Border Grid.Column="0" Width="{StaticResource Size.LibraryWidth}"
+            Background="{StaticResource Library.Background}"
+            BorderBrush="{StaticResource Panel.Border}" BorderThickness="0,0,1,0">
+      <ScrollViewer>
+        <ItemsControl ItemsSource="{Binding Library}" Margin="0,6,0,40">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <!-- 整块可点，点一下放到台面中心。设计稿 .lib-item -->
+              <Button Classes="libItem" Command="{Binding PlaceCommand}"
+                      ToolTip.Tip="{Binding ToolTipText}">
+                <StackPanel Width="88">
+                  <Border Classes="libThumb">
+                    <Image Width="76" Height="44"
+                           Source="{Binding ShapeKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Shape.{0}'}" />
+                  </Border>
+                  <TextBlock Text="{Binding Vendor}" Classes="libCaption" />
+                  <TextBlock Text="{Binding Model}" Classes="libCaption" FontWeight="Medium" />
+                </StackPanel>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Border>
+
+    <!-- ============ 中栏：台面 ============ -->
+    <Grid Grid.Column="1">
+
+      <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                    Background="{StaticResource Stage.Background}">
+        <!-- 点空白处取消选中 -->
+        <Panel Background="Transparent" PointerPressed="OnStagePressed">
+          <Border Classes="deck"
+                  Width="{Binding DeckWidth}" Height="{Binding DeckHeight}"
+                  Margin="40">
+
+            <ItemsControl ItemsSource="{Binding PlacedInstruments}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <Canvas />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+
+              <ItemsControl.Styles>
+                <!-- 位置由毫米×缩放算好后直接给像素，这里只负责摆 -->
+                <Style Selector="ItemsControl > ContentPresenter">
+                  <Setter Property="Canvas.Left" Value="{Binding Left}" />
+                  <Setter Property="Canvas.Top" Value="{Binding Top}" />
+                </Style>
+              </ItemsControl.Styles>
+
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Button Classes="deckItem" Classes.selected="{Binding IsSelected}"
+                          Width="{Binding Width}" Height="{Binding Height}"
+                          Click="OnInstrumentClicked"
+                          ToolTip.Tip="{Binding FootprintText}">
+                    <Button.RenderTransform>
+                      <RotateTransform Angle="{Binding RotationInDegrees}" />
+                    </Button.RenderTransform>
+
+                    <Grid RowDefinitions="*,Auto">
+                      <!-- 类别色条压在左边，与流程页的节点卡片保持同一套语言 -->
+                      <Border Grid.Row="0" Grid.RowSpan="2" Width="6"
+                              HorizontalAlignment="Left"
+                              Background="{Binding CategoryKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Category.{0}'}" />
+
+                      <Image Grid.Row="0" Margin="10,6,6,2" Stretch="Uniform"
+                             Source="{Binding ShapeKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Shape.{0}'}" />
+
+                      <TextBlock Grid.Row="1" Text="{Binding InstanceName}"
+                                 Classes="deckLabel" Margin="10,0,6,5" />
+                    </Grid>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Border>
+        </Panel>
+      </ScrollViewer>
+
+      <!-- 空状态 -->
+      <Border IsVisible="{Binding IsEmpty}" IsHitTestVisible="False"
+              HorizontalAlignment="Center" VerticalAlignment="Center">
+        <StackPanel Spacing="6" MaxWidth="380">
+          <TextBlock Classes="section" Text="台面还是空的" HorizontalAlignment="Center" />
+          <TextBlock Classes="note" TextAlignment="Center"
+                     Text="从左边仪器库点一个型号，它会落在台面中心。位置和角度可以在右侧面板里改。" />
+        </StackPanel>
+      </Border>
+
+      <!-- 左下角浮动工具条。设计稿 .stage-tools -->
+      <Border Classes="stageTools" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Classes="stageTool" Command="{Binding ZoomOutCommand}" Content="−" ToolTip.Tip="缩小" />
+          <Button Classes="stageTool" Command="{Binding ZoomResetCommand}"
+                  Content="{Binding ZoomPercentText}" Width="58" ToolTip.Tip="恢复默认缩放" />
+          <Button Classes="stageTool" Command="{Binding ZoomInCommand}" Content="+" ToolTip.Tip="放大" />
+          <TextBlock Text="{Binding DeckSizeText}" Classes="micro" VerticalAlignment="Center"
+                     Margin="8,0,4,0" />
+        </StackPanel>
+      </Border>
+
+    </Grid>
+
+    <!-- ============ 右栏：属性 ============ -->
+    <Border Grid.Column="2" Width="{StaticResource Size.PropertiesWidth}"
+            Background="{StaticResource Panel.Background}"
+            BorderBrush="{StaticResource Panel.BorderStrong}" BorderThickness="1,0,0,0">
+      <Grid RowDefinitions="*,Auto">
+
+        <ScrollViewer Grid.Row="0">
+          <StackPanel Margin="18,14,18,12">
+
+            <!-- 没选中时说明这里会出现什么，不要留一片空白 -->
+            <StackPanel IsVisible="{Binding !HasSelection}" Spacing="6">
+              <TextBlock Classes="section" Text="属性" HorizontalAlignment="Center" />
+              <TextBlock Classes="note" TextAlignment="Center"
+                         Text="在台面上选中一台仪器，这里会显示它的名称、位置和角度。" />
+            </StackPanel>
+
+            <StackPanel IsVisible="{Binding HasSelection}" DataContext="{Binding Selected}">
+
+              <TextBlock Classes="section" Text="{Binding InstanceName}"
+                         HorizontalAlignment="Center" Margin="0,0,0,2" />
+              <TextBlock Classes="note" TextAlignment="Center"
+                         Text="{Binding Definition.DisplayName}" Margin="0,0,0,14" />
+
+              <Border Height="1" Background="{StaticResource Divider}" Margin="0,0,0,14" />
+
+              <Grid Classes="formRow" ColumnDefinitions="118,*">
+                <TextBlock Grid.Column="0" Classes="formLabel" Text="名称" />
+                <TextBox Grid.Column="1" Classes="formInput" Text="{Binding InstanceName}" />
+              </Grid>
+
+              <Grid Classes="formRow" ColumnDefinitions="118,*">
+                <TextBlock Grid.Column="0" Classes="formLabel" Text="横向位置 (mm)" />
+                <TextBox Grid.Column="1" Classes="formInput" Text="{Binding LeftInMillimeters}" />
+              </Grid>
+
+              <Grid Classes="formRow" ColumnDefinitions="118,*">
+                <TextBlock Grid.Column="0" Classes="formLabel" Text="纵向位置 (mm)" />
+                <TextBox Grid.Column="1" Classes="formInput" Text="{Binding TopInMillimeters}" />
+              </Grid>
+
+              <Grid Classes="formRow" ColumnDefinitions="118,*">
+                <TextBlock Grid.Column="0" Classes="formLabel" Text="旋转角 (°)" />
+                <TextBox Grid.Column="1" Classes="formInput" Text="{Binding RotationInDegrees}" />
+              </Grid>
+
+              <Border Height="1" Background="{StaticResource Divider}" Margin="0,10,0,14" />
+
+              <Grid Classes="formRow" ColumnDefinitions="118,*">
+                <TextBlock Grid.Column="0" Classes="formLabel" Text="占地" />
+                <TextBlock Grid.Column="1" Classes="body" Text="{Binding FootprintText}"
+                           VerticalAlignment="Center" />
+              </Grid>
+
+              <!-- 尺寸是估的就必须说出来。台面布局的意义全在尺寸真实上。 -->
+              <Border IsVisible="{Binding DimensionsUnverified}"
+                      Background="{StaticResource Warning.Wash}"
+                      BorderBrush="{StaticResource Warning.Border}" BorderThickness="1"
+                      CornerRadius="3" Padding="10" Margin="0,8,0,0">
+                <TextBlock Classes="note" Foreground="{StaticResource Warning.Foreground}"
+                           Text="占地尺寸是估算值，未按厂商规格核实。核实前不要据此判断能否摆得下。" />
+              </Border>
+
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+
+        <!-- 底部工具条。设计稿 .props-foot -->
+        <Border Grid.Row="1" BorderBrush="{StaticResource Panel.BorderStrong}" BorderThickness="0,1,0,0"
+                Padding="18,12,18,14">
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="12">
+            <Button Classes="stageTool" Command="{Binding DeleteSelectedCommand}"
+                    Content="删除" Width="72" ToolTip.Tip="从台面移除选中的仪器" />
+          </StackPanel>
+        </Border>
+
+      </Grid>
+    </Border>
+
+  </Grid>
+</UserControl>

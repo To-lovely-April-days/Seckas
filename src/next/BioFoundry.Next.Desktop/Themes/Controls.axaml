@@ -335,6 +335,159 @@
     <Setter Property="Padding" Value="12,9" />
   </Style>
 
+  <!-- ============ Layout · 仪器库 (.lib-item) ============ -->
+  <Style Selector="Button.libItem">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Margin" Value="0,0,0,10" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="Border.libThumb">
+    <Setter Property="Width" Value="88" />
+    <Setter Property="Height" Value="52" />
+    <Setter Property="Background" Value="{StaticResource Library.ThumbBackground}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Library.ThumbBorder}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+
+  <Style Selector="Button.libItem:pointerover Border.libThumb">
+    <Setter Property="BorderBrush" Value="{StaticResource Library.ThumbBorderHover}" />
+    <Setter Property="Background" Value="{StaticResource Accent.Wash}" />
+  </Style>
+
+  <Style Selector="TextBlock.libCaption">
+    <Setter Property="FontSize" Value="10" />
+    <Setter Property="Foreground" Value="{StaticResource Text.Heading}" />
+    <Setter Property="TextAlignment" Value="Center" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="LineHeight" Value="13" />
+    <Setter Property="Margin" Value="0,3,0,0" />
+  </Style>
+
+  <!-- ============ Layout · 台面 ============ -->
+  <Style Selector="Border.deck">
+    <Setter Property="Background" Value="{StaticResource Deck.Background}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Deck.Border}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+
+  <Style Selector="Button.deckItem">
+    <Setter Property="Background" Value="{StaticResource DeckItem.Background}" />
+    <Setter Property="BorderBrush" Value="{StaticResource DeckItem.Border}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Cursor" Value="Hand" />
+    <!-- 绕自身中心旋转，与模型里"绕中心的角度"一致 -->
+    <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                ClipToBounds="True">
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="Button.deckItem:pointerover">
+    <Setter Property="BorderBrush" Value="{StaticResource Accent.Bright}" />
+  </Style>
+
+  <Style Selector="Button.deckItem.selected">
+    <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
+    <Setter Property="BorderThickness" Value="2" />
+  </Style>
+
+  <Style Selector="TextBlock.deckLabel">
+    <Setter Property="FontSize" Value="10" />
+    <Setter Property="Foreground" Value="{StaticResource Text.Body}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+
+  <!-- 台面浮动工具条 (.stage-tools) -->
+  <Style Selector="Border.stageTools">
+    <Setter Property="Background" Value="{StaticResource Card.Background}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Panel.Border}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Padding" Value="8,6" />
+  </Style>
+
+  <Style Selector="Button.stageTool">
+    <Setter Property="Background" Value="{StaticResource Card.Background}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Panel.Border}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="Height" Value="28" />
+    <Setter Property="MinWidth" Value="30" />
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Base}" />
+    <Setter Property="Foreground" Value="{StaticResource Text.Body}" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}">
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="Button.stageTool:pointerover">
+    <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
+    <Setter Property="Background" Value="{StaticResource Accent.WashSoft}" />
+  </Style>
+
+  <Style Selector="Button.stageTool:disabled">
+    <Setter Property="Opacity" Value="0.5" />
+  </Style>
+
+  <!-- ============ 属性表单 (.frow / .finput) ============ -->
+  <Style Selector="Grid.formRow">
+    <Setter Property="Margin" Value="0,0,0,8" />
+  </Style>
+
+  <Style Selector="TextBlock.formLabel">
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
+    <Setter Property="Foreground" Value="{StaticResource Text.Heading}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="TextBox.formInput">
+    <Setter Property="Height" Value="26" />
+    <Setter Property="MinHeight" Value="26" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
+    <Setter Property="Padding" Value="6,0" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+
   <!-- ============ 标签 (.badge / .rtag) ============ -->
   <Style Selector="Border.badge">
     <Setter Property="Background" Value="{StaticResource RunBar.Background}" />
