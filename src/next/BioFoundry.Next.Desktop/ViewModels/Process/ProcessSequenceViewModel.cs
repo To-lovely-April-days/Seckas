@@ -73,6 +73,6 @@ public sealed class ProcessSequenceViewModel : ObservableObject
     public void RaiseStepsChanged()
     {
         RaisePropertyChanged(nameof(IsEmpty));
-        RaisePropertyChanged(nameof(LacksSource));
+        RaisePropertyChanged(nameof(LacksEntry));
     }
 }
