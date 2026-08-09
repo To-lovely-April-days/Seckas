@@ -34,7 +34,7 @@
                     <Canvas Width="16" Height="16">
                       <Path Data="{Binding IconKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Icon.{0}.Stroke'}"
                             Stroke="{Binding $parent[Button].Foreground}"
-                            StrokeThickness="1.4"
+                            StrokeThickness="1.5"
                             StrokeLineCap="Round" StrokeJoin="Round" />
                       <Path Data="{Binding IconKey, Converter={StaticResource ResourceLookupOptional}, ConverterParameter='Icon.{0}.Fill'}"
                             Fill="{Binding $parent[Button].Foreground}" />
@@ -211,8 +211,7 @@
           <Border Classes="statecard">
             <StackPanel>
               <Border Classes="statecardHeader">
-                <TextBlock Text="工作站状态" FontSize="{StaticResource Font.Size.Card}"
-                           FontWeight="Light" Foreground="{StaticResource Accent}" />
+                <TextBlock Classes="cardHeader" Text="工作站状态" />
               </Border>
               <StackPanel Margin="12,10,12,12" Spacing="0">
 
@@ -263,8 +262,7 @@
           <Border Classes="statecard">
             <StackPanel>
               <Border Classes="statecardHeader">
-                <TextBlock Text="仪器" FontSize="{StaticResource Font.Size.Card}"
-                           FontWeight="Light" Foreground="{StaticResource Accent}" />
+                <TextBlock Classes="cardHeader" Text="仪器" />
               </Border>
               <StackPanel Margin="12,10,12,12">
 
@@ -296,8 +294,7 @@
           <Border Classes="statecard">
             <StackPanel>
               <Border Classes="statecardHeader">
-                <TextBlock Text="关于" FontSize="{StaticResource Font.Size.Card}"
-                           FontWeight="Light" Foreground="{StaticResource Accent}" />
+                <TextBlock Classes="cardHeader" Text="关于" />
               </Border>
               <StackPanel Margin="12,10,12,12" Spacing="0">
                 <Grid ColumnDefinitions="Auto,*" Margin="0,4">

@@ -12,6 +12,11 @@
       1. 所有可点击的东西用 Button + 自定义 Template，不要用 Border + PointerPressed，
          否则拿不到键盘焦点和无障碍支持。
       2. 颜色一律走 Tokens.axaml 的语义令牌，这里不出现任何 hex 字面量。
+      3. **字重规则**：设计稿大量使用 font-weight:300，但那是按英文排的。
+         中文字形笔画密得多，同样字重下会细到发灰，视觉上像禁用。
+         所以：CJK 文本一律 Normal；Light / ExtraLight 只留给 25px 以上的拉丁文标题
+         （主菜单 Start/Layout/... 和页面主标题 BioFoundry Scheduler）。
+         改字重前先确认那段文字是中文还是英文。
   -->
 
   <!-- ============ 通用无边框按钮 (.tb-btn / .tb-link) ============ -->
@@ -107,17 +112,18 @@
   </Style>
 
   <!-- 自定义 Template 不带 FluentTheme 的禁用态，所以要自己给一个可见的信号，
-       否则禁用的按钮看起来能点却没反应——那正是要避免的空壳按钮。 -->
+       否则禁用的按钮看起来能点却没反应——那正是要避免的空壳按钮。
+       透明度取 0.55：足以看出"现在不可用"，又不至于让整块区域读起来像坏了。 -->
   <Style Selector="Button.round:disabled">
-    <Setter Property="Opacity" Value="0.4" />
+    <Setter Property="Opacity" Value="0.55" />
   </Style>
 
   <Style Selector="Button.chrome:disabled">
-    <Setter Property="Opacity" Value="0.5" />
+    <Setter Property="Opacity" Value="0.55" />
   </Style>
 
   <Style Selector="Button.snav:disabled">
-    <Setter Property="Opacity" Value="0.45" />
+    <Setter Property="Opacity" Value="0.55" />
   </Style>
 
   <!-- ============ 左侧命令导航 (.snav) ============ -->
@@ -128,8 +134,10 @@
     <Setter Property="Padding" Value="19,9" />
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Nav}" />
-    <Setter Property="FontWeight" Value="Light" />
-    <Setter Property="Foreground" Value="{StaticResource Text.Heading}" />
+    <!-- 设计稿是 font-weight:300，但那是英文。中文笔画密，16px 下 Light 会细到发灰，
+         看起来像禁用。CJK 正文一律 Normal，Light 只留给 25px 以上的拉丁文标题。 -->
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="Foreground" Value="{StaticResource Text.Body}" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Left" />
     <Setter Property="Template">
@@ -218,10 +226,17 @@
   </Style>
 
   <Style Selector="TextBlock.section">
-    <!-- .section-h : 19px / 300 -->
+    <!-- .section-h : 设计稿 19px/300。同样因为是中文，字重提到 Normal -->
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Section}" />
-    <Setter Property="FontWeight" Value="Light" />
+    <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="Foreground" Value="{StaticResource Text.Heading}" />
+  </Style>
+
+  <!-- 状态卡标题：15px 绿色，设计稿是 300 字重，中文下同样提到 Normal -->
+  <Style Selector="TextBlock.cardHeader">
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Card}" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="Foreground" Value="{StaticResource Accent}" />
   </Style>
 
   <Style Selector="TextBlock.cardTitle">
