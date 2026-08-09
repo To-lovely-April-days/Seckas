@@ -79,14 +79,18 @@
       <!-- 用户区。设计稿 .userzone：机械臂图标 + 头像 + 用户名 -->
       <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
 
-        <!-- 机械臂标识，设计稿 .userzone .robot -->
-        <Viewbox Width="40" Height="34" VerticalAlignment="Center">
-          <Canvas Width="44" Height="36">
-            <Path Data="M6,30 H36 M9,30 V17 L18,8 L24,14 M22,10 H34 V18 H22 Z"
-                  Stroke="{StaticResource Text.Heading}" StrokeThickness="2.2"
-                  StrokeLineCap="Round" StrokeJoin="Round" />
-            <Path Data="M15,8 A3,3 0 1 1 21,8 A3,3 0 1 1 15,8 Z"
-                  Fill="{StaticResource Text.Heading}" />
+        <!--
+          机械臂标识。彩色填充图标，viewBox 1150×1024（非正方），
+          Stretch=Uniform 保持比例。四层绘制顺序不能改：
+          臂环 → 关节 → 夹爪 → 底座，后画的压在先画的之上。
+        -->
+        <Viewbox Width="38" Height="34" Stretch="Uniform" VerticalAlignment="Center">
+          <Canvas Width="1150" Height="1024">
+            <Path Data="{StaticResource Icon.Robot.Ring}" Fill="{StaticResource RobotMark.Arm}" />
+            <Path Data="{StaticResource Icon.Robot.Joint}" Fill="{StaticResource RobotMark.Joint}" />
+            <Path Data="{StaticResource Icon.Robot.Arm}" Fill="{StaticResource RobotMark.Arm}" />
+            <Path Data="{StaticResource Icon.Robot.Gripper}" Fill="{StaticResource RobotMark.Arm}" />
+            <Path Data="{StaticResource Icon.Robot.Base}" Fill="{StaticResource RobotMark.Base}" />
           </Canvas>
         </Viewbox>
 

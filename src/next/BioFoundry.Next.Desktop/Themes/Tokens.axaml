@@ -128,6 +128,11 @@
   <SolidColorBrush x:Key="Led.Error" Color="{StaticResource Palette.Red600}" />
   <SolidColorBrush x:Key="Led.ErrorBorder" Color="{StaticResource Palette.Red600}" />
 
+  <!-- 机械臂标识。彩色图标，不跟随主题色，三层固定配色 -->
+  <SolidColorBrush x:Key="RobotMark.Base" Color="#203864" />
+  <SolidColorBrush x:Key="RobotMark.Arm" Color="#8BA2C6" />
+  <SolidColorBrush x:Key="RobotMark.Joint" Color="#003366" />
+
   <!-- 置顶图钉 (.rpin)。键名对应 bool 的 ToString()，供 ResourceLookupConverter 用 -->
   <SolidColorBrush x:Key="Pin.True" Color="{StaticResource Palette.Green600}" />
   <SolidColorBrush x:Key="Pin.False" Color="{StaticResource Palette.Gray400}" />
