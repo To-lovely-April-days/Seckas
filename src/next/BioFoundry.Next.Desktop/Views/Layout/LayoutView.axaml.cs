@@ -38,4 +38,14 @@ public partial class LayoutView : UserControl
             model.Selected = null;
         }
     }
+
+    /// <summary>
+    /// 把视口尺寸交给 ViewModel，由它算出「铺满」对应的毫米→像素比例。
+    /// </summary>
+    /// <remarks>
+    /// 缩放基准放在 ViewModel 而不是视图里，是因为仪器的像素几何也要跟着重算；
+    /// 两边各算一套迟早会对不上。
+    /// </remarks>
+    private void OnStageSizeChanged(object? sender, SizeChangedEventArgs e)
+        => Model?.SetViewport(e.NewSize.Width, e.NewSize.Height);
 }

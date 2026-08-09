@@ -40,8 +40,11 @@
     <!-- ============ 中栏：台面 ============ -->
     <Grid Grid.Column="1">
 
-      <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
-                    Background="{StaticResource Stage.Background}">
+      <!-- SizeChanged 把视口尺寸告诉 ViewModel，由它算出"铺满"对应的比例 -->
+      <ScrollViewer x:Name="Stage"
+                    HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                    Background="{StaticResource Stage.Background}"
+                    SizeChanged="OnStageSizeChanged">
         <!-- 点空白处取消选中 -->
         <Panel Background="Transparent" PointerPressed="OnStagePressed">
           <Border Classes="deck"
@@ -133,7 +136,14 @@
                          Text="在台面上选中一台仪器，这里会显示它的名称、位置和角度。" />
             </StackPanel>
 
-            <StackPanel IsVisible="{Binding HasSelection}" DataContext="{Binding Selected}">
+            <!--
+              IsVisible 和 DataContext 必须分两层写。
+              写在同一个元素上时，IsVisible 会去新的 DataContext（Selected，可能为 null）
+              上找 HasSelection——找不到就回退成默认的 true，于是两个状态一起显示。
+              MainWindow 里也踩过这个坑。
+            -->
+            <Panel IsVisible="{Binding HasSelection}">
+            <StackPanel DataContext="{Binding Selected}">
 
               <TextBlock Classes="section" Text="{Binding InstanceName}"
                          HorizontalAlignment="Center" Margin="0,0,0,2" />
@@ -180,6 +190,7 @@
               </Border>
 
             </StackPanel>
+            </Panel>
           </StackPanel>
         </ScrollViewer>
 

@@ -7,16 +7,21 @@ namespace BioFoundry.Next.Desktop.ViewModels.Layout;
 /// <summary>Layout 页——台面布局。</summary>
 public sealed class LayoutViewModel : ObservableObject
 {
-    /// <summary>像素每毫米。台面 3000mm 宽时约 900px，正好铺满常见画布。</summary>
-    public const double DefaultScale = 0.3;
+    /// <summary>台面四周留白（像素），适应视口时要把它扣掉。</summary>
+    private const double StagePaddingInPixels = 40;
 
-    public const double MinScale = 0.08;
-    public const double MaxScale = 1.2;
+    /// <summary>还不知道视口大小时的兜底缩放，第一次 SetViewport 后就会被替换。</summary>
+    private const double FallbackScale = 0.3;
+
+    public const double MinZoom = 0.25;
+    public const double MaxZoom = 8.0;
 
     private readonly IInstrumentCatalog _catalog;
     private readonly Dictionary<string, InstrumentDefinition> _definitionsById = new(StringComparer.Ordinal);
 
-    private double _scale = DefaultScale;
+    private double _fitScale = FallbackScale;
+    private double _zoom = 1.0;
+    private bool _followViewport = true;
     private PlacedInstrumentViewModel? _selected;
     private bool _hasLoaded;
 
@@ -25,9 +30,9 @@ public sealed class LayoutViewModel : ObservableObject
         _catalog = catalog;
 
         DeleteSelectedCommand = new RelayCommand(DeleteSelected, () => Selected is not null);
-        ZoomInCommand = new RelayCommand(() => Scale *= 1.25);
-        ZoomOutCommand = new RelayCommand(() => Scale /= 1.25);
-        ZoomResetCommand = new RelayCommand(() => Scale = DefaultScale);
+        ZoomInCommand = new RelayCommand(() => Zoom *= 1.25);
+        ZoomOutCommand = new RelayCommand(() => Zoom /= 1.25);
+        ZoomResetCommand = new RelayCommand(ResetZoom);
         ClearSelectionCommand = new RelayCommand(() => Selected = null);
     }
 
@@ -47,28 +52,32 @@ public sealed class LayoutViewModel : ObservableObject
 
     public RelayCommand ClearSelectionCommand { get; }
 
-    /// <summary>像素每毫米。改它会重算所有仪器的像素几何。</summary>
-    public double Scale
+    /// <summary>
+    /// 缩放倍数。1.0 表示台面正好铺满视口——这才是用户心里的「100%」。
+    /// </summary>
+    /// <remarks>
+    /// 不用「1mm = 1px」当 100%：3000mm 的台面会变成 3000px，一屏根本放不下，
+    /// 那个 100% 对用户没有意义。适应视口才是布局工具里有意义的基准。
+    /// </remarks>
+    public double Zoom
     {
-        get => _scale;
+        get => _zoom;
         set
         {
-            var clamped = Math.Clamp(value, MinScale, MaxScale);
-            if (!Set(ref _scale, clamped))
+            var clamped = Math.Clamp(value, MinZoom, MaxZoom);
+            if (!Set(ref _zoom, clamped))
             {
                 return;
             }
 
-            foreach (var instrument in PlacedInstruments)
-            {
-                instrument.ApplyScale(clamped);
-            }
-
-            RaisePropertyChanged(nameof(DeckWidth));
-            RaisePropertyChanged(nameof(DeckHeight));
-            RaisePropertyChanged(nameof(ZoomPercentText));
+            // 手动缩放过就不再跟随窗口大小，否则一改窗口用户的缩放就被冲掉。
+            _followViewport = false;
+            ApplyScale();
         }
     }
+
+    /// <summary>像素每毫米。由「适应视口的比例 × 缩放倍数」得出。</summary>
+    public double Scale => _fitScale * _zoom;
 
     public double DeckWidth => Deck.WidthInMillimeters * Scale;
 
@@ -76,7 +85,65 @@ public sealed class LayoutViewModel : ObservableObject
 
     public string DeckSizeText => $"{Deck.WidthInMillimeters:0} × {Deck.DepthInMillimeters:0} mm";
 
-    public string ZoomPercentText => $"{Scale / DefaultScale * 100:0}%";
+    public string ZoomPercentText => $"{_zoom * 100:0}%";
+
+    /// <summary>
+    /// 视口尺寸变化时由视图调用，重算「铺满」对应的比例。
+    /// </summary>
+    /// <remarks>
+    /// 用户还没手动缩放过时，窗口变大变小台面跟着重新铺满；
+    /// 一旦手动缩放过就固定下来，不再被窗口尺寸干扰。
+    /// </remarks>
+    public void SetViewport(double widthInPixels, double heightInPixels)
+    {
+        var usableWidth = widthInPixels - StagePaddingInPixels * 2;
+        var usableHeight = heightInPixels - StagePaddingInPixels * 2;
+
+        if (usableWidth <= 0 || usableHeight <= 0
+            || Deck.WidthInMillimeters <= 0 || Deck.DepthInMillimeters <= 0)
+        {
+            return;
+        }
+
+        var fit = Math.Min(
+            usableWidth / Deck.WidthInMillimeters,
+            usableHeight / Deck.DepthInMillimeters);
+
+        if (Math.Abs(fit - _fitScale) < 1e-6)
+        {
+            return;
+        }
+
+        _fitScale = fit;
+
+        if (_followViewport)
+        {
+            ApplyScale();
+        }
+    }
+
+    private void ResetZoom()
+    {
+        _followViewport = true;
+        if (Set(ref _zoom, 1.0))
+        {
+            ApplyScale();
+        }
+    }
+
+    private void ApplyScale()
+    {
+        var scale = Scale;
+        foreach (var instrument in PlacedInstruments)
+        {
+            instrument.ApplyScale(scale);
+        }
+
+        RaisePropertyChanged(nameof(Scale));
+        RaisePropertyChanged(nameof(DeckWidth));
+        RaisePropertyChanged(nameof(DeckHeight));
+        RaisePropertyChanged(nameof(ZoomPercentText));
+    }
 
     public PlacedInstrumentViewModel? Selected
     {

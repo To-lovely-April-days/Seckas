@@ -382,8 +382,9 @@
     <Setter Property="Background" Value="{StaticResource Deck.Background}" />
     <Setter Property="BorderBrush" Value="{StaticResource Deck.Border}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="HorizontalAlignment" Value="Left" />
-    <Setter Property="VerticalAlignment" Value="Top" />
+    <!-- 居中：缩小时台面在视口正中，放大超出视口时靠 ScrollViewer 滚动 -->
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
   <Style Selector="Button.deckItem">
