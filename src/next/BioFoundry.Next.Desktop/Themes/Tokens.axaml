@@ -297,6 +297,27 @@
   <SolidColorBrush x:Key="Warning.Border" Color="#e8d9a8" />
   <SolidColorBrush x:Key="Warning.Foreground" Color="#8a6d1f" />
 
+  <!-- ============ Process 页 (.dev / .proctool / .lane / .step) ============ -->
+  <SolidColorBrush x:Key="Device.Background" Color="#efefef" />
+  <SolidColorBrush x:Key="Device.HoverBackground" Color="#e6e6e6" />
+  <SolidColorBrush x:Key="Device.Foreground" Color="{StaticResource Palette.Ink600}" />
+  <SolidColorBrush x:Key="Device.RingBorder" Color="#6b6b6b" />
+
+  <SolidColorBrush x:Key="ProcessToolbar.Background" Color="#ededed" />
+  <SolidColorBrush x:Key="ProcessSide.Background" Color="#fafafa" />
+  <SolidColorBrush x:Key="ProcessSide.Border" Color="#d9d9d9" />
+
+  <!-- 列头是蓝灰色板：它承载的是"这一列是什么板"，与步骤卡的青色分开 -->
+  <SolidColorBrush x:Key="Lane.HeadBackground" Color="#b5c4d4" />
+  <SolidColorBrush x:Key="Lane.HeadButton" Color="#c5d2df" />
+  <SolidColorBrush x:Key="Lane.HeadButtonBorder" Color="#3a3a3a" />
+  <SolidColorBrush x:Key="Lane.LinkStroke" Color="#7a7a7a" />
+
+  <SolidColorBrush x:Key="Step.Background" Color="#6ed3f0" />
+  <SolidColorBrush x:Key="Step.HoverBackground" Color="#82daf3" />
+  <SolidColorBrush x:Key="Step.SelectedBorder" Color="{StaticResource Palette.Purple700}" />
+  <SolidColorBrush x:Key="Step.Foreground" Color="#1f1f1f" />
+
   <!-- ============ 尺寸 ============ -->
   <x:Double x:Key="Size.TitleBarHeight">30</x:Double>
   <x:Double x:Key="Size.MenuBarHeight">52</x:Double>

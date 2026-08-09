@@ -1,3 +1,6 @@
+using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using BioFoundry.Next.Core.Processes;
 using BioFoundry.Next.Core.Workcell;
 
 namespace BioFoundry.Next.Core.Programs;
@@ -16,8 +19,8 @@ public sealed class WorkcellProgram
     public WorkcellProgram()
     {
         // 标脏由模型自己冒出来，不靠调用点记得调。
-        // 后面加流程、变量这些子模型时，照这个样子接上去就行。
         Deck.Changed += (_, _) => MarkDirty();
+        Processes.CollectionChanged += OnProcessesChanged;
     }
 
     /// <summary>方法名。默认取文件名，可以单独改。</summary>
@@ -37,6 +40,42 @@ public sealed class WorkcellProgram
     }
 
     public Deck Deck { get; } = new();
+
+    /// <summary>
+    /// 工作站流程。一个方法可以有多个，流程页顶部的下拉在它们之间切换。
+    /// </summary>
+    /// <remarks>
+    /// 手册第 7 页：Workcell Process「no limit on the number that can be defined in a program」。
+    /// </remarks>
+    public ObservableCollection<WorkcellProcess> Processes { get; } = new();
+
+    private void OnProcessesChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (e.Action == NotifyCollectionChangedAction.Reset)
+        {
+            foreach (var process in Processes)
+            {
+                process.Changed -= OnProcessChanged;
+                process.Changed += OnProcessChanged;
+            }
+        }
+        else
+        {
+            foreach (WorkcellProcess process in e.OldItems ?? Array.Empty<object>())
+            {
+                process.Changed -= OnProcessChanged;
+            }
+
+            foreach (WorkcellProcess process in e.NewItems ?? Array.Empty<object>())
+            {
+                process.Changed += OnProcessChanged;
+            }
+        }
+
+        MarkDirty();
+    }
+
+    private void OnProcessChanged(object? sender, EventArgs e) => MarkDirty();
 
     /// <summary>有未保存的修改。</summary>
     public bool IsDirty { get; private set; }

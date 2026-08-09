@@ -21,6 +21,8 @@
                 ToolTip.Tip="{Binding LayoutMenuHint}"
                 Command="{Binding NavigateCommand}" CommandParameter="{x:Static nav:AppView.Layout}" />
         <Button Classes="menu" Classes.active="{Binding IsProcess}" Content="Process"
+                IsEnabled="{Binding HasProgram}"
+                ToolTip.Tip="{Binding ProcessMenuHint}"
                 Command="{Binding NavigateCommand}" CommandParameter="{x:Static nav:AppView.Process}" />
         <Button Classes="menu" Classes.active="{Binding IsSchedule}" Content="Schedule"
                 Command="{Binding NavigateCommand}" CommandParameter="{x:Static nav:AppView.Schedule}" />

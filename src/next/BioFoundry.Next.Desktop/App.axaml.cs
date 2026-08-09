@@ -3,6 +3,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using BioFoundry.Next.Core;
 using BioFoundry.Next.Core.Programs;
+using BioFoundry.Next.Core.Processes;
 using BioFoundry.Next.Core.Session;
 using BioFoundry.Next.Core.Workcell;
 using BioFoundry.Next.Desktop.Mvvm;
@@ -45,11 +46,15 @@ public partial class App : Application
             var catalog = new JsonInstrumentCatalog(
                 onWarning: (message, ex) => AppLog.Warn(message, ex));
 
+            // 流程操作目录。同样是驱动层还原前的过渡实现。
+            var operations = new BuiltInProcessOperationCatalog();
+
             var viewModel = new MainWindowViewModel(
                 library,
                 session,
                 store,
                 catalog,
+                operations,
                 fileDialog,
                 requestExit: () => desktop.Shutdown());
 

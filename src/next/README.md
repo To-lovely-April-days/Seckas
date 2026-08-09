@@ -66,9 +66,36 @@ BIOFOUNDRY_ROOT=/tmp/bf dotnet run --project BioFoundry.Next.Desktop
         "rotationInDegrees": 0
       }
     ]
-  }
+  },
+  "processes": [
+    {
+      "id": "...",
+      "name": "工作站流程 1",
+      "startup":  { "id": "...", "name": "启动流程", "labware": "Default", "steps": [] },
+      "shutdown": { "id": "...", "name": "收尾流程", "labware": "Default", "steps": [] },
+      "plateProcesses": [
+        {
+          "id": "...",
+          "name": "384 MTP",
+          "labware": "Default",
+          "steps": [
+            {
+              "id": "...",
+              "operationId": "storage.get-from-hotel",
+              "instrumentId": "8f1c...",   // 指向台面上那台仪器的 GUID
+              "displayName": "Get From Hotel"
+            }
+          ]
+        }
+      ]
+    }
+  ]
 }
 ```
+
+`processes` 是在 `schemaVersion` 1 上**追加**的字段，没有升版本：
+早于它的文件里没有这一项，读出来是空列表，语义正确（那时候还没有流程）。
+升版本要留给"读不出来或会读错"的改动，追加可选字段不算。
 
 磁盘格式（`ProgramDocument`）和运行时模型（`WorkcellProgram`）是两套类型，刻意分开：
 运行时模型可以随便重构，磁盘格式改动必须过 `schemaVersion`。
@@ -150,7 +177,7 @@ stack），在仪器配置窗口里设，也不是台面上的东西。
 |---|---|---|
 | 1 | Start | ✅ 已完成（含新建/打开/保存/另存为，Ctrl+N/O/S/Shift+S） |
 | 2 | Layout | 🚧 台面布局可用：仪器库拖放、台面内拖动、旋转、缩放、属性编辑、随方法存盘、吸附对齐、键盘微调、重叠/超界校验 |
-| 3 | Process | 待开始 |
+| 3 | Process | 🚧 三层模型可用：工作站流程 / 板流程列 / 步骤，按台面仪器列出可用操作、点击追加、选中、上下移动、删除、随方法存盘。<br>待做：拖拽、步骤参数、启动/收尾流程展开 |
 | 4 | Advanced | 待开始 |
 | 5 | Run | 待开始 |
 | 6 | Schedule | 待开始（需自研甘特控件） |

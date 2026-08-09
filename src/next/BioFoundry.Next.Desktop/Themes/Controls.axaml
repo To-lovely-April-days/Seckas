@@ -850,4 +850,112 @@
     <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
   </Style>
 
+  <!-- ============ Process 页 ============ -->
+
+  <!-- 左侧仪器列表的一行。设计稿 .dev：96px 高、左侧类别色条、大字号仪器名 -->
+  <Style Selector="Button.device">
+    <Setter Property="Height" Value="96" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="2" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Background" Value="{StaticResource Device.Background}" />
+    <Setter Property="Foreground" Value="{StaticResource Device.Foreground}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Stretch" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}"
+                ClipToBounds="True">
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="Button.device:pointerover">
+    <Setter Property="Background" Value="{StaticResource Device.HoverBackground}" />
+  </Style>
+
+  <!-- 展开后的一条操作。左缩进对齐仪器名的起始位置 -->
+  <Style Selector="Button.operation">
+    <Setter Property="Height" Value="30" />
+    <Setter Property="Padding" Value="52,0,12,0" />
+    <Setter Property="CornerRadius" Value="2" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{StaticResource Text.Body}" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Base}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}">
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            HorizontalAlignment="Left" VerticalAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="Button.operation:pointerover">
+    <Setter Property="Background" Value="{StaticResource Nav.HoverBackground}" />
+    <Setter Property="Foreground" Value="{StaticResource Nav.HoverForeground}" />
+  </Style>
+
+  <!-- 流程列的列头 -->
+  <Style Selector="Border.laneHead">
+    <Setter Property="Background" Value="{StaticResource Lane.HeadBackground}" />
+    <Setter Property="CornerRadius" Value="2" />
+    <Setter Property="Padding" Value="8,8,8,10" />
+  </Style>
+
+  <!-- 步骤之间的竖线。设计稿 .link：1px 宽、14px 高 -->
+  <Style Selector="Border.stepLink">
+    <Setter Property="Width" Value="1" />
+    <Setter Property="Height" Value="14" />
+    <Setter Property="Background" Value="{StaticResource Lane.LinkStroke}" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+  </Style>
+
+  <!-- 步骤卡片。设计稿 .step：200×118，左侧类别色条 + 竖排仪器名 + 居中正文 -->
+  <Style Selector="Button.step">
+    <Setter Property="Width" Value="200" />
+    <Setter Property="Height" Value="118" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="2" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Background" Value="{StaticResource Step.Background}" />
+    <Setter Property="Foreground" Value="{StaticResource Step.Foreground}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Stretch" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                ClipToBounds="True">
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="Button.step:pointerover">
+    <Setter Property="Background" Value="{StaticResource Step.HoverBackground}" />
+  </Style>
+
+  <!-- 选中态用描边而不是换底色：底色已经承载"这是步骤卡"的语义，
+       再换一次会让人以为换了种类 -->
+  <Style Selector="Button.step.selected">
+    <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="BorderBrush" Value="{StaticResource Step.SelectedBorder}" />
+  </Style>
+
 </Styles>

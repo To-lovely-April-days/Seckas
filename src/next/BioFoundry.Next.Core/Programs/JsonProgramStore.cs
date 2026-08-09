@@ -1,4 +1,5 @@
 using System.Text.Json;
+using BioFoundry.Next.Core.Processes;
 using BioFoundry.Next.Core.Workcell;
 
 namespace BioFoundry.Next.Core.Programs;
@@ -107,8 +108,50 @@ public sealed class JsonProgramStore : IProgramStore
             });
         }
 
+        foreach (var item in document.Processes)
+        {
+            var process = new WorkcellProcess(
+                item.Id == Guid.Empty ? Guid.NewGuid() : item.Id,
+                item.Name);
+
+            ReadSteps(item.Startup, process.Startup);
+            ReadSteps(item.Shutdown, process.Shutdown);
+
+            foreach (var lane in item.PlateProcesses)
+            {
+                var plate = new PlateProcess(
+                    lane.Id == Guid.Empty ? Guid.NewGuid() : lane.Id,
+                    lane.Name)
+                {
+                    Labware = lane.Labware
+                };
+
+                ReadSteps(lane, plate);
+                process.PlateProcesses.Add(plate);
+            }
+
+            program.Processes.Add(process);
+        }
+
         program.MarkClean();
         return program;
+    }
+
+    /// <summary>把文档里的步骤读进一条板流程。启动/收尾流程的名字由运行时模型固定，不从文件读。</summary>
+    private static void ReadSteps(PlateProcessDocument source, PlateProcess target)
+    {
+        target.Labware = source.Labware;
+
+        foreach (var step in source.Steps)
+        {
+            target.Steps.Add(new ProcessStep(
+                step.Id == Guid.Empty ? Guid.NewGuid() : step.Id,
+                step.OperationId)
+            {
+                InstrumentId = step.InstrumentId,
+                DisplayName = step.DisplayName
+            });
+        }
     }
 
     private static ProgramDocument ToDocument(WorkcellProgram program) => new()
@@ -129,6 +172,28 @@ public sealed class JsonProgramStore : IProgramStore
                 TopInMillimeters = i.TopInMillimeters,
                 RotationInDegrees = i.RotationInDegrees
             }).ToList()
-        }
+        },
+        Processes = program.Processes.Select(p => new WorkcellProcessDocument
+        {
+            Id = p.Id,
+            Name = p.Name,
+            Startup = ToDocument(p.Startup),
+            Shutdown = ToDocument(p.Shutdown),
+            PlateProcesses = p.PlateProcesses.Select(ToDocument).ToList()
+        }).ToList()
+    };
+
+    private static PlateProcessDocument ToDocument(PlateProcess process) => new()
+    {
+        Id = process.Id,
+        Name = process.Name,
+        Labware = process.Labware,
+        Steps = process.Steps.Select(s => new ProcessStepDocument
+        {
+            Id = s.Id,
+            OperationId = s.OperationId,
+            InstrumentId = s.InstrumentId,
+            DisplayName = s.DisplayName
+        }).ToList()
     };
 }

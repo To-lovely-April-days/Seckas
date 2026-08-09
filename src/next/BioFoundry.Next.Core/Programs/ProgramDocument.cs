@@ -26,6 +26,16 @@ public sealed class ProgramDocument
 
     public DeckDocument Deck { get; set; } = new();
 
+    /// <summary>
+    /// 工作站流程。
+    /// </summary>
+    /// <remarks>
+    /// 这是在 schemaVersion 1 上**追加**的字段，没有升版本：
+    /// 早于它的文件里没有这一项，读出来是空列表，语义正确（那时候还没有流程）。
+    /// 升版本要留给"读不出来或会读错"的改动，追加可选字段不算。
+    /// </remarks>
+    public List<WorkcellProcessDocument> Processes { get; set; } = new();
+
     public const int CurrentSchemaVersion = 1;
 
     public const string DocumentKind = "biofoundry.program";
@@ -55,4 +65,43 @@ public sealed class PlacedInstrumentDocument
     public double TopInMillimeters { get; set; }
 
     public double RotationInDegrees { get; set; }
+}
+
+public sealed class WorkcellProcessDocument
+{
+    public Guid Id { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>启动流程。运行开始时跑一次。</summary>
+    public PlateProcessDocument Startup { get; set; } = new();
+
+    /// <summary>收尾流程。运行结束时跑一次。</summary>
+    public PlateProcessDocument Shutdown { get; set; } = new();
+
+    public List<PlateProcessDocument> PlateProcesses { get; set; } = new();
+}
+
+public sealed class PlateProcessDocument
+{
+    public Guid Id { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+
+    public string Labware { get; set; } = "Default";
+
+    public List<ProcessStepDocument> Steps { get; set; } = new();
+}
+
+public sealed class ProcessStepDocument
+{
+    public Guid Id { get; set; }
+
+    /// <summary>对应 ProcessOperation.Id。目录里找不到时这一步会被跳过并记一条警告。</summary>
+    public string OperationId { get; set; } = string.Empty;
+
+    /// <summary>执行这一步的仪器。<b>存 GUID，不存实例名</b>——名字随时会改。</summary>
+    public Guid? InstrumentId { get; set; }
+
+    public string DisplayName { get; set; } = string.Empty;
 }

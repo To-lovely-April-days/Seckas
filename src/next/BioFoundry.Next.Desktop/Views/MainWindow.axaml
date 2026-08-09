@@ -3,6 +3,7 @@
         xmlns:shell="clr-namespace:BioFoundry.Next.Desktop.Views.Shell"
         xmlns:start="clr-namespace:BioFoundry.Next.Desktop.Views.Start"
         xmlns:layout="clr-namespace:BioFoundry.Next.Desktop.Views.Layout"
+        xmlns:process="clr-namespace:BioFoundry.Next.Desktop.Views.Process"
         x:Class="BioFoundry.Next.Desktop.Views.MainWindow"
         Title="{Binding WindowTitle}"
         Width="1440" Height="900"
@@ -66,6 +67,10 @@
 
       <Panel IsVisible="{Binding IsLayout}">
         <layout:LayoutView DataContext="{Binding Layout}" />
+      </Panel>
+
+      <Panel IsVisible="{Binding IsProcess}">
+        <process:ProcessView DataContext="{Binding Process}" />
       </Panel>
 
       <ContentControl IsVisible="{Binding IsPlaceholderView}">
