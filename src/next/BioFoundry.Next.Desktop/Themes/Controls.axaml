@@ -517,6 +517,43 @@
     <Setter Property="Opacity" Value="0.5" />
   </Style>
 
+  <!--
+    布局问题列表里的一条。
+    做成按钮是因为多数条目点一下能选中对应仪器；台面级问题没有可选对象，
+    那时命令为 null，绑定处显式禁用（Avalonia 里 Command=null 的按钮仍是启用态）。
+    左对齐、可换行：这里的文字是完整句子，不是标签。
+  -->
+  <Style Selector="Button.issueItem">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="4,3" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Base}" />
+    <Setter Property="Foreground" Value="{StaticResource Text.Body}" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="VerticalContentAlignment" Value="Top" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                CornerRadius="3"
+                Padding="{TemplateBinding Padding}">
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="Button.issueItem:pointerover">
+    <Setter Property="Background" Value="{StaticResource Accent.WashSoft}" />
+  </Style>
+
+  <Style Selector="Button.issueItem:disabled">
+    <!-- 台面级问题不可点，但文字必须照常可读——它和其他条一样重要 -->
+    <Setter Property="Cursor" Value="Arrow" />
+  </Style>
+
   <!-- ============ 属性表单 (.frow / .finput) ============ -->
   <Style Selector="Grid.formRow">
     <Setter Property="Margin" Value="0,0,0,8" />

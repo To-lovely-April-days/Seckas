@@ -103,7 +103,8 @@ public sealed class JsonProgramStore : IProgramStore
                 InstanceName = item.InstanceName,
                 LeftInMillimeters = item.LeftInMillimeters,
                 TopInMillimeters = item.TopInMillimeters,
-                RotationInDegrees = item.RotationInDegrees
+                RotationInDegrees = item.RotationInDegrees,
+                ReachInMillimeters = item.ReachInMillimeters
             });
         }
 
@@ -127,7 +128,8 @@ public sealed class JsonProgramStore : IProgramStore
                 InstanceName = i.InstanceName,
                 LeftInMillimeters = i.LeftInMillimeters,
                 TopInMillimeters = i.TopInMillimeters,
-                RotationInDegrees = i.RotationInDegrees
+                RotationInDegrees = i.RotationInDegrees,
+                ReachInMillimeters = i.ReachInMillimeters
             }).ToList()
         }
     };

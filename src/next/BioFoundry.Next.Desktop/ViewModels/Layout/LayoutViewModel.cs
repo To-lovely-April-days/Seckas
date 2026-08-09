@@ -46,6 +46,9 @@ public sealed class LayoutViewModel : ObservableObject
     private bool _followViewport = true;
     private bool _fillViewport = true;
     private bool _snapEnabled = true;
+    private bool _issuePanelOpen;
+    private Deck? _watchedDeck;
+    private string _lastIssueSignature = string.Empty;
     private double _viewportWidth;
     private double _viewportHeight;
     private PlacedInstrumentViewModel? _selected;
@@ -62,6 +65,7 @@ public sealed class LayoutViewModel : ObservableObject
         ZoomResetCommand = new RelayCommand(ResetZoom);
         ToggleFillModeCommand = new RelayCommand(ToggleFillMode);
         ToggleSnapCommand = new RelayCommand(() => SnapEnabled = !SnapEnabled);
+        ToggleIssuePanelCommand = new RelayCommand(() => IsIssuePanelOpen = !IsIssuePanelOpen);
         ClearSelectionCommand = new RelayCommand(() => Selected = null);
 
         // 只订阅 ProgramChanged，不订阅 Changed。
@@ -81,6 +85,9 @@ public sealed class LayoutViewModel : ObservableObject
 
     /// <summary>拖动过程中命中的对齐参考线。松手即清空。</summary>
     public ObservableCollection<AlignmentGuideViewModel> Guides { get; } = new();
+
+    /// <summary>当前布局的问题。台面一变就重算。</summary>
+    public ObservableCollection<LayoutIssueViewModel> Issues { get; } = new();
 
     public RelayCommand DeleteSelectedCommand { get; }
 
@@ -118,6 +125,48 @@ public sealed class LayoutViewModel : ObservableObject
     public string SnapModeTip => _snapEnabled
         ? "已开启吸附：拖动时自动对齐台面边缘、中线和其他仪器。按住 Alt 可临时关闭"
         : "已关闭吸附：拖动时不做任何对齐";
+
+    public RelayCommand ToggleIssuePanelCommand { get; }
+
+    /// <summary>问题列表是否展开。默认收起，只显示一行摘要。</summary>
+    public bool IsIssuePanelOpen
+    {
+        get => _issuePanelOpen;
+        set => Set(ref _issuePanelOpen, value);
+    }
+
+    public bool HasIssues => Issues.Count > 0;
+
+    public bool HasErrors => Issues.Any(i => i.IsError);
+
+    /// <summary>摘要圆点的颜色键，界面拼成 <c>Issue.{0}</c>。</summary>
+    public string IssueSummaryKey => Issues.Count switch
+    {
+        0 => "Clean",
+        _ => HasErrors ? "Error" : "Warning"
+    };
+
+    /// <summary>摘要。没有问题时也要显示——"检查过了、没问题"和"没检查"是两回事。</summary>
+    public string IssueSummaryText
+    {
+        get
+        {
+            if (Issues.Count == 0)
+            {
+                return "布局没有问题";
+            }
+
+            var errors = Issues.Count(i => i.IsError);
+            var warnings = Issues.Count - errors;
+
+            return (errors, warnings) switch
+            {
+                (0, _) => $"{warnings} 条提示",
+                (_, 0) => $"{errors} 个问题",
+                _ => $"{errors} 个问题 · {warnings} 条提示"
+            };
+        }
+    }
 
     /// <summary>缩放倍数。1.0 表示台面正好铺满视口。</summary>
     public double Zoom
@@ -273,6 +322,20 @@ public sealed class LayoutViewModel : ObservableObject
         Selected = null;
         ClearGuides();
 
+        // 换台面就把校验的订阅挪过去。忘了退订的话，旧方法的台面
+        // 还会继续触发校验，报的却是新方法的问题。
+        if (_watchedDeck is not null)
+        {
+            _watchedDeck.Changed -= OnDeckChanged;
+        }
+
+        _watchedDeck = Deck;
+
+        if (_watchedDeck is not null)
+        {
+            _watchedDeck.Changed += OnDeckChanged;
+        }
+
         // 先断订阅再清空。模型比这些视图模型活得久，不断开就会越切页面挂得越多。
         foreach (var stale in PlacedInstruments)
         {
@@ -303,6 +366,66 @@ public sealed class LayoutViewModel : ObservableObject
 
         RecomputeFit();
         RaiseDeckPropertiesChanged();
+        Validate();
+    }
+
+    private void OnDeckChanged(object? sender, EventArgs e) => Validate();
+
+    /// <summary>重算布局问题。</summary>
+    /// <remarks>
+    /// 拖动过程中每动一下都会走到这里。仪器数量在几十的量级，
+    /// 两两比较的开销可以忽略；真正要防的是每次都重建列表导致界面抖动，
+    /// 所以先比对一个签名，结果没变就不动集合。
+    /// </remarks>
+    private void Validate()
+    {
+        var items = new List<PlacedFootprint>(PlacedInstruments.Count);
+        foreach (var instrument in PlacedInstruments)
+        {
+            items.Add(new PlacedFootprint(
+                instrument.Id,
+                instrument.InstanceName,
+                new FootprintRect(
+                    instrument.LeftInMillimeters, instrument.TopInMillimeters,
+                    instrument.WidthInMillimeters, instrument.DepthInMillimeters),
+                instrument.IsRobot,
+                instrument.EffectiveReachInMillimeters));
+        }
+
+        var found = Deck is { } deck
+            ? LayoutValidator.Validate(items, deck.WidthInMillimeters, deck.DepthInMillimeters)
+            : Array.Empty<LayoutIssue>();
+
+        var signature = string.Join('\n', found.Select(i => $"{i.Severity}|{i.Message}"));
+        if (signature == _lastIssueSignature)
+        {
+            return;
+        }
+
+        _lastIssueSignature = signature;
+
+        Issues.Clear();
+        foreach (var issue in found)
+        {
+            Issues.Add(new LayoutIssueViewModel(issue, BuildRevealCommand(issue)));
+        }
+
+        RaisePropertyChanged(nameof(HasIssues));
+        RaisePropertyChanged(nameof(HasErrors));
+        RaisePropertyChanged(nameof(IssueSummaryKey));
+        RaisePropertyChanged(nameof(IssueSummaryText));
+    }
+
+    /// <summary>让"点一条问题就选中那台仪器"成立。找不到对应仪器时不给命令，按钮就不可点。</summary>
+    private RelayCommand? BuildRevealCommand(LayoutIssue issue)
+    {
+        if (issue.InstrumentId is not { } id)
+        {
+            return null;
+        }
+
+        var target = PlacedInstruments.FirstOrDefault(i => i.Id == id);
+        return target is null ? null : new RelayCommand(() => Selected = target);
     }
 
     /// <summary>把一个型号放到台面中心。</summary>
@@ -378,6 +501,11 @@ public sealed class LayoutViewModel : ObservableObject
 
         // 放完就把参考线收掉：它是拖动过程中的反馈，不是放置结果的一部分。
         ClearGuides();
+
+        // Deck.Changed 在上面 deck.Instruments.Add 的那一刻就触发过一次校验了，
+        // 但那时 PlacedInstruments 里还没有这台新仪器，校验看到的是旧列表。
+        // 这里补一次，让结果对得上。
+        Validate();
 
         RaisePropertyChanged(nameof(IsEmpty));
         AppLog.Info($"放置仪器 {model.InstanceName} ({definition.Id}) @ {model.LeftInMillimeters},{model.TopInMillimeters} mm");
@@ -630,6 +758,10 @@ public sealed class LayoutViewModel : ObservableObject
         PlacedInstruments.Remove(target);
         target.Detach();
         Selected = null;
+
+        // 同 PlaceAt：删除时 Deck.Changed 先于 PlacedInstruments 更新触发，
+        // 那一次校验看到的还是删之前的列表。
+        Validate();
 
         RaisePropertyChanged(nameof(IsEmpty));
     }

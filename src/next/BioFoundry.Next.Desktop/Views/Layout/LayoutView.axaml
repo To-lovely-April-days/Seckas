@@ -60,6 +60,37 @@
                     Width="{Binding DeckWidth}" Height="{Binding DeckHeight}">
 
               <Panel>
+
+                <!--
+                  机械臂作业半径。画在仪器**底下**——它是背景信息，
+                  盖在仪器上会让台面读不清。非机械臂的项 IsVisible 为 false，
+                  所以这里直接绑全量集合，不另建一个过滤集合。
+                -->
+                <ItemsControl ItemsSource="{Binding PlacedInstruments}" IsHitTestVisible="False">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <Canvas />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+
+                  <ItemsControl.Styles>
+                    <Style Selector="ItemsControl > ContentPresenter">
+                      <Setter Property="Canvas.Left" Value="{Binding ReachLeft}" />
+                      <Setter Property="Canvas.Top" Value="{Binding ReachTop}" />
+                    </Style>
+                  </ItemsControl.Styles>
+
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Ellipse Width="{Binding ReachDiameter}" Height="{Binding ReachDiameter}"
+                               IsVisible="{Binding HasReach}"
+                               Fill="{StaticResource Reach.Fill}"
+                               Stroke="{StaticResource Reach.Stroke}"
+                               StrokeThickness="1" StrokeDashArray="4,4" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
                 <ItemsControl ItemsSource="{Binding PlacedInstruments}">
                   <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -197,6 +228,52 @@
         </StackPanel>
       </Border>
 
+      <!--
+        布局问题。放右下角，和左下角的缩放工具条分开——
+        一个是"我在怎么看"，一个是"这个布局对不对"，不该挤在一起。
+
+        没问题时也显示一行绿色的"布局没有问题"：
+        "检查过了、没发现问题"和"根本没检查"对用户是两回事，
+        只在有问题时才出现的提示条会让人分不清这两者。
+      -->
+      <Border Classes="stageTools" IsVisible="{Binding HasProgram}"
+              HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="12"
+              MaxWidth="420">
+        <StackPanel Spacing="6">
+
+          <!-- 摘要行。点一下展开/收起详情 -->
+          <Button Classes="stageTool" Command="{Binding ToggleIssuePanelCommand}"
+                  HorizontalAlignment="Right" Padding="10,0"
+                  ToolTip.Tip="展开或收起布局检查结果">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Ellipse Width="8" Height="8" VerticalAlignment="Center"
+                       Fill="{Binding IssueSummaryKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Issue.{0}'}" />
+              <TextBlock Text="{Binding IssueSummaryText}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+
+          <!-- 详情。IsVisible 与 DataContext 分层，别写在同一个元素上 -->
+          <ItemsControl ItemsSource="{Binding Issues}" IsVisible="{Binding IsIssuePanelOpen}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <!-- 能定位到具体仪器的问题做成按钮，点一下就选中它；
+                     台面级问题没有可选中的对象，命令为 null 时显式禁用。 -->
+                <Button Classes="issueItem" Command="{Binding RevealCommand}"
+                        IsEnabled="{Binding CanReveal}"
+                        HorizontalAlignment="Stretch">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Ellipse Width="7" Height="7" VerticalAlignment="Center" Margin="0,5,0,0"
+                             Fill="{Binding SeverityKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Issue.{0}'}" />
+                    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" MaxWidth="356" />
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+        </StackPanel>
+      </Border>
+
     </Grid>
 
     <!-- ============ 右栏：属性 ============ -->
@@ -271,6 +348,21 @@
                 <TextBlock Grid.Column="0" Classes="formLabel" Text="旋转角 (°)" />
                 <TextBox Grid.Column="1" Classes="formInput" Text="{Binding RotationInDegrees}" />
               </Grid>
+
+              <!--
+                作业半径只对机械臂有意义，其余仪器整块不显示。
+                留空 = 沿用型号默认值，填 0 = 够不着任何东西，两者不是一回事。
+              -->
+              <StackPanel IsVisible="{Binding IsRobot}">
+                <Grid Classes="formRow" ColumnDefinitions="118,*">
+                  <TextBlock Grid.Column="0" Classes="formLabel" Text="作业半径 (mm)" />
+                  <TextBox Grid.Column="1" Classes="formInput" Text="{Binding ReachInMillimeters}"
+                           Watermark="{Binding ReachText}" />
+                </Grid>
+
+                <TextBlock Classes="note" Margin="0,2,0,6"
+                           Text="留空则沿用型号默认值。默认值是估算的——同型号换了夹爪、抬高底座、上导轨，实际半径都不一样，请按现场实测填。" />
+              </StackPanel>
 
               <!-- 快捷键要写出来。台面上没有任何视觉线索能让人猜到方向键可以微调。 -->
               <TextBlock Classes="note" Margin="0,2,0,0"

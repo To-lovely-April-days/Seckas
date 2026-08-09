@@ -73,7 +73,11 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             Category = InstrumentCategory.Robot,
             WidthInMillimeters = 260,
             DepthInMillimeters = 260,
-            ShapeKey = "Pf400"
+            ShapeKey = "Pf400",
+
+            // 同样是估算值。装在导轨上、换了夹爪、抬高了底座，实际半径都会变，
+            // 所以这只是个起点，现场应当在属性面板里按实测改掉。
+            ReachInMillimeters = 650
         },
         new()
         {

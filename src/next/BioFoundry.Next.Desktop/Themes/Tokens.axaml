@@ -207,6 +207,17 @@
   <!-- 拖动时的对齐参考线 -->
   <SolidColorBrush x:Key="Guide.Stroke" Color="{StaticResource Palette.Magenta500}" />
 
+  <!-- 机械臂作业半径。压在仪器底下，必须淡到不影响读仪器本身 -->
+  <SolidColorBrush x:Key="Reach.Fill" Color="{StaticResource Palette.Blue500}" Opacity="0.06" />
+  <SolidColorBrush x:Key="Reach.Stroke" Color="{StaticResource Palette.Blue500}" Opacity="0.35" />
+
+  <!-- 布局问题。Error 是几何事实，Warning 依赖估算值——两者的颜色要能一眼分开 -->
+  <SolidColorBrush x:Key="Issue.Error" Color="{StaticResource Palette.Red600}" />
+  <SolidColorBrush x:Key="Issue.Warning" Color="{StaticResource Palette.Amber700}" />
+  <SolidColorBrush x:Key="Issue.Clean" Color="{StaticResource Palette.Green600}" />
+  <SolidColorBrush x:Key="Issue.Background" Color="{StaticResource Palette.White}" />
+  <SolidColorBrush x:Key="Issue.Border" Color="#d8dde0" />
+
   <!-- 拖动时跟随指针的仪器缩略图 -->
   <SolidColorBrush x:Key="DragGhost.Background" Color="#f2fbf4" />
   <SolidColorBrush x:Key="DragGhost.Border" Color="{StaticResource Palette.Green400}" />
