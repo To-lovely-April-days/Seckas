@@ -848,7 +848,11 @@
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
     <Setter Property="Foreground" Value="{StaticResource Text.Heading}" />
     <Setter Property="VerticalAlignment" Value="Center" />
-    <!-- .f2 / .fr 的 gap:9。列宽已经多给了 9，所以文字可用宽度和原来一样 -->
+    <!-- .f2 > label{min-width:76px} + gap:9px。
+         <b>是下限，不是定宽。</b>写死列宽的话，标签长一点就被切掉半个字——
+         而参数标签将来会由驱动插件带进来，那些字我这边审不到，
+         所以这一层必须做到"再长也不切"。 -->
+    <Setter Property="MinWidth" Value="76" />
     <Setter Property="Margin" Value="0,0,9,0" />
   </Style>
 

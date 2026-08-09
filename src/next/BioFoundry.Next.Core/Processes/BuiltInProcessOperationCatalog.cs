@@ -169,7 +169,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
                     Note: "留空则按总量与时长算。填了速率就以速率为准"),
                 new("控温上限", "内温不得超过", ValueKind.Number, Unit: "°C",
                     Note: "超过它就自动减速或停加料。放热滴加务必填"),
-                new("加料位置", "加到液面下还是液面上", ValueKind.Choice,
+                new("加料位置", "加料位置", ValueKind.Choice,
                     DefaultValue: "液面上", Choices: ["液面上", "液面下"],
                     Note: "液面下混合快、局部过热轻，但针头容易堵")
             ]
@@ -225,7 +225,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
                 new("洗涤溶剂", "洗涤溶剂", ValueKind.Material),
                 new("洗涤次数", "洗几次", ValueKind.Number, Unit: "次", DefaultValue: "2"),
                 new("每次用量", "每次用量", ValueKind.Number, Unit: "mL"),
-                new("保留", "留滤液还是留滤饼", ValueKind.Choice,
+                new("保留", "保留", ValueKind.Choice,
                     DefaultValue: "滤饼", Choices: ["滤饼", "滤液", "两者都留"],
                     Note: "填错的话，要的东西会被当废液倒掉")
             ]
@@ -242,7 +242,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             [
                 new("水浴温度", "水浴温度", ValueKind.Number, Unit: "°C", DefaultValue: "40"),
                 new("真空度", "真空度", ValueKind.Number, Unit: "mbar"),
-                new("终点", "浓缩到什么程度", ValueKind.Choice,
+                new("终点", "终点", ValueKind.Choice,
                     DefaultValue: "至干", Choices: ["至干", "至恒重", "至设定体积"])
             ]
         },
@@ -313,7 +313,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             Parameters =
             [
                 new("通道", "切到哪个通道", ValueKind.Text, IsRequired: true),
-                new("用途", "这一路是干什么的", ValueKind.Choice,
+                new("用途", "用途", ValueKind.Choice,
                     Choices: ["放空", "收集", "回流", "清洗"],
                     Note: "只是给人看的标注，不参与执行")
             ]
@@ -385,7 +385,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
                 new("分析方法", "分析方法", ValueKind.Choice, IsRequired: true,
                     Choices: ["HPLC", "GC", "GC-MS", "LC-MS", "NMR", "IR", "UV"]),
                 new("取样体积", "取样体积", ValueKind.Number, Unit: "µL"),
-                new("方法名", "仪器上的方法名", ValueKind.Text,
+                new("方法名", "方法名", ValueKind.Text,
                     Note: "分析仪自己那套方法的名字，由驱动转交")
             ]
         },
@@ -414,7 +414,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
                     Note: "例如「转化率 ≥ 95%」「内温 ≤ 25 °C」。目前由驱动解释，没有表达式求值器"),
                 new("超时", "最多等多久", ValueKind.Duration, Unit: "min",
                     Note: "留空表示无限等待。黑灯运行里无限等待等于这条工序永远占着设备"),
-                new("超时处置", "等超时了怎么办", ValueKind.Choice,
+                new("超时处置", "超时处置", ValueKind.Choice,
                     DefaultValue: "进入安全态", Choices: ["进入安全态", "继续往下", "抛出异常"],
                     Note: "黑灯运行没人在旁边，缺省选安全态。要改成「继续往下」得想清楚")
             ]
@@ -464,7 +464,8 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             DefaultTolerance = TimingTolerance.Flexible,
             Parameters =
             [
-                new("起始标记", "从哪个标记开始重复", ValueKind.Text, IsRequired: true),
+                new("起始标记", "起始标记", ValueKind.Text, IsRequired: true,
+                    Note: "从这个标记开始重复。标记由「标记」指令放在流程里"),
                 new("次数", "一共做几次", ValueKind.Number, Unit: "次", IsRequired: true,
                     DefaultValue: "3")
             ]
@@ -535,7 +536,8 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             Shape = OperationShape.Hold,
             Parameters =
             [
-                new("提示语", "让人看什么、确认什么", ValueKind.Text, IsRequired: true),
+                new("提示语", "提示语", ValueKind.Text, IsRequired: true,
+                    Note: "写清楚让人看什么、确认什么。这句话是操作工唯一的依据"),
                 new("超时", "最多等多久", ValueKind.Duration, Unit: "min",
                     Note: "黑灯运行里必须填。没人在场时无限等待，这条工序会一直占着反应位"),
                 new("超时处置", "没人来怎么办", ValueKind.Choice,
@@ -569,7 +571,8 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             Shape = OperationShape.Discrete,
             Parameters =
             [
-                new("过程名", "调用哪一份配方", ValueKind.Text, IsRequired: true)
+                new("过程名", "过程名", ValueKind.Text, IsRequired: true,
+                    Note: "要调用的那一份配方的名字")
             ]
         },
         new()

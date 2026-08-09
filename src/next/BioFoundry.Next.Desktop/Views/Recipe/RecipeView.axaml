@@ -251,20 +251,20 @@
                   <Grid Classes="fsWrap">
                     <Border Classes="fieldset">
                       <StackPanel Spacing="9" MinWidth="250">
-                        <Grid Classes="formRow" ColumnDefinitions="85,*">
+                        <Grid Classes="formRow" ColumnDefinitions="Auto,*">
                           <TextBlock Grid.Column="0" Text="所需能力" Classes="formLabel" />
                           <TextBlock Grid.Column="1" Text="{Binding SelectedCapability}"
                                      Classes="capability" />
                         </Grid>
                         <TextBlock Classes="note" TextWrapping="Wrap" MaxWidth="250"
                                    Text="写能力不写设备型号。写死型号的话，换一台设备方法就得重写。" />
-                        <Grid Classes="formRow" ColumnDefinitions="85,Auto">
+                        <Grid Classes="formRow" ColumnDefinitions="Auto,Auto">
                           <TextBlock Grid.Column="0" Text="超时后果" Classes="formLabel" />
                           <ComboBox Grid.Column="1" Classes="pick" Width="150"
                                     ItemsSource="{Binding ToleranceOptions}"
                                     SelectedItem="{Binding SelectedTolerance}" />
                         </Grid>
-                        <Grid Classes="formRow" ColumnDefinitions="85,Auto">
+                        <Grid Classes="formRow" ColumnDefinitions="Auto,Auto">
                           <TextBlock Grid.Column="0" Text="说明" Classes="formLabel" />
                           <TextBox Grid.Column="1" Classes="formInput" Width="220"
                                    Text="{Binding SelectedStepNote}"
@@ -282,7 +282,7 @@
                         <ItemsControl.ItemTemplate>
                           <DataTemplate>
                             <StackPanel Margin="0,0,0,9" Spacing="3">
-                              <Grid Classes="formRow" ColumnDefinitions="85,Auto,Auto,Auto">
+                              <Grid Classes="formRow" ColumnDefinitions="Auto,Auto,Auto,Auto">
                                 <TextBlock Grid.Column="0" Text="{Binding DisplayName}"
                                            Classes="formLabel"
                                            Classes.required="{Binding IsMissingRequired}" />
@@ -338,7 +338,7 @@
                         <ItemsControl ItemsSource="{Binding Timings}">
                           <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                              <Grid Classes="formRow" ColumnDefinitions="85,Auto,Auto">
+                              <Grid Classes="formRow" ColumnDefinitions="Auto,Auto,Auto">
                                 <TextBlock Grid.Column="0" Text="{Binding DisplayName}" Classes="formLabel" />
                                 <TextBox Grid.Column="1" Classes="formInput" Width="150" Text="{Binding Value}"
                                          Watermark="30 min / 2 h / {变量}" />
@@ -536,7 +536,7 @@
           <ScrollViewer>
             <StackPanel DataContext="{Binding VariableEditor}" Margin="13,11" Spacing="7">
 
-              <Grid ColumnDefinitions="79,*,Auto">
+              <Grid ColumnDefinitions="Auto,*,Auto">
                 <TextBlock Grid.Column="0" Text="变量名" Classes="formLabel" VerticalAlignment="Center" />
                 <TextBox Grid.Column="1" Classes="formInput" Text="{Binding Key}" />
                 <Button Grid.Column="2" Classes="std small" Content="改名" Margin="6,0,0,0"
@@ -546,12 +546,12 @@
               <TextBlock Text="{Binding KeyError}" Classes="note error" TextWrapping="Wrap"
                          IsVisible="{Binding HasKeyError}" />
 
-              <Grid ColumnDefinitions="79,*">
+              <Grid ColumnDefinitions="Auto,*">
                 <TextBlock Grid.Column="0" Text="显示名" Classes="formLabel" VerticalAlignment="Center" />
                 <TextBox Grid.Column="1" Classes="formInput" Text="{Binding DisplayName}" />
               </Grid>
 
-              <Grid ColumnDefinitions="79,*">
+              <Grid ColumnDefinitions="Auto,*">
                 <TextBlock Grid.Column="0" Text="类型" Classes="formLabel" VerticalAlignment="Center" />
                 <ComboBox Grid.Column="1" Classes="pick" HorizontalAlignment="Stretch"
                           ItemsSource="{Binding KindOptions}" SelectedItem="{Binding Kind}" />
@@ -560,18 +560,18 @@
               <TextBlock Text="{Binding KindHint}" Classes="note" TextWrapping="Wrap"
                          IsVisible="{Binding HasKindHint}" />
 
-              <Grid ColumnDefinitions="79,*">
+              <Grid ColumnDefinitions="Auto,*">
                 <TextBlock Grid.Column="0" Text="单位" Classes="formLabel" VerticalAlignment="Center" />
                 <TextBox Grid.Column="1" Classes="formInput" Text="{Binding Unit}"
                          Watermark="如 mL / °C / rpm" />
               </Grid>
 
-              <Grid ColumnDefinitions="79,*">
+              <Grid ColumnDefinitions="Auto,*">
                 <TextBlock Grid.Column="0" Text="默认值" Classes="formLabel" VerticalAlignment="Center" />
                 <TextBox Grid.Column="1" Classes="formInput" Text="{Binding DefaultValue}" />
               </Grid>
 
-              <Grid ColumnDefinitions="79,*,20,*" IsVisible="{Binding IsNumeric}">
+              <Grid ColumnDefinitions="Auto,*,20,*" IsVisible="{Binding IsNumeric}">
                 <TextBlock Grid.Column="0" Text="范围" Classes="formLabel" VerticalAlignment="Center" />
                 <TextBox Grid.Column="1" Classes="formInput" Text="{Binding Minimum}" Watermark="下限" />
                 <TextBlock Grid.Column="2" Text="~" HorizontalAlignment="Center" VerticalAlignment="Center"
