@@ -60,6 +60,7 @@ public sealed class ProcessSequence
     private string _vesselSpec = string.Empty;
     private ProcessSubjectKind _subject = ProcessSubjectKind.Vessel;
     private Guid? _targetInstrumentId;
+    private string _targetZoneGroupId = string.Empty;
 
     public ProcessSequence(Guid id, string name, ProcessSequenceKind kind = ProcessSequenceKind.Main)
     {
@@ -114,6 +115,20 @@ public sealed class ProcessSequence
     {
         get => _targetInstrumentId;
         set => Set(ref _targetInstrumentId, value);
+    }
+
+    /// <summary>
+    /// 落在设备上的哪一组位，对应 <c>ZoneGroup.Id</c>。位号本身在 <see cref="VesselSpec"/>。
+    /// </summary>
+    /// <remarks>
+    /// 不带这一段的话，运行前检查只能拿位号去逐组碰运气。
+    /// 一台设备上有两组位（上样位 01、收集位 01）时，碰运气会碰对——
+    /// 而"碰对了"和"确实是那个位子"是两回事。
+    /// </remarks>
+    public string TargetZoneGroupId
+    {
+        get => _targetZoneGroupId;
+        set => Set(ref _targetZoneGroupId, value);
     }
 
     public ObservableCollection<ProcessStep> Steps { get; } = new();

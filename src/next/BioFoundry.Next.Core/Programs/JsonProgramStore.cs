@@ -184,6 +184,7 @@ public sealed class JsonProgramStore : IProgramStore
         target.VesselSpec = source.VesselSpec;
         target.Subject = DocumentText.ToSubject(source.Subject);
         target.TargetInstrumentId = source.TargetInstrumentId;
+        target.TargetZoneGroupId = source.TargetZoneGroupId;
 
         foreach (var step in source.Steps)
         {
@@ -291,6 +292,7 @@ public sealed class JsonProgramStore : IProgramStore
             batch.Targets.Add(new BatchTarget(
                 t.Id == Guid.Empty ? Guid.NewGuid() : t.Id,
                 t.InstrumentId,
+                t.GroupId,
                 t.Address,
                 t.Label));
         }
@@ -358,6 +360,7 @@ public sealed class JsonProgramStore : IProgramStore
         VesselSpec = process.VesselSpec,
         Subject = DocumentText.From(process.Subject),
         TargetInstrumentId = process.TargetInstrumentId,
+        TargetZoneGroupId = process.TargetZoneGroupId,
         Steps = process.Steps.Select(s => new ProcessStepDocument
         {
             Id = s.Id,
@@ -435,6 +438,7 @@ public sealed class JsonProgramStore : IProgramStore
         {
             Id = t.Id,
             InstrumentId = t.InstrumentId,
+            GroupId = t.GroupId,
             Address = t.Address,
             Label = t.Label
         }).ToList(),

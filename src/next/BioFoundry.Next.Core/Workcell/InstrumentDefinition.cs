@@ -35,6 +35,31 @@ public sealed record InstrumentDefinition
     /// </remarks>
     public IReadOnlyList<CapabilityGrant> Capabilities { get; init; } = Array.Empty<CapabilityGrant>();
 
+    /// <summary>
+    /// 这台设备上的可寻址位。
+    /// </summary>
+    /// <remarks>
+    /// 空表示这台设备没有可分别寻址的位子（循环浴、背压阀这类整体一个的）。
+    /// 那不是缺陷，是事实——不要为了"看起来完整"给它编一个 1 号位。
+    /// </remarks>
+    public IReadOnlyList<ZoneGroup> ZoneGroups { get; init; } = Array.Empty<ZoneGroup>();
+
+    public ZoneGroup? FindZoneGroup(string groupId)
+        => ZoneGroups.FirstOrDefault(g => string.Equals(g.Id, groupId, StringComparison.Ordinal));
+
+    /// <summary>
+    /// 这项能力实际能同时承担几份活。
+    /// </summary>
+    /// <remarks>
+    /// 声明了位组的，以<b>位子的实际数量</b>为准，不看手写的 <c>Concurrency</c>——
+    /// 两个数迟早会不一致（加了两个位子却忘了改数字），
+    /// 而不一致的后果是排出一份跑不了的计划。有唯一真相就不要留第二处。
+    /// </remarks>
+    public int ConcurrencyOf(CapabilityGrant grant)
+        => grant.ZoneGroupId is { } id && FindZoneGroup(id) is { } group
+            ? group.Count
+            : grant.Concurrency;
+
     /// <summary>占地宽度（毫米，左右方向）。</summary>
     public required double WidthInMillimeters { get; init; }
 

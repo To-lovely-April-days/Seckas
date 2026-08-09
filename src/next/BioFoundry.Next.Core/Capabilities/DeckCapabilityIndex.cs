@@ -66,6 +66,39 @@ public sealed class DeckCapabilityIndex
 
     private Placed? Find(Guid instrumentId) => _placed.FirstOrDefault(p => p.Id == instrumentId);
 
+    /// <summary>台面上全部设备。批次页选目标位时要遍历它们的位组。</summary>
+    public IEnumerable<(Guid Id, string Name, InstrumentDefinition Definition)> Instruments
+        => _placed.Select(p => (p.Id, p.Name, p.Definition));
+
+    /// <summary>这台设备上的某一组位。找不到返回 null。</summary>
+    public ZoneGroup? FindZoneGroup(Guid instrumentId, string groupId)
+        => Find(instrumentId)?.Definition.FindZoneGroup(groupId);
+
+    /// <summary>
+    /// 「这台设备的这一组的这个位号」存在。
+    /// </summary>
+    /// <remarks>
+    /// 三段缺一不可。少任何一段的检查都会放过"指到别的设备上去了"这种错，
+    /// 而这种错在运行前看不出来——两台反应块上都有 01 号位。
+    /// </remarks>
+    public bool HasZone(Guid instrumentId, string groupId, string address)
+        => FindZoneGroup(instrumentId, groupId)?.Contains(address) == true;
+
+    /// <summary>台面上所有可寻址位，按设备与组展开。批次页的目标位选择器用它。</summary>
+    public IEnumerable<(Guid InstrumentId, string InstrumentName, ZoneGroup Group, Zone Zone)> AllZones()
+    {
+        foreach (var placed in _placed)
+        {
+            foreach (var group in placed.Definition.ZoneGroups)
+            {
+                foreach (var zone in group.Zones)
+                {
+                    yield return (placed.Id, placed.Name, group, zone);
+                }
+            }
+        }
+    }
+
     /// <summary>
     /// 台面上每一台设备对这一步的评估结果，<b>包括做不了的</b>。
     /// </summary>

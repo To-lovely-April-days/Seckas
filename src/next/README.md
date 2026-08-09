@@ -113,7 +113,9 @@ BIOFOUNDRY_ROOT=/tmp/bf dotnet run --project BioFoundry.Next.Desktop
       "expansion": "FullFactorial",  // Positional / FullFactorial / Worklist
       "status": "Released",
       "targets": [
-        { "id": "...", "instrumentId": "8f1c...", "address": "A-01", "label": "反应块A" }
+        // 三段合起来才是完整地址：设备 + 位组 + 位号
+        { "id": "...", "instrumentId": "8f1c...", "groupId": "positions",
+          "address": "03", "label": "反应块A" }
       ],
       "factors": [
         { "variableKey": "滴加温度", "levels": ["-15", "-10", "-5"] }
@@ -132,10 +134,11 @@ BIOFOUNDRY_ROOT=/tmp/bf dotnet run --project BioFoundry.Next.Desktop
       "sequences": [
         {
           "id": "...",
-          "name": "格氏加成通法 #1 · 反应块A（A-01）",
+          "name": "格氏加成通法 #1 · 反应块A 03",
           "subject": "Vessel",
-          "vesselSpec": "A-01",
+          "vesselSpec": "03",              // 位号
           "targetInstrumentId": "8f1c...",
+          "targetZoneGroupId": "positions",
           "steps": [
             {
               "id": "...",
@@ -363,6 +366,34 @@ stack），在仪器配置窗口里设，也不是台面上的东西。
 `RecipeValidator`——一份配方要能拷到另一个工作站去跑，
 它不该知道任何一台具体设备的存在。
 
+### 可寻址位
+
+**一个位子的完整地址是三段：设备 GUID + 组 Id + 位号。** 少任何一段都不够。
+两台反应块上都有 01 号位；一台过滤单元上，上样位和收集位也都有 01。
+只比位号的检查会"碰对"，而碰对了和确实是那个位子是两回事。
+
+**位组是列表，不是单组。** 过滤单元有上样位也有收集位。
+做成单组的话，第一次遇到双组设备要连着持久化格式一起改。
+
+**并发数以位子的实际数量为准，不看手写的 `Concurrency`。**
+两个数迟早不一致（加了两个位子却忘了改数字），而不一致的后果是
+排出一份跑不了的计划。有唯一真相就不要留第二处——
+`CapabilityGrant.Concurrency` 只在没有位组时才是真相。
+
+**位号补零到两位。** `02` 和 `10` 按字符串排序也要是对的。
+界面上"10 排在 2 前面"看着不起眼，找位子的时候很烦人。
+网格用行字母 + 两位列号（`A01`~`D06`），那是实验室通行的写法——
+换成自创的编号只会让人对着软件和对着实物两套说法。
+
+**同一个位子不能被两行同时占。** 这是批次层最要紧的一条检查：
+排程发现不了它——在排程眼里那只是同一台设备上的两份活，排开就是了，
+而"排开"恰恰解决不了问题，因为第一份跑完之前容器里还有东西。
+
+**位号真伪在运行前检查那一关查，不在配方层查。** 配方不知道要跑在哪个台面上，
+所以 `ValueKind.Zone` 在配方层只查非空。这和 `ValueKind.Material` 的
+"还没做"不是一回事：位号是**查不了**（那一关在别处，而且是有的），
+物料是**整条链路上都还没有人查**。两者的处置办法不同，提示要分开说。
+
 ## 界面推进顺序
 
 | # | 视图 | 状态 |
@@ -389,7 +420,7 @@ stack），在仪器配置窗口里设，也不是台面上的东西。
 | 1 | 审计 / 身份 / 权限 / 时间源 | ✅ `IClock`、`LabRole` + 权限矩阵、`ChangeJournal`、`ApprovalSignature`（绑内容哈希、职责分离由代码拒绝） |
 | 2 | 配方 / 批次 两层 | ✅ `Recipe`（变量 + 步骤模板 + 版本 + 签名）、`Batch`（逐位映射 / 全因子 / 工作单）、`BatchExpander`、`BatchMaterializer`、操作参数声明 |
 | 3 | 能力绑定 | ✅ `CapabilityGrant` + `CapabilityLimit`（范围、单位、分度、并发）、`CapabilityMatcher`（带原因分类）、`DeckCapabilityIndex`、`ReadinessValidator`；22 个动词各自声明所需能力，16 台内置设备各自声明限值；`InstrumentCategory` 降为纯显示 |
-| 4 | Zone / 可寻址位 | 待做：反应块的 01–08，`ValueKind.Zone` 与 `BatchTarget.Address` 指向它 |
+| 4 | Zone / 可寻址位 | ✅ `Zone` + `ZoneGroup`（`Linear` / `Grid` 两种工厂）；`BatchTarget` 与 `ProcessSequence` 都带三段地址；并发数由位数决定；位号存在性、目标位重复、位号类参数三项校验 |
 | 5 | 报警状态机 | 待做：提示 / 警告 / 故障 / 安全停车 / 急停；`RequiresSafeStateOnFault` 从一个 bool 变成一组预先备好的安全动作 |
 
 第 5 条的要点先记在这里：黑灯场景下**安全动作必须在危险步骤开始<i>之前</i>就备好**。

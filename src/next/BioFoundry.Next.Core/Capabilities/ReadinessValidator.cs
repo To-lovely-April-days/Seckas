@@ -1,5 +1,7 @@
 using BioFoundry.Next.Core.Diagnostics;
 using BioFoundry.Next.Core.Processes;
+using BioFoundry.Next.Core.Values;
+using BioFoundry.Next.Core.Workcell;
 
 namespace BioFoundry.Next.Core.Capabilities;
 
@@ -59,6 +61,8 @@ public static class ReadinessValidator
 
         foreach (var sequence in Sequences(process))
         {
+            CheckSequenceTarget(sequence, index, issues);
+
             foreach (var step in sequence.Steps)
             {
                 CheckStep(sequence, step, index, catalog, issues);
@@ -66,6 +70,59 @@ public static class ReadinessValidator
         }
 
         return issues;
+    }
+
+    /// <summary>
+    /// 这条工序落在的那个位子还在不在。
+    /// </summary>
+    /// <remarks>
+    /// 批次展开的时候位子是存在的，但台面可以在那之后改：
+    /// 有人把八位反应块换成了四位的，5~8 号位就凭空消失了，
+    /// 而批次文件里还写着它们。<b>这种失效不会有任何症状</b>——
+    /// 直到运行时机械臂去一个不存在的位置。
+    /// </remarks>
+    private static void CheckSequenceTarget(
+        ProcessSequence sequence, DeckCapabilityIndex index, List<ReadinessIssue> issues)
+    {
+        if (sequence.TargetInstrumentId is not { } instrumentId)
+        {
+            return;
+        }
+
+        if (index.DefinitionOf(instrumentId) is null)
+        {
+            issues.Add(new ReadinessIssue(
+                IssueSeverity.Error,
+                $"「{sequence.Name}」指定的设备已经不在台面上了",
+                "把那台设备摆回台面，或者重新展开这个批次",
+                sequence.Id));
+
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(sequence.VesselSpec)
+            || string.IsNullOrWhiteSpace(sequence.TargetZoneGroupId))
+        {
+            return;
+        }
+
+        // 三段齐全才查得准。一台设备上有两组位（上样位 01、收集位 01）时，
+        // 只拿位号去逐组碰运气会碰对——而"碰对了"和"确实是那个位子"是两回事。
+        if (index.HasZone(instrumentId, sequence.TargetZoneGroupId, sequence.VesselSpec))
+        {
+            return;
+        }
+
+        var group = index.FindZoneGroup(instrumentId, sequence.TargetZoneGroupId);
+        var name = index.NameOf(instrumentId);
+
+        issues.Add(new ReadinessIssue(
+            IssueSeverity.Error,
+            group is null
+                ? $"「{sequence.Name}」要用的位组 {sequence.TargetZoneGroupId} 在「{name}」上不存在"
+                : $"「{sequence.Name}」要用的{group.DisplayName} {sequence.VesselSpec} 在「{name}」上不存在",
+            "台面上那台设备的位子多半改过了。回批次页重新选目标位并重新展开",
+            sequence.Id));
     }
 
     /// <summary>启动、主工序、收尾都要查。启动流程派不出去，后面全都白搭。</summary>
@@ -110,11 +167,26 @@ public static class ReadinessValidator
         if (step.InstrumentId is { } fixedId)
         {
             CheckFixedAssignment(sequence, step, operation, fixedId, index, issues);
+
+            if (index.DefinitionOf(fixedId) is { } fixedDefinition)
+            {
+                CheckZoneArguments(sequence, step, operation, [fixedDefinition], issues);
+            }
+
             return;
         }
 
         var candidates = index.Evaluate(operation, step.Arguments);
         var usable = candidates.Where(c => c.IsUsable).ToList();
+
+        if (usable.Count > 0)
+        {
+            // 还没定派给谁，所以只要有一台能做这一步的设备上有这个位号就算过。
+            // 真正定下来是排程的事，那时候要再查一遍——这一层只负责
+            // 把"整个台面上都找不到这个位号"这种确定的错提前挡住。
+            CheckZoneArguments(
+                sequence, step, operation, usable.Select(c => c.Definition).ToList(), issues);
+        }
 
         if (usable.Count == 0)
         {
@@ -173,6 +245,69 @@ public static class ReadinessValidator
                     : mismatch.Remedy,
                 sequence.Id, step.Id));
         }
+    }
+
+    /// <summary>
+    /// 位号类的参数，值必须是某台候选设备上真实存在的位号。
+    /// </summary>
+    /// <remarks>
+    /// 「把样品放到 A-99 位」这种错，在第四刀之前是发现不了的——
+    /// 位号是自由文本，写什么都通过，直到机械臂去一个不存在的坐标。
+    ///
+    /// 只查<b>非空</b>的位号参数。留空表示"由调度器自己挑一个空位"，
+    /// 那是合法的用法，不是漏填。
+    /// </remarks>
+    private static void CheckZoneArguments(
+        ProcessSequence sequence,
+        ProcessStep step,
+        ProcessOperation operation,
+        IReadOnlyList<InstrumentDefinition> devices,
+        List<ReadinessIssue> issues)
+    {
+        foreach (var parameter in operation.Parameters.Where(p => p.Kind == ValueKind.Zone))
+        {
+            if (!step.Arguments.TryGetValue(parameter.Key, out var address)
+                || string.IsNullOrWhiteSpace(address))
+            {
+                continue;
+            }
+
+            var declared = devices.Where(d => d.ZoneGroups.Count > 0).ToList();
+            if (declared.Count == 0)
+            {
+                // 候选设备一个位组都没声明。这不是"位号写错了"，
+                // 是驱动还没把位子报上来——两件事的处置办法不同，要分开说。
+                issues.Add(new ReadinessIssue(
+                    IssueSeverity.Warning,
+                    $"「{sequence.Name}」的「{step.DisplayName}」指定了{parameter.DisplayName} {address}，"
+                    + "但能做这一步的设备都没有声明任何位子",
+                    "驱动还没报出这台设备的位号。位号校验暂时做不了，先人工确认",
+                    sequence.Id, step.Id));
+
+                continue;
+            }
+
+            if (declared.Any(d => d.ZoneGroups.Any(g => g.Contains(address))))
+            {
+                continue;
+            }
+
+            issues.Add(new ReadinessIssue(
+                IssueSeverity.Error,
+                $"「{sequence.Name}」的「{step.DisplayName}」要用的{parameter.DisplayName} {address} 不存在",
+                $"能做这一步的设备上有这些位：{DescribeZones(declared)}",
+                sequence.Id, step.Id));
+        }
+    }
+
+    /// <summary>把可用的位号列出来。列全了没人看，所以只列前几个再说共有多少。</summary>
+    private static string DescribeZones(IReadOnlyList<InstrumentDefinition> devices)
+    {
+        var all = devices.SelectMany(d => d.ZoneGroups).SelectMany(g => g.Zones)
+            .Select(z => z.Address).Distinct(StringComparer.Ordinal).ToList();
+
+        var head = string.Join("、", all.Take(8));
+        return all.Count > 8 ? $"{head} 等 {all.Count} 个" : head;
     }
 
     /// <summary>

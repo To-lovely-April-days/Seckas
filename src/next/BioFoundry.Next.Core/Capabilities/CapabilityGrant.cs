@@ -63,11 +63,15 @@ public sealed record CapabilityLimit(
 /// 同时能承担几份活。
 /// </param>
 /// <param name="Note">给人看的补充说明，例如"低于 −20 °C 需要外接冷阱"。</param>
+/// <param name="ZoneGroupId">
+/// 这项能力按<b>位</b>提供时，是哪一组位。
+/// </param>
 public sealed record CapabilityGrant(
     string CapabilityId,
     IReadOnlyList<CapabilityLimit>? Limits = null,
     int Concurrency = 1,
-    string? Note = null)
+    string? Note = null,
+    string? ZoneGroupId = null)
 {
     /// <summary>各参数的限值。构造时给 null 也能安全遍历。</summary>
     public IReadOnlyList<CapabilityLimit> Bounds => Limits ?? Array.Empty<CapabilityLimit>();
@@ -79,9 +83,13 @@ public sealed record CapabilityGrant(
     /// 能并行承担多份活。
     /// </summary>
     /// <remarks>
-    /// 八位平行反应块的 <c>Concurrency</c> 是 8，一台旋蒸是 1。
+    /// 八位平行反应块能同时跑 8 份，一台旋蒸只能 1 份。
     /// 这个数直接决定排程能压多紧：把 8 当成 1，八个批次会被排成串行，
     /// 一天的活跑成一周。反过来把 1 当成 8 更糟——排出来的计划根本跑不了。
+    ///
+    /// <b>声明了 <see cref="ZoneGroupId"/> 的，真正的并发数以位组里的位子数为准</b>
+    /// （见 <c>InstrumentDefinition.ConcurrencyOf</c>）。<see cref="Concurrency"/>
+    /// 这个字段只在没有位组时才是唯一真相。
     /// </remarks>
-    public bool IsParallel => Concurrency > 1;
+    public bool IsParallel => Concurrency > 1 || ZoneGroupId is not null;
 }

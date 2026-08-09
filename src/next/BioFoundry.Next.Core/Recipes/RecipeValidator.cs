@@ -150,12 +150,22 @@ public static class RecipeValidator
                 v.Key));
         }
 
-        if (v.Kind.IsUncheckedPlaceholder())
+        // 位号和物料在这一层都只查非空，但原因不同，处置办法也不同，所以分开说。
+        if (v.Kind == ValueKind.Zone)
         {
             issues.Add(new RecipeIssue(
                 IssueSeverity.Warning,
-                $"「{v.DisplayName}」是{v.Kind.ToDisplayName()}类型，目前只校验非空",
-                "物料库和位号体系还没接进来，这一项填错了软件发现不了。先在说明里写清楚要求",
+                $"「{v.DisplayName}」是位号，配方这一层查不了它的真伪",
+                "配方不知道要跑在哪个台面上，所以位号在这里只查非空。"
+                + "真伪在展开成流程之后、对着具体台面查（运行前检查那一关）",
+                v.Key));
+        }
+        else if (v.Kind == ValueKind.Material)
+        {
+            issues.Add(new RecipeIssue(
+                IssueSeverity.Warning,
+                $"「{v.DisplayName}」是物料，目前整条链路上都没有校验",
+                "物料库还没接进来，这一项填错了软件发现不了。先在说明里写清楚要求",
                 v.Key));
         }
     }

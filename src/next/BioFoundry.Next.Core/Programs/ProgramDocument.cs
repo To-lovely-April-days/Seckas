@@ -125,6 +125,9 @@ public sealed class ProcessSequenceDocument
     /// <summary>展开时落在哪台设备上。手写的工序为空。</summary>
     public Guid? TargetInstrumentId { get; set; }
 
+    /// <summary>落在设备上的哪一组位。位号本身在 VesselSpec。</summary>
+    public string TargetZoneGroupId { get; set; } = string.Empty;
+
     public List<ProcessStepDocument> Steps { get; set; } = new();
 }
 
@@ -313,7 +316,10 @@ public sealed class BatchTargetDocument
     /// <summary>哪台设备。</summary>
     public Guid? InstrumentId { get; set; }
 
-    /// <summary>设备内的位号。位号体系做出来之后，这里换成对 Zone 的引用。</summary>
+    /// <summary>设备上的哪一组位，对应 ZoneGroup.Id。</summary>
+    public string GroupId { get; set; } = string.Empty;
+
+    /// <summary>组里的位号，对应 Zone.Address。三段合起来才是一个完整地址。</summary>
     public string Address { get; set; } = string.Empty;
 
     public string Label { get; set; } = string.Empty;

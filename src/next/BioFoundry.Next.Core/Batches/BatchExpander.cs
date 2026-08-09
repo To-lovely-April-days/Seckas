@@ -8,12 +8,14 @@ namespace BioFoundry.Next.Core.Batches;
 /// <param name="Index">行号，从 1 开始。给人看的，也是排程里的稳定序。</param>
 /// <param name="Label">这一行的说法，例如「艾司唑仑合成 #3 · 反应块A-03」。</param>
 /// <param name="TargetInstrumentId">在哪台设备上。</param>
-/// <param name="TargetAddress">设备内的位号。</param>
+/// <param name="TargetGroupId">设备上的哪一组位。</param>
+/// <param name="TargetAddress">组里的位号。三段合起来才是完整地址。</param>
 /// <param name="Values">全部变量的最终取值。<b>已经没有 <c>{}</c> 了。</b></param>
 public sealed record BatchRow(
     int Index,
     string Label,
     Guid? TargetInstrumentId,
+    string TargetGroupId,
     string TargetAddress,
     IReadOnlyDictionary<string, string> Values);
 
@@ -90,6 +92,7 @@ public static class BatchExpander
         }
 
         CheckTargetCount(batch, perRow.Count, issues);
+        CheckTargetsDistinct(batch, issues);
 
         var rows = new List<BatchRow>(perRow.Count);
 
@@ -113,6 +116,7 @@ public static class BatchExpander
                     ? $"{recipe.Name} #{index}"
                     : $"{recipe.Name} #{index} · {target.Describe()}",
                 target?.InstrumentId,
+                target?.GroupId ?? string.Empty,
                 target?.Address ?? string.Empty,
                 values));
         }
@@ -371,6 +375,35 @@ public static class BatchExpander
                 IssueSeverity.Warning,
                 $"选了 {batch.Targets.Count} 个目标位，只用得上前 {rowCount} 个",
                 "多出来的位这次不会用到。如果本来想跑满，检查一下展开方式"));
+        }
+    }
+
+    /// <summary>
+    /// 同一个位子不能被选两次。
+    /// </summary>
+    /// <remarks>
+    /// <b>这是这一层最要紧的一条检查。</b>两行落在同一个反应位上，
+    /// 意味着第二个批次会倒进第一个批次正在反应的容器里。
+    /// 排程发现不了——在它眼里那是同一台设备上的两份活，排开就是了；
+    /// 而"排开"恰恰不能解决问题，因为第一份活跑完之前容器里还有东西。
+    ///
+    /// 比的是三段完整地址。只比位号的话，两台反应块上的 01 号位会被误判成重复。
+    /// </remarks>
+    private static void CheckTargetsDistinct(Batch batch, List<BatchIssue> issues)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var target in batch.Targets)
+        {
+            var key = $"{target.InstrumentId}{target.GroupId}{target.Address}";
+
+            if (!seen.Add(key))
+            {
+                issues.Add(new BatchIssue(
+                    IssueSeverity.Error,
+                    $"目标位「{target.Describe()}」被选了不止一次",
+                    "换一个位子。同一个位子上同时跑两份，第二份会倒进第一份的容器里"));
+            }
         }
     }
 

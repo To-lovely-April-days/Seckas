@@ -49,7 +49,8 @@ public static class BatchMaterializer
             {
                 Subject = recipe.Subject,
                 VesselSpec = row.TargetAddress,
-                TargetInstrumentId = row.TargetInstrumentId
+                TargetInstrumentId = row.TargetInstrumentId,
+                TargetZoneGroupId = row.TargetGroupId
             };
 
             foreach (var template in recipe.Steps)

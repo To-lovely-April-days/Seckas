@@ -44,10 +44,15 @@ public enum ValueKind
     Material,
 
     /// <summary>
-    /// 可寻址位。反应块上的 A-01、料架上的 3 号位。
+    /// 可寻址位。反应块上的 01 号位、料架上的 A03 瓶位。
     /// </summary>
     /// <remarks>
-    /// 位号体系在第四刀里做。现在同样只做非空校验，理由同 <see cref="Material"/>。
+    /// 值是 <c>Zone.Address</c>。
+    ///
+    /// <b>这一层校验不了它，因为配方不知道台面。</b>一份配方要能拷到另一个
+    /// 工作站去跑，它不该知道任何一台具体设备的存在，自然也不知道那台设备上
+    /// 有哪些位子。位号真伪由 <c>ReadinessValidator</c> 在展开成流程之后、
+    /// 对着具体台面查——那才是唯一知道答案的地方。
     /// </remarks>
     Zone
 }
@@ -63,11 +68,17 @@ public static class ValueKindExtensions
         => kind is ValueKind.Choice;
 
     /// <summary>
-    /// 这个类型现在只能做非空校验。
+    /// 在<b>配方这一层</b>只能做非空校验。
     /// </summary>
     /// <remarks>
-    /// 界面据此显示"暂无校验"的说明。<b>把"还没做"明说出来</b>，
+    /// 界面据此显示"这一层不校验"的说明。<b>把"这里不查"明说出来</b>，
     /// 比让用户以为有校验然后在真机上发现没有要好。
+    ///
+    /// 两者的原因不同，不要混为一谈：
+    /// <see cref="ValueKind.Zone"/> 是<b>查不了</b>——配方不知道台面，
+    /// 真伪由 <c>ReadinessValidator</c> 对着具体台面查，那一关是有的；
+    /// <see cref="ValueKind.Material"/> 是<b>还没做</b>——物料库还没接进来，
+    /// 目前整条链路上都没有人查它。
     /// </remarks>
     public static bool IsUncheckedPlaceholder(this ValueKind kind)
         => kind is ValueKind.Material or ValueKind.Zone;

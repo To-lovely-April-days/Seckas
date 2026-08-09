@@ -29,14 +29,18 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             ShapeKey = "Reactor",
             // 八位平行反应块。Concurrency = 8 直接决定排程能压多紧：
             // 当成 1 的话，八个批次会被排成串行，一天的活跑成一周。
+            // 并发数不写死，由位组的位子数决定。写死的话，
+            // 哪天把这块换成十二位的，两处只改一处就会排出跑不了的计划。
+            ZoneGroups = [ZoneGroup.Linear("positions", "反应位", 8)],
             Capabilities =
             [
-                new(CapabilityIds.Stir, [new("转速", 100, 1200, "rpm", 10)], Concurrency: 8),
+                new(CapabilityIds.Stir, [new("转速", 100, 1200, "rpm", 10)],
+                    ZoneGroupId: "positions"),
                 new(CapabilityIds.ThermalControl,
                     [new("目标温度", -20, 180, "°C", 0.5), new("温度", -20, 180, "°C", 0.5)],
-                    Concurrency: 8,
+                    ZoneGroupId: "positions",
                     Note: "整块共用一路温控，八个位子只能同温"),
-                new(CapabilityIds.InertAtmosphere, Concurrency: 8)
+                new(CapabilityIds.InertAtmosphere, ZoneGroupId: "positions")
             ]
         },
         new()
@@ -48,13 +52,16 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             WidthInMillimeters = 360,
             DepthInMillimeters = 360,
             ShapeKey = "Reactor",
+            ZoneGroups = [ZoneGroup.Linear("positions", "反应位", 1)],
             Capabilities =
             [
-                new(CapabilityIds.Stir, [new("转速", 30, 800, "rpm", 5)]),
+                new(CapabilityIds.Stir, [new("转速", 30, 800, "rpm", 5)], ZoneGroupId: "positions"),
                 new(CapabilityIds.ThermalControl,
-                    [new("目标温度", -40, 200, "°C", 0.1), new("温度", -40, 200, "°C", 0.1)]),
-                new(CapabilityIds.InertAtmosphere),
-                new(CapabilityIds.Reflux, [new("冷凝温度", -20, 20, "°C", 1)])
+                    [new("目标温度", -40, 200, "°C", 0.1), new("温度", -40, 200, "°C", 0.1)],
+                    ZoneGroupId: "positions"),
+                new(CapabilityIds.InertAtmosphere, ZoneGroupId: "positions"),
+                new(CapabilityIds.Reflux, [new("冷凝温度", -20, 20, "°C", 1)],
+                    ZoneGroupId: "positions")
             ]
         },
         new()
@@ -115,9 +122,11 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             WidthInMillimeters = 240,
             DepthInMillimeters = 340,
             ShapeKey = "Balance",
+            ZoneGroups = [ZoneGroup.Linear("pan", "称量位", 1)],
             Capabilities =
             [
-                new(CapabilityIds.Weigh, [new("目标重量", 0.0001, 220, "g", 0.0001)])
+                new(CapabilityIds.Weigh, [new("目标重量", 0.0001, 220, "g", 0.0001)],
+                    ZoneGroupId: "pan")
             ]
         },
         new()
@@ -129,9 +138,17 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             WidthInMillimeters = 300,
             DepthInMillimeters = 280,
             ShapeKey = "Filter",
+            // 两组位：料从上样位进，滤液进收集位。
+            // 这就是位组做成列表而不是单组的理由——真实设备常常不止一组。
+            ZoneGroups =
+            [
+                ZoneGroup.Linear("feed", "上样位", 4),
+                ZoneGroup.Linear("collect", "收集位", 4)
+            ],
             Capabilities =
             [
-                new(CapabilityIds.Filter, [new("每次用量", 1, 500, "mL")])
+                new(CapabilityIds.Filter, [new("每次用量", 1, 500, "mL")],
+                    ZoneGroupId: "feed")
             ]
         },
         new()
@@ -143,10 +160,12 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             WidthInMillimeters = 420,
             DepthInMillimeters = 380,
             ShapeKey = "Evaporator",
+            ZoneGroups = [ZoneGroup.Linear("flasks", "蒸馏瓶位", 4)],
             Capabilities =
             [
                 new(CapabilityIds.Evaporate,
-                    [new("水浴温度", 20, 95, "°C", 1), new("真空度", 1, 1013, "mbar", 1)])
+                    [new("水浴温度", 20, 95, "°C", 1), new("真空度", 1, 1013, "mbar", 1)],
+                    ZoneGroupId: "flasks")
             ]
         },
 
@@ -205,9 +224,10 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             WidthInMillimeters = 160,
             DepthInMillimeters = 160,
             ShapeKey = "Valve",
+            ZoneGroups = [ZoneGroup.Linear("channels", "通道", 6, prefix: "CH")],
             Capabilities =
             [
-                new(CapabilityIds.FlowSwitch)
+                new(CapabilityIds.FlowSwitch, ZoneGroupId: "channels")
             ]
         },
 
@@ -221,9 +241,10 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             WidthInMillimeters = 480,
             DepthInMillimeters = 300,
             ShapeKey = "Rack",
+            ZoneGroups = [ZoneGroup.Grid("vials", "瓶位", 4, 6)],
             Capabilities =
             [
-                new(CapabilityIds.Store, Concurrency: 24, Note: "24 个瓶位")
+                new(CapabilityIds.Store, ZoneGroupId: "vials")
             ]
         },
         new()
@@ -266,10 +287,12 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             WidthInMillimeters = 380,
             DepthInMillimeters = 300,
             ShapeKey = "Transfer",
+            ZoneGroups = [ZoneGroup.Grid("targets", "目标位", 2, 6)],
             Capabilities =
             [
                 new(CapabilityIds.TransferLiquid,
-                    [new("体积", 0.005, 25, "mL", 0.001), new("稀释倍数", 1, 1000)])
+                    [new("体积", 0.005, 25, "mL", 0.001), new("稀释倍数", 1, 1000)],
+                    ZoneGroupId: "targets")
             ]
         }
     ];

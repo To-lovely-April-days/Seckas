@@ -7,6 +7,7 @@ using BioFoundry.Next.Core.Identity;
 using BioFoundry.Next.Core.Processes;
 using BioFoundry.Next.Core.Recipes;
 using BioFoundry.Next.Core.Values;
+using BioFoundry.Next.Core.Workcell;
 
 namespace BioFoundry.Next.Core.Batches;
 
@@ -47,19 +48,25 @@ public enum BatchStatus
 }
 
 /// <summary>
-/// 一个目标位。
+/// 一个目标位——「哪台设备的哪一组的哪个位子」。
 /// </summary>
 /// <remarks>
-/// 做成不可变记录：改目标位这件事在审计里应该显示成"移除 A-01、加入 A-02"，
+/// 做成不可变记录：改目标位这件事在审计里应该显示成"移除 01 号位、加入 02 号位"，
 /// 而不是"某个目标位的地址属性变了"。前者读得懂，后者读不懂。
 ///
-/// <see cref="Address"/> 现在是自由文本。位号体系（反应块上的 01–08）在第四刀里做，
-/// 到时候这里换成指向 Zone 的引用，其余部分不用动。
+/// <b>三段合起来才是一个完整的地址。</b>两台反应块上都有 01 号位，
+/// 只说 01 号位是不够的；一台设备上也可能有两组位（过滤单元的上样位与收集位），
+/// 只说 01 号位同样不够。少任何一段，指到别处去的时候不会报错。
 /// </remarks>
-public sealed record BatchTarget(Guid Id, Guid? InstrumentId, string Address, string Label)
+/// <param name="InstrumentId">台面上那台设备。</param>
+/// <param name="GroupId">设备上的哪一组位，对应 <see cref="ZoneGroup.Id"/>。</param>
+/// <param name="Address">组里的位号，对应 <see cref="Zone.Address"/>。</param>
+/// <param name="Label">给人看的说法，通常是设备实例名。存下来是为了设备改名后旧批次仍然读得懂。</param>
+public sealed record BatchTarget(
+    Guid Id, Guid? InstrumentId, string GroupId, string Address, string Label)
 {
     public string Describe()
-        => string.IsNullOrWhiteSpace(Label) ? Address : $"{Label}（{Address}）";
+        => string.IsNullOrWhiteSpace(Label) ? Address : $"{Label} {Address}";
 }
 
 /// <summary>全因子里的一个因子。</summary>
