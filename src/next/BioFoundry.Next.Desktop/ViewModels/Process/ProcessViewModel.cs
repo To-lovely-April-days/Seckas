@@ -8,7 +8,7 @@ using CoreWorkcellProcess = BioFoundry.Next.Core.Processes.WorkcellProcess;
 namespace BioFoundry.Next.Desktop.ViewModels.Process;
 
 /// <summary>
-/// Process 页——把耗材步骤串成调度器能跑的流程。
+/// Process 页——把 SOP 里的动作串成调度器能跑的工序。
 /// </summary>
 /// <remarks>
 /// 手册第 13 页把这一页称作「some of the most vital time saving features for
@@ -19,7 +19,7 @@ namespace BioFoundry.Next.Desktop.ViewModels.Process;
 /// 三层结构照手册第 7 页：
 ///   工作站流程（顶部下拉切换）
 ///     ├─ 启动流程   一次性，运行开始时跑
-///     ├─ 板流程 ×N  中间那些列，绝大部分工作在这里
+///     ├─ 主工序 ×N  中间那些列，绝大部分工作在这里
 ///     └─ 收尾流程   一次性，运行结束时跑
 /// </remarks>
 public sealed class ProcessViewModel : ObservableObject
@@ -31,7 +31,7 @@ public sealed class ProcessViewModel : ObservableObject
     private readonly Dictionary<string, InstrumentDefinition> _definitionsById = new(StringComparer.Ordinal);
 
     private WorkcellProcessViewModel? _selectedProcess;
-    private PlateProcessViewModel? _selectedLane;
+    private ProcessSequenceViewModel? _selectedLane;
     private ProcessStepViewModel? _selectedStep;
     private bool _definitionsLoaded;
 
@@ -81,8 +81,8 @@ public sealed class ProcessViewModel : ObservableObject
     /// <summary>左侧仪器列表。来自**台面上已放置的仪器**，外加一组不绑定仪器的工作流步骤。</summary>
     public ObservableCollection<ProcessDeviceViewModel> Devices { get; } = new();
 
-    /// <summary>中间的板流程列（不含启动/收尾，那两条在侧边竖栏里）。</summary>
-    public ObservableCollection<PlateProcessViewModel> Lanes { get; } = new();
+    /// <summary>中间的主工序列（不含启动/收尾，那两条在侧边竖栏里）。</summary>
+    public ObservableCollection<ProcessSequenceViewModel> Lanes { get; } = new();
 
     public RelayCommand AddWorkcellProcessCommand { get; }
 
@@ -117,7 +117,7 @@ public sealed class ProcessViewModel : ObservableObject
         }
     }
 
-    public PlateProcessViewModel? SelectedLane
+    public ProcessSequenceViewModel? SelectedLane
     {
         get => _selectedLane;
         set
@@ -260,7 +260,7 @@ public sealed class ProcessViewModel : ObservableObject
             return;
         }
 
-        foreach (var lane in process.Model.PlateProcesses)
+        foreach (var lane in process.Model.Sequences)
         {
             Lanes.Add(BuildLane(lane));
         }
@@ -269,9 +269,9 @@ public sealed class ProcessViewModel : ObservableObject
         RaisePropertyChanged(nameof(IsEmpty));
     }
 
-    private PlateProcessViewModel BuildLane(PlateProcess model)
+    private ProcessSequenceViewModel BuildLane(ProcessSequence model)
     {
-        var lane = new PlateProcessViewModel(model);
+        var lane = new ProcessSequenceViewModel(model);
 
         foreach (var step in model.Steps)
         {
@@ -319,8 +319,8 @@ public sealed class ProcessViewModel : ObservableObject
         var name = $"工作站流程 {program.Processes.Count + 1}";
         var process = new CoreWorkcellProcess(Guid.NewGuid(), name);
 
-        // 新建的流程先给一条空板流程。一个连列都没有的流程页无从下手。
-        process.PlateProcesses.Add(new PlateProcess(Guid.NewGuid(), "板流程 1"));
+        // 新建的流程先给一条空的主工序。一个连列都没有的流程页无从下手。
+        process.Sequences.Add(new ProcessSequence(Guid.NewGuid(), "主工序 1"));
 
         program.Processes.Add(process);
 
@@ -339,10 +339,10 @@ public sealed class ProcessViewModel : ObservableObject
             return;
         }
 
-        var model = new PlateProcess(
-            Guid.NewGuid(), process.Model.SuggestPlateProcessName("板流程"));
+        var model = new ProcessSequence(
+            Guid.NewGuid(), process.Model.SuggestSequenceName("主工序"));
 
-        process.Model.PlateProcesses.Add(model);
+        process.Model.Sequences.Add(model);
 
         var lane = BuildLane(model);
         Lanes.Add(lane);
@@ -356,7 +356,7 @@ public sealed class ProcessViewModel : ObservableObject
             return;
         }
 
-        process.Model.PlateProcesses.Remove(lane.Model);
+        process.Model.Sequences.Remove(lane.Model);
         Lanes.Remove(lane);
 
         SelectedStep = null;
@@ -376,7 +376,11 @@ public sealed class ProcessViewModel : ObservableObject
         var model = new ProcessStep(Guid.NewGuid(), operation.Id)
         {
             InstrumentId = instrumentId,
-            DisplayName = operation.DisplayName
+            DisplayName = operation.DisplayName,
+
+            // 时序等级取操作自带的默认。滴加、淬灭这类默认就是硬时序——
+            // 指望用户自己记得回来调高，等于指望没人会忘。
+            Timing = StepTiming.Unspecified with { Tolerance = operation.DefaultTolerance }
         };
 
         lane.Model.Steps.Add(model);
@@ -452,7 +456,7 @@ public sealed class ProcessViewModel : ObservableObject
         RaiseCommandStates();
     }
 
-    private PlateProcessViewModel? FindLaneOf(ProcessStepViewModel step)
+    private ProcessSequenceViewModel? FindLaneOf(ProcessStepViewModel step)
         => Lanes.FirstOrDefault(l => l.Steps.Contains(step));
 
     private void RaiseCommandStates()

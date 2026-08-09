@@ -7,7 +7,7 @@
 
     这一版（第一刀）做到：三层模型、左侧按台面仪器列出可用操作、
     点击追加步骤、选中、上下移动、删除、随方法存盘。
-    拖拽、操作参数（策略与属性）、启动/收尾流程展开留到后面。
+    拖拽、操作参数（策略与属性）、启动/收尾工序展开留到后面。
 
     设计稿右侧那块是脚本面板（编辑自动生成的过程），那属于 Advanced 页的职责，
     这里先放选中步骤的属性——参数编辑下一刀就落在这个位置。
@@ -108,7 +108,7 @@
         <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,*">
 
           <!--
-            启动 / 收尾流程按设计稿是两条折叠的竖栏。
+            启动 / 收尾工序按设计稿是两条折叠的竖栏。
             这一刀只把位置和名字立住，展开留到下一刀——
             立在这里是为了让人知道它们存在（手册里它们承载库存配置这类必需的一次性任务）。
           -->
@@ -118,7 +118,7 @@
               <LayoutTransformControl.LayoutTransform>
                 <RotateTransform Angle="90" />
               </LayoutTransformControl.LayoutTransform>
-              <TextBlock Text="启动流程" FontSize="20"
+              <TextBlock Text="启动工序" FontSize="20"
                          Foreground="{StaticResource Device.Foreground}" />
             </LayoutTransformControl>
           </Border>
@@ -129,7 +129,7 @@
               <LayoutTransformControl.LayoutTransform>
                 <RotateTransform Angle="90" />
               </LayoutTransformControl.LayoutTransform>
-              <TextBlock Text="收尾流程" FontSize="20"
+              <TextBlock Text="收尾工序" FontSize="20"
                          Foreground="{StaticResource Device.Foreground}" />
             </LayoutTransformControl>
           </Border>
@@ -157,12 +157,12 @@
                         </Grid>
 
                         <Grid ColumnDefinitions="Auto,*">
-                          <TextBlock Grid.Column="0" Text="耗材：" FontSize="12.5"
+                          <TextBlock Grid.Column="0" Text="容器：" FontSize="12.5"
                                      VerticalAlignment="Center" />
-                          <!-- 真正的耗材库要等驱动层，现在是自由文本，不做假的下拉 -->
+                          <!-- 真正的容器库要等驱动层，现在是自由文本，不做假的下拉 -->
                           <TextBox Grid.Column="1" Classes="formInput" Height="22"
-                                   Text="{Binding Labware}"
-                                   ToolTip.Tip="耗材库要等驱动层接入后才有下拉，暂时手填" />
+                                   Text="{Binding VesselSpec}"
+                                   ToolTip.Tip="容器库要等驱动层接入后才有下拉，暂时手填" />
                         </Grid>
                       </StackPanel>
                     </Border>
@@ -217,10 +217,10 @@
                                Text="这一列还是空的。从左边点一个仪器展开，再点一条操作就会追加到这里。" />
 
                     <!-- 没有取板步骤：提示，不拦人。手册说从任意仪器开始也是允许的 -->
-                    <TextBlock IsVisible="{Binding LacksSource}" Classes="note" Margin="4,10,4,0"
+                    <TextBlock IsVisible="{Binding LacksEntry}" Classes="note" Margin="4,10,4,0"
                                TextAlignment="Center"
                                Foreground="{StaticResource Issue.Warning}"
-                               Text="这一列没有取板步骤，板子从哪来需要在别处交代。" />
+                               Text="这一列没有取料步骤，物料从哪来需要在别处交代。" />
 
                   </StackPanel>
                 </DataTemplate>

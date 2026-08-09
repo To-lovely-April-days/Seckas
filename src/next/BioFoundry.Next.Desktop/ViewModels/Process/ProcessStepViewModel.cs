@@ -23,6 +23,8 @@ public sealed class ProcessStepViewModel : ObservableObject
 
     public Guid Id => _model.Id;
 
+    public ProcessStep Model => _model;
+
     /// <summary>对应的操作定义。目录里找不到时为 null——方法可能来自装了别的驱动的机器。</summary>
     public ProcessOperation? Operation { get; }
 
@@ -48,11 +50,23 @@ public sealed class ProcessStepViewModel : ObservableObject
     /// <summary>操作在目录里找不到。界面要把这件事标出来。</summary>
     public bool IsUnknown => Operation is null;
 
-    /// <summary>取板步骤。手册里一条板流程通常以它开头。</summary>
-    public bool IsSource => Operation?.IsSource ?? false;
+    /// <summary>取料步骤。一条主工序通常以它开头。</summary>
+    public bool IsEntry => Operation?.IsEntry ?? false;
 
-    /// <summary>放板步骤。通常在结尾。</summary>
-    public bool IsDestination => Operation?.IsDestination ?? false;
+    /// <summary>存回步骤。通常在结尾。</summary>
+    public bool IsExit => Operation?.IsExit ?? false;
+
+    /// <summary>
+    /// 这一步是硬时序：排不进去就不许开跑。界面要把它标出来。
+    /// </summary>
+    /// <remarks>
+    /// 滴加、淬灭、停留反应这类超时会毁批次或出危险，
+    /// 不能和"搅拌两小时，早半小时也行"用同一种视觉呈现。
+    /// </remarks>
+    public bool IsTimingCritical => Model.Timing.Tolerance == TimingTolerance.Critical;
+
+    /// <summary>失败时必须自动进入安全态，不能停下来等人。</summary>
+    public bool NeedsSafeState => Operation?.RequiresSafeStateOnFault ?? false;
 
     public string ToolTipText => Operation?.Description ?? "这一步用到的操作不在当前的仪器目录里";
 

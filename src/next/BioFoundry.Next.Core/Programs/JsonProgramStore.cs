@@ -117,17 +117,17 @@ public sealed class JsonProgramStore : IProgramStore
             ReadSteps(item.Startup, process.Startup);
             ReadSteps(item.Shutdown, process.Shutdown);
 
-            foreach (var lane in item.PlateProcesses)
+            foreach (var lane in item.Sequences)
             {
-                var plate = new PlateProcess(
+                var sequence = new ProcessSequence(
                     lane.Id == Guid.Empty ? Guid.NewGuid() : lane.Id,
                     lane.Name)
                 {
-                    Labware = lane.Labware
+                    VesselSpec = lane.VesselSpec
                 };
 
-                ReadSteps(lane, plate);
-                process.PlateProcesses.Add(plate);
+                ReadSteps(lane, sequence);
+                process.Sequences.Add(sequence);
             }
 
             program.Processes.Add(process);
@@ -137,10 +137,10 @@ public sealed class JsonProgramStore : IProgramStore
         return program;
     }
 
-    /// <summary>把文档里的步骤读进一条板流程。启动/收尾流程的名字由运行时模型固定，不从文件读。</summary>
-    private static void ReadSteps(PlateProcessDocument source, PlateProcess target)
+    /// <summary>把文档里的步骤读进一条工序序列。启动/收尾的名字由运行时模型固定，不从文件读。</summary>
+    private static void ReadSteps(ProcessSequenceDocument source, ProcessSequence target)
     {
-        target.Labware = source.Labware;
+        target.VesselSpec = source.VesselSpec;
 
         foreach (var step in source.Steps)
         {
@@ -179,15 +179,15 @@ public sealed class JsonProgramStore : IProgramStore
             Name = p.Name,
             Startup = ToDocument(p.Startup),
             Shutdown = ToDocument(p.Shutdown),
-            PlateProcesses = p.PlateProcesses.Select(ToDocument).ToList()
+            Sequences = p.Sequences.Select(ToDocument).ToList()
         }).ToList()
     };
 
-    private static PlateProcessDocument ToDocument(PlateProcess process) => new()
+    private static ProcessSequenceDocument ToDocument(ProcessSequence process) => new()
     {
         Id = process.Id,
         Name = process.Name,
-        Labware = process.Labware,
+        VesselSpec = process.VesselSpec,
         Steps = process.Steps.Select(s => new ProcessStepDocument
         {
             Id = s.Id,

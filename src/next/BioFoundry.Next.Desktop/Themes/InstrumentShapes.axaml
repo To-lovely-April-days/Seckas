@@ -2,119 +2,204 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
   <!--
-    仪器矢量图形。逐个从设计稿 gbgscheduler.html 的 LIB 内联 SVG 转换而来，
-    坐标系统一是 76×44。
-
-    与其他图标不同：这些是**器物写实图**，配色是仪器自身的（外壳灰、面板蓝、封膜机的酒红），
-    不跟随主题色，所以直接写在 DrawingImage 里而不是走 Tokens。
-    这一点与机械臂标识同理。
-
+    仪器矢量图形。坐标系统一是 76×44。
     键名规则：Shape.{InstrumentDefinition.ShapeKey}，由 ResourceLookupConverter 拼装。
+
+    ⚠ 这一版随领域从生物板处理转到化学合成，整套图形换掉了。
+
+    上一版是照设计稿逐台**写实**画的（Biomek、XPeel、a4S 封膜机……）。
+    这一版刻意改成**示意线稿**，理由是诚实：
+    我们还没有确定的硬件清单，画得越像越会让人以为"软件已经认识这台设备了"。
+    等拿到实际型号（以及 AutoSuite 的硬件映射资料）再逐台补写实图。
+
+    配色只用两支：外壳浅灰 + 描边中灰，另加一支强调色标出这台设备的"作用端"
+    （泵的活塞、反应位的容器、阀的通路）。不跟随主题——它们是器物，不是界面。
 
     矩形转路径：<rect x y w h> → M x,y H x+w V y+h H x Z
     圆形转路径：<circle cx cy r> → M cx-r,cy A r,r 0 1 1 cx+r,cy A r,r 0 1 1 cx-r,cy Z
-    圆角(rx)在缩略图尺寸下看不出来，一律略去。
   -->
 
-  <!-- Beckman Biomek i5/i7：机身 + 台面 + 深色移液头 + 侧仓 -->
-  <DrawingImage x:Key="Shape.Biomek">
+  <!-- 反应位：机身 + 三个反应容器（圆） -->
+  <DrawingImage x:Key="Shape.Reactor">
     <DrawingGroup>
-      <GeometryDrawing Brush="#e6e6e6" Geometry="M4,6 H72 V36 H4 Z">
+      <GeometryDrawing Brush="#ececec" Geometry="M5,8 H71 V36 H5 Z">
         <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1" /></GeometryDrawing.Pen>
       </GeometryDrawing>
-      <GeometryDrawing Brush="#f7f7f7" Geometry="M9,11 H35 V31 H9 Z">
+      <GeometryDrawing Brush="#cfe6f5" Geometry="M13,22 A8,8 0 1 1 29,22 A8,8 0 1 1 13,22 Z">
+        <GeometryDrawing.Pen><Pen Brush="#5b7f95" Thickness="1" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Brush="#cfe6f5" Geometry="M30,22 A8,8 0 1 1 46,22 A8,8 0 1 1 30,22 Z">
+        <GeometryDrawing.Pen><Pen Brush="#5b7f95" Thickness="1" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Brush="#cfe6f5" Geometry="M47,22 A8,8 0 1 1 63,22 A8,8 0 1 1 47,22 Z">
+        <GeometryDrawing.Pen><Pen Brush="#5b7f95" Thickness="1" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- 温控：机身 + 循环管路 -->
+  <DrawingImage x:Key="Shape.Thermal">
+    <DrawingGroup>
+      <GeometryDrawing Brush="#ececec" Geometry="M8,6 H68 V38 H8 Z">
+        <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M16,30 V16 H30 V30 H44 V16 H58">
+        <GeometryDrawing.Pen><Pen Brush="#c05a2e" Thickness="2" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- 泵：机身 + 注射筒 + 活塞杆 -->
+  <DrawingImage x:Key="Shape.Pump">
+    <DrawingGroup>
+      <GeometryDrawing Brush="#ececec" Geometry="M6,10 H70 V34 H6 Z">
+        <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Brush="#ffffff" Geometry="M14,17 H50 V27 H14 Z">
+        <GeometryDrawing.Pen><Pen Brush="#7a7a7a" Thickness="1" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Brush="#2f8f49" Geometry="M50,19 H62 V25 H50 Z" />
+      <GeometryDrawing Geometry="M62,22 H68">
+        <GeometryDrawing.Pen><Pen Brush="#2f8f49" Thickness="2" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- 固体加样：料斗 + 出料口 -->
+  <DrawingImage x:Key="Shape.Dispenser">
+    <DrawingGroup>
+      <GeometryDrawing Brush="#ececec" Geometry="M18,6 H58 L48,26 H28 Z">
+        <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Brush="#c9a24a" Geometry="M34,26 H42 V34 H34 Z" />
+      <GeometryDrawing Geometry="M30,38 H46">
+        <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1.5" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- 天平：秤盘 + 底座 -->
+  <DrawingImage x:Key="Shape.Balance">
+    <DrawingGroup>
+      <GeometryDrawing Brush="#ececec" Geometry="M12,26 H64 V36 H12 Z">
+        <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Brush="#d8d8d8" Geometry="M24,12 H52 V16 H24 Z">
+        <GeometryDrawing.Pen><Pen Brush="#7a7a7a" Thickness="1" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M38,16 V26">
+        <GeometryDrawing.Pen><Pen Brush="#7a7a7a" Thickness="1.5" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Brush="#5b7f95" Geometry="M46,29 H60 V33 H46 Z" />
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- 过滤：漏斗 + 滤饼 -->
+  <DrawingImage x:Key="Shape.Filter">
+    <DrawingGroup>
+      <GeometryDrawing Brush="#ffffff" Geometry="M20,8 H56 L42,26 V34 H34 V26 Z">
+        <GeometryDrawing.Pen><Pen Brush="#7a7a7a" Thickness="1" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Brush="#c9a24a" Geometry="M26,16 H50 L46,22 H30 Z" />
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- 浓缩：烧瓶 + 蒸汽 -->
+  <DrawingImage x:Key="Shape.Evaporator">
+    <DrawingGroup>
+      <GeometryDrawing Brush="#ececec" Geometry="M8,8 H26 V36 H8 Z">
+        <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Brush="#cfe6f5" Geometry="M40,26 A11,11 0 1 1 62,26 A11,11 0 1 1 40,26 Z">
+        <GeometryDrawing.Pen><Pen Brush="#5b7f95" Thickness="1" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M26,15 H51 V15 M51,15 V15">
+        <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1.5" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M51,15 V15 M51,15 V15 M51,15 V26">
+        <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1.5" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- 盘管反应器 -->
+  <DrawingImage x:Key="Shape.Coil">
+    <DrawingGroup>
+      <GeometryDrawing Brush="#ececec" Geometry="M8,8 H68 V36 H8 Z">
+        <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M14,22 A5,5 0 1 1 24,22 A5,5 0 1 1 14,22 Z M24,22 A5,5 0 1 1 34,22 A5,5 0 1 1 24,22 Z M34,22 A5,5 0 1 1 44,22 A5,5 0 1 1 34,22 Z M44,22 A5,5 0 1 1 54,22 A5,5 0 1 1 44,22 Z">
+        <GeometryDrawing.Pen><Pen Brush="#5b7f95" Thickness="1.4" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M54,22 H64">
+        <GeometryDrawing.Pen><Pen Brush="#5b7f95" Thickness="1.4" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- 阀：阀体 + 三向通路 -->
+  <DrawingImage x:Key="Shape.Valve">
+    <DrawingGroup>
+      <GeometryDrawing Brush="#ececec" Geometry="M26,10 A12,12 0 1 1 50,10 A12,12 0 1 1 26,10 Z">
+        <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M38,10 V-2 M38,10 L48,22 M38,10 L28,22">
+        <GeometryDrawing.Pen><Pen Brush="#2f8f49" Thickness="2" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- 料架：格位 -->
+  <DrawingImage x:Key="Shape.Rack">
+    <DrawingGroup>
+      <GeometryDrawing Brush="#ececec" Geometry="M6,8 H70 V36 H6 Z">
+        <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M22,8 V36 M38,8 V36 M54,8 V36 M6,22 H70">
         <GeometryDrawing.Pen><Pen Brush="#b5b5b5" Thickness="1" /></GeometryDrawing.Pen>
       </GeometryDrawing>
-      <GeometryDrawing Brush="#4a4a4a" Geometry="M39,11 H51 V31 H39 Z" />
-      <GeometryDrawing Brush="#cfcfcf" Geometry="M55,11 H68 V31 H55 Z">
-        <GeometryDrawing.Pen><Pen Brush="#a5a5a5" Thickness="1" /></GeometryDrawing.Pen>
-      </GeometryDrawing>
-      <GeometryDrawing Brush="#c2c2c2" Geometry="M4,36 H72 V40 H4 Z" />
     </DrawingGroup>
   </DrawingImage>
 
-  <!-- SPE ATS-100：机身 + 工位 + 深色控制盒 + 转盘 -->
-  <DrawingImage x:Key="Shape.Ats100">
+  <!-- 在线分析：机身 + 屏 + 色谱峰 -->
+  <DrawingImage x:Key="Shape.Analytical">
     <DrawingGroup>
-      <GeometryDrawing Brush="#ededed" Geometry="M6,8 H70 V36 H6 Z">
+      <GeometryDrawing Brush="#ececec" Geometry="M6,8 H70 V36 H6 Z">
         <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1" /></GeometryDrawing.Pen>
       </GeometryDrawing>
-      <GeometryDrawing Brush="#dcdcdc" Geometry="M12,14 H42 V30 H12 Z">
+      <GeometryDrawing Brush="#ffffff" Geometry="M12,13 H64 V31 H12 Z">
         <GeometryDrawing.Pen><Pen Brush="#b5b5b5" Thickness="1" /></GeometryDrawing.Pen>
       </GeometryDrawing>
-      <GeometryDrawing Brush="#5a5f63" Geometry="M46,14 H64 V30 H46 Z" />
-      <GeometryDrawing Brush="#c6c9cc" Geometry="M51,22 A4,4 0 1 1 59,22 A4,4 0 1 1 51,22 Z" />
+      <GeometryDrawing Geometry="M15,29 L24,29 L28,17 L32,29 L44,29 L47,21 L50,29 L61,29">
+        <GeometryDrawing.Pen><Pen Brush="#c05a2e" Thickness="1.4" /></GeometryDrawing.Pen>
+      </GeometryDrawing>
     </DrawingGroup>
   </DrawingImage>
 
-  <!-- Alleyoop Wasp：机身 + 蓝色顶盖 + 工位 + 侧仓 -->
-  <DrawingImage x:Key="Shape.Wasp">
+  <!-- 机械臂：底座 + 臂 + 夹爪 -->
+  <DrawingImage x:Key="Shape.Robot">
     <DrawingGroup>
-      <GeometryDrawing Brush="#e2e2e2" Geometry="M6,12 H64 V32 H6 Z">
+      <GeometryDrawing Brush="#d8d8d8" Geometry="M26,32 H50 V38 H26 Z">
         <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1" /></GeometryDrawing.Pen>
       </GeometryDrawing>
-      <GeometryDrawing Brush="#5b9bd5" Geometry="M14,6 H30 V16 H14 Z" />
-      <GeometryDrawing Brush="#f7f7f7" Geometry="M34,16 H58 V28 H34 Z">
-        <GeometryDrawing.Pen><Pen Brush="#b5b5b5" Thickness="1" /></GeometryDrawing.Pen>
+      <GeometryDrawing Geometry="M38,32 V18 L56,10">
+        <GeometryDrawing.Pen><Pen Brush="#7a7a7a" Thickness="3" /></GeometryDrawing.Pen>
       </GeometryDrawing>
-      <GeometryDrawing Brush="#bcbcbc" Geometry="M62,16 H70 V28 H62 Z" />
-    </DrawingGroup>
-  </DrawingImage>
-
-  <!-- Brooks XPeel：蓝色本体（带斜面高光）+ 深色底座 -->
-  <DrawingImage x:Key="Shape.XPeel">
-    <DrawingGroup>
-      <GeometryDrawing Brush="#3d6fc4" Geometry="M14,10 H58 V30 H14 Z" />
-      <GeometryDrawing Brush="#5d8ada" Geometry="M14,10 H58 L44,30 H14 Z" />
-      <GeometryDrawing Brush="#3a3a3a" Geometry="M10,30 H62 V37 H10 Z" />
-      <GeometryDrawing Brush="#dcdcdc" Geometry="M24,32 H48 V35 H24 Z" />
-    </DrawingGroup>
-  </DrawingImage>
-
-  <!-- Peak Robotics 离心机：转子 + 中心轴 + 六个吊篮 -->
-  <DrawingImage x:Key="Shape.Centrifuge">
-    <DrawingGroup>
-      <GeometryDrawing Brush="#a9adb2" Geometry="M21,22 A17,17 0 1 1 55,22 A17,17 0 1 1 21,22 Z">
-        <GeometryDrawing.Pen><Pen Brush="#8b9095" Thickness="1" /></GeometryDrawing.Pen>
+      <GeometryDrawing Geometry="M52,6 L60,14">
+        <GeometryDrawing.Pen><Pen Brush="#2f8f49" Thickness="2.4" /></GeometryDrawing.Pen>
       </GeometryDrawing>
-      <GeometryDrawing Brush="#8a8f94" Geometry="M34,9 A4,4 0 1 1 42,9 A4,4 0 1 1 34,9 Z M45,16 A4,4 0 1 1 53,16 A4,4 0 1 1 45,16 Z M45,28 A4,4 0 1 1 53,28 A4,4 0 1 1 45,28 Z M34,35 A4,4 0 1 1 42,35 A4,4 0 1 1 34,35 Z M23,28 A4,4 0 1 1 31,28 A4,4 0 1 1 23,28 Z M23,16 A4,4 0 1 1 31,16 A4,4 0 1 1 23,16 Z" />
-      <GeometryDrawing Brush="#cfd3d7" Geometry="M31,22 A7,7 0 1 1 45,22 A7,7 0 1 1 31,22 Z" />
     </DrawingGroup>
   </DrawingImage>
 
-  <!-- Vertex PF-400 机械臂：立柱 + 底座 + 两侧臂 -->
-  <DrawingImage x:Key="Shape.Pf400">
+  <!-- 移液工位：机身 + 吸头排 -->
+  <DrawingImage x:Key="Shape.Transfer">
     <DrawingGroup>
-      <GeometryDrawing Brush="#ededed" Geometry="M32,4 H44 V30 H32 Z">
+      <GeometryDrawing Brush="#ececec" Geometry="M6,8 H70 V36 H6 Z">
         <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1" /></GeometryDrawing.Pen>
       </GeometryDrawing>
-      <GeometryDrawing Brush="#dcdcdc" Geometry="M26,30 H50 V38 H26 Z">
-        <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1" /></GeometryDrawing.Pen>
-      </GeometryDrawing>
-      <GeometryDrawing Brush="#e6e6e6" Geometry="M20,8 H32 V14 H20 Z M44,8 H56 V14 H44 Z">
-        <GeometryDrawing.Pen><Pen Brush="#a5a5a5" Thickness="1" /></GeometryDrawing.Pen>
-      </GeometryDrawing>
-    </DrawingGroup>
-  </DrawingImage>
-
-  <!-- Thermo Multidrop Combi：蓝色本体 + 斜面 + 深色泵头 -->
-  <DrawingImage x:Key="Shape.Multidrop">
-    <DrawingGroup>
-      <GeometryDrawing Brush="#2f6fc4" Geometry="M10,10 H50 V34 H10 Z" />
-      <GeometryDrawing Brush="#4b8ada" Geometry="M10,10 H50 L36,34 H10 Z" />
-      <GeometryDrawing Brush="#4a4a4a" Geometry="M50,16 H62 V28 H50 Z" />
-    </DrawingGroup>
-  </DrawingImage>
-
-  <!-- Azenta a4S 封膜机：米色机身 + 酒红加热板 + 底座 -->
-  <DrawingImage x:Key="Shape.Sealer">
-    <DrawingGroup>
-      <GeometryDrawing Brush="#efe9e0" Geometry="M16,6 H58 V32 H16 Z">
-        <GeometryDrawing.Pen><Pen Brush="#b8ada0" Thickness="1" /></GeometryDrawing.Pen>
-      </GeometryDrawing>
-      <GeometryDrawing Brush="#8f2b3b" Geometry="M26,12 H48 V26 H26 Z" />
-      <GeometryDrawing Brush="#d8d0c6" Geometry="M12,32 H62 V38 H12 Z">
-        <GeometryDrawing.Pen><Pen Brush="#b8ada0" Thickness="1" /></GeometryDrawing.Pen>
+      <GeometryDrawing Brush="#5b7f95" Geometry="M20,12 H56 V18 H20 Z" />
+      <GeometryDrawing Geometry="M26,18 V30 M32,18 V30 M38,18 V30 M44,18 V30 M50,18 V30">
+        <GeometryDrawing.Pen><Pen Brush="#7a7a7a" Thickness="1.4" /></GeometryDrawing.Pen>
       </GeometryDrawing>
     </DrawingGroup>
   </DrawingImage>

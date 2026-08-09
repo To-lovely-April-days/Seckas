@@ -73,22 +73,23 @@ public sealed class WorkcellProcessDocument
 
     public string Name { get; set; } = string.Empty;
 
-    /// <summary>启动流程。运行开始时跑一次。</summary>
-    public PlateProcessDocument Startup { get; set; } = new();
+    /// <summary>启动工序。运行开始时跑一次。</summary>
+    public ProcessSequenceDocument Startup { get; set; } = new();
 
-    /// <summary>收尾流程。运行结束时跑一次。</summary>
-    public PlateProcessDocument Shutdown { get; set; } = new();
+    /// <summary>收尾工序。运行结束时跑一次。</summary>
+    public ProcessSequenceDocument Shutdown { get; set; } = new();
 
-    public List<PlateProcessDocument> PlateProcesses { get; set; } = new();
+    public List<ProcessSequenceDocument> Sequences { get; set; } = new();
 }
 
-public sealed class PlateProcessDocument
+public sealed class ProcessSequenceDocument
 {
     public Guid Id { get; set; }
 
     public string Name { get; set; } = string.Empty;
 
-    public string Labware { get; set; } = "Default";
+    /// <summary>容器规格（批式）或流路标识（流动）。</summary>
+    public string VesselSpec { get; set; } = string.Empty;
 
     public List<ProcessStepDocument> Steps { get; set; } = new();
 }

@@ -4,21 +4,21 @@ using BioFoundry.Next.Desktop.Mvvm;
 
 namespace BioFoundry.Next.Desktop.ViewModels.Process;
 
-/// <summary>流程页里的一列板流程。</summary>
-public sealed class PlateProcessViewModel : ObservableObject
+/// <summary>流程页里的一列工序序列。</summary>
+public sealed class ProcessSequenceViewModel : ObservableObject
 {
-    private readonly PlateProcess _model;
+    private readonly ProcessSequence _model;
 
-    public PlateProcessViewModel(PlateProcess model)
+    public ProcessSequenceViewModel(ProcessSequence model)
     {
         _model = model;
     }
 
     public Guid Id => _model.Id;
 
-    public PlateProcess Model => _model;
+    public ProcessSequence Model => _model;
 
-    public PlateProcessKind Kind => _model.Kind;
+    public ProcessSequenceKind Kind => _model.Kind;
 
     public string Name
     {
@@ -35,22 +35,22 @@ public sealed class PlateProcessViewModel : ObservableObject
         }
     }
 
-    public string Labware
+    public string VesselSpec
     {
-        get => _model.Labware;
+        get => _model.VesselSpec;
         set
         {
-            if (_model.Labware == value)
+            if (_model.VesselSpec == value)
             {
                 return;
             }
 
-            _model.Labware = value;
+            _model.VesselSpec = value;
             RaisePropertyChanged();
         }
     }
 
-    /// <summary>启动/收尾流程不能删。</summary>
+    /// <summary>启动/收尾序列不能删。</summary>
     public bool IsRemovable => _model.IsRemovable;
 
     public ObservableCollection<ProcessStepViewModel> Steps { get; } = new();
@@ -59,17 +59,16 @@ public sealed class PlateProcessViewModel : ObservableObject
     public bool IsEmpty => Steps.Count == 0;
 
     /// <summary>
-    /// 这条流程没有取板步骤。
+    /// 这条序列没有取料步骤。
     /// </summary>
     /// <remarks>
-    /// 手册第 32 页讲板子从哪进入系统：一条板流程通常以取板步骤开头。
-    /// 不满足不一定是错的（手册也说了「it is actually possible to design a run to
-    /// start and end on essentially any instrument」），所以这里只是提示，不拦人。
-    /// 启动/收尾流程本来就不搬板，不参与这个提示。
+    /// 一条主工序通常以「取料」开头，交代物料从哪来。
+    /// 不满足不一定是错的——物料也可能是上一条序列交接过来的，
+    /// 所以这里只提示，不拦人。启动/收尾本来就不取料，不参与这个提示。
     /// </remarks>
-    public bool LacksSource => Kind == PlateProcessKind.Plate
+    public bool LacksEntry => Kind == ProcessSequenceKind.Main
                                && Steps.Count > 0
-                               && !Steps.Any(s => s.IsSource);
+                               && !Steps.Any(s => s.IsEntry);
 
     public void RaiseStepsChanged()
     {

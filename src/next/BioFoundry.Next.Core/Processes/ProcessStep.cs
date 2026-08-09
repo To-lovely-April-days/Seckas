@@ -4,7 +4,7 @@ using System.Runtime.CompilerServices;
 namespace BioFoundry.Next.Core.Processes;
 
 /// <summary>
-/// 板流程里的一步。
+/// 工序序列里的一步。
 /// </summary>
 /// <remarks>
 /// 对应手册里的 Instrument Process（最低层的过程，会自动生成执行所需的 Procedure）。
@@ -19,6 +19,7 @@ public sealed class ProcessStep : INotifyPropertyChanged
 {
     private Guid? _instrumentId;
     private string _displayName = string.Empty;
+    private StepTiming _timing = StepTiming.Unspecified;
 
     public ProcessStep(Guid id, string operationId)
     {
@@ -46,6 +47,19 @@ public sealed class ProcessStep : INotifyPropertyChanged
     {
         get => _displayName;
         set => Set(ref _displayName, value);
+    }
+
+    /// <summary>
+    /// 这一步的时序要求。
+    /// </summary>
+    /// <remarks>
+    /// 默认取操作自带的等级（滴加、淬灭这类默认就是硬时序），用户可以按现场调。
+    /// <b>不要给一个"随便挪"的默认值</b>——那等于指望每个人都记得回来调高。
+    /// </remarks>
+    public StepTiming Timing
+    {
+        get => _timing;
+        set => Set(ref _timing, value);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;

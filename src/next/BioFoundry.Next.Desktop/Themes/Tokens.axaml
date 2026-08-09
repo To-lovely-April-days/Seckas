@@ -169,15 +169,25 @@
   <SolidColorBrush x:Key="Pin.Foreground" Color="#8d8d8d" />
 
   <!-- 仪器类别色条 (.c-*)。与 Core 的 InstrumentCategory 一一对应 -->
-  <SolidColorBrush x:Key="Category.Storage" Color="#8a5a3b" />
-  <SolidColorBrush x:Key="Category.Incubator" Color="#dba32c" />
-  <SolidColorBrush x:Key="Category.LiquidHandler" Color="#c53a9d" />
-  <SolidColorBrush x:Key="Category.Washer" Color="#5b46bd" />
-  <SolidColorBrush x:Key="Category.Peeler" Color="#39b54a" />
-  <SolidColorBrush x:Key="Category.Sealer" Color="#f7941e" />
-  <SolidColorBrush x:Key="Category.Dispenser" Color="#f4b6c4" />
-  <SolidColorBrush x:Key="Category.Reader" Color="#ec5a24" />
-  <SolidColorBrush x:Key="Category.Robot" Color="#9aa4ab" />
+  <!-- 批式 -->
+  <SolidColorBrush x:Key="Category.Reactor" Color="#c53a9d" />
+  <SolidColorBrush x:Key="Category.Thermal" Color="#ec5a24" />
+  <SolidColorBrush x:Key="Category.Dosing" Color="#2f8f49" />
+  <SolidColorBrush x:Key="Category.Balance" Color="#8a5a3b" />
+  <SolidColorBrush x:Key="Category.Filtration" Color="#5b46bd" />
+  <SolidColorBrush x:Key="Category.Evaporation" Color="#f7941e" />
+
+  <!-- 流动。同色系，与批式在色相上分开，方便一眼看出这台设备属于哪套 -->
+  <SolidColorBrush x:Key="Category.FlowPump" Color="#0a84c8" />
+  <SolidColorBrush x:Key="Category.FlowReactor" Color="#1a91d6" />
+  <SolidColorBrush x:Key="Category.BackPressure" Color="#5b7f95" />
+  <SolidColorBrush x:Key="Category.Valve" Color="#7aa7bd" />
+
+  <!-- 共用 -->
+  <SolidColorBrush x:Key="Category.Storage" Color="#c9a24a" />
+  <SolidColorBrush x:Key="Category.Analytical" Color="#b03a2e" />
+  <SolidColorBrush x:Key="Category.Robot" Color="#6f6f6f" />
+  <SolidColorBrush x:Key="Category.LiquidTransfer" Color="#39b54a" />
   <SolidColorBrush x:Key="Category.Misc" Color="#9aa4ab" />
 
   <!-- ============ 排版 ============ -->

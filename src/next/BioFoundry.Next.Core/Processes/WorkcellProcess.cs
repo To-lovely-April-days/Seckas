@@ -21,13 +21,13 @@ public sealed class WorkcellProcess
         Id = id;
         _name = name;
 
-        Startup = new PlateProcess(Guid.NewGuid(), "启动流程", PlateProcessKind.Startup);
-        Shutdown = new PlateProcess(Guid.NewGuid(), "收尾流程", PlateProcessKind.Shutdown);
+        Startup = new ProcessSequence(Guid.NewGuid(), "启动流程", ProcessSequenceKind.Startup);
+        Shutdown = new ProcessSequence(Guid.NewGuid(), "收尾流程", ProcessSequenceKind.Shutdown);
 
         Startup.Changed += OnChildChanged;
         Shutdown.Changed += OnChildChanged;
 
-        PlateProcesses.CollectionChanged += OnPlateProcessesChanged;
+        Sequences.CollectionChanged += OnSequencesChanged;
     }
 
     public Guid Id { get; }
@@ -47,19 +47,19 @@ public sealed class WorkcellProcess
         }
     }
 
-    /// <summary>启动流程。运行开始时跑一次。</summary>
-    public PlateProcess Startup { get; }
+    /// <summary>启动工序。惰化、预热、装料这类一次性准备。</summary>
+    public ProcessSequence Startup { get; }
 
-    /// <summary>收尾流程。运行结束时跑一次。</summary>
-    public PlateProcess Shutdown { get; }
+    /// <summary>收尾工序。降温、泄压、清洗这类一次性收尾。</summary>
+    public ProcessSequence Shutdown { get; }
 
-    /// <summary>普通板流程。流程页中间那些列。</summary>
-    public ObservableCollection<PlateProcess> PlateProcesses { get; } = new();
+    /// <summary>主工序序列。流程页中间那些列。</summary>
+    public ObservableCollection<ProcessSequence> Sequences { get; } = new();
 
     public event EventHandler? Changed;
 
-    /// <summary>按 Id 找一条板流程。启动/收尾也能找到。</summary>
-    public PlateProcess? Find(Guid id)
+    /// <summary>按 Id 找一条工序序列。启动/收尾也能找到。</summary>
+    public ProcessSequence? Find(Guid id)
     {
         if (Startup.Id == id)
         {
@@ -71,7 +71,7 @@ public sealed class WorkcellProcess
             return Shutdown;
         }
 
-        return PlateProcesses.FirstOrDefault(p => p.Id == id);
+        return Sequences.FirstOrDefault(p => p.Id == id);
     }
 
     /// <summary>
@@ -81,9 +81,9 @@ public sealed class WorkcellProcess
     /// 和台面上的实例名一样：重名不破坏任何引用（引用一律走 Id），
     /// 但会让人分不清哪列是哪列。
     /// </remarks>
-    public string SuggestPlateProcessName(string baseName)
+    public string SuggestSequenceName(string baseName)
     {
-        if (PlateProcesses.All(p => p.Name != baseName))
+        if (Sequences.All(p => p.Name != baseName))
         {
             return baseName;
         }
@@ -91,18 +91,18 @@ public sealed class WorkcellProcess
         for (var n = 2; ; n++)
         {
             var candidate = $"{baseName} {n}";
-            if (PlateProcesses.All(p => p.Name != candidate))
+            if (Sequences.All(p => p.Name != candidate))
             {
                 return candidate;
             }
         }
     }
 
-    private void OnPlateProcessesChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    private void OnSequencesChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         if (e.Action == NotifyCollectionChangedAction.Reset)
         {
-            foreach (var process in PlateProcesses)
+            foreach (var process in Sequences)
             {
                 process.Changed -= OnChildChanged;
                 process.Changed += OnChildChanged;
@@ -110,12 +110,12 @@ public sealed class WorkcellProcess
         }
         else
         {
-            foreach (PlateProcess process in e.OldItems ?? Array.Empty<object>())
+            foreach (ProcessSequence process in e.OldItems ?? Array.Empty<object>())
             {
                 process.Changed -= OnChildChanged;
             }
 
-            foreach (PlateProcess process in e.NewItems ?? Array.Empty<object>())
+            foreach (ProcessSequence process in e.NewItems ?? Array.Empty<object>())
             {
                 process.Changed += OnChildChanged;
             }

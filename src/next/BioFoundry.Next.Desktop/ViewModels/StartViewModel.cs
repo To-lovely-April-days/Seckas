@@ -46,8 +46,8 @@ public sealed class StartViewModel : ObservableObject
 
         QuickActions =
         [
-            Quick("搭建工作站", "把仪器拖到台面上，设置机械臂的可达范围。", "Layout", AppView.Layout),
-            Quick("定义流程", "把耗材步骤串成调度器能跑的工作站流程。", "Process", AppView.Process),
+            Quick("搭建工作站", "把设备拖到台面上，完成硬件映射。", "Layout", AppView.Layout),
+            Quick("定义流程", "把 SOP 动作串成调度器能跑的工序。", "Process", AppView.Process),
             Quick("安排作业", "选一个开始时间，让调度器把运行排进日历。", "Schedule", AppView.Schedule),
             Quick("运行与监控", "跟着甘特图和仪器状态看这一批跑到哪了。", "Run", AppView.Run)
         ];
