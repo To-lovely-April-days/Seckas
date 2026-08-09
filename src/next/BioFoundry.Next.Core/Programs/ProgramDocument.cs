@@ -36,6 +36,15 @@ public sealed class ProgramDocument
     /// </remarks>
     public List<WorkcellProcessDocument> Processes { get; set; } = new();
 
+    /// <summary>
+    /// 变更流水。
+    /// </summary>
+    /// <remarks>
+    /// 跟着方法走：方法拷到另一台机器，它的历史也要跟过去。
+    /// 黑灯运行没有目击者，这份记录就是唯一的目击者。
+    /// </remarks>
+    public List<ChangeEntryDocument> Journal { get; set; } = new();
+
     public const int CurrentSchemaVersion = 1;
 
     public const string DocumentKind = "biofoundry.program";
@@ -105,4 +114,36 @@ public sealed class ProcessStepDocument
     public Guid? InstrumentId { get; set; }
 
     public string DisplayName { get; set; } = string.Empty;
+}
+
+/// <summary>审计流水里的一条。</summary>
+/// <remarks>
+/// 刻意写成扁平结构而不是嵌套 ModelChange：审计记录要能直接映射成一张表，
+/// 也要能在不认识本程序模型的工具里读懂（合规审计常常用 Excel 看）。
+/// </remarks>
+public sealed class ChangeEntryDocument
+{
+    public long Sequence { get; set; }
+
+    public DateTimeOffset At { get; set; }
+
+    public string ActorId { get; set; } = string.Empty;
+
+    public string ActorName { get; set; } = string.Empty;
+
+    public string ActorRole { get; set; } = string.Empty;
+
+    public string TargetKind { get; set; } = string.Empty;
+
+    public Guid TargetId { get; set; }
+
+    public string TargetName { get; set; } = string.Empty;
+
+    public string Property { get; set; } = string.Empty;
+
+    public string? OldValue { get; set; }
+
+    public string? NewValue { get; set; }
+
+    public string? Reason { get; set; }
 }

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using BioFoundry.Next.Core.Audit;
 using BioFoundry.Next.Core.Session;
 using BioFoundry.Next.Core.Workcell;
 using BioFoundry.Next.Desktop.Mvvm;
@@ -489,7 +490,7 @@ public sealed class LayoutViewModel : ObservableObject
         Validate();
     }
 
-    private void OnDeckChanged(object? sender, EventArgs e) => Validate();
+    private void OnDeckChanged(object? sender, ModelChangedEventArgs e) => Validate();
 
     /// <summary>重算布局问题。</summary>
     /// <remarks>

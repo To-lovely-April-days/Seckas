@@ -1,6 +1,9 @@
+using BioFoundry.Next.Core.Audit;
+using BioFoundry.Next.Core.Identity;
 using BioFoundry.Next.Core.Processes;
 using BioFoundry.Next.Core.Programs;
 using BioFoundry.Next.Core.Session;
+using BioFoundry.Next.Core.Time;
 using BioFoundry.Next.Core.Workcell;
 using BioFoundry.Next.Desktop.Mvvm;
 using BioFoundry.Next.Desktop.Navigation;
@@ -14,20 +17,24 @@ namespace BioFoundry.Next.Desktop.ViewModels;
 public sealed class MainWindowViewModel : ObservableObject, INavigator
 {
     private readonly IWorkcellSession _session;
+    private readonly IIdentityContext _identity;
     private AppView _current = AppView.Start;
 
     public MainWindowViewModel(
         IProgramLibrary library,
         WorkcellSession session,
         IProgramStore store,
+        IClock clock,
+        IIdentityContext identity,
         IInstrumentCatalog catalog,
         IProcessOperationCatalog operations,
         IFileDialogService fileDialog,
         Action requestExit)
     {
         _session = session;
+        _identity = identity;
 
-        Start = new StartViewModel(library, session, store, this, fileDialog, requestExit);
+        Start = new StartViewModel(library, session, store, clock, identity, this, fileDialog, requestExit);
         Layout = new LayoutViewModel(catalog, session);
         Process = new ProcessViewModel(session, operations, catalog);
 
@@ -57,6 +64,7 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
             RaisePropertyChanged(nameof(LayoutMenuHint));
             RaisePropertyChanged(nameof(ProcessMenuHint));
             RaisePropertyChanged(nameof(UserDisplayName));
+            RaisePropertyChanged(nameof(RoleText));
             RaisePropertyChanged(nameof(IsSimulation));
             RaisePropertyChanged(nameof(ModeLabel));
         };
@@ -145,7 +153,20 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
     /// <summary>Process 菜单不可用时的说明。和 Layout 同一个道理：流程属于方法。</summary>
     public string? ProcessMenuHint => LayoutMenuHint;
 
-    public string UserDisplayName => _session.UserDisplayName ?? "未登录";
+    /// <summary>标题栏右侧显示的人。身份来自 IIdentityContext，不再由会话兼职。</summary>
+    public string UserDisplayName => _identity.Current?.DisplayName ?? "未登录";
+
+    /// <summary>当前角色。界面上要显示出来——不同角色能改的东西差别很大。</summary>
+    public string RoleText => _identity.Current is { } user ? RoleName(user.Role) : "未登录";
+
+    private static string RoleName(LabRole role) => role switch
+    {
+        LabRole.Operator => "操作员",
+        LabRole.MethodEngineer => "方法工程师",
+        LabRole.SystemEngineer => "系统工程师",
+        LabRole.Supervisor => "主管",
+        _ => "—"
+    };
 
     public bool IsSimulation => _session.IsSimulation;
 

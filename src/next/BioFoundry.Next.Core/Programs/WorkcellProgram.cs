@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using BioFoundry.Next.Core.Audit;
 using BioFoundry.Next.Core.Processes;
 using BioFoundry.Next.Core.Workcell;
 
@@ -18,9 +19,36 @@ public sealed class WorkcellProgram
 
     public WorkcellProgram()
     {
-        // 标脏由模型自己冒出来，不靠调用点记得调。
-        Deck.Changed += (_, _) => MarkDirty();
+        // 标脏与记账都由模型自己冒出来，不靠调用点记得调。
+        Deck.Changed += OnModelChanged;
         Processes.CollectionChanged += OnProcessesChanged;
+    }
+
+    /// <summary>
+    /// 这个方法的变更流水。
+    /// </summary>
+    /// <remarks>
+    /// 随方法一起存盘。<b>没有它，黑灯运行就没有目击者</b>——
+    /// 没人在现场看着，事后能回答"这段时间发生了什么"的只有这份记录。
+    ///
+    /// 挂在方法上而不是全局：审计要跟着被审计的东西走。
+    /// 方法拷到另一台机器，它的历史应该跟着过去。
+    /// </remarks>
+    public IChangeJournal? Journal { get; private set; }
+
+    /// <summary>
+    /// 接上流水账。
+    /// </summary>
+    /// <remarks>
+    /// 分开一步而不是构造时传入：读盘时是先把模型建好再接账本，
+    /// 否则加载过程本身会被记成几百条"用户新增了设备"。
+    /// </remarks>
+    public void AttachJournal(IChangeJournal journal) => Journal = journal;
+
+    private void OnModelChanged(object? sender, ModelChangedEventArgs e)
+    {
+        Journal?.Record(e.Change);
+        MarkDirty();
     }
 
     /// <summary>方法名。默认取文件名，可以单独改。</summary>
@@ -34,7 +62,10 @@ public sealed class WorkcellProgram
                 return;
             }
 
+            var old = _name;
             _name = value;
+
+            Journal?.Record(new ModelChange("方法", Guid.Empty, value, nameof(Name), old, value));
             MarkDirty();
         }
     }
@@ -55,27 +86,30 @@ public sealed class WorkcellProgram
         {
             foreach (var process in Processes)
             {
-                process.Changed -= OnProcessChanged;
-                process.Changed += OnProcessChanged;
-            }
-        }
-        else
-        {
-            foreach (WorkcellProcess process in e.OldItems ?? Array.Empty<object>())
-            {
-                process.Changed -= OnProcessChanged;
+                process.Changed -= OnModelChanged;
+                process.Changed += OnModelChanged;
             }
 
-            foreach (WorkcellProcess process in e.NewItems ?? Array.Empty<object>())
-            {
-                process.Changed += OnProcessChanged;
-            }
+            Journal?.Record(new ModelChange(
+                "方法", Guid.Empty, Name, "流程列表", null, "整体替换"));
+            MarkDirty();
+            return;
+        }
+
+        foreach (WorkcellProcess process in e.OldItems ?? Array.Empty<object>())
+        {
+            process.Changed -= OnModelChanged;
+            Journal?.Record(ModelChange.Remove(WorkcellProcess.AuditKind, process.Id, process.Name));
+        }
+
+        foreach (WorkcellProcess process in e.NewItems ?? Array.Empty<object>())
+        {
+            process.Changed += OnModelChanged;
+            Journal?.Record(ModelChange.Add(WorkcellProcess.AuditKind, process.Id, process.Name));
         }
 
         MarkDirty();
     }
-
-    private void OnProcessChanged(object? sender, EventArgs e) => MarkDirty();
 
     /// <summary>有未保存的修改。</summary>
     public bool IsDirty { get; private set; }

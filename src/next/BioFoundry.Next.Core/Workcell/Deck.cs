@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
-using System.ComponentModel;
+using BioFoundry.Next.Core.Audit;
 
 namespace BioFoundry.Next.Core.Workcell;
 
@@ -14,6 +14,9 @@ namespace BioFoundry.Next.Core.Workcell;
 /// </remarks>
 public sealed class Deck
 {
+    /// <summary>审计记录里这类对象的名称。</summary>
+    public const string AuditKind = "台面";
+
     private double _widthInMillimeters = 3000;
     private double _depthInMillimeters = 1800;
 
@@ -26,14 +29,14 @@ public sealed class Deck
     public double WidthInMillimeters
     {
         get => _widthInMillimeters;
-        set => Set(ref _widthInMillimeters, value);
+        set => Set(ref _widthInMillimeters, value, nameof(WidthInMillimeters));
     }
 
     /// <summary>台面进深（毫米）。</summary>
     public double DepthInMillimeters
     {
         get => _depthInMillimeters;
-        set => Set(ref _depthInMillimeters, value);
+        set => Set(ref _depthInMillimeters, value, nameof(DepthInMillimeters));
     }
 
     public ObservableCollection<PlacedInstrument> Instruments { get; } = new();
@@ -46,7 +49,7 @@ public sealed class Deck
     /// 属性面板里改个名字、拖动改坐标、键盘微调——只要有一条路忘了标脏，
     /// 用户就会在关窗口时被无声地吞掉改动。这类静默丢失是最不能接受的。
     /// </remarks>
-    public event EventHandler? Changed;
+    public event EventHandler<ModelChangedEventArgs>? Changed;
 
     /// <summary>按 ID 找一台仪器。找不到返回 null。</summary>
     public PlacedInstrument? Find(Guid id) => Instruments.FirstOrDefault(i => i.Id == id);
@@ -101,37 +104,49 @@ public sealed class Deck
         {
             foreach (var instrument in Instruments)
             {
-                instrument.PropertyChanged -= OnInstrumentPropertyChanged;
-                instrument.PropertyChanged += OnInstrumentPropertyChanged;
+                instrument.Changed -= OnInstrumentChanged;
+                instrument.Changed += OnInstrumentChanged;
             }
+
+            // Reset 拿不到被移走的项，也就无从逐台记账。整表重挂之后
+            // 只能记一条"台面被整体替换"——这比记一堆猜出来的删除要诚实。
+            Raise(new ModelChange(AuditKind, Guid.Empty, AuditKind, "仪器列表", null, "整体替换"));
+            return;
         }
-        else
+
+        foreach (PlacedInstrument instrument in e.OldItems ?? Array.Empty<object>())
         {
-            foreach (PlacedInstrument instrument in e.OldItems ?? Array.Empty<object>())
-            {
-                instrument.PropertyChanged -= OnInstrumentPropertyChanged;
-            }
-
-            foreach (PlacedInstrument instrument in e.NewItems ?? Array.Empty<object>())
-            {
-                instrument.PropertyChanged += OnInstrumentPropertyChanged;
-            }
+            instrument.Changed -= OnInstrumentChanged;
+            Raise(ModelChange.Remove(PlacedInstrument.AuditKind, instrument.Id, instrument.InstanceName));
         }
 
-        Changed?.Invoke(this, EventArgs.Empty);
+        foreach (PlacedInstrument instrument in e.NewItems ?? Array.Empty<object>())
+        {
+            instrument.Changed += OnInstrumentChanged;
+            Raise(ModelChange.Add(PlacedInstrument.AuditKind, instrument.Id, instrument.InstanceName));
+        }
     }
 
-    private void OnInstrumentPropertyChanged(object? sender, PropertyChangedEventArgs e)
-        => Changed?.Invoke(this, EventArgs.Empty);
+    // 设备自己的变更原样往上冒：载荷里已经有目标、属性、旧值新值了，
+    // 中间层不要重新包装，包装一次就多一次信息损失的机会。
+    private void OnInstrumentChanged(object? sender, ModelChangedEventArgs e)
+        => Changed?.Invoke(this, e);
 
-    private void Set(ref double field, double value)
+    private void Raise(ModelChange change)
+        => Changed?.Invoke(this, new ModelChangedEventArgs(change));
+
+    private void Set(ref double field, double value, string property)
     {
         if (Math.Abs(field - value) < 1e-9)
         {
             return;
         }
 
+        var old = field;
         field = value;
-        Changed?.Invoke(this, EventArgs.Empty);
+
+        Raise(new ModelChange(
+            AuditKind, Guid.Empty, AuditKind, property,
+            ModelChange.Format(old), ModelChange.Format(value)));
     }
 }

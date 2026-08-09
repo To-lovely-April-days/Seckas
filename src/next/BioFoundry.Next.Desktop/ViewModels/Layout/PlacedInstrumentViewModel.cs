@@ -1,4 +1,4 @@
-using System.ComponentModel;
+using BioFoundry.Next.Core.Audit;
 using BioFoundry.Next.Core.Workcell;
 using BioFoundry.Next.Desktop.Mvvm;
 
@@ -22,7 +22,7 @@ public sealed class PlacedInstrumentViewModel : ObservableObject
         Definition = definition;
         _scale = scale;
 
-        _model.PropertyChanged += OnModelPropertyChanged;
+        _model.Changed += OnModelChanged;
     }
 
     /// <summary>
@@ -33,12 +33,12 @@ public sealed class PlacedInstrumentViewModel : ObservableObject
     /// 不断开的话，每来回切一次页面就在每台仪器上多挂一个处理器，
     /// 旧视图模型也被事件列表拽着不放——回调次数和内存都会随切换次数线性涨。
     /// </remarks>
-    public void Detach() => _model.PropertyChanged -= OnModelPropertyChanged;
+    public void Detach() => _model.Changed -= OnModelChanged;
 
-    private void OnModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    private void OnModelChanged(object? sender, ModelChangedEventArgs e)
     {
         // 名字不参与几何计算，单独转发，免得每改一个字就把四个像素值全刷一遍。
-        if (e.PropertyName == nameof(PlacedInstrument.InstanceName))
+        if (e.Change.Property == nameof(PlacedInstrument.InstanceName))
         {
             RaisePropertyChanged(nameof(InstanceName));
             return;

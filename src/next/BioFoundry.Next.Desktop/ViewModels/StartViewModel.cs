@@ -1,7 +1,10 @@
 using System.Collections.ObjectModel;
 using BioFoundry.Next.Core;
+using BioFoundry.Next.Core.Audit;
+using BioFoundry.Next.Core.Identity;
 using BioFoundry.Next.Core.Programs;
 using BioFoundry.Next.Core.Session;
+using BioFoundry.Next.Core.Time;
 using BioFoundry.Next.Core.Workcell;
 using BioFoundry.Next.Desktop.Mvvm;
 using BioFoundry.Next.Desktop.Navigation;
@@ -15,6 +18,8 @@ public sealed class StartViewModel : ObservableObject
     private readonly IProgramLibrary _library;
     private readonly WorkcellSession _session;
     private readonly IProgramStore _store;
+    private readonly IClock _clock;
+    private readonly IIdentityContext _identity;
     private readonly INavigator _navigator;
     private readonly IFileDialogService _fileDialog;
     private readonly Action _requestExit;
@@ -25,6 +30,8 @@ public sealed class StartViewModel : ObservableObject
         IProgramLibrary library,
         WorkcellSession session,
         IProgramStore store,
+        IClock clock,
+        IIdentityContext identity,
         INavigator navigator,
         IFileDialogService fileDialog,
         Action requestExit)
@@ -32,6 +39,8 @@ public sealed class StartViewModel : ObservableObject
         _library = library;
         _session = session;
         _store = store;
+        _clock = clock;
+        _identity = identity;
         _navigator = navigator;
         _fileDialog = fileDialog;
         _requestExit = requestExit;
@@ -161,6 +170,11 @@ public sealed class StartViewModel : ObservableObject
         }
 
         var program = new WorkcellProgram();
+
+        // 新方法也要立刻接上账本。只在读盘那条路上接的话，
+        // 新建的方法从此不留痕，而且不会报错——正是审计最不能有的静默失效。
+        program.AttachJournal(new ChangeJournal(_clock, _identity));
+
         _session.SetProgram(program, path: null);
 
         if (_library is FileSystemProgramLibrary library)

@@ -1,4 +1,6 @@
 using System.Text.Json;
+using BioFoundry.Next.Core.Audit;
+using BioFoundry.Next.Core.Identity;
 using BioFoundry.Next.Core.Processes;
 using BioFoundry.Next.Core.Workcell;
 
@@ -20,6 +22,19 @@ public sealed class JsonProgramStore : IProgramStore
         WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
     };
+
+    private readonly Func<IChangeJournal> _journalFactory;
+
+    /// <param name="journalFactory">
+    /// 造一本新账本。每个方法一本，所以是工厂不是实例。
+    /// </param>
+    /// <remarks>
+    /// 由 store 负责"读盘之后把账本接上"，而不是让每个调用点自己记得接——
+    /// 忘了接的后果是这个方法从此不再留痕，而且不会报错，只会安静地什么都不记。
+    /// 这类静默失效正是审计最不能有的。
+    /// </remarks>
+    public JsonProgramStore(Func<IChangeJournal> journalFactory)
+        => _journalFactory = journalFactory;
 
     public async Task<WorkcellProgram> LoadAsync(string path, CancellationToken ct = default)
     {
@@ -59,7 +74,7 @@ public sealed class JsonProgramStore : IProgramStore
                 $"当前版本最高支持 {ProgramDocument.CurrentSchemaVersion}。");
         }
 
-        return ToRuntime(document, path);
+        return ToRuntime(document, path, _journalFactory());
     }
 
     public async Task SaveAsync(WorkcellProgram program, string path, CancellationToken ct = default)
@@ -81,7 +96,7 @@ public sealed class JsonProgramStore : IProgramStore
         program.MarkClean();
     }
 
-    private static WorkcellProgram ToRuntime(ProgramDocument document, string path)
+    private static WorkcellProgram ToRuntime(ProgramDocument document, string path, IChangeJournal journal)
     {
         var program = new WorkcellProgram
         {
@@ -133,7 +148,20 @@ public sealed class JsonProgramStore : IProgramStore
             program.Processes.Add(process);
         }
 
+        // 顺序要紧：先把模型建完、标干净，**再**恢复历史并接账本。
+        // 反过来的话，加载过程本身会被记成几百条"用户新增了设备"。
         program.MarkClean();
+
+        journal.Restore(document.Journal.Select(e => new ChangeEntry(
+            e.Sequence,
+            e.At,
+            e.ActorId,
+            e.ActorName,
+            Enum.TryParse<LabRole>(e.ActorRole, out var role) ? role : LabRole.Operator,
+            new ModelChange(e.TargetKind, e.TargetId, e.TargetName, e.Property, e.OldValue, e.NewValue),
+            e.Reason)));
+
+        program.AttachJournal(journal);
         return program;
     }
 
@@ -173,6 +201,21 @@ public sealed class JsonProgramStore : IProgramStore
                 RotationInDegrees = i.RotationInDegrees
             }).ToList()
         },
+        Journal = (program.Journal?.Entries ?? []).Select(e => new ChangeEntryDocument
+        {
+            Sequence = e.Sequence,
+            At = e.At,
+            ActorId = e.ActorId,
+            ActorName = e.ActorName,
+            ActorRole = e.ActorRole.ToString(),
+            TargetKind = e.Change.TargetKind,
+            TargetId = e.Change.TargetId,
+            TargetName = e.Change.TargetName,
+            Property = e.Change.Property,
+            OldValue = e.Change.OldValue,
+            NewValue = e.Change.NewValue,
+            Reason = e.Reason
+        }).ToList(),
         Processes = program.Processes.Select(p => new WorkcellProcessDocument
         {
             Id = p.Id,

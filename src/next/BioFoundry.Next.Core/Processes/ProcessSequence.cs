@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
-using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using BioFoundry.Next.Core.Audit;
 
 namespace BioFoundry.Next.Core.Processes;
 
@@ -52,6 +53,9 @@ public enum ProcessSubjectKind
 /// </remarks>
 public sealed class ProcessSequence
 {
+    /// <summary>审计记录里这类对象的名称。</summary>
+    public const string AuditKind = "工序序列";
+
     private string _name;
     private string _vesselSpec = string.Empty;
     private ProcessSubjectKind _subject = ProcessSubjectKind.Vessel;
@@ -100,7 +104,7 @@ public sealed class ProcessSequence
     public ObservableCollection<ProcessStep> Steps { get; } = new();
 
     /// <summary>这条序列里任何东西变了都会触发。往上一路冒到方法的标脏。</summary>
-    public event EventHandler? Changed;
+    public event EventHandler<ModelChangedEventArgs>? Changed;
 
     /// <summary>启动/收尾序列不能删，也不该显示删除入口。</summary>
     public bool IsRemovable => Kind == ProcessSequenceKind.Main;
@@ -115,16 +119,23 @@ public sealed class ProcessSequence
     /// </remarks>
     public bool RequiresReservation => Steps.Any(s => s.Timing.RequiresReservation);
 
-    private void Set<T>(ref T field, T value)
+    private void Set<T>(ref T field, T value, [CallerMemberName] string? property = null)
     {
         if (EqualityComparer<T>.Default.Equals(field, value))
         {
             return;
         }
 
+        var old = field;
         field = value;
-        Changed?.Invoke(this, EventArgs.Empty);
+
+        Raise(new ModelChange(
+            AuditKind, Id, _name, property ?? string.Empty,
+            ModelChange.Format(old), ModelChange.Format(value)));
     }
+
+    private void Raise(ModelChange change)
+        => Changed?.Invoke(this, new ModelChangedEventArgs(change));
 
     private void OnStepsChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
@@ -133,26 +144,28 @@ public sealed class ProcessSequence
         {
             foreach (var step in Steps)
             {
-                step.PropertyChanged -= OnStepChanged;
-                step.PropertyChanged += OnStepChanged;
+                step.Changed -= OnStepChanged;
+                step.Changed += OnStepChanged;
             }
+
+            Raise(new ModelChange(AuditKind, Id, _name, "步骤列表", null, "整体替换"));
+            return;
         }
-        else
+
+        foreach (ProcessStep step in e.OldItems ?? Array.Empty<object>())
         {
-            foreach (ProcessStep step in e.OldItems ?? Array.Empty<object>())
-            {
-                step.PropertyChanged -= OnStepChanged;
-            }
-
-            foreach (ProcessStep step in e.NewItems ?? Array.Empty<object>())
-            {
-                step.PropertyChanged += OnStepChanged;
-            }
+            step.Changed -= OnStepChanged;
+            Raise(ModelChange.Remove(ProcessStep.AuditKind, step.Id, step.DisplayName));
         }
 
-        Changed?.Invoke(this, EventArgs.Empty);
+        foreach (ProcessStep step in e.NewItems ?? Array.Empty<object>())
+        {
+            step.Changed += OnStepChanged;
+            Raise(ModelChange.Add(ProcessStep.AuditKind, step.Id, step.DisplayName));
+        }
     }
 
-    private void OnStepChanged(object? sender, PropertyChangedEventArgs e)
-        => Changed?.Invoke(this, EventArgs.Empty);
+    // 步骤自己的变更原样往上冒，不重新包装。
+    private void OnStepChanged(object? sender, ModelChangedEventArgs e)
+        => Changed?.Invoke(this, e);
 }

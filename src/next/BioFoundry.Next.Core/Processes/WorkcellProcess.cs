@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using BioFoundry.Next.Core.Audit;
 
 namespace BioFoundry.Next.Core.Processes;
 
@@ -14,6 +15,9 @@ namespace BioFoundry.Next.Core.Processes;
 /// </remarks>
 public sealed class WorkcellProcess
 {
+    /// <summary>审计记录里这类对象的名称。</summary>
+    public const string AuditKind = "工作站流程";
+
     private string _name;
 
     public WorkcellProcess(Guid id, string name)
@@ -42,8 +46,10 @@ public sealed class WorkcellProcess
                 return;
             }
 
+            var old = _name;
             _name = value;
-            Changed?.Invoke(this, EventArgs.Empty);
+
+            Raise(new ModelChange(AuditKind, Id, value, nameof(Name), old, value));
         }
     }
 
@@ -56,7 +62,7 @@ public sealed class WorkcellProcess
     /// <summary>主工序序列。流程页中间那些列。</summary>
     public ObservableCollection<ProcessSequence> Sequences { get; } = new();
 
-    public event EventHandler? Changed;
+    public event EventHandler<ModelChangedEventArgs>? Changed;
 
     /// <summary>按 Id 找一条工序序列。启动/收尾也能找到。</summary>
     public ProcessSequence? Find(Guid id)
@@ -102,27 +108,32 @@ public sealed class WorkcellProcess
     {
         if (e.Action == NotifyCollectionChangedAction.Reset)
         {
-            foreach (var process in Sequences)
+            foreach (var sequence in Sequences)
             {
-                process.Changed -= OnChildChanged;
-                process.Changed += OnChildChanged;
+                sequence.Changed -= OnChildChanged;
+                sequence.Changed += OnChildChanged;
             }
+
+            Raise(new ModelChange(AuditKind, Id, _name, "序列列表", null, "整体替换"));
+            return;
         }
-        else
+
+        foreach (ProcessSequence sequence in e.OldItems ?? Array.Empty<object>())
         {
-            foreach (ProcessSequence process in e.OldItems ?? Array.Empty<object>())
-            {
-                process.Changed -= OnChildChanged;
-            }
-
-            foreach (ProcessSequence process in e.NewItems ?? Array.Empty<object>())
-            {
-                process.Changed += OnChildChanged;
-            }
+            sequence.Changed -= OnChildChanged;
+            Raise(ModelChange.Remove(ProcessSequence.AuditKind, sequence.Id, sequence.Name));
         }
 
-        Changed?.Invoke(this, EventArgs.Empty);
+        foreach (ProcessSequence sequence in e.NewItems ?? Array.Empty<object>())
+        {
+            sequence.Changed += OnChildChanged;
+            Raise(ModelChange.Add(ProcessSequence.AuditKind, sequence.Id, sequence.Name));
+        }
     }
 
-    private void OnChildChanged(object? sender, EventArgs e) => Changed?.Invoke(this, EventArgs.Empty);
+    private void OnChildChanged(object? sender, ModelChangedEventArgs e)
+        => Changed?.Invoke(this, e);
+
+    private void Raise(ModelChange change)
+        => Changed?.Invoke(this, new ModelChangedEventArgs(change));
 }

@@ -2,6 +2,9 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using BioFoundry.Next.Core;
+using BioFoundry.Next.Core.Audit;
+using BioFoundry.Next.Core.Identity;
+using BioFoundry.Next.Core.Time;
 using BioFoundry.Next.Core.Programs;
 using BioFoundry.Next.Core.Processes;
 using BioFoundry.Next.Core.Session;
@@ -34,8 +37,16 @@ public partial class App : Application
 
             var library = new FileSystemProgramLibrary();
 
+            // 时间源只有这一处。仿真要能冻结和快进——黑灯运行动辄十几小时，
+            // 验证一次方法不能真等一天。
+            IClock clock = new SystemClock();
+
+            // 当前是谁。审计、权限、签名三件事共用这一个来源。
+            var identity = new IdentityContext();
+
             // 方法文件读写。JSON 格式，沿用 .pro 扩展名。
-            var store = new JsonProgramStore();
+            // 账本由 store 在读盘时接上，调用点不用记得。
+            var store = new JsonProgramStore(() => new ChangeJournal(clock, identity));
 
             // 窗口还没建出来，所以文件对话框拿的是延迟求值的 TopLevel。
             var window = new MainWindow();
@@ -53,6 +64,8 @@ public partial class App : Application
                 library,
                 session,
                 store,
+                clock,
+                identity,
                 catalog,
                 operations,
                 fileDialog,

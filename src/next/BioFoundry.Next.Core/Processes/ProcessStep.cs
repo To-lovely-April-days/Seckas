@@ -1,5 +1,5 @@
-using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using BioFoundry.Next.Core.Audit;
 
 namespace BioFoundry.Next.Core.Processes;
 
@@ -15,8 +15,11 @@ namespace BioFoundry.Next.Core.Processes;
 /// 和台面上的 PlacedInstrument 是同一条规矩：老代码把示教点、库存表全部按实例名索引，
 /// 改个名字就断链，在机械臂场景下等于撞机。
 /// </remarks>
-public sealed class ProcessStep : INotifyPropertyChanged
+public sealed class ProcessStep
 {
+    /// <summary>审计记录里这类对象的名称。</summary>
+    public const string AuditKind = "步骤";
+
     private Guid? _instrumentId;
     private string _displayName = string.Empty;
     private StepTiming _timing = StepTiming.Unspecified;
@@ -62,7 +65,8 @@ public sealed class ProcessStep : INotifyPropertyChanged
         set => Set(ref _timing, value);
     }
 
-    public event PropertyChangedEventHandler? PropertyChanged;
+    /// <summary>变了。载荷里带着改了哪个属性、旧值和新值。见 PlacedInstrument 上的同一条说明。</summary>
+    public event EventHandler<ModelChangedEventArgs>? Changed;
 
     private void Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
     {
@@ -71,7 +75,13 @@ public sealed class ProcessStep : INotifyPropertyChanged
             return;
         }
 
+        var old = field;
         field = value;
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+
+        Changed?.Invoke(this, new ModelChangedEventArgs(new ModelChange(
+            AuditKind, Id, _displayName,
+            name ?? string.Empty,
+            ModelChange.Format(old),
+            ModelChange.Format(value))));
     }
 }

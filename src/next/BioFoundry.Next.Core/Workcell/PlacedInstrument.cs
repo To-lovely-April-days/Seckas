@@ -1,11 +1,14 @@
-using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using BioFoundry.Next.Core.Audit;
 
 namespace BioFoundry.Next.Core.Workcell;
 
-/// <summary>台面上已放置的一台仪器。</summary>
-public sealed class PlacedInstrument : INotifyPropertyChanged
+/// <summary>台面上已放置的一台设备。</summary>
+public sealed class PlacedInstrument
 {
+    /// <summary>审计记录里这类对象的名称。</summary>
+    public const string AuditKind = "设备";
+
     private string _instanceName = string.Empty;
     private double _leftInMillimeters;
     private double _topInMillimeters;
@@ -21,7 +24,7 @@ public sealed class PlacedInstrument : INotifyPropertyChanged
     /// 实例的稳定标识。
     /// </summary>
     /// <remarks>
-    /// <b>所有引用这台仪器的东西都必须用这个 ID，不许用 InstanceName。</b>
+    /// <b>所有引用这台设备的东西都必须用这个 ID，不许用 InstanceName。</b>
     /// 老代码把示教点存成 <c>&lt;实例名&gt; Locations.xml</c>、
     /// 库存表命名为 <c>&lt;实例名&gt;_&lt;配置名&gt;_Stacks</c>、
     /// 变量叫 <c>Plate On &lt;实例名&gt;</c>，而布局里重命名设备没有配套改名逻辑——
@@ -60,7 +63,15 @@ public sealed class PlacedInstrument : INotifyPropertyChanged
         set => Set(ref _rotationInDegrees, value);
     }
 
-    public event PropertyChangedEventHandler? PropertyChanged;
+    /// <summary>
+    /// 变了。载荷里带着改了哪个属性、旧值和新值。
+    /// </summary>
+    /// <remarks>
+    /// 刻意不用 <c>INotifyPropertyChanged</c>：那个接口只说"某个属性变了"，
+    /// 不带旧值，审计就补不出"从 900 改成了 1200"。
+    /// 两套通知机制并存迟早会不一致，所以只留这一套，界面层自己适配。
+    /// </remarks>
+    public event EventHandler<ModelChangedEventArgs>? Changed;
 
     private void Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
     {
@@ -69,7 +80,13 @@ public sealed class PlacedInstrument : INotifyPropertyChanged
             return;
         }
 
+        var old = field;
         field = value;
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+
+        Changed?.Invoke(this, new ModelChangedEventArgs(new ModelChange(
+            AuditKind, Id, _instanceName,
+            name ?? string.Empty,
+            ModelChange.Format(old),
+            ModelChange.Format(value))));
     }
 }
