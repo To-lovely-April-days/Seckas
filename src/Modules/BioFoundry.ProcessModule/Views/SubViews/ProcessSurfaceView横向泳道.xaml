@@ -1,0 +1,455 @@
+﻿<UserControl
+    x:Class="BioFoundry.ProcessModule.Views.ProcessSurfaceView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:converter="clr-namespace:BioFoundry.Controls.Common;assembly=BioFoundry.Controls"
+    xmlns:converter1="clr-namespace:BioFoundry.ApplicationManager.Converts;assembly=BioFoundry.ApplicationManager"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:hc="https://handyorg.github.io/handycontrol"
+    xmlns:lang="clr-namespace:BioFoundry.Controls.Languages;assembly=BioFoundry.Controls"
+    xmlns:local="clr-namespace:BioFoundry.ProcessModule.Views"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:prims="http://prismlibrary.com/"
+    xmlns:s="clr-namespace:BioFoundry.ProcessModule"
+    xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+    x:Name="ProcessSurface"
+    HorizontalAlignment="Stretch"
+    prims:ViewModelLocator.AutoWireViewModel="False"
+    mc:Ignorable="d">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/BioFoundry.Controls;component/Styles/BaseResources.xaml" />
+                <ResourceDictionary Source="pack://application:,,,/HandyControl;component/Themes/Theme.xaml" />
+                <ResourceDictionary>
+                    <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+
+                    <Style x:Key="TilteTextBlockStyle" TargetType="TextBlock">
+                        <Setter Property="HorizontalAlignment" Value="Center" />
+                        <Setter Property="VerticalAlignment" Value="Center" />
+                        <Setter Property="FontWeight" Value="Regular" />
+                        <Setter Property="Foreground" Value="{StaticResource ForeTextBrush}" />
+                    </Style>
+
+                    <Style x:Key="HeaderTextBlockStyle" TargetType="TextBlock">
+                        <Setter Property="FontSize" Value="20" />
+                        <Setter Property="VerticalAlignment" Value="Center" />
+                        <Setter Property="FontWeight" Value="Regular" />
+                        <Setter Property="Margin" Value="5" />
+                    </Style>
+
+                    <Style
+                        x:Key="MouseOverWhiteCircleButtonStyle"
+                        BasedOn="{StaticResource BetterMetroCircleButtonStyle}"
+                        TargetType="Button">
+                        <Setter Property="Width" Value="25" />
+                        <Setter Property="Height" Value="25" />
+                        <Setter Property="FontSize" Value="16" />
+
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="{x:Type Button}">
+                                    <Grid Name="grid" Background="Transparent">
+                                        <TextBlock
+                                            Name="content"
+                                            HorizontalAlignment="Center"
+                                            VerticalAlignment="Center"
+                                            Foreground="{TemplateBinding Foreground}"
+                                            Text="{TemplateBinding Content}"
+                                            TextBlock.FontFamily="{TemplateBinding FontFamily}"
+                                            TextBlock.FontSize="{TemplateBinding FontSize}" />
+                                    </Grid>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsPressed" Value="True">
+                                            <Setter TargetName="content" Property="Foreground" Value="{DynamicResource ForeTextBrush}" />
+                                            <Setter TargetName="content" Property="UIElement.Opacity" Value="0.6" />
+                                        </Trigger>
+                                        <Trigger Property="UIElement.IsMouseOver" Value="True">
+                                            <Setter TargetName="content" Property="Foreground" Value="{DynamicResource ForeTextBrush}" />
+                                            <Setter TargetName="content" Property="FrameworkElement.Cursor" Value="Hand" />
+                                        </Trigger>
+                                        <Trigger Property="UIElement.IsKeyboardFocused" Value="True" />
+                                        <Trigger Property="ToggleButton.IsChecked" Value="true" />
+                                        <Trigger Property="IsEnabled" Value="False">
+                                            <Setter Property="Foreground" Value="{DynamicResource DisableBrush}" />
+                                            <Setter TargetName="content" Property="UIElement.Opacity" Value="1" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+
+
+
+                </ResourceDictionary>
+
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <StackPanel
+            Margin="5"
+            Orientation="Horizontal"
+            Visibility="Collapsed">
+            <Border
+                Width="8"
+                Height="60"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Top"
+                Background="{StaticResource DisableBrush}"
+                CornerRadius="3 0 0 3"
+                SnapsToDevicePixels="True">
+                <Border.Effect>
+                    <DropShadowEffect
+                        BlurRadius="10"
+                        Opacity="0.5"
+                        ShadowDepth="0" />
+                </Border.Effect>
+            </Border>
+
+            <Border
+                Width="675"
+                Height="60"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Top"
+                Background="{StaticResource ToolBarBackBrush}"
+                CornerRadius="0 3 3 0"
+                SnapsToDevicePixels="True">
+                <Border.Effect>
+                    <DropShadowEffect
+                        BlurRadius="10"
+                        Opacity="0.5"
+                        ShadowDepth="3" />
+                </Border.Effect>
+
+                <ItemsControl FocusVisualStyle="{x:Null}" ItemsSource="{Binding ProcessToolMenus}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Columns="12" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel>
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Style.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter Property="Background" Value="{StaticResource MainBackBrush}" />
+                                                <Setter Property="TextBlock.FontWeight" Value="Bold" />
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+                                <Button
+                                    Command="{Binding ProcessToolCommand}"
+                                    CommandParameter="{Binding ProcessToolName}"
+                                    Content="{Binding ProcessToolIco}"
+                                    FontSize="18"
+                                    Style="{StaticResource BioHandlerIcoButtonStyle}" />
+                                <TextBlock HorizontalAlignment="Center" Text="{Binding ProcessDisplayText}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+
+                </ItemsControl>
+            </Border>
+        </StackPanel>
+
+        <ScrollViewer
+            Grid.Row="1"
+            Margin="5,0,5,15"
+            HorizontalScrollBarVisibility="Auto"
+            PanningMode="Both"
+            VerticalScrollBarVisibility="Auto">
+            <Grid RenderTransformOrigin="0.0,0.0">
+                <Grid.RenderTransform>
+                    <ScaleTransform ScaleX="{Binding Scale, Mode=OneWay}" ScaleY="{Binding Scale, Mode=OneWay}" />
+                </Grid.RenderTransform>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Grid Margin="5" Background="{StaticResource ForeTextBrush}">
+                    <Expander HorizontalAlignment="Stretch" IsExpanded="False">
+                        <HeaderedContentControl.Header>
+                            <TextBlock Style="{StaticResource HeaderTextBlockStyle}" Text="{Binding [StartupProcess], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}" />
+                        </HeaderedContentControl.Header>
+                        <Grid Height="170" Background="{StaticResource GrayBackBrush}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border
+                                Width="150"
+                                Margin="10,10,0,10"
+                                VerticalAlignment="Stretch"
+                                Background="{StaticResource MainBrush}">
+                                <StackPanel Margin="5" VerticalAlignment="Center">
+                                    <TextBlock
+                                        FontSize="18"
+                                        Style="{StaticResource TilteTextBlockStyle}"
+                                        Text="{Binding [StartupProcess], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}" />
+                                    <TextBlock
+                                        Margin="0,10"
+                                        Style="{StaticResource TilteTextBlockStyle}"
+                                        Text="{Binding [StartupProcessTip1], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"
+                                        TextAlignment="Left"
+                                        TextWrapping="Wrap" />
+                                </StackPanel>
+
+                            </Border>
+
+                            <local:ProcessListView
+                                Grid.Column="1"
+                                Margin="0,10"
+                                HorizontalAlignment="Left"
+                                DataContext="{Binding SelectedWorkcellProcess.StartupProcess}" />
+                        </Grid>
+                    </Expander>
+                </Grid>
+
+                <Grid
+                    Grid.Row="1"
+                    Margin="5,0"
+                    Background="{StaticResource ForeTextBrush}">
+                    <Expander HorizontalAlignment="Stretch" IsExpanded="False">
+                        <HeaderedContentControl.Header>
+                            <TextBlock Style="{StaticResource HeaderTextBlockStyle}" Text="{Binding [ShutdownProcess], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}" />
+                        </HeaderedContentControl.Header>
+                        <Grid Height="170" Background="{StaticResource GrayBackBrush}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border
+                                Width="150"
+                                Margin="10,10,0,10"
+                                VerticalAlignment="Stretch"
+                                Background="{StaticResource MainBrush}">
+                                <StackPanel Margin="5" VerticalAlignment="Center">
+                                    <TextBlock
+                                        FontSize="16"
+                                        Style="{StaticResource TilteTextBlockStyle}"
+                                        Text="{Binding [ShutdownProcess], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}" />
+                                    <TextBlock
+                                        Margin="0,10"
+                                        Style="{StaticResource TilteTextBlockStyle}"
+                                        Text="{Binding [ShutdownProcessTip2], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"
+                                        TextAlignment="Left"
+                                        TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+
+                            <local:ProcessListView
+                                Grid.Column="1"
+                                Margin="0,10"
+                                HorizontalAlignment="Left"
+                                DataContext="{Binding SelectedWorkcellProcess.ShutdownProcess}" />
+                        </Grid>
+                    </Expander>
+                </Grid>
+
+                <Grid
+                    Grid.Row="2"
+                    Margin="5"
+                    Background="{StaticResource ForeTextBrush}">
+                    <Expander HorizontalAlignment="Stretch" IsExpanded="True">
+                        <HeaderedContentControl.Header>
+                            <TextBlock Style="{StaticResource HeaderTextBlockStyle}" Text="{Binding [PlateProcess], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}" />
+                        </HeaderedContentControl.Header>
+
+                        <ItemsControl HorizontalAlignment="Stretch" ItemsSource="{Binding SelectedWorkcellProcess.SubProcesses}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Vertical" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid
+                                        Margin="0,0,0,5"
+                                        Background="{StaticResource GrayBackBrush}"
+                                        MouseLeftButtonDown="Grid_MouseLeftButtonDown"
+                                        Tag="{Binding}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="auto" />
+                                            <RowDefinition Height="auto" />
+                                        </Grid.RowDefinitions>
+                                        <Grid
+                                            Width="150"
+                                            Height="140"
+                                            Margin="10,10,0,0"
+                                            VerticalAlignment="Top"
+                                            Background="{StaticResource MainBrush}">
+                                            <Border
+                                                HorizontalAlignment="Stretch"
+                                                VerticalAlignment="Stretch"
+                                                BorderBrush="#FF000000"
+                                                BorderThickness="2"
+                                                Visibility="{Binding IsSelected, Converter={StaticResource BooleanToVisibilityConverter}}" />
+
+
+                                            <Grid
+                                                HorizontalAlignment="Stretch"
+                                                VerticalAlignment="Top"
+                                                TextBlock.FontWeight="Regular">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="8*" />
+                                                    <ColumnDefinition Width="1.5*" />
+                                                </Grid.ColumnDefinitions>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="30" />
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                </Grid.RowDefinitions>
+
+                                                <TextBlock
+                                                    Margin="3"
+                                                    HorizontalAlignment="Left"
+                                                    VerticalAlignment="Bottom"
+                                                    Foreground="{StaticResource ForeTextBrush}">
+                                                    <Run Text="{Binding [Name], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}" />
+                                                    <Run Text=":" />
+                                                </TextBlock>
+
+                                                <Border
+                                                    Grid.Row="1"
+                                                    Margin="3,0,0,0"
+                                                    Background="{StaticResource ForeTextBrush}"
+                                                    CornerRadius="2">
+                                                    <TextBlock
+                                                        Margin="3,0,0,0"
+                                                        HorizontalAlignment="Stretch"
+                                                        Text="{Binding Name, Mode=OneWay}" />
+                                                </Border>
+
+                                                <Button
+                                                    Grid.Row="1"
+                                                    Grid.Column="1"
+                                                    Margin="-3,0"
+                                                    Command="{Binding RenamePlateProcess}"
+                                                    CommandParameter="{Binding}"
+                                                    Content="&#xe656;"
+                                                    FontSize="14"
+                                                    Style="{StaticResource MouseOverWhiteCircleButtonStyle}"
+                                                    ToolTip="{Binding [Rename_plate_process], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}" />
+
+
+                                                <TextBlock
+                                                    Grid.Row="2"
+                                                    Grid.Column="0"
+                                                    Margin="3,15,0,0"
+                                                    VerticalAlignment="Center"
+                                                    Foreground="{StaticResource ForeTextBrush}">
+                                                    <Run Text="{Binding [Labware], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}" />
+                                                    <Run Text=":" />
+                                                </TextBlock>
+
+                                                <ComboBox
+                                                    Grid.Row="3"
+                                                    Height="25"
+                                                    Margin="2,0,0,0"
+                                                    HorizontalAlignment="Stretch"
+                                                    VerticalAlignment="Center"
+                                                    DisplayMemberPath="Name"
+                                                    IsEditable="True"
+                                                    ItemsSource="{Binding AvailableLabware}"
+                                                    SelectedItem="{Binding SelectedLabware}" />
+                                                <Button
+                                                    Grid.Row="3"
+                                                    Grid.Column="2"
+                                                    Command="{Binding EditLabware}"
+                                                    Content="&#xe673;"
+                                                    FontSize="16"
+                                                    Style="{StaticResource MouseOverWhiteCircleButtonStyle}"
+                                                    ToolTip="Edit labware" />
+
+                                                <TextBlock
+                                                    HorizontalAlignment="Right"
+                                                    FontSize="42"
+                                                    Foreground="{StaticResource WarnBrush}"
+                                                    Style="{StaticResource ProcessWarningErrorStyle}"
+                                                    Text="!"
+                                                    Visibility="{Binding HasWarnings, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                                <TextBlock
+                                                    HorizontalAlignment="Right"
+                                                    FontSize="42"
+                                                    Foreground="{StaticResource ErrorBrush}"
+                                                    Style="{StaticResource ProcessWarningErrorStyle}"
+                                                    Text="!"
+                                                    Visibility="{Binding HasErrors, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                            </Grid>
+                                        </Grid>
+
+                                        <local:ProcessListView
+                                            Grid.RowSpan="2"
+                                            Grid.Column="1"
+                                            Margin="0,10,0,0"
+                                            HorizontalAlignment="Left"
+                                            VerticalAlignment="Stretch"
+                                            HorizontalContentAlignment="Left"
+                                            VerticalContentAlignment="Top" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Expander>
+                </Grid>
+
+
+                <Button
+                    Grid.Row="3"
+                    Width="45"
+                    Height="45"
+                    VerticalAlignment="Center"
+                    Command="{Binding AddPlateProcessCommand}"
+                    Content="&#xe67e;"
+                    Style="{StaticResource BetterMetroCircleButtonStyle}"
+                    ToolTip="Add plate process" />
+            </Grid>
+        </ScrollViewer>
+
+        <StackPanel
+            Grid.Row="1"
+            Height="50"
+            Margin="0,0,0,20"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Bottom"
+            Orientation="Horizontal">
+
+            <Button
+                Command="{Binding ProcessSurface100PCommand}"
+                Content="&#xe666;"
+                FontSize="20"
+                Style="{StaticResource BioHandlerIcoButtonStyle}" />
+
+            <Slider
+                Width="100"
+                VerticalAlignment="Center"
+                IsMoveToPointEnabled="True"
+                Maximum="1"
+                Minimum="0.3"
+                TickFrequency="0.1"
+                Value="{Binding Scale}" />
+
+        </StackPanel>
+
+
+    </Grid>
+</UserControl>

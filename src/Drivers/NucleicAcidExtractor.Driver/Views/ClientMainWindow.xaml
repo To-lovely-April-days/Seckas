@@ -1,0 +1,37 @@
+﻿<UserControl x:Class="NucleicAcidExtractor.Driver.Views.ClientMainWindow"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:NucleicAcidExtractor.Driver.Views"
+             mc:Ignorable="d" 
+             d:DesignHeight="450" d:DesignWidth="800">
+    <Grid Background="White">
+        <StackPanel>
+            <Canvas Margin="10,20" Height="30">
+                <Label Content="IP:" Height="30" Width="30"  FontSize="18" HorizontalContentAlignment="Center" Canvas.Left="8"/>
+                <TextBox x:Name="txtIp" Text="" Height="30" Width="150" FontSize="20" HorizontalContentAlignment="Center" Canvas.Left="41" />
+                <Label Content="Port:" Height="30" Width="50" FontSize="18" HorizontalContentAlignment="Center" Canvas.Left="210"/>
+                <TextBox x:Name="txtPort" Text=""  Height="30" Width="150" FontSize="20" HorizontalContentAlignment="Center" Canvas.Left="263"  />
+                <Button x:Name="btnStartServer" Content="连接服务" Height="30" Width="100" Canvas.Left="460" Click="btnStartServer_Click"/>
+                <Button x:Name="btnEndServer" Content="断开服务" Height="30" Width="100" Canvas.Left="580" Click="btnEndServer_Click"/>
+            </Canvas>
+            <TextBox Name="txtLog" Height="200" AcceptsReturn="True" TextWrapping="Wrap" TextChanged="txtLog_TextChanged"></TextBox>
+            <Canvas Margin="0,20" Height="30">
+                <WrapPanel Width="200">
+                    <RadioButton x:Name="r1" Content="LG-" Margin="1" Checked="RadioButton_Checked"></RadioButton>
+                    <RadioButton x:Name="r2" Content="OP-" Margin="1" Checked="RadioButton_Checked"></RadioButton>
+                    <RadioButton x:Name="r3" Content="RU-" Margin="1" Checked="RadioButton_Checked"></RadioButton>
+                    <RadioButton x:Name="r4" Content="RT-" Margin="1" Checked="RadioButton_Checked"></RadioButton>
+                    <RadioButton x:Name="r5" Content="RO-" Margin="1" Checked="RadioButton_Checked"></RadioButton>
+                    <RadioButton x:Name="r6" Content="ST-" Margin="1" Checked="RadioButton_Checked"></RadioButton>
+                    <RadioButton x:Name="r7" Content="PA-" Margin="1" Checked="RadioButton_Checked"></RadioButton>
+                    <RadioButton x:Name="r8" Content="EX-" Margin="1" Checked="RadioButton_Checked"></RadioButton>
+                </WrapPanel>
+                <TextBox x:Name="txtMsg" Height="30" Width="450" FontSize="20" HorizontalContentAlignment="Center" Canvas.Left="200" TextChanged="txtMsg_TextChanged" />
+                <Button x:Name="btnSendMsg" Content="发送消息" Height="30" Width="90" Canvas.Left="660" Click="btnSendMsg_Click" />
+                <Button x:Name="btnClearMsg" Content="清除" Height="30" Width="44" Canvas.Left="755" Click="btnClearMsg_Click"/>
+            </Canvas>
+        </StackPanel>
+    </Grid>
+</UserControl>

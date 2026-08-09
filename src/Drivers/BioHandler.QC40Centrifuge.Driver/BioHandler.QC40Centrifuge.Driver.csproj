@@ -1,0 +1,41 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="Processes\QC40BalancePlateProcess.cs" />
+    <Compile Remove="Processes\QC40SpinWithFilterPlateProcess.cs" />
+    <Compile Remove="WindowHelper.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Remove="images\icon-1.png" />
+    <None Remove="images\icon-3.png" />
+    <None Remove="images\icon-4.png" />
+    <None Remove="images\top-3.png" />
+    <None Remove="images\top-4.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\BioFoundry.ApplicationManager\BioFoundry.ApplicationManager.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="ModbusLib">
+      <HintPath>..\..\dll\ModbusLib.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="images\icon-1.png" />
+    <Resource Include="images\icon-3.png" />
+    <Resource Include="images\icon-4.png" />
+    <Resource Include="images\top-3.png" />
+    <Resource Include="images\top-4.png" />
+  </ItemGroup>
+
+</Project>

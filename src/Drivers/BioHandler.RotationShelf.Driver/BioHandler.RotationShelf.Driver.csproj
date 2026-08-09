@@ -1,0 +1,23 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Remove="images\a4s top view.png" />
+    <None Remove="images\a4s.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\BioFoundry.ApplicationManager\BioFoundry.ApplicationManager.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="images\a4s top view.png" />
+    <Resource Include="images\a4s.png" />
+  </ItemGroup>
+
+</Project>

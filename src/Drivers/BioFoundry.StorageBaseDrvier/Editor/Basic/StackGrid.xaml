@@ -1,0 +1,9 @@
+<UserControl
+    x:Class="BioFoundry.StorageBaseDrvier.Editor.Basic.StackGrid"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="clr-namespace:BioFoundry.StorageBaseDrvier.Editor.Basic"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">
+    <Grid Name="grid" VerticalAlignment="Stretch" />
+</UserControl>

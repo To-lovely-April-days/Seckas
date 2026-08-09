@@ -1,0 +1,58 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="IncubatorDriver - 复制.cs" />
+    <Compile Remove="IncubatorInstrument - 复制.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Remove="images\carousel64.png" />
+    <None Remove="images\icon.png" />
+    <None Remove="images\liconic str240.png" />
+    <None Remove="images\liconicincubator64noback.png" />
+    <None Remove="images\liconicstx44.png" />
+    <None Remove="images\lpx220 icon.png" />
+    <None Remove="images\lpx220 left-topdown.png" />
+    <None Remove="images\lpx220 leftside-topdown.png" />
+    <None Remove="images\lpx220 right-topdown.png" />
+    <None Remove="images\lpx220 rightside-topdown.png" />
+    <None Remove="images\lpx44 icon.png" />
+    <None Remove="images\lpx44-topdown.png" />
+    <None Remove="images\str240 icon.png" />
+    <None Remove="images\stx220 icon.png" />
+    <None Remove="images\stx220sa left-topdown.png" />
+    <None Remove="images\stx220sa right-topdown.png" />
+    <None Remove="images\top.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\BioFoundry.StorageBaseDrvier\BioFoundry.StorageBaseDrvier.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="images\carousel64.png" />
+    <Resource Include="images\icon.png" />
+    <Resource Include="images\liconic str240.png" />
+    <Resource Include="images\liconicincubator64noback.png" />
+    <Resource Include="images\liconicstx44.png" />
+    <Resource Include="images\lpx220 icon.png" />
+    <Resource Include="images\lpx220 left-topdown.png" />
+    <Resource Include="images\lpx220 leftside-topdown.png" />
+    <Resource Include="images\lpx220 right-topdown.png" />
+    <Resource Include="images\lpx220 rightside-topdown.png" />
+    <Resource Include="images\lpx44 icon.png" />
+    <Resource Include="images\lpx44-topdown.png" />
+    <Resource Include="images\str240 icon.png" />
+    <Resource Include="images\stx220 icon.png" />
+    <Resource Include="images\stx220sa left-topdown.png" />
+    <Resource Include="images\stx220sa right-topdown.png" />
+    <Resource Include="images\top.png" />
+  </ItemGroup>
+
+</Project>

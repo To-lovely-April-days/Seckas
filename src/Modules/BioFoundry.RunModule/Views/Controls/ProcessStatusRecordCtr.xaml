@@ -1,0 +1,219 @@
+﻿<UserControl
+    x:Class="BioFoundry.RunModule.Views.ProcessStatusRecordCtr"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:converters="clr-namespace:BioFoundry.ApplicationManager.Converts;assembly=BioFoundry.ApplicationManager"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="clr-namespace:BioFoundry.RunModule.Views"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:processes="clr-namespace:BioFoundry.ApplicationManager.Processes;assembly=BioFoundry.ApplicationManager"
+    mc:Ignorable="d">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/BioFoundry.Controls;component/Styles/BaseResources.xaml" />
+                <ResourceDictionary>
+                    <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+                    <converters:ImageUriToSourceConverter x:Key="ImageUriToSourceConverter" />
+                    <converters:BoolToProcessStatusBrushConverter x:Key="BoolToProcessStatusBrushConverter" />
+
+                </ResourceDictionary>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Grid Background="{StaticResource LightBackgroundBrush}">
+        <FrameworkElement.Resources>
+            <ResourceDictionary>
+                <DataTemplate x:Key="MainTemplate">
+                    <Grid
+                        Width="240"
+                        Height="90"
+                        Margin="10,5,10,5"
+                        Background="{Binding IsFinished, Converter={StaticResource BoolToProcessStatusBrushConverter}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border
+                            Grid.ColumnSpan="2"
+                            BorderBrush="Lime"
+                            BorderThickness="3"
+                            Visibility="{Binding IsRunning, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                        <Grid
+                            Width="8"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Stretch"
+                            Background="{Binding Instrument.ColorBrush}"
+                            Visibility="Collapsed" />
+                        <Image
+                            Width="48"
+                            Height="48"
+                            Margin="10,3,3,3"
+                            HorizontalAlignment="Center"
+                            Source="{Binding ImageSource, Converter={StaticResource ImageUriToSourceConverter}}"
+                            Stretch="Uniform"
+                            Tag="{Binding}" />
+                        <StackPanel
+                            Grid.Column="1"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center">
+                            <TextBlock
+                                HorizontalAlignment="Center"
+                                FontSize="15"
+                                FontWeight="Regular"
+                                Text="{Binding Name}" />
+                            <TextBlock HorizontalAlignment="Center" Text="{Binding LastStatus}" />
+                            <TextBlock
+                                HorizontalAlignment="Center"
+                                Text="{Binding StatusReason}"
+                                TextWrapping="Wrap" />
+                            <TextBlock
+                                MaxHeight="30"
+                                HorizontalAlignment="Center"
+                                Text="{Binding DeadlockStatusReason}"
+                                TextTrimming="CharacterEllipsis"
+                                TextWrapping="Wrap"
+                                ToolTip="{Binding DeadlockStatusReason}" />
+                        </StackPanel>
+                    </Grid>
+                </DataTemplate>
+                <DataTemplate x:Key="PoolTemplate">
+                    <Grid
+                        Width="240"
+                        Height="90"
+                        Margin="10,5,10,5"
+                        HorizontalAlignment="Stretch"
+                        Tag="{Binding}">
+                        <Viewbox>
+                            <Grid HorizontalAlignment="Center" Tag="{Binding}">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" MinHeight="10" />
+                                    <RowDefinition Height="Auto" MinHeight="32" />
+                                    <RowDefinition Height="Auto" MinHeight="32" />
+                                </Grid.RowDefinitions>
+                                <Border
+                                    Name="Border"
+                                    Grid.Row="0"
+                                    Grid.RowSpan="3"
+                                    Margin="0"
+                                    HorizontalAlignment="Stretch"
+                                    Background="{StaticResource MainBackBrush}"
+                                    BorderBrush="#00FFFFFF"
+                                    BorderThickness="2" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Image
+                                        Width="48"
+                                        Height="48"
+                                        Margin="10,3,3,3"
+                                        HorizontalAlignment="Center"
+                                        Source="{Binding ImageSource, Converter={StaticResource ImageUriToSourceConverter}}"
+                                        Stretch="Uniform"
+                                        Tag="{Binding}" />
+                                    <StackPanel
+                                        Grid.Column="1"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center">
+                                        <TextBlock HorizontalAlignment="Center" Text="{Binding Name}" />
+                                        <TextBlock HorizontalAlignment="Center" Text="{Binding LastStatus}" />
+                                        <TextBlock
+                                            HorizontalAlignment="Center"
+                                            Text="{Binding StatusReason}"
+                                            TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Grid>
+                                <ItemsControl
+                                    Grid.Row="1"
+                                    HorizontalAlignment="Center"
+                                    ItemsSource="{Binding SubProcesses}" />
+                                <TextBlock
+                                    Grid.Row="2"
+                                    MaxHeight="64"
+                                    Margin="5,0,5,0"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Tag="{Binding}"
+                                    Text="{Binding PoolStrategeyDescription}"
+                                    TextWrapping="WrapWithOverflow" />
+                            </Grid>
+                        </Viewbox>
+                    </Grid>
+                </DataTemplate>
+                <DataTemplate x:Key="WorkflowProcessTemplate">
+                    <Grid
+                        Width="240"
+                        Height="90"
+                        Margin="10,5,10,5"
+                        Background="{StaticResource MainBackBrush}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid
+                            Width="8"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Stretch"
+                            Background="{StaticResource MainHighlightBrush}" />
+                        <Image
+                            Width="48"
+                            Height="48"
+                            Margin="10,3,3,3"
+                            HorizontalAlignment="Center"
+                            Source="{Binding ImageSource, Converter={StaticResource ImageUriToSourceConverter}}"
+                            Stretch="Uniform"
+                            Tag="{Binding}" />
+                        <StackPanel
+                            Grid.Column="1"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center">
+                            <TextBlock HorizontalAlignment="Center" Text="{Binding Type}" />
+                            <TextBlock HorizontalAlignment="Center" Text="{Binding Name}" />
+                        </StackPanel>
+                    </Grid>
+                </DataTemplate>
+                <DataTemplate x:Key="{DataTemplateKey {x:Type processes:InstrumentProcess}}" DataType="{x:Type processes:InstrumentProcess}">
+                    <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource MainTemplate}" />
+                </DataTemplate>
+                <DataTemplate x:Key="{DataTemplateKey {x:Type processes:PoolProcess}}" DataType="{x:Type processes:PoolProcess}">
+                    <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource PoolTemplate}" />
+                </DataTemplate>
+                <DataTemplate x:Key="{DataTemplateKey {x:Type processes:WorkflowProcess}}" DataType="{x:Type processes:WorkflowProcess}">
+                    <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource WorkflowProcessTemplate}" />
+                </DataTemplate>
+            </ResourceDictionary>
+        </FrameworkElement.Resources>
+        <Grid Margin="5">
+
+            <ScrollViewer
+                Grid.Row="1"
+                Background="#FFFFFFFF"
+                HorizontalScrollBarVisibility="Auto"
+                VerticalScrollBarVisibility="Auto">
+                <ItemsControl ItemsSource="{Binding SelectedWorkcellProcess.SubProcesses}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel>
+                                <TextBlock
+                                    Margin="5,10,5,5"
+                                    HorizontalAlignment="Center"
+                                    FontWeight="Bold"
+                                    Text="{Binding Name}" />
+                                <ItemsControl ItemsSource="{Binding SubProcesses}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+
+        </Grid>
+    </Grid>
+</UserControl>

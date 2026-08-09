@@ -1,0 +1,66 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="Sagian\Controls\**" />
+    <EmbeddedResource Remove="Sagian\Controls\**" />
+    <None Remove="Sagian\Controls\**" />
+    <Page Remove="Sagian\Controls\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Remove="Sagian\Data\AcceptDatabaseEventArgs.cs" />
+    <Compile Remove="Sagian\Data\DatabaseEnumerator.cs" />
+    <Compile Remove="Sagian\Data\DatabaseEnumeratorErrorEventArgs.cs" />
+    <Compile Remove="Sagian\Data\DatabaseEnumeratorErrorEventHandler.cs" />
+    <Compile Remove="Sagian\Data\DatabaseEnumeratorEventArgs.cs" />
+    <Compile Remove="Sagian\Data\DatabaseEnumeratorEventHandler.cs" />
+    <Compile Remove="Sagian\Data\DatabaseEnumeratorFinishedEventArgs.cs" />
+    <Compile Remove="Sagian\Data\DatabaseEnumeratorFinishedEventHandler.cs" />
+    <Compile Remove="Sagian\QueueEngine\Viewer\ActionBox.cs" />
+    <Compile Remove="Sagian\QueueEngine\Viewer\BorderBox.cs" />
+    <Compile Remove="Sagian\QueueEngine\Viewer\Box.cs" />
+    <Compile Remove="Sagian\QueueEngine\Viewer\Cell.cs" />
+    <Compile Remove="Sagian\QueueEngine\Viewer\ContextInfo.cs" />
+    <Compile Remove="Sagian\QueueEngine\Viewer\ContextPanel.cs" />
+    <Compile Remove="Sagian\QueueEngine\Viewer\FillBox.cs" />
+    <Compile Remove="Sagian\QueueEngine\Viewer\GradientCellArc.cs" />
+    <Compile Remove="Sagian\QueueEngine\Viewer\GridParameters.cs" />
+    <Compile Remove="Sagian\QueueEngine\Viewer\QueueBox.cs" />
+    <Compile Remove="Sagian\QueueEngine\Viewer\ResourceBox.cs" />
+    <Compile Remove="Sagian\QueueEngine\Viewer\SelectableBox.cs" />
+    <Compile Remove="Sagian\Serialization\Tests\SoapTests.cs" />
+    <Compile Remove="Sagian\TestingFramework\ClassTester.cs" />
+    <Compile Remove="Sagian\TestingFramework\ConsoleTester\ConsoleTesterClass.cs" />
+    <Compile Remove="Sagian\TestingFramework\Tests\FrameworkTests2.cs" />
+    <Compile Remove="Sagian\TestingFramework\Tests\FrameworkTests3.cs" />
+    <Compile Remove="SAMI\Components\NumericUpDownEx.cs" />
+    <Compile Remove="Utilities\BitmapEnumerator.cs" />
+    <Compile Remove="Utilities\ControlUtils.cs" />
+    <Compile Remove="Utilities\MessageBoxEx.cs" />
+    <Compile Remove="Utilities\MessageBoxExButtons.cs" />
+    <Compile Remove="Utilities\MessageBoxExForm.cs" />
+    <Compile Remove="Utilities\SyncWindow.cs" />
+    <Compile Remove="Utilities\VisitControlHandler.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Remove="Sagian\QueueEngine\Viewer\Box.resx" />
+    <EmbeddedResource Remove="Sagian\QueueEngine\Viewer\QueueBox.resx" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Folder Include="SAMI\Components\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Data.SqlClient" Version="4.8.5" />
+    <PackageReference Include="System.Drawing.Common" Version="6.0.0" />
+  </ItemGroup>
+
+</Project>

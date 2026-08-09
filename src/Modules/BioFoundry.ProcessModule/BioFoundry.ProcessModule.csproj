@@ -1,0 +1,78 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="FakesAssemblies\**" />
+    <Compile Remove="ViewModels\SubViewModels\**" />
+    <Compile Remove="Views\Controls - 复制\**" />
+    <Compile Remove="Views\SubViews - 复制\**" />
+    <EmbeddedResource Remove="FakesAssemblies\**" />
+    <EmbeddedResource Remove="ViewModels\SubViewModels\**" />
+    <EmbeddedResource Remove="Views\Controls - 复制\**" />
+    <EmbeddedResource Remove="Views\SubViews - 复制\**" />
+    <None Remove="FakesAssemblies\**" />
+    <None Remove="ViewModels\SubViewModels\**" />
+    <None Remove="Views\Controls - 复制\**" />
+    <None Remove="Views\SubViews - 复制\**" />
+    <Page Remove="FakesAssemblies\**" />
+    <Page Remove="ViewModels\SubViewModels\**" />
+    <Page Remove="Views\Controls - 复制\**" />
+    <Page Remove="Views\SubViews - 复制\**" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.QualityTools.Testing.Fakes" Version="16.11.230815" />
+    <PackageReference Include="Prism.Unity" Version="8.1.97" />
+  </ItemGroup>
+  <ItemGroup>
+    <Page Update="Views\SubViews\ProcessPropertiesView.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+  </ItemGroup>
+  <Target Name="PostBuild" AfterTargets="PostBuildEvent">
+    <Exec Command="copy $(TargetPath) $(SolutionDir)BioFoundry.Shell\bin\Debug\net6.0-windows\Modules\$(TargetFileName) /y" />
+  </Target>
+  <ItemGroup>
+    <AdditionalDesignTimeBuildInput Remove="FakesAssemblies\**" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Remove="Views\Controls\ProcessListViewTab泳道.xaml.cs" />
+    <Compile Remove="Views\Controls\ProcessListView竖向泳道.xaml.cs" />
+    <Compile Remove="Views\SubViews\ProcessSurfaceViewTab泳道.xaml.cs" />
+    <Compile Remove="Views\SubViews\ProcessSurfaceView竖向泳道.xaml.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Remove="Images\downarrowblue32.png" />
+    <None Remove="Images\trigger.png" />
+    <None Remove="Images\uparrowblue32.png" />
+    <None Remove="Images\v2procedure.png" />
+    <None Remove="Images\v2script64.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <Page Remove="Views\Controls\ProcessListViewTab泳道.xaml" />
+    <Page Remove="Views\Controls\ProcessListView竖向泳道.xaml" />
+    <Page Remove="Views\SubViews\InstrumentPaletteView.xaml" />
+    <Page Remove="Views\SubViews\ProcessSurfaceViewTab泳道.xaml" />
+    <Page Remove="Views\SubViews\ProcessSurfaceView竖向泳道.xaml" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\BioFoundry.ApplicationManager\BioFoundry.ApplicationManager.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="Images\downarrowblue32.png" />
+    <Resource Include="Images\trigger.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="Images\uparrowblue32.png" />
+    <Resource Include="Images\v2procedure.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="Images\v2script64.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+  </ItemGroup>
+</Project>

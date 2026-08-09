@@ -1,0 +1,21 @@
+<ctrs:XWindow   xmlns:ctrs="clr-namespace:BioFoundry.Controls.Ctrs;assembly=BioFoundry.Controls"
+                x:Class="BioFoundry.LiquidHandler.Sequences.SequenceEditor.TeachPendantWindowView" 
+                              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                              xmlns:local="clr-namespace:BioFoundry.LiquidHandler.Sequences.SequenceEditor"
+                            >
+    <!--Title="Sequence Editor" 
+                              Height="730" 
+                              Width="890"
+                              Control.BorderBrush="{DynamicResource AccentColorBrush}"
+                              Control.BorderThickness="1,0,1,1"-->
+
+    <Grid Background="LightGray">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <Button Width="50" Height="1000" Background="Red"></Button>
+    </Grid>
+</ctrs:XWindow>

@@ -1,0 +1,238 @@
+﻿<ctr:XWindow
+    x:Class="BioFoundry.ApplicationManager.Views.ScheduleWorkcellProcessView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:common="clr-namespace:BioFoundry.Base.Common;assembly=BioFoundry.Base"
+    xmlns:ctr="clr-namespace:BioFoundry.Controls.Ctrs;assembly=BioFoundry.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="clr-namespace:BioFoundry.ApplicationManager.Views"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:p="clr-namespace:Telerik.Windows.Controls;assembly=Telerik.Windows.Controls.Input"
+    xmlns:sys="clr-namespace:System;assembly=mscorlib"
+    Title="{Binding Title}"
+    Width="410"
+    Height="400"
+    BorderThickness="1"
+    ResizeMode="CanResizeWithGrip"
+    mc:Ignorable="d">
+    <FrameworkElement.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/BioFoundry.Controls;component/Styles/BaseResources.xaml" />
+                <ResourceDictionary>
+                    <Style x:Key="LabelTextBlockStyle" TargetType="{x:Type TextBlock}">
+                        <Setter Property="HorizontalAlignment" Value="Right" />
+                        <Setter Property="VerticalAlignment" Value="Center" />
+                        <Setter Property="Margin" Value="0,0,4,0" />
+                    </Style>
+
+                    <ObjectDataProvider
+                        x:Key="AssayStatusSource"
+                        MethodName="GetValues"
+                        ObjectType="{x:Type sys:Enum}">
+                        <ObjectDataProvider.MethodParameters>
+                            <x:Type TypeName="common:AssayStatus" />
+                        </ObjectDataProvider.MethodParameters>
+                    </ObjectDataProvider>
+                </ResourceDictionary>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+
+
+    </FrameworkElement.Resources>
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="150" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <TextBlock
+            Grid.Row="0"
+            Grid.Column="0"
+            Style="{StaticResource LabelTextBlockStyle}"
+            Text="Run ID:" />
+        <TextBox
+            Grid.Row="0"
+            Grid.Column="1"
+            Margin="0,5,10,0"
+            Background="#E1E1E1"
+            IsReadOnly="True"
+            Text="{Binding IAssayData.RunId, Mode=OneWay}" />
+        <TextBlock
+            Grid.Row="1"
+            Grid.Column="0"
+            Style="{StaticResource LabelTextBlockStyle}"
+            Text="Scheduled By:" />
+        <TextBox
+            Grid.Row="1"
+            Grid.Column="1"
+            Margin="0,5,10,0"
+            Background="#E1E1E1"
+            IsReadOnly="True"
+            Text="{Binding IAssayData.ScheduledBy, Mode=OneWay}" />
+        <TextBlock
+            Grid.Row="2"
+            Grid.Column="0"
+            Style="{StaticResource LabelTextBlockStyle}"
+            Text="Category:"
+            Visibility="{Binding CategoryVisibility}" />
+        <TextBox
+            Grid.Row="2"
+            Grid.Column="1"
+            Margin="0,5,10,0"
+            IsEnabled="False"
+            Text="{Binding Category, Mode=OneTime}"
+            Visibility="{Binding CategoryVisibility}" />
+        <TextBlock
+            Grid.Row="3"
+            Grid.Column="0"
+            Style="{StaticResource LabelTextBlockStyle}"
+            Text="Priority:"
+            Visibility="Collapsed" />
+        <TextBox
+            Grid.Row="3"
+            Grid.Column="1"
+            Margin="0,5,10,0"
+            IsEnabled="{Binding IsEditPriorityEnabled}"
+            Text="{Binding Priority, Mode=OneTime}"
+            Visibility="Collapsed" />
+        <TextBlock
+            Grid.Row="4"
+            Grid.Column="0"
+            Style="{StaticResource LabelTextBlockStyle}"
+            Text="Estimated Duration (min):" />
+        <Grid
+            Margin="0,5,0,0"
+            Column="1"
+            Row="4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBox
+                Grid.Column="0"
+                Margin="0,0,-7,0"
+                IsEnabled="{Binding AssayExecutionTimeMinutesIsEnabled, Mode=OneTime}"
+                Text="{Binding ExecutionTimeMinutes}"
+                ToolTip="{Binding AssayExecutionTimeMinutesToolTip, Mode=OneTime}"
+                ToolTipService.ShowOnDisabled="True" />
+            <Button
+                Grid.Column="1"
+                Width="25"
+                Margin="-13,0,5,0"
+                Command="{Binding ShowRunDurationCalculator}"
+                Content="&#xe635;"
+                IsEnabled="{Binding AssayExecutionTimeMinutesIsEnabled, Mode=OneTime}"
+                Style="{StaticResource BetterMetroCircleButtonStyle}"
+                ToolTip="{Binding AssayExecutionTimeCalculatorToolTip, Mode=OneTime}"
+                ToolTipService.ShowOnDisabled="True"
+                Visibility="Hidden" />
+        </Grid>
+        <TextBlock
+            Grid.Row="5"
+            Grid.Column="0"
+            Style="{StaticResource LabelTextBlockStyle}"
+            Text="Start Time:" />
+        <p:RadDateTimePicker
+            Grid.Row="5"
+            Grid.Column="1"
+            p:RadDateTimePicker.SelectedValue="{Binding IAssayDataStartDate}"
+            FrameworkElement.Margin="0,5,10,0"
+            UIElement.IsEnabled="{Binding IsEditEnabled}" />
+        <TextBlock
+            Grid.Row="6"
+            Grid.Column="0"
+            Style="{StaticResource LabelTextBlockStyle}"
+            Text="Run After:"
+            Visibility="{Binding SelectedRunAfterAssayIDVisibility}" />
+        <ComboBox
+            Grid.Row="6"
+            Grid.Column="1"
+            Margin="0,5,10,0"
+            IsEditable="False"
+            IsEnabled="{Binding IsEditEnabled}"
+            ItemsSource="{Binding RunAfterAssayIDs}"
+            SelectedItem="{Binding RunAfter}"
+            Visibility="{Binding SelectedRunAfterAssayIDVisibility}" />
+        <TextBlock
+            Grid.Row="7"
+            Grid.Column="0"
+            Style="{StaticResource LabelTextBlockStyle}"
+            Text="Assay Status:" />
+        <ComboBox
+            Grid.Row="7"
+            Grid.Column="1"
+            Margin="0,5,10,0"
+            IsEditable="False"
+            IsEnabled="{Binding IsEditEnabled}"
+            ItemsSource="{Binding Source={StaticResource AssayStatusSource}}"
+            SelectedItem="{Binding SelectedAssayStatus}"
+            Visibility="{Binding SelectedRunAfterAssayIDVisibility}" />
+        <TextBlock
+            Grid.Row="8"
+            Grid.Column="0"
+            Margin="0,4,4,0"
+            Style="{StaticResource LabelTextBlockStyle}"
+            Text="Note:" />
+        <TextBox
+            Grid.Row="8"
+            Grid.RowSpan="2"
+            Grid.Column="1"
+            Margin="0,5,10,0"
+            AcceptsReturn="True"
+            IsEnabled="{Binding IsEditEnabled}"
+            Text="{Binding Notes}"
+            TextWrapping="Wrap" />
+        <Grid
+            Margin="0,5,5,5"
+            Column="1"
+            Row="10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Button
+                Margin="5,0"
+                Command="{Binding ParametersCommand}"
+                Content="Parameters"
+                Style="{StaticResource NormalButtonStyle}" />
+            <TextBlock
+                Grid.Column="1"
+                Margin="5,0"
+                VerticalAlignment="Center"
+                Foreground="{StaticResource ErrorBrush}"
+                Text="{Binding Errors}" />
+            <Button
+                Grid.Column="2"
+                Height="25"
+                Margin="5,0"
+                Click="Button_Click_Cancel"
+                Command="{Binding CancelScheduling}"
+                Content="Cancel"
+                IsCancel="True"
+                Style="{StaticResource CancelButtonStyle}" />
+            <Button
+                Grid.Column="3"
+                Margin="5,0"
+                Click="Button_Click_OK"
+                Command="{Binding AddToSchedule}"
+                Content="Save"
+                IsDefault="True"
+                Style="{StaticResource NormalButtonStyle}" />
+        </Grid>
+    </Grid>
+</ctr:XWindow>

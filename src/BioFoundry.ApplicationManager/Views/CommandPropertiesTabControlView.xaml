@@ -1,0 +1,42 @@
+﻿<UserControl
+    x:Class="BioFoundry.ApplicationManager.Views.CommandPropertiesTabControlView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="clr-namespace:BioFoundry.ApplicationManager.Views"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:lang="clr-namespace:BioFoundry.Controls.Languages;assembly=BioFoundry.Controls"
+    x:Name="control">
+    <FrameworkElement.Resources>
+        <ResourceDictionary>
+            <!--<converters:EmptyCollectionToCollapsedConverter x:Key="EmptyCollectionToCollapsedConverter" />-->
+        </ResourceDictionary>
+    </FrameworkElement.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <!--<ContentControl Width="250" Height="260" Content="{Binding ElementName=control, Path=PropertiesView}"></ContentControl>-->
+ 
+       <TabControl>
+            <TabItem Content="{Binding ElementName=control, Path=PropertiesView}" Header="{Binding [Parameters], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}" />
+            <!--<TabItem Name="AdvancedTab" Header="Advanced">
+                <local:AdvancedCommandPropertiesView Foreground="{StaticResource BlackBrush}" />
+            </TabItem>
+            <TabItem Name="SimulationTab" Header="Simulation">
+                <StackPanel>
+                    <ContentControl Name="CustomSimulationControl" />
+                    <local:CommandSimulationPropertiesView />
+                </StackPanel>
+            </TabItem>-->
+        </TabControl>
+        <!--<StackPanel Grid.Row="1" Margin="10">
+            <TextBlock
+                Margin="5"
+                Foreground="#FF000000"
+                Text="{Binding Info}"
+                TextWrapping="Wrap" />
+        </StackPanel>--> 
+    </Grid>
+</UserControl>

@@ -1,0 +1,1447 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<!-- 由 Microsoft Visio, SVG Export 生成 运行.svg 主流程图 -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:ev="http://www.w3.org/2001/xml-events"
+		xmlns:v="http://schemas.microsoft.com/visio/2003/SVGExtensions/" width="22.5984in" height="23.2283in"
+		viewBox="0 0 1627.09 1672.44" xml:space="preserve" color-interpolation-filters="sRGB" class="st24">
+	<v:documentProperties v:langID="2052" v:metric="true" v:viewMarkup="false">
+		<v:userDefs>
+			<v:ud v:nameU="msvNoAutoConnect" v:val="VT0(0):26"/>
+		</v:userDefs>
+	</v:documentProperties>
+
+	<style type="text/css">
+	<![CDATA[
+		.st1 {fill:#3c63ac;stroke:#31528f;stroke-width:0.75}
+		.st2 {fill:#feffff;font-family:Calibri;font-size:0.666664em}
+		.st3 {fill:#2b91af;font-family:黑体;font-size:0.791656em}
+		.st4 {fill:#4672c4;stroke:#c8c8c8;stroke-width:0.25}
+		.st5 {fill:#feffff;font-family:黑体;font-size:0.666664em}
+		.st6 {marker-end:url(#mrkr4-24);stroke:#4672c4;stroke-linecap:round;stroke-linejoin:round;stroke-width:1}
+		.st7 {fill:#4672c4;fill-opacity:1;stroke:#4672c4;stroke-opacity:1;stroke-width:0.28409090909091}
+		.st8 {fill:#ffffff;stroke:none;stroke-linecap:butt;stroke-width:7.2}
+		.st9 {fill:#3c63ac;font-family:黑体;font-size:0.666664em}
+		.st10 {fill:url(#grad0-45)}
+		.st11 {stroke:#3d64ac;stroke-width:0.75}
+		.st12 {fill:#3d64ac;font-family:Calibri;font-size:0.666664em}
+		.st13 {font-family:黑体;font-size:1em}
+		.st14 {fill:#3d64ac;font-family:黑体;font-size:0.666664em}
+		.st15 {font-family:Calibri;font-size:1em}
+		.st16 {font-size:1em}
+		.st17 {fill:#4672c4;font-family:Calibri;font-size:0.833336em}
+		.st18 {fill:#3d64ac;font-size:0.799995em}
+		.st19 {stroke:#4672c4;stroke-width:0.75}
+		.st20 {fill:#000000;font-family:黑体;font-size:0.791656em}
+		.st21 {fill:#ff0000;stroke:#31528f;stroke-width:0.75}
+		.st22 {fill:#4672c4;font-family:黑体;font-size:0.666664em}
+		.st23 {font-size:1.25001em}
+		.st24 {fill:none;fill-rule:evenodd;font-size:12px;overflow:visible;stroke-linecap:square;stroke-miterlimit:3}
+	]]>
+	</style>
+
+	<defs id="Patterns_And_Gradients">
+		<linearGradient id="grad0-45" x1="0" y1="0" x2="1" y2="0" gradientTransform="rotate(60 0.5 0.5)">
+			<stop offset="0" stop-color="#e8ebf4" stop-opacity="1"/>
+			<stop offset="0.24" stop-color="#f4f5f9" stop-opacity="1"/>
+			<stop offset="0.54" stop-color="#feffff" stop-opacity="1"/>
+		</linearGradient>
+	</defs>
+	<defs id="Markers">
+		<g id="lend4">
+			<path d="M 2 1 L 0 0 L 2 -1 L 2 1 " style="stroke:none"/>
+		</g>
+		<marker id="mrkr4-24" class="st7" v:arrowType="4" v:arrowSize="2" v:setback="7.04" refX="-7.04" orient="auto"
+				markerUnits="strokeWidth" overflow="visible">
+			<use xlink:href="#lend4" transform="scale(-3.52,-3.52) "/>
+		</marker>
+	</defs>
+	<g v:mID="0" v:index="1" v:groupContext="foregroundPage">
+		<v:userDefs>
+			<v:ud v:nameU="msvThemeOrder" v:val="VT0(0):26"/>
+		</v:userDefs>
+		<title>主流程图</title>
+		<v:pageProperties v:drawingScale="0.0393701" v:pageScale="0.0393701" v:drawingUnits="24" v:shadowOffsetX="8.50394"
+				v:shadowOffsetY="-8.50394"/>
+		<v:layer v:name="流程图" v:index="0"/>
+		<v:layer v:name="连接线" v:index="1"/>
+		<v:layer v:name="标注" v:index="2"/>
+		<g id="shape1-1" v:mID="1" v:groupContext="shape" v:layerMember="0" transform="translate(42.5197,-1587.4)">
+			<title>开始/结束</title>
+			<desc>RunViewModel</desc>
+			<v:custProps>
+				<v:cp v:nameU="Cost" v:lbl="成本" v:prompt="" v:type="7" v:format="@" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="ProcessNumber" v:lbl="进程编号" v:prompt="" v:type="2" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Owner" v:lbl="所有者" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Function" v:lbl="函数" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0" v:val="VT4()"/>
+				<v:cp v:nameU="StartDate" v:lbl="开始日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="EndDate" v:lbl="结束日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Status" v:lbl="状态" v:prompt="" v:type="4" v:format=";未开始;进行中;已完成;已推迟;正在等待输入" v:sortKey=""
+						v:invis="false" v:ask="false" v:langID="2052" v:cal="0" v:val="VT4()"/>
+			</v:custProps>
+			<v:userDefs>
+				<v:ud v:nameU="visVersion" v:prompt="" v:val="VT0(15):26"/>
+				<v:ud v:nameU="DefaultWidth" v:prompt="" v:val="VT0(0.98425196850394):24"/>
+				<v:ud v:nameU="DefaultHeight" v:prompt="" v:val="VT0(0.39370078740157):24"/>
+				<v:ud v:nameU="ResizeTxtHeight" v:prompt="" v:val="VT0(0.39370078740157):24"/>
+			</v:userDefs>
+			<v:textBlock v:margins="rect(2,2,2,2)" v:tabSpace="42.5197"/>
+			<v:textRect cx="35.4331" cy="1658.27" width="70.87" height="28.3465"/>
+			<path d="M14.17 1672.44 L56.69 1672.44 A14.1732 14.1732 -180 0 0 56.69 1644.09 L14.17 1644.09 A14.1732 14.1732 -180 1
+						 0 14.17 1672.44 Z" class="st1"/>
+			<text x="10.48" y="1660.67" class="st2" v:langID="1033"><v:paragraph v:horizAlign="1"/><v:tabList/>RunViewModel</text>		</g>
+		<g id="shape15-4" v:mID="15" v:groupContext="shape" v:layerMember="0" transform="translate(333.071,-1580.69)">
+			<title>开始/结束.15</title>
+			<desc>ProgramManager</desc>
+			<v:custProps>
+				<v:cp v:nameU="Cost" v:lbl="成本" v:prompt="" v:type="7" v:format="@" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="ProcessNumber" v:lbl="进程编号" v:prompt="" v:type="2" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Owner" v:lbl="所有者" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Function" v:lbl="函数" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0" v:val="VT4()"/>
+				<v:cp v:nameU="StartDate" v:lbl="开始日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="EndDate" v:lbl="结束日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Status" v:lbl="状态" v:prompt="" v:type="4" v:format=";未开始;进行中;已完成;已推迟;正在等待输入" v:sortKey=""
+						v:invis="false" v:ask="false" v:langID="2052" v:cal="0" v:val="VT4()"/>
+			</v:custProps>
+			<v:userDefs>
+				<v:ud v:nameU="visVersion" v:prompt="" v:val="VT0(15):26"/>
+				<v:ud v:nameU="DefaultWidth" v:prompt="" v:val="VT0(0.98425196850394):24"/>
+				<v:ud v:nameU="DefaultHeight" v:prompt="" v:val="VT0(0.39370078740157):24"/>
+				<v:ud v:nameU="ResizeTxtHeight" v:prompt="" v:val="VT0(0.39370078740157):24"/>
+			</v:userDefs>
+			<v:textBlock v:margins="rect(2,2,2,2)" v:tabSpace="42.5197"/>
+			<v:textRect cx="35.4331" cy="1658.27" width="70.87" height="28.3465"/>
+			<path d="M14.17 1672.44 L56.69 1672.44 A14.1732 14.1732 -180 0 0 56.69 1644.09 L14.17 1644.09 A14.1732 14.1732 -180 1
+						 0 14.17 1672.44 Z" class="st1"/>
+			<text x="2.18" y="1661.32" class="st3" v:langID="1033"><v:paragraph v:horizAlign="1"/><v:tabList/>ProgramManager</text>		</g>
+		<g id="shape16-7" v:mID="16" v:groupContext="shape" v:layerMember="0" transform="translate(999.586,-1532.22)">
+			<title>流程</title>
+			<desc>WorkFlowEngine</desc>
+			<v:custProps>
+				<v:cp v:nameU="Cost" v:lbl="成本" v:prompt="" v:type="7" v:format="@" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="ProcessNumber" v:lbl="进程编号" v:prompt="" v:type="2" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Owner" v:lbl="所有者" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Function" v:lbl="函数" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0" v:val="VT4()"/>
+				<v:cp v:nameU="StartDate" v:lbl="开始日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="EndDate" v:lbl="结束日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Status" v:lbl="状态" v:prompt="" v:type="4" v:format=";未开始;进行中;已完成;已推迟;正在等待输入" v:sortKey=""
+						v:invis="false" v:ask="false" v:langID="2052" v:cal="0" v:val="VT4()"/>
+			</v:custProps>
+			<v:userDefs>
+				<v:ud v:nameU="visVersion" v:prompt="" v:val="VT0(15):26"/>
+				<v:ud v:nameU="DefaultWidth" v:prompt="" v:val="VT0(0.98425196850394):24"/>
+				<v:ud v:nameU="DefaultHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+				<v:ud v:nameU="ResizeTxtHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+			</v:userDefs>
+			<v:textBlock v:margins="rect(2,2,2,2)" v:tabSpace="42.5197"/>
+			<v:textRect cx="60.2362" cy="1651.18" width="120.48" height="42.5197"/>
+			<rect x="0" y="1629.92" width="120.472" height="42.5197" class="st4"/>
+			<text x="32.68" y="1653.58" class="st2" v:langID="1033"><v:paragraph v:horizAlign="1"/><v:tabList/>WorkFlowEngine</text>		</g>
+		<g id="shape17-10" v:mID="17" v:groupContext="shape" v:layerMember="0" transform="translate(1024.39,-1453.13)">
+			<title>开始/结束.17</title>
+			<desc>Operate</desc>
+			<v:custProps>
+				<v:cp v:nameU="Cost" v:lbl="成本" v:prompt="" v:type="7" v:format="@" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="ProcessNumber" v:lbl="进程编号" v:prompt="" v:type="2" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Owner" v:lbl="所有者" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Function" v:lbl="函数" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0" v:val="VT4()"/>
+				<v:cp v:nameU="StartDate" v:lbl="开始日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="EndDate" v:lbl="结束日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Status" v:lbl="状态" v:prompt="" v:type="4" v:format=";未开始;进行中;已完成;已推迟;正在等待输入" v:sortKey=""
+						v:invis="false" v:ask="false" v:langID="2052" v:cal="0" v:val="VT4()"/>
+			</v:custProps>
+			<v:userDefs>
+				<v:ud v:nameU="visVersion" v:prompt="" v:val="VT0(15):26"/>
+				<v:ud v:nameU="DefaultWidth" v:prompt="" v:val="VT0(0.98425196850394):24"/>
+				<v:ud v:nameU="DefaultHeight" v:prompt="" v:val="VT0(0.39370078740157):24"/>
+				<v:ud v:nameU="ResizeTxtHeight" v:prompt="" v:val="VT0(0.39370078740157):24"/>
+			</v:userDefs>
+			<v:textBlock v:margins="rect(2,2,2,2)" v:tabSpace="42.5197"/>
+			<v:textRect cx="35.4331" cy="1658.27" width="70.87" height="28.3465"/>
+			<path d="M14.17 1672.44 L56.69 1672.44 A14.1732 14.1732 -180 0 0 56.69 1644.09 L14.17 1644.09 A14.1732 14.1732 -180 1
+						 0 14.17 1672.44 Z" class="st1"/>
+			<text x="22.05" y="1660.67" class="st2" v:langID="1033"><v:paragraph v:horizAlign="1"/><v:tabList/>Operate</text>		</g>
+		<g id="shape18-13" v:mID="18" v:groupContext="shape" v:layerMember="0" transform="translate(999.586,-1339.74)">
+			<title>判定</title>
+			<desc>Peek----workflow</desc>
+			<v:custProps>
+				<v:cp v:nameU="Cost" v:lbl="成本" v:prompt="" v:type="7" v:format="@" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="ProcessNumber" v:lbl="进程编号" v:prompt="" v:type="2" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Owner" v:lbl="所有者" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Function" v:lbl="函数" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0" v:val="VT4()"/>
+				<v:cp v:nameU="StartDate" v:lbl="开始日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="EndDate" v:lbl="结束日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Status" v:lbl="状态" v:prompt="" v:type="4" v:format=";未开始;进行中;已完成;已推迟;正在等待输入" v:sortKey=""
+						v:invis="false" v:ask="false" v:langID="2052" v:cal="0" v:val="VT4()"/>
+			</v:custProps>
+			<v:userDefs>
+				<v:ud v:nameU="visVersion" v:prompt="" v:val="VT0(15):26"/>
+				<v:ud v:nameU="DefaultWidth" v:prompt="" v:val="VT0(0.98425196850394):24"/>
+				<v:ud v:nameU="DefaultHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+				<v:ud v:nameU="ResizeTxtHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+			</v:userDefs>
+			<v:textBlock v:margins="rect(2,2,2,2)" v:tabSpace="42.5197"/>
+			<v:textRect cx="60.2362" cy="1637.36" width="100.4" height="52.6181"/>
+			<path d="M0 1637.36 L60.24 1602.28 L120.47 1637.36 L60.24 1672.44 L0 1637.36 Z" class="st1"/>
+			<text x="32.18" y="1639.76" class="st2" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>Peek----workflow</text>		</g>
+		<g id="shape19-16" v:mID="19" v:groupContext="shape" v:layerMember="0" transform="translate(1024.39,-1258.25)">
+			<title>流程.19</title>
+			<desc>解包</desc>
+			<v:custProps>
+				<v:cp v:nameU="Cost" v:lbl="成本" v:prompt="" v:type="7" v:format="@" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="ProcessNumber" v:lbl="进程编号" v:prompt="" v:type="2" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Owner" v:lbl="所有者" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Function" v:lbl="函数" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0" v:val="VT4()"/>
+				<v:cp v:nameU="StartDate" v:lbl="开始日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="EndDate" v:lbl="结束日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Status" v:lbl="状态" v:prompt="" v:type="4" v:format=";未开始;进行中;已完成;已推迟;正在等待输入" v:sortKey=""
+						v:invis="false" v:ask="false" v:langID="2052" v:cal="0" v:val="VT4()"/>
+			</v:custProps>
+			<v:userDefs>
+				<v:ud v:nameU="visVersion" v:prompt="" v:val="VT0(15):26"/>
+				<v:ud v:nameU="DefaultWidth" v:prompt="" v:val="VT0(0.98425196850394):24"/>
+				<v:ud v:nameU="DefaultHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+				<v:ud v:nameU="ResizeTxtHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+			</v:userDefs>
+			<v:textBlock v:margins="rect(2,2,2,2)" v:tabSpace="42.5197"/>
+			<v:textRect cx="35.4331" cy="1653.31" width="70.87" height="38.2677"/>
+			<rect x="0" y="1634.17" width="70.8661" height="38.2677" class="st4"/>
+			<text x="27.43" y="1655.97" class="st5" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>解包</text>		</g>
+		<g id="shape20-19" v:mID="20" v:groupContext="shape" v:layerMember="1" transform="translate(1052.74,-1532.22)">
+			<title>动态连接线</title>
+			<path d="M7.09 1672.44 L7.09 1716.14" class="st6"/>
+		</g>
+		<g id="shape21-25" v:mID="21" v:groupContext="shape" v:layerMember="1" transform="translate(1052.74,-1453.13)">
+			<title>动态连接线.21</title>
+			<path d="M7.09 1672.44 L7.09 1708.63" class="st6"/>
+		</g>
+		<g id="shape22-30" v:mID="22" v:groupContext="shape" v:layerMember="1" transform="translate(1052.74,-1339.74)">
+			<title>动态连接线.22</title>
+			<desc>有</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="7.08661" cy="1694.06" width="40" height="18.6536"/>
+			<path d="M7.09 1672.44 L7.09 1708.63" class="st6"/>
+			<rect v:rectContext="textBkgnd" x="3.08655" y="1688.73" width="7.99997" height="10.6501" class="st8"/>
+			<text x="3.09" y="1696.72" class="st9" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>有</text>		</g>
+		<g id="shape24-37" v:mID="24" v:groupContext="shape" v:layerMember="1" transform="translate(1054.51,-1258.25)">
+			<title>动态连接线.24</title>
+			<path d="M5.31 1672.44 L5.31 1683.07 L8.86 1683.07 L8.86 1684.93" class="st6"/>
+		</g>
+		<g id="shape23-42" v:mID="23" v:groupContext="shape" v:layerMember="0" transform="translate(1035.02,-547.571)">
+			<title>子流程</title>
+			<desc>Action入参</desc>
+			<v:custProps>
+				<v:cp v:nameU="Cost" v:lbl="成本" v:prompt="" v:type="7" v:format="@" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="ProcessNumber" v:lbl="进程编号" v:prompt="" v:type="2" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Owner" v:lbl="所有者" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Function" v:lbl="函数" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0" v:val="VT4()"/>
+				<v:cp v:nameU="StartDate" v:lbl="开始日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="EndDate" v:lbl="结束日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Status" v:lbl="状态" v:prompt="" v:type="4" v:format=";未开始;进行中;已完成;已推迟;正在等待输入" v:sortKey=""
+						v:invis="false" v:ask="false" v:langID="2052" v:cal="0" v:val="VT4()"/>
+			</v:custProps>
+			<v:userDefs>
+				<v:ud v:nameU="AntiScale" v:val="VT0(1):26"/>
+				<v:ud v:nameU="visVersion" v:prompt="" v:val="VT0(15):26"/>
+				<v:ud v:nameU="DefaultWidth" v:prompt="" v:val="VT0(0.98425196850394):24"/>
+				<v:ud v:nameU="DefaultHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+				<v:ud v:nameU="ResizeTxtHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+			</v:userDefs>
+			<v:textBlock v:margins="rect(2,2,2,2)" v:tabSpace="42.5197"/>
+			<v:textRect cx="35.4331" cy="1651.18" width="53.86" height="42.5197"/>
+			<path d="M0 1672.44 L70.87 1672.44 L70.87 1629.92 L0 1629.92 L0 1672.44 Z" class="st10"/>
+			<path d="M0 1672.44 L70.87 1672.44 L70.87 1629.92 L0 1629.92 L0 1672.44" class="st11"/>
+			<path d="M8.5 1672.44 L8.5 1629.92" class="st11"/>
+			<path d="M62.36 1672.44 L62.36 1629.92" class="st11"/>
+			<text x="16.96" y="1648.52" class="st12" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>Action<tspan
+						class="st13">（</tspan><tspan class="st13">入</tspan><tspan x="27.43" dy="1.331em" class="st13">参</tspan><tspan
+						class="st13">）</tspan></text>		</g>
+		<g id="shape26-54" v:mID="26" v:groupContext="shape" v:layerMember="1" transform="translate(1063.37,-547.571)">
+			<title>动态连接线.26</title>
+			<path d="M7.09 1672.44 L7.09 1698" class="st6"/>
+		</g>
+		<g id="shape25-59" v:mID="25" v:groupContext="shape" v:layerMember="0" transform="translate(1035.02,-472.453)">
+			<title>子流程.25</title>
+			<desc>返回值</desc>
+			<v:custProps>
+				<v:cp v:nameU="Cost" v:lbl="成本" v:prompt="" v:type="7" v:format="@" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="ProcessNumber" v:lbl="进程编号" v:prompt="" v:type="2" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Owner" v:lbl="所有者" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Function" v:lbl="函数" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0" v:val="VT4()"/>
+				<v:cp v:nameU="StartDate" v:lbl="开始日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="EndDate" v:lbl="结束日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Status" v:lbl="状态" v:prompt="" v:type="4" v:format=";未开始;进行中;已完成;已推迟;正在等待输入" v:sortKey=""
+						v:invis="false" v:ask="false" v:langID="2052" v:cal="0" v:val="VT4()"/>
+			</v:custProps>
+			<v:userDefs>
+				<v:ud v:nameU="AntiScale" v:val="VT0(1):26"/>
+				<v:ud v:nameU="visVersion" v:prompt="" v:val="VT0(15):26"/>
+				<v:ud v:nameU="DefaultWidth" v:prompt="" v:val="VT0(0.98425196850394):24"/>
+				<v:ud v:nameU="DefaultHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+				<v:ud v:nameU="ResizeTxtHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+			</v:userDefs>
+			<v:textBlock v:margins="rect(2,2,2,2)" v:tabSpace="42.5197"/>
+			<v:textRect cx="35.4331" cy="1651.18" width="53.86" height="42.5197"/>
+			<path d="M0 1672.44 L70.87 1672.44 L70.87 1629.92 L0 1629.92 L0 1672.44 Z" class="st10"/>
+			<path d="M0 1672.44 L70.87 1672.44 L70.87 1629.92 L0 1629.92 L0 1672.44" class="st11"/>
+			<path d="M8.5 1672.44 L8.5 1629.92" class="st11"/>
+			<path d="M62.36 1672.44 L62.36 1629.92" class="st11"/>
+			<text x="23.43" y="1653.84" class="st14" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>返回值</text>		</g>
+		<g id="shape31-66" v:mID="31" v:groupContext="shape" v:layerMember="1" transform="translate(1105.88,-113.386)">
+			<title>动态连接线.31</title>
+			<desc>循环</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="140.613" cy="1048.81" width="40" height="18.6536"/>
+			<path d="M0 1672.44 L140.61 1672.44 L140.61 411 L21.21 411" class="st6"/>
+			<rect v:rectContext="textBkgnd" x="132.613" y="1043.48" width="15.9999" height="10.6501" class="st8"/>
+			<text x="132.61" y="1051.47" class="st9" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>循环</text>		</g>
+		<g id="shape32-73" v:mID="32" v:groupContext="shape" v:layerMember="1" transform="translate(1105.88,-493.713)">
+			<title>动态连接线.32</title>
+			<desc>返回值insert 放入paramter内存</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="297.265" cy="1303.95" width="72.31" height="29.3037"/>
+			<path d="M0 1672.44 L137.61 1672.44 A3 3 0 0 1 143.61 1672.44 L297.26 1672.44 L297.26 645.23" class="st6"/>
+			<rect v:rectContext="textBkgnd" x="266.017" y="1293.3" width="62.4957" height="21.3" class="st8"/>
+			<text x="275.96" y="1301.29" class="st9" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>返回值<tspan
+						class="st15">insert<v:newlineChar/></tspan><tspan x="266.02" dy="1.331em" class="st16">放入</tspan><tspan
+						class="st15">paramter</tspan>内存</text>		</g>
+		<g id="shape34-83" v:mID="34" v:groupContext="shape" v:layerMember="1" transform="translate(1120.06,-1546.39)">
+			<title>动态连接线.34</title>
+			<path d="M0 1665.35 L233.53 1665.35" class="st6"/>
+		</g>
+		<g id="shape33-88" v:mID="33" v:groupContext="shape" v:layerMember="0" transform="translate(1360.63,-1527.96)">
+			<title>子流程.33</title>
+			<desc>Engine的属性 Paramter</desc>
+			<v:custProps>
+				<v:cp v:nameU="Cost" v:lbl="成本" v:prompt="" v:type="7" v:format="@" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="ProcessNumber" v:lbl="进程编号" v:prompt="" v:type="2" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Owner" v:lbl="所有者" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Function" v:lbl="函数" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0" v:val="VT4()"/>
+				<v:cp v:nameU="StartDate" v:lbl="开始日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="EndDate" v:lbl="结束日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Status" v:lbl="状态" v:prompt="" v:type="4" v:format=";未开始;进行中;已完成;已推迟;正在等待输入" v:sortKey=""
+						v:invis="false" v:ask="false" v:langID="2052" v:cal="0" v:val="VT4()"/>
+			</v:custProps>
+			<v:userDefs>
+				<v:ud v:nameU="AntiScale" v:val="VT0(1):26"/>
+				<v:ud v:nameU="visVersion" v:prompt="" v:val="VT0(15):26"/>
+				<v:ud v:nameU="DefaultWidth" v:prompt="" v:val="VT0(0.98425196850394):24"/>
+				<v:ud v:nameU="DefaultHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+				<v:ud v:nameU="ResizeTxtHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+			</v:userDefs>
+			<v:textBlock v:margins="rect(2,2,2,2)" v:tabSpace="42.5197"/>
+			<v:textRect cx="42.5197" cy="1646.93" width="68.04" height="51.0236"/>
+			<path d="M0 1672.44 L85.04 1672.44 L85.04 1621.42 L0 1621.42 L0 1672.44 Z" class="st10"/>
+			<path d="M0 1672.44 L85.04 1672.44 L85.04 1621.42 L0 1621.42 L0 1672.44" class="st11"/>
+			<path d="M8.5 1672.44 L8.5 1621.42" class="st11"/>
+			<path d="M76.54 1672.44 L76.54 1621.42" class="st11"/>
+			<text x="13.84" y="1645.46" class="st17" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>Engine<tspan
+						class="st13">的属性<v:newlineChar/></tspan><tspan x="27.31" dy="1.316em" class="st18">Paramter</tspan></text>		</g>
+		<g id="shape36-97" v:mID="36" v:groupContext="shape" v:layerMember="1" transform="translate(70.8661,-1587.4)">
+			<title>动态连接线.36</title>
+			<path d="M7.09 1672.44 L7.09 1705.09" class="st6"/>
+		</g>
+		<g id="shape35-102" v:mID="35" v:groupContext="shape" v:layerMember="0" transform="translate(42.5197,-1499.53)">
+			<title>子流程.35</title>
+			<desc>放入缓存 【workcellprocess/subprocess】</desc>
+			<v:custProps>
+				<v:cp v:nameU="Cost" v:lbl="成本" v:prompt="" v:type="7" v:format="@" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="ProcessNumber" v:lbl="进程编号" v:prompt="" v:type="2" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Owner" v:lbl="所有者" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Function" v:lbl="函数" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0" v:val="VT4()"/>
+				<v:cp v:nameU="StartDate" v:lbl="开始日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="EndDate" v:lbl="结束日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Status" v:lbl="状态" v:prompt="" v:type="4" v:format=";未开始;进行中;已完成;已推迟;正在等待输入" v:sortKey=""
+						v:invis="false" v:ask="false" v:langID="2052" v:cal="0" v:val="VT4()"/>
+			</v:custProps>
+			<v:userDefs>
+				<v:ud v:nameU="AntiScale" v:val="VT0(1):26"/>
+				<v:ud v:nameU="visVersion" v:prompt="" v:val="VT0(15):26"/>
+				<v:ud v:nameU="DefaultWidth" v:prompt="" v:val="VT0(0.98425196850394):24"/>
+				<v:ud v:nameU="DefaultHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+				<v:ud v:nameU="ResizeTxtHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+				<v:ud v:nameU="ResizeTxtHeight" v:prompt="" v:val="VT0(0.66929133858268):24"/>
+			</v:userDefs>
+			<v:textBlock v:margins="rect(2,2,2,2)" v:tabSpace="42.5197"/>
+			<v:textRect cx="35.4331" cy="1648.35" width="53.86" height="48.189"/>
+			<path d="M0 1672.44 L70.87 1672.44 L70.87 1624.25 L0 1624.25 L0 1672.44 Z" class="st10"/>
+			<path d="M0 1672.44 L70.87 1672.44 L70.87 1624.25 L0 1624.25 L0 1672.44" class="st11"/>
+			<path d="M8.5 1672.44 L8.5 1624.25" class="st11"/>
+			<path d="M62.36 1672.44 L62.36 1624.25" class="st11"/>
+			<text x="19.43" y="1635.56" class="st14" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>放入缓存<v:newlineChar/><tspan
+						x="12.13" dy="1.331em" class="st16">【</tspan><tspan class="st15">workcellpro</tspan><tspan x="12.02"
+						dy="1.233em" class="st15">cess/subproce</tspan><tspan x="28.3" dy="1.298em" class="st15">ss</tspan>】</text>		</g>
+		<g id="shape38-113" v:mID="38" v:groupContext="shape" v:layerMember="1" transform="translate(361.417,-1580.69)">
+			<title>动态连接线.38</title>
+			<path d="M7.09 1672.44 L7.09 1707.92" class="st6"/>
+		</g>
+		<g id="shape37-118" v:mID="37" v:groupContext="shape" v:layerMember="0" transform="translate(333.071,-1495.65)">
+			<title>子流程.37</title>
+			<desc>独立的线程Timer。循环执行。</desc>
+			<v:custProps>
+				<v:cp v:nameU="Cost" v:lbl="成本" v:prompt="" v:type="7" v:format="@" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="ProcessNumber" v:lbl="进程编号" v:prompt="" v:type="2" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Owner" v:lbl="所有者" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Function" v:lbl="函数" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0" v:val="VT4()"/>
+				<v:cp v:nameU="StartDate" v:lbl="开始日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="EndDate" v:lbl="结束日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Status" v:lbl="状态" v:prompt="" v:type="4" v:format=";未开始;进行中;已完成;已推迟;正在等待输入" v:sortKey=""
+						v:invis="false" v:ask="false" v:langID="2052" v:cal="0" v:val="VT4()"/>
+			</v:custProps>
+			<v:userDefs>
+				<v:ud v:nameU="AntiScale" v:val="VT0(1):26"/>
+				<v:ud v:nameU="visVersion" v:prompt="" v:val="VT0(15):26"/>
+				<v:ud v:nameU="DefaultWidth" v:prompt="" v:val="VT0(0.98425196850394):24"/>
+				<v:ud v:nameU="DefaultHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+				<v:ud v:nameU="ResizeTxtHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+			</v:userDefs>
+			<v:textBlock v:margins="rect(2,2,2,2)" v:tabSpace="42.5197"/>
+			<v:textRect cx="35.4331" cy="1651.18" width="53.86" height="42.5197"/>
+			<path d="M0 1672.44 L70.87 1672.44 L70.87 1629.92 L0 1629.92 L0 1672.44 Z" class="st10"/>
+			<path d="M0 1672.44 L70.87 1672.44 L70.87 1629.92 L0 1629.92 L0 1672.44" class="st11"/>
+			<path d="M8.5 1672.44 L8.5 1629.92" class="st11"/>
+			<path d="M62.36 1672.44 L62.36 1629.92" class="st11"/>
+			<text x="15.43" y="1642.93" class="st14" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>独立的线程<tspan
+						x="13.99" dy="1.298em" class="st15">Timer</tspan>。循环<tspan x="23.43" dy="1.331em" class="st16">执行</tspan>。</text>		</g>
+		<g id="shape40-127" v:mID="40" v:groupContext="shape" v:layerMember="1" transform="translate(361.417,-1495.65)">
+			<title>动态连接线.40</title>
+			<path d="M7.09 1672.44 L7.09 1707.92" class="st6"/>
+		</g>
+		<g id="shape39-132" v:mID="39" v:groupContext="shape" v:layerMember="0" transform="translate(333.071,-1410.61)">
+			<title>子流程.39</title>
+			<desc>从缓存+数据库取得</desc>
+			<v:custProps>
+				<v:cp v:nameU="Cost" v:lbl="成本" v:prompt="" v:type="7" v:format="@" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="ProcessNumber" v:lbl="进程编号" v:prompt="" v:type="2" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Owner" v:lbl="所有者" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Function" v:lbl="函数" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0" v:val="VT4()"/>
+				<v:cp v:nameU="StartDate" v:lbl="开始日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="EndDate" v:lbl="结束日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Status" v:lbl="状态" v:prompt="" v:type="4" v:format=";未开始;进行中;已完成;已推迟;正在等待输入" v:sortKey=""
+						v:invis="false" v:ask="false" v:langID="2052" v:cal="0" v:val="VT4()"/>
+			</v:custProps>
+			<v:userDefs>
+				<v:ud v:nameU="AntiScale" v:val="VT0(1):26"/>
+				<v:ud v:nameU="visVersion" v:prompt="" v:val="VT0(15):26"/>
+				<v:ud v:nameU="DefaultWidth" v:prompt="" v:val="VT0(0.98425196850394):24"/>
+				<v:ud v:nameU="DefaultHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+				<v:ud v:nameU="ResizeTxtHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+			</v:userDefs>
+			<v:textBlock v:margins="rect(2,2,2,2)" v:tabSpace="42.5197"/>
+			<v:textRect cx="35.4331" cy="1651.18" width="53.86" height="42.5197"/>
+			<path d="M0 1672.44 L70.87 1672.44 L70.87 1629.92 L0 1629.92 L0 1672.44 Z" class="st10"/>
+			<path d="M0 1672.44 L70.87 1672.44 L70.87 1629.92 L0 1629.92 L0 1672.44" class="st11"/>
+			<path d="M8.5 1672.44 L8.5 1629.92" class="st11"/>
+			<path d="M62.36 1672.44 L62.36 1629.92" class="st11"/>
+			<text x="13.44" y="1648.52" class="st14" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>从缓存<tspan
+						class="st15">+</tspan>数据<tspan x="23.43" dy="1.331em" class="st16">库取得</tspan></text>		</g>
+		<g id="shape42-141" v:mID="42" v:groupContext="shape" v:layerMember="1" transform="translate(361.417,-1410.61)">
+			<title>动态连接线.42</title>
+			<path d="M7.09 1672.44 L7.09 1707.92" class="st6"/>
+		</g>
+		<g id="shape41-146" v:mID="41" v:groupContext="shape" v:layerMember="0" transform="translate(333.071,-1240.53)">
+			<title>子流程.41</title>
+			<desc>放入engine</desc>
+			<v:custProps>
+				<v:cp v:nameU="Cost" v:lbl="成本" v:prompt="" v:type="7" v:format="@" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="ProcessNumber" v:lbl="进程编号" v:prompt="" v:type="2" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Owner" v:lbl="所有者" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Function" v:lbl="函数" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0" v:val="VT4()"/>
+				<v:cp v:nameU="StartDate" v:lbl="开始日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="EndDate" v:lbl="结束日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Status" v:lbl="状态" v:prompt="" v:type="4" v:format=";未开始;进行中;已完成;已推迟;正在等待输入" v:sortKey=""
+						v:invis="false" v:ask="false" v:langID="2052" v:cal="0" v:val="VT4()"/>
+			</v:custProps>
+			<v:userDefs>
+				<v:ud v:nameU="AntiScale" v:val="VT0(1):26"/>
+				<v:ud v:nameU="visVersion" v:prompt="" v:val="VT0(15):26"/>
+				<v:ud v:nameU="DefaultWidth" v:prompt="" v:val="VT0(0.98425196850394):24"/>
+				<v:ud v:nameU="DefaultHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+				<v:ud v:nameU="ResizeTxtHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+			</v:userDefs>
+			<v:textBlock v:margins="rect(2,2,2,2)" v:tabSpace="42.5197"/>
+			<v:textRect cx="35.4331" cy="1651.18" width="53.86" height="42.5197"/>
+			<path d="M0 1672.44 L70.87 1672.44 L70.87 1629.92 L0 1629.92 L0 1672.44 Z" class="st10"/>
+			<path d="M0 1672.44 L70.87 1672.44 L70.87 1629.92 L0 1629.92 L0 1672.44" class="st11"/>
+			<path d="M8.5 1672.44 L8.5 1629.92" class="st11"/>
+			<path d="M62.36 1672.44 L62.36 1629.92" class="st11"/>
+			<text x="16.45" y="1653.84" class="st14" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>放入<tspan
+						class="st15">engine</tspan></text>		</g>
+		<g id="shape43-154" v:mID="43" v:groupContext="shape" v:layerMember="1" transform="translate(396.85,-1261.79)">
+			<title>动态连接线.43</title>
+			<desc>继续循环</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="42.5197" cy="1658.64" width="41.82" height="18.6536"/>
+			<path d="M7.09 1672.44 L28.35 1672.44 L28.35 1417.32 L14.13 1417.32" class="st6"/>
+			<rect v:rectContext="textBkgnd" x="26.5199" y="1653.32" width="31.9999" height="10.6501" class="st8"/>
+			<text x="26.52" y="1661.3" class="st9" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>继续循环</text>		</g>
+		<g id="shape45-161" v:mID="45" v:groupContext="shape" v:layerMember="1" transform="translate(70.8661,-1499.53)">
+			<title>动态连接线.45</title>
+			<path d="M7.09 1672.44 L7.09 1707.92" class="st6"/>
+		</g>
+		<g id="shape44-166" v:mID="44" v:groupContext="shape" v:layerMember="0" transform="translate(42.5197,-1414.49)">
+			<title>子流程.44</title>
+			<desc>放入数据库JOBDATA</desc>
+			<v:custProps>
+				<v:cp v:nameU="Cost" v:lbl="成本" v:prompt="" v:type="7" v:format="@" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="ProcessNumber" v:lbl="进程编号" v:prompt="" v:type="2" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Owner" v:lbl="所有者" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Function" v:lbl="函数" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0" v:val="VT4()"/>
+				<v:cp v:nameU="StartDate" v:lbl="开始日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="EndDate" v:lbl="结束日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Status" v:lbl="状态" v:prompt="" v:type="4" v:format=";未开始;进行中;已完成;已推迟;正在等待输入" v:sortKey=""
+						v:invis="false" v:ask="false" v:langID="2052" v:cal="0" v:val="VT4()"/>
+			</v:custProps>
+			<v:userDefs>
+				<v:ud v:nameU="AntiScale" v:val="VT0(1):26"/>
+				<v:ud v:nameU="visVersion" v:prompt="" v:val="VT0(15):26"/>
+				<v:ud v:nameU="DefaultWidth" v:prompt="" v:val="VT0(0.98425196850394):24"/>
+				<v:ud v:nameU="DefaultHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+				<v:ud v:nameU="ResizeTxtHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+			</v:userDefs>
+			<v:textBlock v:margins="rect(2,2,2,2)" v:tabSpace="42.5197"/>
+			<v:textRect cx="35.4331" cy="1651.18" width="53.86" height="42.5197"/>
+			<path d="M0 1672.44 L70.87 1672.44 L70.87 1629.92 L0 1629.92 L0 1672.44 Z" class="st10"/>
+			<path d="M0 1672.44 L70.87 1672.44 L70.87 1629.92 L0 1629.92 L0 1672.44" class="st11"/>
+			<path d="M8.5 1672.44 L8.5 1629.92" class="st11"/>
+			<path d="M62.36 1672.44 L62.36 1629.92" class="st11"/>
+			<text x="15.43" y="1648.78" class="st14" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>放入数据库<tspan
+						x="20.29" dy="1.2em" class="st15">JOBDATA</tspan></text>		</g>
+		<g id="shape49-174" v:mID="49" v:groupContext="shape" v:layerMember="1" transform="translate(333.071,-1431.87)">
+			<title>动态连接线.49</title>
+			<path d="M0 1672.44 L-21.26 1672.44 L-21.26 1580.69 L-212.65 1580.69" class="st6"/>
+		</g>
+		<g id="shape50-179" v:mID="50" v:groupContext="shape" v:layerMember="1" transform="translate(333.071,-1426.72)">
+			<title>动态连接线.50</title>
+			<path d="M0 1667.29 L-21.26 1667.29 L-21.26 1663.41 L-212.65 1663.41" class="st6"/>
+		</g>
+		<g id="shape55-184" v:mID="55" v:groupContext="shape" v:layerMember="1" transform="translate(1059.82,-1438.96)">
+			<title>动态连接线.55</title>
+			<desc>从栈中弹出</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="-123.378" cy="1672.44" width="49.82" height="18.6536"/>
+			<path d="M0 1672.44 L-159.45 1672.44 L-159.45 1592.17" class="st6"/>
+			<rect v:rectContext="textBkgnd" x="-143.378" y="1667.12" width="39.9998" height="10.6501" class="st8"/>
+			<text x="-143.38" y="1675.1" class="st9" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>从栈中弹出</text>		</g>
+		<g id="shape56-191" v:mID="56" v:groupContext="shape" v:layerMember="0" transform="translate(1010.92,-999.586)">
+			<title>子流程.56</title>
+			<desc>执行workflow的operate 【 第一种直接写最简单。 第二种SequentialWorkflow--顺序执行。 ...</desc>
+			<v:custProps>
+				<v:cp v:nameU="Cost" v:lbl="成本" v:prompt="" v:type="7" v:format="@" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="ProcessNumber" v:lbl="进程编号" v:prompt="" v:type="2" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Owner" v:lbl="所有者" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Function" v:lbl="函数" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0" v:val="VT4()"/>
+				<v:cp v:nameU="StartDate" v:lbl="开始日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="EndDate" v:lbl="结束日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Status" v:lbl="状态" v:prompt="" v:type="4" v:format=";未开始;进行中;已完成;已推迟;正在等待输入" v:sortKey=""
+						v:invis="false" v:ask="false" v:langID="2052" v:cal="0" v:val="VT4()"/>
+			</v:custProps>
+			<v:userDefs>
+				<v:ud v:nameU="AntiScale" v:val="VT0(1):26"/>
+				<v:ud v:nameU="visVersion" v:prompt="" v:val="VT0(15):26"/>
+				<v:ud v:nameU="DefaultWidth" v:prompt="" v:val="VT0(0.98425196850394):24"/>
+				<v:ud v:nameU="DefaultHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+				<v:ud v:nameU="ResizeTxtHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+				<v:ud v:nameU="ResizeTxtHeight" v:prompt="" v:val="VT0(1.5354330708661):24"/>
+			</v:userDefs>
+			<v:textBlock v:margins="rect(2,2,2,2)" v:tabSpace="42.5197"/>
+			<v:textRect cx="52.4409" cy="1552.88" width="87.88" height="239.131"/>
+			<path d="M0 1672.44 L104.88 1672.44 L104.88 1433.31 L0 1433.31 L0 1672.44 Z" class="st10"/>
+			<path d="M0 1672.44 L104.88 1672.44 L104.88 1433.31 L0 1433.31 L0 1672.44" class="st11"/>
+			<path d="M8.5 1672.44 L8.5 1433.31" class="st11"/>
+			<path d="M96.38 1672.44 L96.38 1433.31" class="st11"/>
+			<text x="12.31" y="1507.61" class="st14" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>执行<tspan
+						class="st15">workflow</tspan>的<tspan class="st15">operate<v:newlineChar/></tspan><tspan x="10.63"
+						dy="1.331em" class="st16">【</tspan><tspan class="st15">  </tspan>第一种：直接写，最<tspan x="40.44" dy="1.331em"
+						class="st16">简单</tspan>。<tspan class="st15"> </tspan><tspan x="25.59" dy="1.331em" class="st15">            </tspan>第二种：<tspan
+						x="12.79" dy="1.331em" class="st15" v:langID="1033">SequentialWorkflow</tspan><tspan class="st15"
+						v:langID="1033">--</tspan>顺<tspan x="36.44" dy="1.331em" class="st16">序执行</tspan>。<v:newlineChar/><tspan
+						x="33.59" dy="1.331em" class="st15">            </tspan>第三<tspan x="12.65" dy="1.331em" class="st16">种</tspan><tspan
+						class="st15">:</tspan><tspan class="st15" v:langID="1033">BranchingWorkflow</tspan><tspan class="st15"
+						v:langID="1033">--</tspan><tspan x="32.44" dy="1.331em" class="st16">分支判断</tspan>。<v:newlineChar/><tspan
+						x="48.44" dy="1.331em" class="st16">】</tspan></text>		</g>
+		<g id="shape57-215" v:mID="57" v:groupContext="shape" v:layerMember="1" transform="translate(1056.28,-999.586)">
+			<title>动态连接线.57</title>
+			<path d="M7.09 1672.44 L7.09 1707.92" class="st6"/>
+		</g>
+		<g id="shape59-220" v:mID="59" v:groupContext="shape" v:layerMember="1" transform="translate(1059.82,-622.69)">
+			<title>动态连接线.59</title>
+			<desc>是</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="3.54331" cy="1692.28" width="40" height="18.6536"/>
+			<path d="M3.54 1672.44 L3.54 1693.7 L10.63 1693.7 L10.63 1698" class="st6"/>
+			<rect v:rectContext="textBkgnd" x="-0.456755" y="1686.96" width="7.99997" height="10.6501" class="st8"/>
+			<text x="-0.46" y="1694.95" class="st9" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>是</text>		</g>
+		<g id="shape46-227" v:mID="46" v:groupContext="shape" v:layerMember="2" transform="translate(127.559,-1517.24)">
+			<title>正交</title>
+			<desc>_tryToRunNowConfirmation[assayData.RunId]</desc>
+			<v:userDefs>
+				<v:ud v:nameU="BackFillColor" v:prompt="" v:val="VT5(#96afcf)"/>
+				<v:ud v:nameU="BackLineColor" v:prompt="" v:val="VT5(#1f477d)"/>
+				<v:ud v:nameU="BackCharColor" v:prompt="" v:val="VT5(#000000)"/>
+				<v:ud v:nameU="DarkerColor" v:prompt="" v:val="VT5(#000000)"/>
+				<v:ud v:nameU="visVersion" v:prompt="" v:val="VT0(15):26"/>
+				<v:ud v:nameU="msvStructureType" v:prompt="" v:val="VT4(Callout)"/>
+				<v:ud v:nameU="msvSDTargetIntersection" v:prompt=""/>
+				<v:ud v:nameU="msvSDCalloutNoHighlight" v:prompt="" v:val="VT0(0):5"/>
+				<v:ud v:nameU="msvShapeCategories" v:prompt="" v:val="VT0(0):26"/>
+				<v:ud v:nameU="Side" v:prompt="" v:val="VT0(4):26"/>
+				<v:ud v:nameU="LeaderEnd" v:prompt="" v:val="VT7(PNT(6.25MM,-6.4MM)):40"/>
+				<v:ud v:nameU="WHBoxIntersection" v:prompt="" v:val="VT7(PNT(10.096153846154MM,0MM)):40"/>
+				<v:ud v:nameU="IsEndInterior" v:prompt="" v:val="VT0(0):5"/>
+				<v:ud v:nameU="Extension" v:prompt="" v:val="VT0(0.059055118110236):24"/>
+				<v:ud v:nameU="Inset" v:prompt="" v:val="VT0(0.059055118110236):24"/>
+				<v:ud v:nameU="Embellishment" v:prompt="" v:val="VT0(2):26"/>
+				<v:ud v:nameU="MultiFormat" v:prompt="" v:val="VT0(0):26"/>
+				<v:ud v:nameU="visMasterStencil" v:prompt="" v:val="VT4(SDCALL_M.vssx)"/>
+				<v:ud v:nameU="BackFillColor" v:prompt="" v:val="VT5(#ffffff)"/>
+				<v:ud v:nameU="BackLineColor" v:prompt="" v:val="VT5(#e9ebf5)"/>
+				<v:ud v:nameU="BackCharColor" v:prompt="" v:val="VT5(#4672c4)"/>
+				<v:ud v:nameU="DarkerColor" v:prompt="" v:val="VT5(#4672c4)"/>
+				<v:ud v:nameU="msvSDTargetIntersection" v:prompt="" v:val="VT7(PNT(-0.19685042726989,0.21161400819435)):40"/>
+				<v:ud v:nameU="Side" v:prompt="" v:val="VT0(3):26"/>
+				<v:ud v:nameU="LeaderEnd" v:prompt="" v:val="VT7(PNT(-0.19685042726989,0.21161400819435)):40"/>
+				<v:ud v:nameU="WHBoxIntersection" v:prompt="" v:val="VT7(PNT(0MM,6.6249971580718MM)):40"/>
+			</v:userDefs>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="35.4331" cy="1644.8" width="70.87" height="54.9998"/>
+			<path d="M0 1653.66 L-14.17 1657.2" class="st19"/>
+			<path d="M4.25 1617.17 L0 1617.17 L0 1672.44 L4.25 1672.44" class="st19"/>
+			<text x="4" y="1629.86" class="st20" v:langID="1033"><v:paragraph/><v:tabList/>_tryToRunNowC<tspan x="4" dy="1.2em"
+						class="st16">onfirmation[a</tspan><tspan x="4" dy="1.2em" class="st16">ssayData.RunI</tspan><tspan x="4"
+						dy="1.31em" class="st16">d] </tspan> </text>		</g>
+		<g id="shape58-235" v:mID="58" v:groupContext="shape" v:layerMember="0" transform="translate(1020.85,-622.69)">
+			<title>判定.58</title>
+			<desc>是否是第一种执行执行的workflowcommandhandler</desc>
+			<v:custProps>
+				<v:cp v:nameU="Cost" v:lbl="成本" v:prompt="" v:type="7" v:format="@" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="ProcessNumber" v:lbl="进程编号" v:prompt="" v:type="2" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Owner" v:lbl="所有者" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Function" v:lbl="函数" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0" v:val="VT4()"/>
+				<v:cp v:nameU="StartDate" v:lbl="开始日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="EndDate" v:lbl="结束日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Status" v:lbl="状态" v:prompt="" v:type="4" v:format=";未开始;进行中;已完成;已推迟;正在等待输入" v:sortKey=""
+						v:invis="false" v:ask="false" v:langID="2052" v:cal="0" v:val="VT4()"/>
+			</v:custProps>
+			<v:userDefs>
+				<v:ud v:nameU="visVersion" v:prompt="" v:val="VT0(15):26"/>
+				<v:ud v:nameU="DefaultWidth" v:prompt="" v:val="VT0(0.98425196850394):24"/>
+				<v:ud v:nameU="DefaultHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+				<v:ud v:nameU="ResizeTxtHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+				<v:ud v:nameU="ResizeTxtHeight" v:prompt="" v:val="VT0(0.78740157480315):24"/>
+			</v:userDefs>
+			<v:textBlock v:margins="rect(2,2,2,2)" v:tabSpace="42.5197"/>
+			<v:textRect cx="42.5197" cy="1629.92" width="70.87" height="63.7795"/>
+			<path d="M0 1629.92 L42.52 1587.4 L85.04 1629.92 L42.52 1672.44 L0 1629.92 Z" class="st1"/>
+			<text x="10.52" y="1617.92" class="st5" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>是否是第一种：执<tspan
+						x="26.52" dy="1.2em" class="st16">行执行的</tspan><tspan x="10.92" dy="1.2em" class="st15">workflowcommand</tspan><tspan
+						x="30" dy="1.2em" class="st15">handler</tspan></text>		</g>
+		<g id="shape61-241" v:mID="61" v:groupContext="shape" v:layerMember="1" transform="translate(1020.85,-658.123)">
+			<title>动态连接线.61</title>
+			<desc>不是第一种</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="-28.3465" cy="1665.35" width="49.82" height="18.6536"/>
+			<path d="M0 1665.35 L-49.65 1665.35" class="st6"/>
+			<rect v:rectContext="textBkgnd" x="-48.3463" y="1660.03" width="39.9998" height="10.6501" class="st8"/>
+			<text x="-48.35" y="1668.02" class="st9" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>不是第一种</text>		</g>
+		<g id="shape60-248" v:mID="60" v:groupContext="shape" v:layerMember="0" transform="translate(893.286,-643.949)">
+			<title>判定.60</title>
+			<desc>是不是第二种</desc>
+			<v:custProps>
+				<v:cp v:nameU="Cost" v:lbl="成本" v:prompt="" v:type="7" v:format="@" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="ProcessNumber" v:lbl="进程编号" v:prompt="" v:type="2" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Owner" v:lbl="所有者" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Function" v:lbl="函数" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0" v:val="VT4()"/>
+				<v:cp v:nameU="StartDate" v:lbl="开始日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="EndDate" v:lbl="结束日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Status" v:lbl="状态" v:prompt="" v:type="4" v:format=";未开始;进行中;已完成;已推迟;正在等待输入" v:sortKey=""
+						v:invis="false" v:ask="false" v:langID="2052" v:cal="0" v:val="VT4()"/>
+			</v:custProps>
+			<v:userDefs>
+				<v:ud v:nameU="visVersion" v:prompt="" v:val="VT0(15):26"/>
+				<v:ud v:nameU="DefaultWidth" v:prompt="" v:val="VT0(0.98425196850394):24"/>
+				<v:ud v:nameU="DefaultHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+				<v:ud v:nameU="ResizeTxtHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+			</v:userDefs>
+			<v:textBlock v:margins="rect(2,2,2,2)" v:tabSpace="42.5197"/>
+			<v:textRect cx="35.4331" cy="1651.18" width="59.06" height="31.8898"/>
+			<path d="M0 1651.18 L35.43 1629.92 L70.87 1651.18 L35.43 1672.44 L0 1651.18 Z" class="st1"/>
+			<text x="11.43" y="1653.84" class="st5" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>是不是第二种</text>		</g>
+		<g id="shape62-251" v:mID="62" v:groupContext="shape" v:layerMember="0" transform="translate(857.853,-1526.26)">
+			<title>子流程.62</title>
+			<desc>Engine的属性 Stack栈</desc>
+			<v:custProps>
+				<v:cp v:nameU="Cost" v:lbl="成本" v:prompt="" v:type="7" v:format="@" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="ProcessNumber" v:lbl="进程编号" v:prompt="" v:type="2" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Owner" v:lbl="所有者" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Function" v:lbl="函数" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0" v:val="VT4()"/>
+				<v:cp v:nameU="StartDate" v:lbl="开始日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="EndDate" v:lbl="结束日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Status" v:lbl="状态" v:prompt="" v:type="4" v:format=";未开始;进行中;已完成;已推迟;正在等待输入" v:sortKey=""
+						v:invis="false" v:ask="false" v:langID="2052" v:cal="0" v:val="VT4()"/>
+			</v:custProps>
+			<v:userDefs>
+				<v:ud v:nameU="AntiScale" v:val="VT0(1):26"/>
+				<v:ud v:nameU="visVersion" v:prompt="" v:val="VT0(15):26"/>
+				<v:ud v:nameU="DefaultWidth" v:prompt="" v:val="VT0(0.98425196850394):24"/>
+				<v:ud v:nameU="DefaultHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+				<v:ud v:nameU="ResizeTxtHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+			</v:userDefs>
+			<v:textBlock v:margins="rect(2,2,2,2)" v:tabSpace="42.5197"/>
+			<v:textRect cx="42.5197" cy="1645.23" width="68.04" height="54.4252"/>
+			<path d="M0 1672.44 L85.04 1672.44 L85.04 1618.02 L0 1618.02 L0 1672.44 Z" class="st10"/>
+			<path d="M0 1672.44 L85.04 1672.44 L85.04 1618.02 L0 1618.02 L0 1672.44" class="st11"/>
+			<path d="M8.5 1672.44 L8.5 1618.02" class="st11"/>
+			<path d="M76.54 1672.44 L76.54 1618.02" class="st11"/>
+			<text x="13.84" y="1641.9" class="st17" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>Engine<tspan
+						class="st13">的属性<v:newlineChar/></tspan><tspan x="26.77" dy="1.331em" class="st16">Stack</tspan><tspan
+						class="st13">栈</tspan></text>		</g>
+		<g id="shape66-261" v:mID="66" v:groupContext="shape" v:layerMember="1" transform="translate(999.586,-1546.39)">
+			<title>动态连接线.66</title>
+			<path d="M0 1665.35 L-49.65 1665.35" class="st6"/>
+		</g>
+		<g id="shape70-266" v:mID="70" v:groupContext="shape" v:layerMember="1" transform="translate(368.504,-1240.53)">
+			<title>动态连接线.70</title>
+			<desc>入栈</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="178.583" cy="1471.14" width="40" height="18.6536"/>
+			<path d="M0 1672.44 L0 1693.7 L108.26 1693.7 A3 3 0 0 1 114.26 1693.7 L178.58 1693.7 L178.58 1359.5 L482.31 1359.5"
+					class="st6"/>
+			<rect v:rectContext="textBkgnd" x="170.583" y="1465.81" width="15.9999" height="10.6501" class="st8"/>
+			<text x="170.58" y="1473.8" class="st9" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>入栈</text>		</g>
+		<g id="shape72-273" v:mID="72" v:groupContext="shape" v:layerMember="1" transform="translate(893.286,-672.296)">
+			<title>动态连接线.72</title>
+			<desc>是</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="-53.3361" cy="1679.53" width="40" height="18.6536"/>
+			<path d="M0 1679.53 L-68.24 1679.53 A3 3 -180 1 0 -74.24 1679.53 L-99.63 1679.53" class="st6"/>
+			<rect v:rectContext="textBkgnd" x="-57.3362" y="1674.2" width="7.99997" height="10.6501" class="st8"/>
+			<text x="-57.34" y="1682.19" class="st9" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>是</text>		</g>
+		<g id="shape71-280" v:mID="71" v:groupContext="shape" v:layerMember="0" transform="translate(715.748,-643.949)">
+			<title>子流程.71</title>
+			<desc>是SequentialWorkflow</desc>
+			<v:custProps>
+				<v:cp v:nameU="Cost" v:lbl="成本" v:prompt="" v:type="7" v:format="@" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="ProcessNumber" v:lbl="进程编号" v:prompt="" v:type="2" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Owner" v:lbl="所有者" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Function" v:lbl="函数" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0" v:val="VT4()"/>
+				<v:cp v:nameU="StartDate" v:lbl="开始日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="EndDate" v:lbl="结束日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Status" v:lbl="状态" v:prompt="" v:type="4" v:format=";未开始;进行中;已完成;已推迟;正在等待输入" v:sortKey=""
+						v:invis="false" v:ask="false" v:langID="2052" v:cal="0" v:val="VT4()"/>
+			</v:custProps>
+			<v:userDefs>
+				<v:ud v:nameU="AntiScale" v:val="VT0(1):26"/>
+				<v:ud v:nameU="visVersion" v:prompt="" v:val="VT0(15):26"/>
+				<v:ud v:nameU="DefaultWidth" v:prompt="" v:val="VT0(0.98425196850394):24"/>
+				<v:ud v:nameU="DefaultHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+				<v:ud v:nameU="ResizeTxtHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+			</v:userDefs>
+			<v:textBlock v:margins="rect(2,2,2,2)" v:tabSpace="42.5197"/>
+			<v:textRect cx="35.4331" cy="1651.18" width="53.86" height="42.5197"/>
+			<path d="M0 1672.44 L70.87 1672.44 L70.87 1629.92 L0 1629.92 L0 1672.44 Z" class="st10"/>
+			<path d="M0 1672.44 L70.87 1672.44 L70.87 1629.92 L0 1629.92 L0 1672.44" class="st11"/>
+			<path d="M8.5 1672.44 L8.5 1629.92" class="st11"/>
+			<path d="M62.36 1672.44 L62.36 1629.92" class="st11"/>
+			<text x="31.43" y="1643.98" class="st14" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>是<tspan x="11.16"
+						dy="1.2em" class="st15" v:langID="1033">SequentialWor</tspan><tspan x="26.51" dy="1.2em" class="st15"
+						v:langID="1033">kflow</tspan></text>		</g>
+		<g id="shape75-289" v:mID="75" v:groupContext="shape" v:layerMember="1" transform="translate(744.095,-686.469)">
+			<title>动态连接线.75</title>
+			<path d="M7.09 1672.44 L7.09 1644.05" class="st6"/>
+		</g>
+		<g id="shape77-294" v:mID="77" v:groupContext="shape" v:layerMember="1" transform="translate(375.591,-1325.57)">
+			<title>动态连接线.77</title>
+			<desc>有</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="-7.08661" cy="1693.7" width="40" height="18.6536"/>
+			<path d="M-7.09 1672.44 L-7.09 1707.92" class="st6"/>
+			<rect v:rectContext="textBkgnd" x="-11.0867" y="1688.38" width="7.99997" height="10.6501" class="st8"/>
+			<text x="-11.09" y="1696.36" class="st9" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>有</text>		</g>
+		<g id="shape76-301" v:mID="76" v:groupContext="shape" v:layerMember="0" transform="translate(333.071,-1325.57)">
+			<title>判定.76</title>
+			<desc>有需要执行的</desc>
+			<v:custProps>
+				<v:cp v:nameU="Cost" v:lbl="成本" v:prompt="" v:type="7" v:format="@" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="ProcessNumber" v:lbl="进程编号" v:prompt="" v:type="2" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Owner" v:lbl="所有者" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Function" v:lbl="函数" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0" v:val="VT4()"/>
+				<v:cp v:nameU="StartDate" v:lbl="开始日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="EndDate" v:lbl="结束日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Status" v:lbl="状态" v:prompt="" v:type="4" v:format=";未开始;进行中;已完成;已推迟;正在等待输入" v:sortKey=""
+						v:invis="false" v:ask="false" v:langID="2052" v:cal="0" v:val="VT4()"/>
+			</v:custProps>
+			<v:userDefs>
+				<v:ud v:nameU="visVersion" v:prompt="" v:val="VT0(15):26"/>
+				<v:ud v:nameU="DefaultWidth" v:prompt="" v:val="VT0(0.98425196850394):24"/>
+				<v:ud v:nameU="DefaultHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+				<v:ud v:nameU="ResizeTxtHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+			</v:userDefs>
+			<v:textBlock v:margins="rect(2,2,2,2)" v:tabSpace="42.5197"/>
+			<v:textRect cx="35.4331" cy="1651.18" width="59.06" height="31.8898"/>
+			<path d="M0 1651.18 L35.43 1629.92 L70.87 1651.18 L35.43 1672.44 L0 1651.18 Z" class="st1"/>
+			<text x="11.43" y="1653.84" class="st5" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>有需要执行的</text>		</g>
+		<g id="shape78-304" v:mID="78" v:groupContext="shape" v:layerMember="1" transform="translate(411.024,-1346.83)">
+			<title>动态连接线.78</title>
+			<desc>无--继续循环</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="20.8869" cy="1665.86" width="54.72" height="18.6536"/>
+			<path d="M-7.09 1672.44 L11.17 1672.44 A3 3 0 1 1 17.17 1672.44 L35.06 1672.44 L35.06 1502.36 L-0.05 1502.36"
+					class="st6"/>
+			<rect v:rectContext="textBkgnd" x="-1.56208" y="1660.53" width="44.8981" height="10.6501" class="st8"/>
+			<text x="-1.56" y="1668.52" class="st9" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>无<tspan class="st15">--</tspan>继续循环</text>		</g>
+		<g id="shape80-312" v:mID="80" v:groupContext="shape" v:layerMember="1" transform="translate(999.586,-1381.91)">
+			<title>动态连接线.80</title>
+			<path d="M0 1679.53 L-35.48 1679.53" class="st6"/>
+		</g>
+		<g id="shape79-317" v:mID="79" v:groupContext="shape" v:layerMember="0" transform="translate(886.2,-1360.65)">
+			<title>开始/结束.79</title>
+			<desc>空了-无-结束</desc>
+			<v:custProps>
+				<v:cp v:nameU="Cost" v:lbl="成本" v:prompt="" v:type="7" v:format="@" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="ProcessNumber" v:lbl="进程编号" v:prompt="" v:type="2" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Owner" v:lbl="所有者" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Function" v:lbl="函数" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0" v:val="VT4()"/>
+				<v:cp v:nameU="StartDate" v:lbl="开始日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="EndDate" v:lbl="结束日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Status" v:lbl="状态" v:prompt="" v:type="4" v:format=";未开始;进行中;已完成;已推迟;正在等待输入" v:sortKey=""
+						v:invis="false" v:ask="false" v:langID="2052" v:cal="0" v:val="VT4()"/>
+			</v:custProps>
+			<v:userDefs>
+				<v:ud v:nameU="visVersion" v:prompt="" v:val="VT0(15):26"/>
+				<v:ud v:nameU="DefaultWidth" v:prompt="" v:val="VT0(0.98425196850394):24"/>
+				<v:ud v:nameU="DefaultHeight" v:prompt="" v:val="VT0(0.39370078740157):24"/>
+				<v:ud v:nameU="ResizeTxtHeight" v:prompt="" v:val="VT0(0.39370078740157):24"/>
+			</v:userDefs>
+			<v:textBlock v:margins="rect(2,2,2,2)" v:tabSpace="42.5197"/>
+			<v:textRect cx="35.4331" cy="1658.27" width="70.87" height="28.3465"/>
+			<path d="M14.17 1672.44 L56.69 1672.44 A14.1732 14.1732 -180 0 0 56.69 1644.09 L14.17 1644.09 A14.1732 14.1732 -180 1
+						 0 14.17 1672.44 Z" class="st21"/>
+			<text x="12.98" y="1660.93" class="st5" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>空了<tspan
+						class="st15">-</tspan>无<tspan class="st15">-</tspan>结束</text>		</g>
+		<g id="shape85-322" v:mID="85" v:groupContext="shape" v:layerMember="1" transform="translate(361.417,-1240.53)">
+			<title>动态连接线.85</title>
+			<path d="M7.09 1672.44 L7.09 1728.99" class="st6"/>
+		</g>
+		<g id="shape84-327" v:mID="84" v:groupContext="shape" v:layerMember="0" transform="translate(278.504,-1074.78)">
+			<title>判定.84</title>
+			<desc>当没有运行时启动一次operate-----如果已经运行则只放入并继续循环检测。</desc>
+			<v:custProps>
+				<v:cp v:nameU="Cost" v:lbl="成本" v:prompt="" v:type="7" v:format="@" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="ProcessNumber" v:lbl="进程编号" v:prompt="" v:type="2" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Owner" v:lbl="所有者" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Function" v:lbl="函数" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0" v:val="VT4()"/>
+				<v:cp v:nameU="StartDate" v:lbl="开始日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="EndDate" v:lbl="结束日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Status" v:lbl="状态" v:prompt="" v:type="4" v:format=";未开始;进行中;已完成;已推迟;正在等待输入" v:sortKey=""
+						v:invis="false" v:ask="false" v:langID="2052" v:cal="0" v:val="VT4()"/>
+			</v:custProps>
+			<v:userDefs>
+				<v:ud v:nameU="visVersion" v:prompt="" v:val="VT0(15):26"/>
+				<v:ud v:nameU="DefaultWidth" v:prompt="" v:val="VT0(0.98425196850394):24"/>
+				<v:ud v:nameU="DefaultHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+				<v:ud v:nameU="ResizeTxtHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+			</v:userDefs>
+			<v:textBlock v:margins="rect(2,2,2,2)" v:tabSpace="42.5197"/>
+			<v:textRect cx="90" cy="1621.36" width="150.01" height="76.6216"/>
+			<path d="M0 1621.36 L90 1570.28 L180 1621.36 L90 1672.44 L0 1621.36 Z" class="st1"/>
+			<text x="19.04" y="1618.7" class="st5" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>当没有运行时启动一次<tspan
+						class="st15">operate</tspan>；<tspan class="st15">-----</tspan>如果<tspan x="18" dy="1.331em" class="st16">已经运行</tspan>，则只放入，并继续循环检测。</text>		</g>
+		<g id="shape87-333" v:mID="87" v:groupContext="shape" v:layerMember="1" transform="translate(368.504,-1074.78)">
+			<title>动态连接线.87</title>
+			<desc>启动一次</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="240.945" cy="1389.18" width="41.82" height="18.6536"/>
+			<path d="M0 1672.44 L240.94 1672.44 L240.94 1279.92 L301.72 1279.92 A3 3 0 0 1 307.72 1279.92 L379.68 1279.92 A3 3 0
+						 0 1 385.68 1279.92 L450.54 1279.92 A3 3 0 0 1 456.54 1279.92 L528.87 1279.92 A3 3 0 0 1 534.87 1279.92 L648.84
+						 1279.92" class="st6"/>
+			<rect v:rectContext="textBkgnd" x="224.945" y="1383.86" width="31.9999" height="10.6501" class="st8"/>
+			<text x="224.95" y="1391.85" class="st9" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>启动一次</text>		</g>
+		<g id="shape88-340" v:mID="88" v:groupContext="shape" v:layerMember="1" transform="translate(458.504,-1125.86)">
+			<title>动态连接线.88</title>
+			<desc>继续循环</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="-12.0472" cy="1653.89" width="41.82" height="18.6536"/>
+			<path d="M0 1672.44 L21.26 1672.44 L21.26 1281.4 L-47.53 1281.4" class="st6"/>
+			<rect v:rectContext="textBkgnd" x="-28.0471" y="1648.57" width="31.9999" height="10.6501" class="st8"/>
+			<text x="-28.05" y="1656.56" class="st9" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>继续循环</text>		</g>
+		<g id="shape90-347" v:mID="90" v:groupContext="shape" v:layerMember="1" transform="translate(921.633,-643.949)">
+			<title>动态连接线.90</title>
+			<desc>不是</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="7.08661" cy="1692.99" width="40" height="18.6536"/>
+			<path d="M7.09 1672.44 L7.09 1706.5" class="st6"/>
+			<rect v:rectContext="textBkgnd" x="-0.913294" y="1687.67" width="15.9999" height="10.6501" class="st8"/>
+			<text x="-0.91" y="1695.65" class="st9" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>不是</text>		</g>
+		<g id="shape89-354" v:mID="89" v:groupContext="shape" v:layerMember="0" transform="translate(893.286,-557.493)">
+			<title>子流程.89</title>
+			<desc>是第三种BranchingWorkflow--分支判断</desc>
+			<v:custProps>
+				<v:cp v:nameU="Cost" v:lbl="成本" v:prompt="" v:type="7" v:format="@" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="ProcessNumber" v:lbl="进程编号" v:prompt="" v:type="2" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Owner" v:lbl="所有者" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Function" v:lbl="函数" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0" v:val="VT4()"/>
+				<v:cp v:nameU="StartDate" v:lbl="开始日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="EndDate" v:lbl="结束日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Status" v:lbl="状态" v:prompt="" v:type="4" v:format=";未开始;进行中;已完成;已推迟;正在等待输入" v:sortKey=""
+						v:invis="false" v:ask="false" v:langID="2052" v:cal="0" v:val="VT4()"/>
+			</v:custProps>
+			<v:userDefs>
+				<v:ud v:nameU="AntiScale" v:val="VT0(1):26"/>
+				<v:ud v:nameU="visVersion" v:prompt="" v:val="VT0(15):26"/>
+				<v:ud v:nameU="DefaultWidth" v:prompt="" v:val="VT0(0.98425196850394):24"/>
+				<v:ud v:nameU="DefaultHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+				<v:ud v:nameU="ResizeTxtHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+				<v:ud v:nameU="ResizeTxtHeight" v:prompt="" v:val="VT0(0.62992125984252):24"/>
+			</v:userDefs>
+			<v:textBlock v:margins="rect(2,2,2,2)" v:tabSpace="42.5197"/>
+			<v:textRect cx="35.4331" cy="1649.76" width="53.86" height="45.3543"/>
+			<path d="M0 1672.44 L70.87 1672.44 L70.87 1627.09 L0 1627.09 L0 1672.44 Z" class="st10"/>
+			<path d="M0 1672.44 L70.87 1672.44 L70.87 1627.09 L0 1627.09 L0 1672.44" class="st11"/>
+			<path d="M8.5 1672.44 L8.5 1627.09" class="st11"/>
+			<path d="M62.36 1672.44 L62.36 1627.09" class="st11"/>
+			<text x="19.43" y="1636.71" class="st14" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>是第三种<tspan
+						x="12.09" dy="1.2em" class="st15" v:langID="1033">BranchingWor</tspan><tspan x="12.06" dy="1.298em"
+						class="st15" v:langID="1033">kflow</tspan><tspan class="st15" v:langID="1033">--</tspan>分支判<tspan x="31.43"
+						dy="1.331em" class="st16">断</tspan></text>		</g>
+		<g id="shape93-365" v:mID="93" v:groupContext="shape" v:layerMember="1" transform="translate(921.633,-557.493)">
+			<title>动态连接线.93</title>
+			<path d="M7.09 1672.44 L7.09 1707.92" class="st6"/>
+		</g>
+		<g id="shape92-370" v:mID="92" v:groupContext="shape" v:layerMember="0" transform="translate(893.286,-472.453)">
+			<title>子流程.92</title>
+			<desc>Whileloop-workflow</desc>
+			<v:custProps>
+				<v:cp v:nameU="Cost" v:lbl="成本" v:prompt="" v:type="7" v:format="@" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="ProcessNumber" v:lbl="进程编号" v:prompt="" v:type="2" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Owner" v:lbl="所有者" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Function" v:lbl="函数" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0" v:val="VT4()"/>
+				<v:cp v:nameU="StartDate" v:lbl="开始日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="EndDate" v:lbl="结束日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Status" v:lbl="状态" v:prompt="" v:type="4" v:format=";未开始;进行中;已完成;已推迟;正在等待输入" v:sortKey=""
+						v:invis="false" v:ask="false" v:langID="2052" v:cal="0" v:val="VT4()"/>
+			</v:custProps>
+			<v:userDefs>
+				<v:ud v:nameU="AntiScale" v:val="VT0(1):26"/>
+				<v:ud v:nameU="visVersion" v:prompt="" v:val="VT0(15):26"/>
+				<v:ud v:nameU="DefaultWidth" v:prompt="" v:val="VT0(0.98425196850394):24"/>
+				<v:ud v:nameU="DefaultHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+				<v:ud v:nameU="ResizeTxtHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+			</v:userDefs>
+			<v:textBlock v:margins="rect(2,2,2,2)" v:tabSpace="42.5197"/>
+			<v:textRect cx="35.4331" cy="1651.18" width="53.86" height="42.5197"/>
+			<path d="M0 1672.44 L70.87 1672.44 L70.87 1629.92 L0 1629.92 L0 1672.44 Z" class="st10"/>
+			<path d="M0 1672.44 L70.87 1672.44 L70.87 1629.92 L0 1629.92 L0 1672.44" class="st11"/>
+			<path d="M8.5 1672.44 L8.5 1629.92" class="st11"/>
+			<path d="M62.36 1672.44 L62.36 1629.92" class="st11"/>
+			<text x="17.48" y="1648.78" class="st12" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>Whileloop-<tspan
+						x="20.14" dy="1.2em" class="st16">workflow</tspan></text>		</g>
+		<g id="shape95-378" v:mID="95" v:groupContext="shape" v:layerMember="1" transform="translate(921.633,-472.453)">
+			<title>动态连接线.95</title>
+			<path d="M7.09 1672.44 L7.09 1707.92" class="st6"/>
+		</g>
+		<g id="shape94-383" v:mID="94" v:groupContext="shape" v:layerMember="0" transform="translate(893.286,-387.414)">
+			<title>子流程.94</title>
+			<desc>Roundbinn--workflow</desc>
+			<v:custProps>
+				<v:cp v:nameU="Cost" v:lbl="成本" v:prompt="" v:type="7" v:format="@" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="ProcessNumber" v:lbl="进程编号" v:prompt="" v:type="2" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Owner" v:lbl="所有者" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Function" v:lbl="函数" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0" v:val="VT4()"/>
+				<v:cp v:nameU="StartDate" v:lbl="开始日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="EndDate" v:lbl="结束日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Status" v:lbl="状态" v:prompt="" v:type="4" v:format=";未开始;进行中;已完成;已推迟;正在等待输入" v:sortKey=""
+						v:invis="false" v:ask="false" v:langID="2052" v:cal="0" v:val="VT4()"/>
+			</v:custProps>
+			<v:userDefs>
+				<v:ud v:nameU="AntiScale" v:val="VT0(1):26"/>
+				<v:ud v:nameU="visVersion" v:prompt="" v:val="VT0(15):26"/>
+				<v:ud v:nameU="DefaultWidth" v:prompt="" v:val="VT0(0.98425196850394):24"/>
+				<v:ud v:nameU="DefaultHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+				<v:ud v:nameU="ResizeTxtHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+			</v:userDefs>
+			<v:textBlock v:margins="rect(2,2,2,2)" v:tabSpace="42.5197"/>
+			<v:textRect cx="35.4331" cy="1651.18" width="53.86" height="42.5197"/>
+			<path d="M0 1672.44 L70.87 1672.44 L70.87 1629.92 L0 1629.92 L0 1672.44 Z" class="st10"/>
+			<path d="M0 1672.44 L70.87 1672.44 L70.87 1629.92 L0 1629.92 L0 1672.44" class="st11"/>
+			<path d="M8.5 1672.44 L8.5 1629.92" class="st11"/>
+			<path d="M62.36 1672.44 L62.36 1629.92" class="st11"/>
+			<text x="15.18" y="1648.78" class="st12" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>Roundbinn--<tspan
+						x="20.14" dy="1.2em" class="st16">workflow</tspan></text>		</g>
+		<g id="shape97-391" v:mID="97" v:groupContext="shape" v:layerMember="1" transform="translate(921.633,-387.414)">
+			<title>动态连接线.97</title>
+			<path d="M7.09 1672.44 L7.09 1696.81" class="st6"/>
+		</g>
+		<g id="shape96-396" v:mID="96" v:groupContext="shape" v:layerMember="0" transform="translate(857.853,-157.584)">
+			<title>子流程.96</title>
+			<desc>将次workflowprocess下的startupprocess和plateprocess的---》subprocess...</desc>
+			<v:custProps>
+				<v:cp v:nameU="Cost" v:lbl="成本" v:prompt="" v:type="7" v:format="@" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="ProcessNumber" v:lbl="进程编号" v:prompt="" v:type="2" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Owner" v:lbl="所有者" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Function" v:lbl="函数" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0" v:val="VT4()"/>
+				<v:cp v:nameU="StartDate" v:lbl="开始日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="EndDate" v:lbl="结束日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Status" v:lbl="状态" v:prompt="" v:type="4" v:format=";未开始;进行中;已完成;已推迟;正在等待输入" v:sortKey=""
+						v:invis="false" v:ask="false" v:langID="2052" v:cal="0" v:val="VT4()"/>
+			</v:custProps>
+			<v:userDefs>
+				<v:ud v:nameU="AntiScale" v:val="VT0(1):26"/>
+				<v:ud v:nameU="visVersion" v:prompt="" v:val="VT0(15):26"/>
+				<v:ud v:nameU="DefaultWidth" v:prompt="" v:val="VT0(0.98425196850394):24"/>
+				<v:ud v:nameU="DefaultHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+				<v:ud v:nameU="ResizeTxtHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+				<v:ud v:nameU="ResizeTxtHeight" v:prompt="" v:val="VT0(0.82677165354331):24"/>
+			</v:userDefs>
+			<v:textBlock v:margins="rect(2,2,2,2)" v:tabSpace="42.5197"/>
+			<v:textRect cx="70.8661" cy="1573.23" width="124.73" height="198.425"/>
+			<path d="M0 1672.44 L141.73 1672.44 L141.73 1474.02 L0 1474.02 L0 1672.44 Z" class="st10"/>
+			<path d="M0 1672.44 L141.73 1672.44 L141.73 1474.02 L0 1474.02 L0 1672.44" class="st11"/>
+			<path d="M8.5 1672.44 L8.5 1474.02" class="st11"/>
+			<path d="M133.23 1672.44 L133.23 1474.02" class="st11"/>
+			<text x="27.16" y="1554.59" class="st14" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>将次<tspan
+						class="st15">workflowprocess</tspan>下的<tspan x="14.34" dy="1.331em" class="st15">startupprocess</tspan>和<tspan
+						class="st15">plateprocess</tspan>的<tspan class="st15">---</tspan><tspan x="12.27" dy="1.331em" class="st16">》</tspan><tspan
+						class="st15">subprocess</tspan>多个子<tspan class="st15">process</tspan>包装成<tspan x="12.6" dy="1.331em"
+						class="st15">actionworkflow </tspan>都放入堆栈，而且<tspan x="46.87" dy="1.331em" class="st16">是逐个放入</tspan>。</text>		</g>
+		<g id="shape106-412" v:mID="106" v:groupContext="shape" v:layerMember="1" transform="translate(857.853,-256.796)">
+			<title>动态连接线.106</title>
+			<path d="M0 1672.44 L-32.81 1672.44 A3 3 -180 0 0 -38.81 1672.44 L-103.67 1672.44 A3 3 -180 0 0 -109.67 1672.44 L-184.62
+						 1672.44 L-184.62 1553.6" class="st6"/>
+		</g>
+		<g id="shape108-417" v:mID="108" v:groupContext="shape" v:layerMember="1" transform="translate(1056.28,-914.546)">
+			<title>动态连接线.108</title>
+			<desc>不是</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="7.08661" cy="1775.85" width="40" height="18.6536"/>
+			<path d="M7.09 1672.44 L7.09 1872.22" class="st6"/>
+			<rect v:rectContext="textBkgnd" x="-0.913294" y="1770.52" width="15.9999" height="10.6501" class="st8"/>
+			<text x="-0.91" y="1778.51" class="st9" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>不是</text>		</g>
+		<g id="shape103-424" v:mID="103" v:groupContext="shape" v:layerMember="2" transform="translate(1127.14,-1233.44)">
+			<title>正交.103</title>
+			<desc>对BranchingWorkflow-解包为SequentialWorkflow。 对SequentialWorkflow...</desc>
+			<v:userDefs>
+				<v:ud v:nameU="BackFillColor" v:prompt="" v:val="VT5(#96afcf)"/>
+				<v:ud v:nameU="BackLineColor" v:prompt="" v:val="VT5(#1f477d)"/>
+				<v:ud v:nameU="BackCharColor" v:prompt="" v:val="VT5(#000000)"/>
+				<v:ud v:nameU="DarkerColor" v:prompt="" v:val="VT5(#000000)"/>
+				<v:ud v:nameU="visVersion" v:prompt="" v:val="VT0(15):26"/>
+				<v:ud v:nameU="msvStructureType" v:prompt="" v:val="VT4(Callout)"/>
+				<v:ud v:nameU="msvSDTargetIntersection" v:prompt=""/>
+				<v:ud v:nameU="msvSDCalloutNoHighlight" v:prompt="" v:val="VT0(0):5"/>
+				<v:ud v:nameU="msvShapeCategories" v:prompt="" v:val="VT0(0):26"/>
+				<v:ud v:nameU="Side" v:prompt="" v:val="VT0(4):26"/>
+				<v:ud v:nameU="LeaderEnd" v:prompt="" v:val="VT7(PNT(6.25MM,-6.4MM)):40"/>
+				<v:ud v:nameU="WHBoxIntersection" v:prompt="" v:val="VT7(PNT(10.096153846154MM,0MM)):40"/>
+				<v:ud v:nameU="IsEndInterior" v:prompt="" v:val="VT0(0):5"/>
+				<v:ud v:nameU="Extension" v:prompt="" v:val="VT0(0.059055118110236):24"/>
+				<v:ud v:nameU="Inset" v:prompt="" v:val="VT0(0.059055118110236):24"/>
+				<v:ud v:nameU="Embellishment" v:prompt="" v:val="VT0(2):26"/>
+				<v:ud v:nameU="MultiFormat" v:prompt="" v:val="VT0(0):26"/>
+				<v:ud v:nameU="visMasterStencil" v:prompt="" v:val="VT4(SDCALL_M.vssx)"/>
+				<v:ud v:nameU="BackFillColor" v:prompt="" v:val="VT5(#ffffff)"/>
+				<v:ud v:nameU="BackLineColor" v:prompt="" v:val="VT5(#e9ebf5)"/>
+				<v:ud v:nameU="BackCharColor" v:prompt="" v:val="VT5(#4672c4)"/>
+				<v:ud v:nameU="DarkerColor" v:prompt="" v:val="VT5(#4672c4)"/>
+				<v:ud v:nameU="msvSDTargetIntersection" v:prompt="" v:val="VT7(PNT(-0.44291350839897,0.70526763930624)):40"/>
+				<v:ud v:nameU="Side" v:prompt="" v:val="VT0(3):26"/>
+				<v:ud v:nameU="LeaderEnd" v:prompt="" v:val="VT7(PNT(-0.44291350839897,0.70526763930624)):40"/>
+				<v:ud v:nameU="WHBoxIntersection" v:prompt="" v:val="VT7(PNT(0MM,20.086209810302MM)):40"/>
+			</v:userDefs>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="35.4331" cy="1608.66" width="70.87" height="123.954"/>
+			<path d="M0 1615.5 L-31.89 1621.66" class="st19"/>
+			<path d="M4.25 1544.88 L0 1544.88 L0 1672.44 L4.25 1672.44" class="st19"/>
+			<text x="4" y="1557.89" class="st22" v:langID="2052"><v:paragraph/><v:tabList/>对<tspan x="4" dy="1.2em" class="st15"
+						v:langID="1033">BranchingWorkflo</tspan><tspan x="4" dy="1.298em" class="st15" v:langID="1033">w</tspan><tspan
+						class="st15" v:langID="1033">-</tspan>解包为<tspan x="4" dy="1.233em" class="st15" v:langID="1033">SequentialWorkflo</tspan><tspan
+						x="4" dy="1.298em" class="st15" v:langID="1033">w</tspan>。<v:newlineChar/><v:newlineChar/><tspan x="4"
+						dy="2.366em" class="st23">对</tspan><tspan x="4" dy="1.275em" class="st15" v:langID="1033">SequentialWorkflo</tspan><tspan
+						x="4" dy="1.298em" class="st15" v:langID="1033">w</tspan>可以解包出<tspan x="4" dy="1.233em" class="st15">workflowcomman</tspan><tspan
+						x="4" dy="1.425em" class="st15">dhandler</tspan></text>		</g>
+		<g id="shape107-439" v:mID="107" v:groupContext="shape" v:layerMember="0" transform="translate(1027.93,-914.546)">
+			<title>判定.107</title>
+			<desc>是不是actionworkflow</desc>
+			<v:custProps>
+				<v:cp v:nameU="Cost" v:lbl="成本" v:prompt="" v:type="7" v:format="@" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="ProcessNumber" v:lbl="进程编号" v:prompt="" v:type="2" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Owner" v:lbl="所有者" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Function" v:lbl="函数" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0" v:val="VT4()"/>
+				<v:cp v:nameU="StartDate" v:lbl="开始日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="EndDate" v:lbl="结束日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Status" v:lbl="状态" v:prompt="" v:type="4" v:format=";未开始;进行中;已完成;已推迟;正在等待输入" v:sortKey=""
+						v:invis="false" v:ask="false" v:langID="2052" v:cal="0" v:val="VT4()"/>
+			</v:custProps>
+			<v:userDefs>
+				<v:ud v:nameU="visVersion" v:prompt="" v:val="VT0(15):26"/>
+				<v:ud v:nameU="DefaultWidth" v:prompt="" v:val="VT0(0.98425196850394):24"/>
+				<v:ud v:nameU="DefaultHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+				<v:ud v:nameU="ResizeTxtHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+			</v:userDefs>
+			<v:textBlock v:margins="rect(2,2,2,2)" v:tabSpace="42.5197"/>
+			<v:textRect cx="35.4331" cy="1651.18" width="59.06" height="31.8898"/>
+			<path d="M0 1651.18 L35.43 1629.92 L70.87 1651.18 L35.43 1672.44 L0 1651.18 Z" class="st1"/>
+			<text x="23.43" y="1648.78" class="st5" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>是不是<tspan x="10.07"
+						dy="1.2em" class="st15">actionworkflow</tspan></text>		</g>
+		<g id="shape111-443" v:mID="111" v:groupContext="shape" v:layerMember="1" transform="translate(1027.93,-928.719)">
+			<title>动态连接线.111</title>
+			<desc>是</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="-85.2259" cy="1665.35" width="40" height="18.6536"/>
+			<path d="M0 1665.35 L-163.41 1665.35" class="st6"/>
+			<rect v:rectContext="textBkgnd" x="-89.2259" y="1660.03" width="7.99997" height="10.6501" class="st8"/>
+			<text x="-89.23" y="1668.02" class="st9" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>是</text>		</g>
+		<g id="shape110-450" v:mID="110" v:groupContext="shape" v:layerMember="0" transform="translate(786.614,-901.082)">
+			<title>子流程.110</title>
+			<desc>执行operate 回调将各种subprocess放入sequece堆栈中。最终放入stack中。</desc>
+			<v:custProps>
+				<v:cp v:nameU="Cost" v:lbl="成本" v:prompt="" v:type="7" v:format="@" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="ProcessNumber" v:lbl="进程编号" v:prompt="" v:type="2" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Owner" v:lbl="所有者" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Function" v:lbl="函数" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0" v:val="VT4()"/>
+				<v:cp v:nameU="StartDate" v:lbl="开始日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="EndDate" v:lbl="结束日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Status" v:lbl="状态" v:prompt="" v:type="4" v:format=";未开始;进行中;已完成;已推迟;正在等待输入" v:sortKey=""
+						v:invis="false" v:ask="false" v:langID="2052" v:cal="0" v:val="VT4()"/>
+			</v:custProps>
+			<v:userDefs>
+				<v:ud v:nameU="AntiScale" v:val="VT0(1):26"/>
+				<v:ud v:nameU="visVersion" v:prompt="" v:val="VT0(15):26"/>
+				<v:ud v:nameU="DefaultWidth" v:prompt="" v:val="VT0(0.98425196850394):24"/>
+				<v:ud v:nameU="DefaultHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+				<v:ud v:nameU="ResizeTxtHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+				<v:ud v:nameU="ResizeTxtHeight" v:prompt="" v:val="VT0(0.94488188976378):24"/>
+			</v:userDefs>
+			<v:textBlock v:margins="rect(2,2,2,2)" v:tabSpace="42.5197"/>
+			<v:textRect cx="35.4331" cy="1637.72" width="53.86" height="69.4488"/>
+			<path d="M0 1672.44 L70.87 1672.44 L70.87 1602.99 L0 1602.99 L0 1672.44 Z" class="st10"/>
+			<path d="M0 1672.44 L70.87 1672.44 L70.87 1602.99 L0 1602.99 L0 1672.44" class="st11"/>
+			<path d="M8.5 1672.44 L8.5 1602.99" class="st11"/>
+			<path d="M62.36 1672.44 L62.36 1602.99" class="st11"/>
+			<text x="14.59" y="1614.8" class="st14" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>执行<tspan
+						class="st15">operate<v:newlineChar/></tspan><tspan x="15.43" dy="1.233em" class="st16">回调将各种</tspan><tspan
+						x="13.25" dy="1.298em" class="st15">subprocess</tspan>放<tspan x="14" dy="1.331em" class="st16">入</tspan><tspan
+						class="st15">sequece</tspan>堆<tspan x="11.43" dy="1.233em" class="st16">栈中</tspan>。最终放<tspan x="15.1"
+						dy="1.298em" class="st16">入</tspan><tspan class="st15">stack</tspan>中。</text>		</g>
+		<g id="shape115-465" v:mID="115" v:groupContext="shape" v:layerMember="1" transform="translate(1063.37,-472.453)">
+			<title>动态连接线.115</title>
+			<path d="M7.09 1672.44 L7.09 2010.3" class="st6"/>
+		</g>
+		<g id="shape114-470" v:mID="114" v:groupContext="shape" v:layerMember="0" transform="translate(1035.02,-99.2126)">
+			<title>开始/结束.114</title>
+			<desc>返回循环</desc>
+			<v:custProps>
+				<v:cp v:nameU="Cost" v:lbl="成本" v:prompt="" v:type="7" v:format="@" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="ProcessNumber" v:lbl="进程编号" v:prompt="" v:type="2" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Owner" v:lbl="所有者" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Function" v:lbl="函数" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0" v:val="VT4()"/>
+				<v:cp v:nameU="StartDate" v:lbl="开始日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="EndDate" v:lbl="结束日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Status" v:lbl="状态" v:prompt="" v:type="4" v:format=";未开始;进行中;已完成;已推迟;正在等待输入" v:sortKey=""
+						v:invis="false" v:ask="false" v:langID="2052" v:cal="0" v:val="VT4()"/>
+			</v:custProps>
+			<v:userDefs>
+				<v:ud v:nameU="visVersion" v:prompt="" v:val="VT0(15):26"/>
+				<v:ud v:nameU="DefaultWidth" v:prompt="" v:val="VT0(0.98425196850394):24"/>
+				<v:ud v:nameU="DefaultHeight" v:prompt="" v:val="VT0(0.39370078740157):24"/>
+				<v:ud v:nameU="ResizeTxtHeight" v:prompt="" v:val="VT0(0.39370078740157):24"/>
+			</v:userDefs>
+			<v:textBlock v:margins="rect(2,2,2,2)" v:tabSpace="42.5197"/>
+			<v:textRect cx="35.4331" cy="1658.27" width="70.87" height="28.3465"/>
+			<path d="M14.17 1672.44 L56.69 1672.44 A14.1732 14.1732 -180 0 0 56.69 1644.09 L14.17 1644.09 A14.1732 14.1732 -180 1
+						 0 14.17 1672.44 Z" class="st21"/>
+			<text x="19.43" y="1660.93" class="st5" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>返回循环</text>		</g>
+		<g id="shape116-473" v:mID="116" v:groupContext="shape" v:layerMember="1" transform="translate(751.181,-643.949)">
+			<title>动态连接线.116</title>
+			<path d="M0 1672.44 L0 2203 L67.87 2203 A3 3 0 0 1 73.87 2203 L276.8 2203" class="st6"/>
+		</g>
+		<g id="shape117-478" v:mID="117" v:groupContext="shape" v:layerMember="1" transform="translate(999.586,-256.796)">
+			<title>动态连接线.117</title>
+			<path d="M0 1672.44 L21.26 1672.44 L21.26 1815.85 L28.39 1815.85" class="st6"/>
+		</g>
+		<g id="shape118-483" v:mID="118" v:groupContext="shape" v:layerMember="1" transform="translate(822.047,-970.53)">
+			<title>动态连接线.118</title>
+			<desc>入栈</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="0" cy="1363.07" width="40" height="18.6536"/>
+			<path d="M0 1672.44 L0 1089.5 L28.77 1089.5" class="st6"/>
+			<rect v:rectContext="textBkgnd" x="-7.99991" y="1357.74" width="15.9999" height="10.6501" class="st8"/>
+			<text x="-8" y="1365.73" class="st9" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>入栈</text>		</g>
+		<g id="shape119-490" v:mID="119" v:groupContext="shape" v:layerMember="1" transform="translate(822.047,-901.082)">
+			<title>动态连接线.119</title>
+			<path d="M0 1672.44 L0 2495.57 L248.4 2495.57 L248.4 2481.35" class="st6"/>
+		</g>
+		<g id="shape121-495" v:mID="121" v:groupContext="shape" v:layerMember="1" transform="translate(751.181,-778.595)">
+			<title>动态连接线.121</title>
+			<desc>入栈</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="0" cy="1231.66" width="40" height="18.6536"/>
+			<path d="M0 1672.44 L0 897.56 L99.63 897.56" class="st6"/>
+			<rect v:rectContext="textBkgnd" x="-7.99991" y="1226.34" width="15.9999" height="10.6501" class="st8"/>
+			<text x="-8" y="1234.33" class="st9" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>入栈</text>		</g>
+		<g id="shape120-502" v:mID="120" v:groupContext="shape" v:layerMember="0" transform="translate(715.748,-721.902)">
+			<title>子流程.120</title>
+			<desc>执行operate 将各种sequece中的东西放入stack中。</desc>
+			<v:custProps>
+				<v:cp v:nameU="Cost" v:lbl="成本" v:prompt="" v:type="7" v:format="@" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="ProcessNumber" v:lbl="进程编号" v:prompt="" v:type="2" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Owner" v:lbl="所有者" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Function" v:lbl="函数" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0" v:val="VT4()"/>
+				<v:cp v:nameU="StartDate" v:lbl="开始日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="EndDate" v:lbl="结束日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Status" v:lbl="状态" v:prompt="" v:type="4" v:format=";未开始;进行中;已完成;已推迟;正在等待输入" v:sortKey=""
+						v:invis="false" v:ask="false" v:langID="2052" v:cal="0" v:val="VT4()"/>
+			</v:custProps>
+			<v:userDefs>
+				<v:ud v:nameU="AntiScale" v:val="VT0(1):26"/>
+				<v:ud v:nameU="visVersion" v:prompt="" v:val="VT0(15):26"/>
+				<v:ud v:nameU="DefaultWidth" v:prompt="" v:val="VT0(0.98425196850394):24"/>
+				<v:ud v:nameU="DefaultHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+				<v:ud v:nameU="ResizeTxtHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+				<v:ud v:nameU="ResizeTxtHeight" v:prompt="" v:val="VT0(0.78740157480315):24"/>
+			</v:userDefs>
+			<v:textBlock v:margins="rect(2,2,2,2)" v:tabSpace="42.5197"/>
+			<v:textRect cx="35.4331" cy="1644.09" width="53.86" height="56.6929"/>
+			<path d="M0 1672.44 L70.87 1672.44 L70.87 1615.75 L0 1615.75 L0 1672.44 Z" class="st10"/>
+			<path d="M0 1672.44 L70.87 1672.44 L70.87 1615.75 L0 1615.75 L0 1672.44" class="st11"/>
+			<path d="M8.5 1672.44 L8.5 1615.75" class="st11"/>
+			<path d="M62.36 1672.44 L62.36 1615.75" class="st11"/>
+			<text x="14.59" y="1625.98" class="st14" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>执行<tspan
+						class="st15">operate<v:newlineChar/></tspan><tspan x="23.43" dy="1.233em" class="st16">将各种</tspan><tspan
+						x="14" dy="1.298em" class="st15">sequece</tspan>中的<tspan x="11.1" dy="1.331em" class="st16">东西放入</tspan><tspan
+						class="st15">stack</tspan><tspan x="27.43" dy="1.331em" class="st16">中</tspan>。</text>		</g>
+		<g id="shape123-515" v:mID="123" v:groupContext="shape" v:layerMember="0" transform="translate(637.795,-382.677)">
+			<title>子流程.123</title>
+			<desc>执行operate 将内部actionworkflow放入stack中。</desc>
+			<v:custProps>
+				<v:cp v:nameU="Cost" v:lbl="成本" v:prompt="" v:type="7" v:format="@" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="ProcessNumber" v:lbl="进程编号" v:prompt="" v:type="2" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Owner" v:lbl="所有者" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Function" v:lbl="函数" v:prompt="" v:type="0" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0" v:val="VT4()"/>
+				<v:cp v:nameU="StartDate" v:lbl="开始日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false"
+						v:ask="false" v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="EndDate" v:lbl="结束日期" v:prompt="" v:type="5" v:format="" v:sortKey="" v:invis="false" v:ask="false"
+						v:langID="2052" v:cal="0"/>
+				<v:cp v:nameU="Status" v:lbl="状态" v:prompt="" v:type="4" v:format=";未开始;进行中;已完成;已推迟;正在等待输入" v:sortKey=""
+						v:invis="false" v:ask="false" v:langID="2052" v:cal="0" v:val="VT4()"/>
+			</v:custProps>
+			<v:userDefs>
+				<v:ud v:nameU="AntiScale" v:val="VT0(1):26"/>
+				<v:ud v:nameU="visVersion" v:prompt="" v:val="VT0(15):26"/>
+				<v:ud v:nameU="DefaultWidth" v:prompt="" v:val="VT0(0.98425196850394):24"/>
+				<v:ud v:nameU="DefaultHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+				<v:ud v:nameU="ResizeTxtHeight" v:prompt="" v:val="VT0(0.59055118110236):24"/>
+				<v:ud v:nameU="ResizeTxtHeight" v:prompt="" v:val="VT0(0.78740157480315):24"/>
+			</v:userDefs>
+			<v:textBlock v:margins="rect(2,2,2,2)" v:tabSpace="42.5197"/>
+			<v:textRect cx="35.4331" cy="1644.09" width="53.86" height="56.6929"/>
+			<path d="M0 1672.44 L70.87 1672.44 L70.87 1615.75 L0 1615.75 L0 1672.44 Z" class="st10"/>
+			<path d="M0 1672.44 L70.87 1672.44 L70.87 1615.75 L0 1615.75 L0 1672.44" class="st11"/>
+			<path d="M8.5 1672.44 L8.5 1615.75" class="st11"/>
+			<path d="M62.36 1672.44 L62.36 1615.75" class="st11"/>
+			<text x="14.59" y="1626.51" class="st14" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>执行<tspan
+						class="st15">operate<v:newlineChar/></tspan><tspan x="23.43" dy="1.233em" class="st16">将内部</tspan><tspan
+						x="12.93" dy="1.2em" class="st15">actionworkflo</tspan><tspan x="16.24" dy="1.298em" class="st15">w</tspan>放入<tspan
+						class="st15">stack</tspan><tspan x="27.43" dy="1.331em" class="st16">中</tspan>。</text>		</g>
+		<g id="shape124-528" v:mID="124" v:groupContext="shape" v:layerMember="1" transform="translate(673.228,-439.37)">
+			<title>动态连接线.124</title>
+			<desc>入栈</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="0" cy="1023.08" width="40" height="18.6536"/>
+			<path d="M0 1672.44 L0 558.34 L177.58 558.34" class="st6"/>
+			<rect v:rectContext="textBkgnd" x="-7.99991" y="1017.75" width="15.9999" height="10.6501" class="st8"/>
+			<text x="-8" y="1025.74" class="st9" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>入栈</text>		</g>
+		<g id="shape125-535" v:mID="125" v:groupContext="shape" v:layerMember="1" transform="translate(1105.88,-568.831)">
+			<title>动态连接线.125</title>
+			<desc>从param内存中get到入参</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="233.485" cy="1286.23" width="97.29" height="18.6536"/>
+			<path d="M0 1672.44 L137.61 1672.44 A3 3 0 0 1 143.61 1672.44 L233.49 1672.44 L233.49 687.8 L247.71 687.8" class="st6"/>
+			<rect v:rectContext="textBkgnd" x="189.749" y="1280.91" width="87.472" height="10.6501" class="st8"/>
+			<text x="189.75" y="1288.89" class="st9" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>从<tspan
+						class="st15">param</tspan>内存中<tspan class="st15">get</tspan>到入参</text>		</g>
+	</g>
+</svg>

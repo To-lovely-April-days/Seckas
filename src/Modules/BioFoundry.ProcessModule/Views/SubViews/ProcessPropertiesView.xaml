@@ -1,0 +1,182 @@
+﻿<UserControl
+    x:Class="BioFoundry.ProcessModule.Views.ProcessPropertiesView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:converter="clr-namespace:BioFoundry.Controls.Common;assembly=BioFoundry.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:hc="https://handyorg.github.io/handycontrol"
+    xmlns:lang="clr-namespace:BioFoundry.Controls.Languages;assembly=BioFoundry.Controls"
+    xmlns:local="clr-namespace:BioFoundry.ProcessModule.Views"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:prims="http://prismlibrary.com/"
+    xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+    prims:ViewModelLocator.AutoWireViewModel="False"
+    BorderBrush="{StaticResource MainBrush}"
+    mc:Ignorable="d">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/BioFoundry.Controls;component/Styles/BaseResources.xaml" />
+                <ResourceDictionary Source="pack://application:,,,/HandyControl;component/Themes/Theme.xaml" />
+                <ResourceDictionary>
+                    <converter:Bool2BrushValue x:Key="Bool2BrushValue" />
+                    <converter:PathToImageConverter x:Key="PathToImage" />
+                    <converter:Bool2SelectedBrushValue x:Key="Bool2SelectedBrush" />
+                    <converter:NullOrEmptyCollectionToCollapsedConverter x:Key="EmptyCollectionToCollapsedConverter" />
+                    <converter:NullToCollapsedConverter x:Key="NullToCollapsedConverter" />
+                    <Style x:Key="TextBlockStyle" TargetType="TextBlock">
+                        <Setter Property="HorizontalAlignment" Value="Center" />
+                        <Setter Property="VerticalAlignment" Value="Center" />
+                        <Setter Property="FontSize" Value="14" />
+                        <Setter Property="FontWeight" Value="Bold" />
+                        <Setter Property="Foreground" Value="{StaticResource ForeTextBrush}" />
+                    </Style>
+
+                    <Style
+                        x:Key="ButtonIcoStyle"
+                        BasedOn="{StaticResource BioHandlerIcoButtonStyle}"
+                        TargetType="Button">
+                        <Setter Property="Height" Value="30" />
+                        <Setter Property="Margin" Value="10,2" />
+                        <Setter Property="HorizontalAlignment" Value="Right" />
+                        <Setter Property="VerticalAlignment" Value="Center" />
+                        <Setter Property="Foreground" Value="{StaticResource ForeTextBrush}" />
+                        <Setter Property="FontSize" Value="20" />
+                        <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground" Value="Black" />
+                            </Trigger>
+                        </Style.Triggers>
+
+                    </Style>
+
+                </ResourceDictionary>
+
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Border
+        BorderBrush="{StaticResource ScrollBrush}"
+        BorderThickness="0.5,0,0,0"
+        IsEnabled="{Binding ProcessIsEnabled}">
+        <Grid Background="{StaticResource InstrumentBackBrush}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="1*" />
+                <RowDefinition Height="3*" />
+            </Grid.RowDefinitions>
+
+
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="30" />
+                    <RowDefinition Height="30" />
+                    <RowDefinition />
+                </Grid.RowDefinitions>
+
+                <Border Height="30" Background="{StaticResource MainHighlightBrush}">
+                    <TextBlock
+                        Margin="5,0"
+                        HorizontalAlignment="Left"
+                        Style="{StaticResource TextBlockStyle}"
+                        Text="{Binding [ProcessList], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}" />
+                </Border>
+
+                <Border
+                    Grid.Row="1"
+                    BorderBrush="{StaticResource ScrollBrush}"
+                    BorderThickness="0,0,0,0.5">
+                    <Border.Resources>
+                        <Style BasedOn="{StaticResource BetterMetroCircleButtonStyle}" TargetType="Button">
+                            <Setter Property="Width" Value="25" />
+                            <Setter Property="Height" Value="25" />
+                            <Setter Property="FontSize" Value="20" />
+                        </Style>
+                    </Border.Resources>
+                    <UniformGrid Margin="0,0,3,0" Columns="8">
+                        <Button
+                            Command="{Binding AddWorkcellProcessCommand}"
+                            Content="&#xe657;"
+                            ToolTip="Create workcell process" />
+                        <Button
+                            Command="{Binding EditWorkcellProcessCommand}"
+                            Content="&#xe656;"
+                            ToolTip="Rename workcell process" />
+                        <Button
+                            Command="{Binding CloneWorkcellProcessCommand}"
+                            Content="&#xe63a;"
+                            ToolTip="Clone workcell process" />
+                        <Button
+                            Command="{Binding DeleteWorkcellProcessCommand}"
+                            Content="&#xe63e;"
+                            ToolTip="Delete workcell process" />
+                        <Button
+                            Command="{Binding EditWorkcellProcessPropertiesCommand}"
+                            Content="&#xe65d;"
+                            ToolTip="Edit properties" />
+                        <Button
+                            Command="{Binding WorkcellTimingDataPromptCommand}"
+                            Content="&#xe647;"
+                            ToolTip="Set timing data for all Processes in the Workcell" />
+                        <Button
+                            Command="{Binding CalculateRunDurationCommand}"
+                            Content="&#xe648;"
+                            ToolTip="Calculates run duration" />
+                        <Button
+                            Command="{Binding CompileCommand}"
+                            Content="&#xe662;"
+                            ToolTip="Compile" />
+                    </UniformGrid>
+                </Border>
+
+                <ScrollViewer
+                    Grid.Row="2"
+                    Margin="0,0,5,0"
+                    Foreground="{StaticResource ScrollBrush}">
+                    <ListBox
+                        BorderThickness="0"
+                        ItemContainerStyle="{StaticResource CommonListItemContainStyle}"
+                        ItemsSource="{Binding ProgramManager.CurrentProgram.Assays}"
+                        SelectedItem="{Binding SelectedWorkcellProcess}">
+
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <RadioButton
+                                    Command="{Binding OpenNaviGateViewCommand}"
+                                    CommandParameter="{Binding}"
+                                    Style="{StaticResource CommonRadioButtonStyle}">
+                                    <RadioButton.IsChecked>
+                                        <Binding
+                                            Mode="TwoWay"
+                                            Path="IsSelected"
+                                            RelativeSource="{RelativeSource AncestorType=ListBoxItem}" />
+                                    </RadioButton.IsChecked>
+
+                                </RadioButton>
+
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                </ScrollViewer>
+
+
+            </Grid>
+
+
+            <Border
+                Grid.Row="1"
+                VerticalAlignment="Top"
+                Visibility="{Binding SelectedItem, Converter={StaticResource NullToCollapsedConverter}}">
+                <ScrollViewer
+                    Margin="0,0,5,0"
+                    HorizontalScrollBarVisibility="Disabled"
+                    VerticalScrollBarVisibility="Auto">
+                    <ContentControl Margin="0,0,5,0" Content="{Binding SelectedItem.PropertiesView}" />
+                </ScrollViewer>
+            </Border>
+
+
+        </Grid>
+    </Border>
+</UserControl>

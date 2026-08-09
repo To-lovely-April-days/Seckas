@@ -1,0 +1,162 @@
+﻿<UserControl
+    x:Class="BioFoundry.ApplicationManager.Views.ConfigureHotelsView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:converts="clr-namespace:BioFoundry.Controls.Common;assembly=BioFoundry.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="clr-namespace:BioFoundry.ApplicationManager.Views"
+    xmlns:lang="clr-namespace:BioFoundry.Controls.Languages;assembly=BioFoundry.Controls"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">
+    <FrameworkElement.Resources>
+        <ResourceDictionary>
+            <converts:NullToVisibilityConverter x:Key="nullToVisibilityConverter" />
+        </ResourceDictionary>
+    </FrameworkElement.Resources>
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="2*" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <ListBox
+            Margin="5"
+            DisplayMemberPath="Name"
+            ItemsSource="{Binding Hotels.HotelDefinitions}"
+            SelectedItem="{Binding SelectedHotel}" />
+        <StackPanel
+            Grid.RowSpan="2"
+            Grid.Column="1"
+            Margin="0,5,5,5"
+            Visibility="{Binding SelectedHotel, Converter={StaticResource nullToVisibilityConverter}}">
+            <TextBlock >
+            <Run Text="{Binding [Name], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"/>
+            <Run Text=":"/>
+            </TextBlock>
+            <TextBox Text="{Binding SelectedHotel.Name}" ToolTip="Name/Rename Hotel" />
+            <TextBlock >
+            <Run Text="{Binding [TopTeachPoint], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"/>
+            <Run Text=":"/>
+            </TextBlock>
+            <ComboBox
+                DisplayMemberPath="Name"
+                IsEditable="True"
+                ItemsSource="{Binding Locations}"
+                Text="{Binding SelectedHotel.TopTeachPoint}"
+                ToolTip="Name Of Location At Top Shelf" />
+            <TextBlock >
+            <Run Text="{Binding [BottomTeachPoint], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"/>
+            <Run Text=":"/>
+            </TextBlock>
+            <ComboBox
+                DisplayMemberPath="Name"
+                IsEditable="True"
+                ItemsSource="{Binding Locations}"
+                Text="{Binding SelectedHotel.BottomTeachPoint}"
+                ToolTip="Name Of Location At Bottom Shelf" />
+            <TextBlock >
+            <Run Text="{Binding [RetractTeachPoint], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"/>
+            <Run Text=":"/>
+            </TextBlock>
+            <ComboBox
+                DisplayMemberPath="Name"
+                IsEditable="True"
+                ItemsSource="{Binding Locations}"
+                Text="{Binding SelectedHotel.RetractTeachPoint}"
+                ToolTip="Name Of Location In Front Of Hotel" />
+            <TextBlock >
+            <Run Text="{Binding [ScanTeachPoint], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"/>
+            <Run Text=":"/>
+            </TextBlock>
+            <ComboBox
+                DisplayMemberPath="Name"
+                IsEditable="True"
+                ItemsSource="{Binding Locations}"
+                Text="{Binding SelectedHotel.ScanTeachPoint}"
+                ToolTip="Name Of Location from which to scan the barcode of plate in hotel" />
+            <TextBlock >
+            <Run Text="{Binding [SafePoint], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"/>
+            <Run Text=":"/>
+            </TextBlock>
+            <ComboBox
+                DisplayMemberPath="Name"
+                IsEditable="True"
+                ItemsSource="{Binding Locations}"
+                Text="{Binding SelectedHotel.WayPoint}"
+                ToolTip="Name Of Safe Location Outside Hotel" />
+            <TextBlock >
+            <Run Text="{Binding [HotelCapacity], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"/>
+            <Run Text=":"/>
+            </TextBlock>
+            <TextBox Text="{Binding SelectedHotel.HotelCapacity}" ToolTip="Number Of Shelves In Hotel" />
+            <TextBlock >
+            <Run Text="{Binding [LiftHeight], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"/>
+            <Run Text=" (mm):"/>
+            </TextBlock>
+            <TextBox Text="{Binding SelectedHotel.LiftHeightInMM, ValidatesOnExceptions=True}" ToolTip="Lift Height For Plate To Clear Shelf" />
+            <TextBlock >
+            <Run Text="{Binding [PlateOrientation], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"/>
+            <Run Text=":"/>
+            </TextBlock>
+            <ComboBox
+                IsEditable="True"
+                ItemsSource="{Binding SelectedHotel.GripModes}"
+                SelectedItem="{Binding SelectedHotel.SelectedGripMode}"
+                ToolTip="Select a mode to determine gripper values" />
+            <TextBlock
+                Margin="0,30,0,0"
+                FontWeight="Bold"/>
+            <TextBlock >
+            <Run Text="{Binding [TestPosition], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"/>
+            <Run Text=":"/>
+            </TextBlock>
+            <TextBox Text="{Binding Position, ValidatesOnExceptions=True, ValidatesOnDataErrors=True, UpdateSourceTrigger=PropertyChanged}" ToolTip="Shelf Number For Get/Put Buttons" />
+            <CheckBox
+                Name="UseSafe"
+                Margin="0,5,0,2"
+                Content="{Binding [UseSafePoint], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"
+                IsChecked="{Binding UseSafePoint}"
+                ToolTip="Use Arm Sensor (If Equipped) To Find Next Plate" />
+            <Grid MaxWidth="120">
+                <Button
+                    Width="50"
+                    Margin="0,5,0,5"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Center"
+                    Command="{Binding GetPlate}"
+                    Content="{Binding [Get], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"
+                    Style="{StaticResource NormalButtonStyle}"
+                    ToolTip="Get Plate From Hotel" />
+                <Button
+                    Width="50"
+                    Margin="0"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Center"
+                    Command="{Binding PutPlate}"
+                    Content="{Binding [Put], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"
+                    Style="{StaticResource NormalButtonStyle}"
+                    ToolTip="Put Plate In Hotel" />
+            </Grid>
+        </StackPanel>
+        <Grid
+            MaxWidth="200"
+            Margin="5,0,5,5"
+            ColumnSpan="1"
+            Row="2">
+            <Button
+                Width="70"
+                HorizontalAlignment="Left"
+                Command="{Binding Add}"
+                Content="{Binding [Add], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"
+                Style="{StaticResource NormalButtonStyle}" />
+            <Button
+                Width="70"
+                HorizontalAlignment="Right"
+                Command="{Binding Delete}"
+                Content="{Binding [Delete], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"
+                Style="{StaticResource NormalButtonStyle}" />
+        </Grid>
+    </Grid>
+</UserControl>

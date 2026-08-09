@@ -1,0 +1,24 @@
+﻿<UserControl
+    x:Class="BioFoundry.ApplicationManager.Views.CloseGripperCommandPropertiesView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="clr-namespace:BioFoundry.ApplicationManager.Views"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+    <Grid>
+        <StackPanel>
+            <ComboBox
+                Width="100"
+                Margin="5"
+                ItemsSource="{Binding Modes}"
+                SelectedItem="{Binding GripMode}"
+                ToolTip="Select Portrait to grip narrow way, Landscape to grip long way" />
+            <CheckBox
+                Margin="5"
+                Content="Check For Plate"
+                IsChecked="{Binding CheckForPlate}"
+                ToolTip="Return/Don't Return Error If No Plate Grasped" />
+        </StackPanel>
+    </Grid>
+</UserControl>

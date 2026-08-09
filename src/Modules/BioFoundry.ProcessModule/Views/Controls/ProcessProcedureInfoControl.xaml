@@ -1,0 +1,185 @@
+﻿<UserControl
+    x:Class="BioFoundry.ProcessModule.Views.ProcessProcedureInfoControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:baseConvert="clr-namespace:BioFoundry.Controls.Common;assembly=BioFoundry.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="clr-namespace:BioFoundry.ProcessModule.Views"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+    <FrameworkElement.Resources>
+        <ResourceDictionary>
+            <baseConvert:InverseBooleanToVisibilityConverter x:Key="InverseBooleanToVisibilityConverter" />
+        </ResourceDictionary>
+    </FrameworkElement.Resources>
+    <Grid>
+        <Border Margin="1,1,1.5,1.5" Background="#FFFFFFFF">
+            <Grid Margin="10,5">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <StackPanel Grid.Row="0" Orientation="Horizontal">
+                    <TextBlock Name="ProcessProcedurePresentText" IsEnabled="{Binding ProcessProcedurePresentTextEnabled}">
+                        <Hyperlink Command="{Binding ProcessProcedureLinkCommand}" CommandParameter="present">
+                            <TextBlock Text="{Binding ProcessProcedurePresentText}" />
+                        </Hyperlink>
+                    </TextBlock>
+                    <Canvas
+                        Width="12"
+                        Height="12"
+                        Margin="5,0,0,0"
+                        ToolTip="{Binding ProcessProcedureTextTooltip}"
+                        Visibility="{Binding Path=IsEnabled, ElementName=ProcessProcedurePresentText, Converter={StaticResource InverseBooleanToVisibilityConverter}}">
+                        <Path
+                            Width="12"
+                            Height="12"
+                            Data="F1 M38,19 C48.4934,19 57,27.5066 57,38 C57,48.4934 48.4934,57 38,57 C27.5066,57 19,48.4934 19,38 C19,27.5066 27.5066,19 38,19 M33.25,33.25 L33.25,36.4167 L36.4166,36.4167 L36.4166,47.5 L33.25,47.5 L33.25,50.6667 L44.3333,50.6667 L44.3333,47.5 L41.1666,47.5 L41.1666,36.4167 L41.1666,33.25 L33.25,33.25 M38.7917,25.3333 C37.48,25.3333 36.4167,26.3967 36.4167,27.7083 C36.4167,29.02 37.48,30.0833 38.7917,30.0833 C40.1033,30.0833 41.1667,29.02 41.1667,27.7083 C41.1667,26.3967 40.1033,25.3333 38.7917,25.3333"
+                            Fill="#FFADD8E6"
+                            Stretch="Fill" />
+                    </Canvas>
+                    <FrameworkElement.Style>
+                        <Style TargetType="{x:Type StackPanel}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ProcessProcedurePresentText}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </FrameworkElement.Style>
+                </StackPanel>
+                <StackPanel Grid.Row="1" Orientation="Horizontal">
+                    <TextBlock Name="ProcessProcedurePutText" IsEnabled="{Binding ProcessProcedurePutTextEnabled}">
+                        <Hyperlink Command="{Binding ProcessProcedureLinkCommand}" CommandParameter="put">
+                            <TextBlock Text="{Binding ProcessProcedurePutText}" />
+                        </Hyperlink>
+                    </TextBlock>
+                    <Canvas
+                        Width="12"
+                        Height="12"
+                        Margin="5,0,0,0"
+                        ToolTip="{Binding ProcessProcedureTextTooltip}"
+                        Visibility="{Binding Path=IsEnabled, ElementName=ProcessProcedurePutText, Converter={StaticResource InverseBooleanToVisibilityConverter}}">
+                        <Path
+                            Width="12"
+                            Height="12"
+                            Data="F1 M38,19 C48.4934,19 57,27.5066 57,38 C57,48.4934 48.4934,57 38,57 C27.5066,57 19,48.4934 19,38 C19,27.5066 27.5066,19 38,19 M33.25,33.25 L33.25,36.4167 L36.4166,36.4167 L36.4166,47.5 L33.25,47.5 L33.25,50.6667 L44.3333,50.6667 L44.3333,47.5 L41.1666,47.5 L41.1666,36.4167 L41.1666,33.25 L33.25,33.25 M38.7917,25.3333 C37.48,25.3333 36.4167,26.3967 36.4167,27.7083 C36.4167,29.02 37.48,30.0833 38.7917,30.0833 C40.1033,30.0833 41.1667,29.02 41.1667,27.7083 C41.1667,26.3967 40.1033,25.3333 38.7917,25.3333"
+                            Fill="#FFADD8E6"
+                            Stretch="Fill" />
+                    </Canvas>
+                    <FrameworkElement.Style>
+                        <Style TargetType="{x:Type StackPanel}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ProcessProcedurePutText}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </FrameworkElement.Style>
+                </StackPanel>
+                <StackPanel Grid.Row="2" Orientation="Horizontal">
+                    <TextBlock Name="ProcessProcedureRunText" IsEnabled="{Binding ProcessProcedureRunTextEnabled}">
+                        <Hyperlink Command="{Binding ProcessProcedureLinkCommand}" CommandParameter="run">
+                            <TextBlock Text="{Binding ProcessProcedureRunText}" />
+                        </Hyperlink>
+                    </TextBlock>
+                    <Canvas
+                        Width="12"
+                        Height="12"
+                        Margin="5,0,0,0"
+                        ToolTip="{Binding ProcessProcedureTextTooltip}"
+                        Visibility="{Binding Path=IsEnabled, ElementName=ProcessProcedureRunText, Converter={StaticResource InverseBooleanToVisibilityConverter}}">
+                        <Path
+                            Width="12"
+                            Height="12"
+                            Data="F1 M38,19 C48.4934,19 57,27.5066 57,38 C57,48.4934 48.4934,57 38,57 C27.5066,57 19,48.4934 19,38 C19,27.5066 27.5066,19 38,19 M33.25,33.25 L33.25,36.4167 L36.4166,36.4167 L36.4166,47.5 L33.25,47.5 L33.25,50.6667 L44.3333,50.6667 L44.3333,47.5 L41.1666,47.5 L41.1666,36.4167 L41.1666,33.25 L33.25,33.25 M38.7917,25.3333 C37.48,25.3333 36.4167,26.3967 36.4167,27.7083 C36.4167,29.02 37.48,30.0833 38.7917,30.0833 C40.1033,30.0833 41.1667,29.02 41.1667,27.7083 C41.1667,26.3967 40.1033,25.3333 38.7917,25.3333"
+                            Fill="#FFADD8E6"
+                            Stretch="Fill" />
+                    </Canvas>
+                    <FrameworkElement.Style>
+                        <Style TargetType="{x:Type StackPanel}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ProcessProcedureRunText}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </FrameworkElement.Style>
+                </StackPanel>
+                <StackPanel Grid.Row="3" Orientation="Horizontal">
+                    <TextBlock Name="ProcessProcedureEndText" IsEnabled="{Binding ProcessProcedureEndTextEnabled}">
+                        <Hyperlink Command="{Binding ProcessProcedureLinkCommand}" CommandParameter="end">
+                            <TextBlock Text="{Binding ProcessProcedureEndText}" />
+                        </Hyperlink>
+                    </TextBlock>
+                    <Canvas
+                        Width="12"
+                        Height="12"
+                        Margin="5,0,0,0"
+                        ToolTip="{Binding ProcessProcedureTextTooltip}"
+                        Visibility="{Binding Path=IsEnabled, ElementName=ProcessProcedureEndText, Converter={StaticResource InverseBooleanToVisibilityConverter}}">
+                        <Path
+                            Width="12"
+                            Height="12"
+                            Data="F1 M38,19 C48.4934,19 57,27.5066 57,38 C57,48.4934 48.4934,57 38,57 C27.5066,57 19,48.4934 19,38 C19,27.5066 27.5066,19 38,19 M33.25,33.25 L33.25,36.4167 L36.4166,36.4167 L36.4166,47.5 L33.25,47.5 L33.25,50.6667 L44.3333,50.6667 L44.3333,47.5 L41.1666,47.5 L41.1666,36.4167 L41.1666,33.25 L33.25,33.25 M38.7917,25.3333 C37.48,25.3333 36.4167,26.3967 36.4167,27.7083 C36.4167,29.02 37.48,30.0833 38.7917,30.0833 C40.1033,30.0833 41.1667,29.02 41.1667,27.7083 C41.1667,26.3967 40.1033,25.3333 38.7917,25.3333"
+                            Fill="#FFADD8E6"
+                            Stretch="Fill" />
+                    </Canvas>
+                    <FrameworkElement.Style>
+                        <Style TargetType="{x:Type StackPanel}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ProcessProcedureEndText}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </FrameworkElement.Style>
+                </StackPanel>
+                <StackPanel Grid.Row="4" Orientation="Horizontal">
+                    <TextBlock Name="ProcessProcedureGetText" IsEnabled="{Binding ProcessProcedureGetTextEnabled}">
+                        <Hyperlink Command="{Binding ProcessProcedureLinkCommand}" CommandParameter="get">
+                            <TextBlock Text="{Binding ProcessProcedureGetText}" />
+                        </Hyperlink>
+                    </TextBlock>
+                    <Canvas
+                        Width="12"
+                        Height="12"
+                        Margin="5,0,0,0"
+                        ToolTip="{Binding ProcessProcedureTextTooltip}"
+                        Visibility="{Binding Path=IsEnabled, ElementName=ProcessProcedureGetText, Converter={StaticResource InverseBooleanToVisibilityConverter}}">
+                        <Path
+                            Width="12"
+                            Height="12"
+                            Data="F1 M38,19 C48.4934,19 57,27.5066 57,38 C57,48.4934 48.4934,57 38,57 C27.5066,57 19,48.4934 19,38 C19,27.5066 27.5066,19 38,19 M33.25,33.25 L33.25,36.4167 L36.4166,36.4167 L36.4166,47.5 L33.25,47.5 L33.25,50.6667 L44.3333,50.6667 L44.3333,47.5 L41.1666,47.5 L41.1666,36.4167 L41.1666,33.25 L33.25,33.25 M38.7917,25.3333 C37.48,25.3333 36.4167,26.3967 36.4167,27.7083 C36.4167,29.02 37.48,30.0833 38.7917,30.0833 C40.1033,30.0833 41.1667,29.02 41.1667,27.7083 C41.1667,26.3967 40.1033,25.3333 38.7917,25.3333"
+                            Fill="#FFADD8E6"
+                            Stretch="Fill" />
+                    </Canvas>
+                    <FrameworkElement.Style>
+                        <Style TargetType="{x:Type StackPanel}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ProcessProcedureGetText}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </FrameworkElement.Style>
+                </StackPanel>
+                <TextBlock Grid.Row="5" Text="{Binding ProcessProcedureCompileText}">
+                    <FrameworkElement.Style>
+                        <Style TargetType="{x:Type TextBlock}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ProcessProcedureCompileText}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </FrameworkElement.Style>
+                </TextBlock>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

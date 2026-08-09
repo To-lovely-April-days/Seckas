@@ -1,0 +1,30 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="Processes\S100SealerSealProcess - 复制%282%29.cs" />
+    <Compile Remove="Processes\S100SealerSealProcess - 复制.cs" />
+    <Compile Remove="S100SealerDriver - 复制.cs" />
+    <Compile Remove="S100SealerInstrument - 复制.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Remove="images\a4s top view.png" />
+    <None Remove="images\a4s.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\BioFoundry.ApplicationManager\BioFoundry.ApplicationManager.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="images\a4s top view.png" />
+    <Resource Include="images\a4s.png" />
+  </ItemGroup>
+
+</Project>

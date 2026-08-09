@@ -1,0 +1,40 @@
+﻿<UserControl x:Class="BioFoundry.LiquidHandler.Sequences.SetVariablesParametersView2"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:BioFoundry.LiquidHandler.Sequences"
+             mc:Ignorable="d"  
+             xmlns:converters="clr-namespace:BioFoundry.Controls.Common;assembly=BioFoundry.Controls"  
+             xmlns:localconvert="clr-namespace:BioFoundry.ApplicationManager.Converts;assembly=BioFoundry.ApplicationManager">
+    <!--xmlns:converters="clr-namespace:BioSero.GreenButtonGo.Views.Converters;assembly=BioSero.GreenButtonGo.Base"-->
+    <FrameworkElement.Resources>
+        <localconvert:VariableNameTextToIconAndNameTextConverter x:Key="VariableNameTextToIconAndNameTextConverter"/>
+    </FrameworkElement.Resources>
+    <Grid>
+        <StackPanel>
+            <TextBlock Text="Variables To Set:" Margin="5"/>
+            <TextBox Height="120" Margin="5,0,5,5" AcceptsReturn="true" VerticalScrollBarVisibility="Auto"
+               HorizontalScrollBarVisibility="Auto" Text="{Binding VariablesToSet}"/>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <ComboBox Margin="5" IsEditable="false" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                  ItemsSource="{Binding Variables}" SelectedItem="{Binding SelectedVariable}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <ContentControl Content="{Binding Converter={StaticResource VariableNameTextToIconAndNameTextConverter}}"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ComboBox>
+                <Button Grid.Column="1" Content="Add" HorizontalAlignment="Center" VerticalAlignment="Center"
+                Margin="0,5,5,5"  Command="{Binding AddVariable}"/>
+                <!--Style="{StaticResource SquareButtonStyle}"-->
+            </Grid>
+            <TextBlock Margin="5" Text="Set Variables Example Input: 'Variable 1=some value,Variable 2=some other value'"
+                 TextWrapping="Wrap"/>
+        </StackPanel>
+    </Grid>
+</UserControl>

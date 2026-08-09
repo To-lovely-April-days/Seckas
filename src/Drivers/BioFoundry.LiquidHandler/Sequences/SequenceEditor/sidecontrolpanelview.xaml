@@ -1,0 +1,177 @@
+<UserControl x:Class="BioFoundry.LiquidHandler.Sequences.SideControlPanelView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008">
+  <Grid Background="White">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <StackPanel>
+        <Grid Margin="10" >
+                    <!--Background="{StaticResource LightBackgroundBrush}"-->
+                    <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="30"/>
+            <ColumnDefinition Width="*"/>
+          </Grid.ColumnDefinitions>
+          <StackPanel Grid.Column="1" Margin="0,10,0,10">
+            <ComboBox DisplayMemberPath="Name" Margin="5" ToolTip="Select A Robot"
+                      ItemsSource="{Binding Robots}" SelectedItem="{Binding Robot}"/>
+                        <!--Style="{StaticResource MetroComboBox}"-->
+                        <Button Content="Initialize" HorizontalAlignment="Center"
+                    Width="100" Margin="5" ToolTip="Initialize Arm" Command="{Binding Initialize}"/>
+                        <!--Style="{StaticResource SquareButtonStyle}"-->
+                        <Button Content="Home" HorizontalAlignment="Center" Width="100"
+                    Margin="5" ToolTip="Home Arm" Command="{Binding Home}"/>
+                        <!--Style="{StaticResource SquareButtonStyle}"-->
+                        <CheckBox x:Name="FreeMode" Content="Free Mode" Margin="0,5,0,2" HorizontalAlignment="Center"
+                      ToolTip="Toggle Limping Arm Joints" IsChecked="{Binding InFreeMode}"/>
+          </StackPanel>
+          <TextBlock Text="Robot" FontSize="24" FontFamily="Segoe UI Light" HorizontalAlignment="Left"
+                     VerticalAlignment="Center" Margin="-3,5,0,5">
+            <FrameworkElement.LayoutTransform>
+              <RotateTransform Angle="270"/>
+            </FrameworkElement.LayoutTransform>
+          </TextBlock>
+        </Grid>
+        <Grid Margin="10,0,10,10" >
+                    <!--Background="{StaticResource LightBackgroundBrush}"-->
+                    <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="30"/>
+            <ColumnDefinition Width="*"/>
+          </Grid.ColumnDefinitions>
+          <StackPanel Grid.Column="1" Margin="0,10,0,10">
+            <ComboBox DisplayMemberPath="Name" Margin="5" ToolTip="Select A Location"
+                       ItemsSource="{Binding Locations}"
+                      SelectedItem="{Binding SelectedLocation}"/>
+
+                        <!--Style="{StaticResource MetroComboBox}"-->
+                        <Button Content="Teach Here"  HorizontalAlignment="Center"
+                    Width="100" Margin="5" ToolTip="Set Selected Location To Current Coordinates"
+                    Command="{Binding TeachLocation}"/>
+                            <!--Style="{StaticResource SquareButtonStyle}"-->
+                            <Button Content="Go To" HorizontalAlignment="Center" Width="100"
+                    Margin="5" ToolTip="Move Arm To Selected Location" Command="{Binding GotoLocation}"/>
+                            <!--Style="{StaticResource SquareButtonStyle}"-->
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="3,0,0,0">
+              <Button Content="Approach"  HorizontalAlignment="Center"
+                      Width="80" Margin="5,5,5,5" ToolTip="Approach Selected Location"
+                      Command="{Binding ApproachLocation}"/>
+                                <!--Style="{StaticResource SquareButtonStyle}"-->
+              <TextBox Width="30" Margin="3,0,1,0" Height="20" Text="{Binding ApproachHeight, ValidatesOnDataErrors=true}"/>
+              <TextBlock Margin="0,10,0,0" HorizontalAlignment="Right">Height(mm)</TextBlock>
+            </StackPanel>
+          </StackPanel>
+          <TextBlock Text="Location" FontSize="24" FontFamily="Segoe UI Light" HorizontalAlignment="Left"
+                     VerticalAlignment="Center" Margin="-3,5,0,5">
+            <FrameworkElement.LayoutTransform>
+              <RotateTransform Angle="270"/>
+            </FrameworkElement.LayoutTransform>
+          </TextBlock>
+        </Grid>
+        <Grid Margin="10,0,10,10" >
+                    <!--Background="{StaticResource LightBackgroundBrush}"-->
+                    <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="30"/>
+            <ColumnDefinition Width="*"/>
+          </Grid.ColumnDefinitions>
+          <StackPanel Grid.Column="1" Orientation="Vertical" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <ComboBox Width="120" HorizontalAlignment="Center" Margin="5,10,5,5"
+                      ToolTip="Select a mode to determine gripper values" ItemsSource="{Binding GripModes}"
+                      SelectedItem="{Binding SelectedGripMode}"/>
+                        <!--Style="{StaticResource MetroComboBox}"-->
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+              <Button Content="Open" HorizontalAlignment="Center" Width="50"
+                      Margin="5" ToolTip="Open Robot Gripper" Command="{Binding OpenGripper}"/>
+                            <!--Style="{StaticResource SquareButtonStyle}"-->
+                            <Button Content="Close" HorizontalAlignment="Center" Width="50"
+                      Margin="5" ToolTip="Close Robot Gripper" Command="{Binding CloseGripper}"/>
+                            <!--Style="{StaticResource SquareButtonStyle}"-->
+                        </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="25,5,0,10">
+              <TextBox Width="30" Margin="5,0,0,0" Height="20" ToolTip="Time delay before grip opens or closes"
+                       Text="{Binding GripperDelay, ValidatesOnDataErrors=true}"/>
+              <TextBlock Margin="5,1,0,0" HorizontalAlignment="Right">Delay(s)</TextBlock>
+            </StackPanel>
+          </StackPanel>
+          <TextBlock Text="Gripper" FontSize="24" FontFamily="Segoe UI Light" HorizontalAlignment="Left"
+                     VerticalAlignment="Center" Margin="-3,5,0,5" Grid.ColumnSpan="2">
+            <FrameworkElement.LayoutTransform>
+              <RotateTransform Angle="270"/>
+            </FrameworkElement.LayoutTransform>
+          </TextBlock>
+        </Grid>
+        <Grid Margin="10,0,10,10" >
+                    <!--Background="{StaticResource LightBackgroundBrush}"-->
+                    <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="30"/>
+            <ColumnDefinition Width="*"/>
+          </Grid.ColumnDefinitions>
+          <StackPanel Grid.Column="1" Orientation="Vertical" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+              <TextBlock Text="Increment:" Margin="10,12,5,10"/>
+              <ComboBox IsEditable="true" HorizontalAlignment="Center" Width="100" Margin="0,10,10,10"
+                        ToolTip="Choose Jog Amount"  Text="{Binding StepSize}"
+                        ItemsSource="{Binding StepSizes}"/>
+                            <!--Style="{StaticResource MetroComboBox}"-->
+                        </StackPanel>
+            <Grid HorizontalAlignment="Center">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+              </Grid.ColumnDefinitions>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+              </Grid.RowDefinitions>
+              <Button Grid.Row="1" Grid.Column="0" Margin="0,0,0,10"
+                      Content="+" Width="25" Height="25" ToolTip="Jog Axis Up" Command="{Binding JogPlus}"/>
+                            <!--Style="{StaticResource SquareButtonStyle}"-->
+                            <ComboBox Grid.Row="1" Grid.Column="1" Margin="5,0,5,10" MinWidth="100" HorizontalAlignment="Center"
+                        VerticalAlignment="Center" ToolTip="Choose Jog Axis"
+                        ItemsSource="{Binding Robot.Axes}" SelectedItem="{Binding SelectedAxis}"/>
+                            <!--Style="{StaticResource MetroComboBox}"-->
+                            <Button Grid.Row="1" Grid.Column="2"  Margin="0,0,0,10"
+                      Content="-" Width="25" Height="25" ToolTip="Jog Axis Down" Command="{Binding JogMinus}"/>
+                            <!--Style="{StaticResource SquareButtonStyle}"-->
+                        </Grid>
+          </StackPanel>
+          <TextBlock Text="Jog" FontSize="24" FontFamily="Segoe UI Light" HorizontalAlignment="Left"
+                     VerticalAlignment="Center" Margin="-3,5,0,5" Grid.ColumnSpan="2">
+            <FrameworkElement.LayoutTransform>
+              <RotateTransform Angle="270"/>
+            </FrameworkElement.LayoutTransform>
+          </TextBlock>
+        </Grid>
+        <Grid Margin="10,0,10,10">
+                    <!--Background="{StaticResource LightBackgroundBrush}"-->
+                    <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="30"/>
+            <ColumnDefinition Width="60"/>
+            <ColumnDefinition Width="*"/>
+          </Grid.ColumnDefinitions>
+          <StackPanel Grid.Column="1" Orientation="Vertical" HorizontalAlignment="Right" VerticalAlignment="Center">
+            <TextBlock Text="Labware:" Margin="10,10,0,0"/>
+            <TextBlock Text="Profile:" Margin="10,10,0,10"/>
+          </StackPanel>
+          <StackPanel Grid.Column="2" Orientation="Vertical" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <ComboBox DisplayMemberPath="Name" Height="22" Margin="10" MinWidth="100"
+                      ToolTip="Select current labware: Offset used when movements are tested in the Stacks, Hotels, and Sequences tabs. Does NOT effect teaching locations."
+                       ItemsSource="{Binding LabwareManager.Labware}"
+                      SelectedItem="{Binding CurrentLabware}"/>
+                        <!--Style="{StaticResource MetroComboBox}"-->
+                        <ComboBox DisplayMemberPath="Name" Height="22" Margin="10,0,10,10" MinWidth="100"
+                      ToolTip="Select motion profile: Defines all speeds in the Teach Pendant that are not otherwise explicitly set."
+                      ItemsSource="{Binding Profiles}"
+                      SelectedItem="{Binding MotionProfile}"/>
+                        <!--Style="{StaticResource MetroComboBox}"-->
+                    </StackPanel>
+          <TextBlock Text="Misc." FontSize="24" FontFamily="Segoe UI Light" HorizontalAlignment="Left"
+                     VerticalAlignment="Center" Margin="-3,5,0,5" Grid.ColumnSpan="2">
+            <FrameworkElement.LayoutTransform>
+              <RotateTransform Angle="270"/>
+            </FrameworkElement.LayoutTransform>
+          </TextBlock>
+        </Grid>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

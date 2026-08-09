@@ -1,0 +1,538 @@
+<ctr:XWindow
+    x:Class="BioFoundry.StorageBaseDrvier.Views.DefaultStorageConfigurationView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:Controls="clr-namespace:BioFoundry.ApplicationManager.Controls;assembly=BioFoundry.ApplicationManager"
+    xmlns:Converters="clr-namespace:BioFoundry.Controls.Common;assembly=BioFoundry.Controls"
+    xmlns:ctr="clr-namespace:BioFoundry.Controls.Ctrs;assembly=BioFoundry.Controls"
+    xmlns:hc="https://handyorg.github.io/handycontrol"
+    xmlns:lang="clr-namespace:BioFoundry.Controls.Languages;assembly=BioFoundry.Controls"
+    xmlns:views="clr-namespace:BioFoundry.StorageBaseDrvier.Views"
+    Title="DefaultStorageConfigurationView"
+    Width="650"
+    Height="550"
+    Closing="MetroWindow_Closing"
+    WindowStartupLocation="CenterOwner">
+    <FrameworkElement.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/BioFoundry.Controls;component/Styles/BaseResources.xaml" />
+                <!--<ResourceDictionary Source="pack://application:,,,/HandyControl;component/Themes/Theme.xaml" />-->
+                <ResourceDictionary>
+                    <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+                    <Converters:NullToVisibilityConverter x:Key="NullToVisibilityConverter" />
+
+                    <Style x:Key="MetroListBox" TargetType="{x:Type ListBox}">
+                        <Setter Property="BorderBrush" Value="{DynamicResource ForeTextBlackTitleBrush}" />
+                        <Setter Property="Background" Value="{DynamicResource ForeTextBrush}" />
+                        <Setter Property="BorderThickness" Value="0" />
+                        <Setter Property="UIElement.SnapsToDevicePixels" Value="true" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="{x:Type ListBox}">
+
+                                    <Border
+                                        Name="Border"
+                                        Background="{TemplateBinding Background}"
+                                        BorderBrush="{TemplateBinding BorderBrush}"
+                                        BorderThickness="{TemplateBinding BorderThickness}">
+                                        <ScrollViewer>
+                                            <ItemsPresenter />
+                                        </ScrollViewer>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsEnabled" Value="false">
+                                            <Setter TargetName="Border" Property="BorderBrush" Value="#aaa" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+
+                </ResourceDictionary>
+            </ResourceDictionary.MergedDictionaries>
+
+        </ResourceDictionary>
+
+
+    </FrameworkElement.Resources>
+    <Grid Background="{StaticResource ForeTextBrush}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <Grid Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <TextBlock
+                Margin="5,1,0,9"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Center"
+                FontSize="20"
+                Text="Configurations" />
+            <Border
+                Grid.Row="1"
+                Margin="10,7,10,10"
+                BorderBrush="{StaticResource ForeTextBlackTitleBrush}"
+                BorderThickness="0,0,.5,0">
+                <ScrollViewer PanningMode="VerticalOnly">
+                    <StackPanel HorizontalAlignment="Center" Orientation="Vertical">
+                        <ListBox
+                            Name="SelectionBox"
+                            MinWidth="120"
+                            Margin="5,0"
+                            ItemContainerStyle="{StaticResource CommonListItemContainStyle}"
+                            ItemsSource="{Binding StorageConfigurations}"
+                            SelectedItem="{Binding SelectedStorageConfiguration, Mode=TwoWay}"
+                            SelectionChanged="SelectionBox_SelectionChanged">
+                            <Control.Template>
+                                <ControlTemplate>
+                                    <ItemsPresenter />
+                                </ControlTemplate>
+                            </Control.Template>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Name="ContainerGrid">
+                                        <FrameworkElement.ContextMenu>
+                                            <ContextMenu>
+                                                <Button>Edit</Button>
+                                            </ContextMenu>
+                                        </FrameworkElement.ContextMenu>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox
+                                            Name="DisplayBox"
+                                            Margin="10,7"
+                                            HorizontalAlignment="Left"
+                                            VerticalAlignment="Center"
+                                            Background="#00FFFFFF"
+                                            BorderBrush="#00FFFFFF"
+                                            BorderThickness="0"
+                                            Cursor="Arrow"
+                                            IsReadOnly="True"
+                                            Text="{Binding Name}" />
+                                        <Button
+                                            Grid.Column="1"
+                                            Width="20"
+                                            Height="20"
+                                            Margin="5"
+                                            HorizontalAlignment="Right"
+                                            VerticalAlignment="Center"
+                                            Command="{Binding DataContext.RemoveStorageConfiguration, ElementName=SelectionBox}"
+                                            CommandParameter="{Binding}"
+                                            ToolTip="Delete">
+                                            <FrameworkElement.Style>
+                                                <Style BasedOn="{StaticResource NormalButtonStyle}" TargetType="{x:Type Button}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Path=IsMouseOver, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType={x:Type ListBoxItem}}}" Value="True">
+                                                            <Setter Property="UIElement.Opacity" Value="100" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Path=IsMouseOver, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType={x:Type ListBoxItem}}}" Value="False">
+                                                            <Setter Property="UIElement.Opacity" Value="0" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Path=IsSelected, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType={x:Type ListBoxItem}}}" Value="True">
+                                                            <Setter Property="UIElement.Opacity" Value="100" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </FrameworkElement.Style>
+                                        </Button>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ListBox>
+                        <StackPanel Orientation="Vertical">
+                            <Button
+                                Width="40"
+                                Height="40"
+                                Margin="5,5,5,45"
+                                Command="{Binding AddStorageConfiguration}"
+                                CommandParameter="{Binding}"
+                                Style="{StaticResource BetterMetroCircleButtonStyle}"
+                                ToolTip="New Configuration">
+                                <ContentControl.Content>
+                                    <Viewbox>
+                                        <Canvas
+                                            Name="appbar_add"
+                                            Width="76"
+                                            Height="76"
+                                            Clip="F1 M0,0 L76,0 L76,76 L0,76 L0,0">
+                                            <Path
+                                                Canvas.Left="19"
+                                                Canvas.Top="19"
+                                                Width="38"
+                                                Height="38"
+                                                Data="F1 M35,19 L41,19 L41,35 L57,35 L57,41 L41,41 L41,57 L35,57 L35,41 L19,41 L19,35 L35,35 L35,19"
+                                                Fill="{StaticResource ForeTextBlackTitleBrush}"
+                                                Stretch="Fill" />
+                                        </Canvas>
+                                    </Viewbox>
+                                </ContentControl.Content>
+                            </Button>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+
+        <Grid Column="1" DataContext="{Binding SelectedStorageConfiguration}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <TextBlock
+                Margin="15,5,5,5"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Center"
+                FontSize="20"
+                Text="{Binding [Plate Sources], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"/>
+            <Border
+                Grid.Row="1"
+                Margin="10"
+                BorderBrush="{StaticResource ForeTextBlackTitleBrush}"
+                BorderThickness="0,0,.5,0">
+                <ScrollViewer PanningMode="VerticalOnly" VerticalScrollBarVisibility="Auto">
+                    <StackPanel HorizontalAlignment="Center" Orientation="Vertical">
+                        <ListBox
+                            Name="SourceSelectionBox"
+                            MinWidth="120"
+                            Margin="5,0"
+                            ItemContainerStyle="{StaticResource CommonListItemContainStyle}"
+                            ItemsSource="{Binding PlateSources}"
+                            SelectedItem="{Binding SelectedPlateSource, Mode=TwoWay}">
+                            <Control.Template>
+                                <ControlTemplate>
+                                    <ItemsPresenter />
+                                </ControlTemplate>
+                            </Control.Template>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <RadioButton>
+                                        <RadioButton.Resources>
+                                            <Style TargetType="{x:Type RadioButton}">
+                                                <Setter Property="VerticalContentAlignment" Value="Center" />
+                                                <Setter Property="HorizontalContentAlignment" Value="Left" />
+                                                <Setter Property="BorderBrush" Value="Transparent" />
+                                                <Setter Property="BorderThickness" Value="0" />
+                                                <Setter Property="Template">
+                                                    <Setter.Value>
+                                                        <ControlTemplate TargetType="{x:Type RadioButton}">
+
+
+                                                            <Grid>
+                                                                <!--<FrameworkElement.ContextMenu>
+                                                                    <ContextMenu>
+                                                                        <MenuItem Click="MenuItem_Click">Edit</MenuItem>
+                                                                    </ContextMenu>
+                                                                </FrameworkElement.ContextMenu>-->
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="5" />
+                                                                    <ColumnDefinition Width="*" />
+                                                                    <ColumnDefinition Width="30" />
+                                                                </Grid.ColumnDefinitions>
+
+                                                                <Border Name="bd1" Background="Transparent" />
+                                                                <Border
+                                                                    Name="border"
+                                                                    Grid.Column="1"
+                                                                    Grid.ColumnSpan="2"
+                                                                    BorderThickness="0"
+                                                                    SnapsToDevicePixels="True" />
+                                                                <TextBox
+                                                                    Name="DisplayBox"
+                                                                    Grid.Column="1"
+                                                                    Margin="10,3"
+                                                                    HorizontalAlignment="Stretch"
+                                                                    VerticalAlignment="Center"
+                                                                    Background="{StaticResource BlankBrush}"
+                                                                    BorderBrush="{StaticResource BlankBrush}"
+                                                                    BorderThickness="0"
+                                                                    Cursor="Arrow"
+                                                                    IsReadOnly="True"
+                                                                    LostFocus="TextBox_LostFocus"
+                                                                    PreviewMouseDown="SourceTextBox_MouseDown"
+                                                                    Text="{Binding Name}" />
+                                                                <Button
+                                                                    x:Name="deleteBtn"
+                                                                    Grid.Column="2"
+                                                                    Width="20"
+                                                                    Height="20"
+                                                                    Margin="5"
+                                                                    HorizontalAlignment="Center"
+                                                                    VerticalAlignment="Center"
+                                                                    Command="{Binding DataContext.Delete, ElementName=SourceSelectionBox}"
+                                                                    CommandParameter="{Binding}"
+                                                                    Content="&#xe628;"
+                                                                    FontSize="14"
+                                                                    Foreground="{StaticResource ErrorBrush}"
+                                                                    Style="{StaticResource BetterMetroCircleButtonStyle}"
+                                                                    ToolTip="Delete"
+                                                                    Visibility="Hidden">
+                                                                    <!--<FrameworkElement.Style>
+
+                                                                        <Style BasedOn="{StaticResource BetterMetroCircleButtonStyle}" TargetType="{x:Type Button}">
+
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding Path=IsMouseOver, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType={x:Type ListBoxItem}}}" Value="True">
+                                                                                    <Setter Property="UIElement.Opacity" Value="100" />
+                                                                                </DataTrigger>
+                                                                                <DataTrigger Binding="{Binding Path=IsMouseOver, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType={x:Type ListBoxItem}}}" Value="False">
+                                                                                    <Setter Property="UIElement.Opacity" Value="0" />
+                                                                                </DataTrigger>
+                                                                                <DataTrigger Binding="{Binding Path=IsSelected, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType={x:Type ListBoxItem}}}" Value="True">
+                                                                                    <Setter Property="UIElement.Opacity" Value="100" />
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </FrameworkElement.Style>-->
+                                                                </Button>
+                                                            </Grid>
+
+                                                            <ControlTemplate.Triggers>
+                                                                <Trigger Property="ToggleButton.IsChecked" Value="true">
+                                                                    <Setter TargetName="border" Property="Background" Value="{DynamicResource MainBackBrush}" />
+                                                                    <Setter TargetName="bd1" Property="Background" Value="{DynamicResource MainHighlightBrush}" />
+                                                                    <Setter TargetName="deleteBtn" Property="Visibility" Value="Visible" />
+                                                                    <Setter Property="FontWeight" Value="Regular" />
+                                                                </Trigger>
+                                                                <Trigger Property="ToggleButton.IsChecked" Value="{x:Null}" />
+                                                            </ControlTemplate.Triggers>
+
+                                                        </ControlTemplate>
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </Style>
+
+                                        </RadioButton.Resources>
+                                        <RadioButton.IsChecked>
+                                            <Binding
+                                                Mode="TwoWay"
+                                                Path="IsSelected"
+                                                RelativeSource="{RelativeSource AncestorType=ListBoxItem}" />
+                                        </RadioButton.IsChecked>
+
+                                    </RadioButton>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ListBox>
+
+                        <StackPanel Orientation="Vertical">
+                            <Button
+                                Width="40"
+                                Height="40"
+                                Margin="5,5,5,35"
+                                Command="{Binding Add}"
+                                CommandParameter="{Binding}"
+                                Content="&#xe67e;"
+                                Style="{StaticResource BetterMetroCircleButtonStyle}"
+                                ToolTip="New source" />
+                            <Button
+                                Margin="0,3"
+                                HorizontalAlignment="Center"
+                                Command="{Binding MakeAllStacks}"
+                                CommandParameter="{Binding}"
+                                Content="{Binding [Change To All Stacks], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"
+                                Style="{StaticResource NormalButtonStyle}" />
+                            <Button
+                                Margin="0,2,0,2"
+                                HorizontalAlignment="Center"
+                                Command="{Binding MakeAllHotels}"
+                                CommandParameter="{Binding}"
+                                Content="{Binding [Change To All Hotels], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"
+                                Style="{StaticResource NormalButtonStyle}" />
+                            <TextBlock
+                                Margin="5"
+                                VerticalAlignment="Center"
+                                Text="Pattern File:"
+                                Visibility="{Binding StorageManager.ShowTypeSelector, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            <TextBox
+                                Name="PatternFileTextBox"
+                                Grid.Column="0"
+                                Grid.ColumnSpan="2"
+                                Width="171"
+                                Height="25"
+                                Margin="5,0"
+                                HorizontalAlignment="Left"
+                                TextChanged="PatternFileTextBox_TextChanged"
+                                ToolTip="Use this to specify a file containing a list of locations (example: Hotel 1,1) which is used to over ride the default sorting of locations for loading and unloading of plates." />
+                            <TextBlock
+                                Width="160"
+                                Margin="5"
+                                HorizontalAlignment="Left"
+                                FontSize="12"
+                                Text=""
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+
+        <Grid Column="2">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <TextBlock
+                Margin="5"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Center"
+                FontSize="20"
+                Text="{Binding [Source Settings], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"/>
+
+            <!--<hc:TransitioningContentControl
+                Grid.Row="1"
+                Margin="10"
+                Visibility="{Binding SelectedPlateSource, Converter={StaticResource NullToVisibilityConverter}}">
+                <ContentControl.Content>
+                    <Grid Visibility="{Binding SelectedStorageConfiguration.SelectedPlateSource, Converter={StaticResource NullToVisibilityConverter}}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock
+                                Margin="5"
+                                VerticalAlignment="Center"
+                                Text="Type:"
+                                Visibility="{Binding StorageManager.ShowTypeSelector, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            <ComboBox
+                                Grid.Column="1"
+                                Width="120"
+                                Height="25"
+                                Margin="5"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Center"
+                                ItemsSource="{Binding SelectedStorageConfiguration.PlateSourceTypes}"
+                                SelectedItem="{Binding SelectedStorageConfiguration.SelectedType}" />
+                        </Grid>
+
+                        <hc:TransitioningContentControl
+                            Grid.Row="1"
+                            Margin="0,10"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Top"
+                            Content="{Binding SelectedPlateSource.View}"
+                            DataContext="{Binding DataContext, ElementName=SourceSelectionBox}" />
+                        <StackPanel
+                            Grid.Row="2"
+                            Margin="0,10"
+                            HorizontalAlignment="Left"
+                            DataContext="{Binding DataContext, ElementName=SourceSelectionBox}">
+                            <Button
+                                Margin="5"
+                                HorizontalAlignment="Center"
+                                Command="{Binding ApplyToAll}"
+                                CommandParameter="{Binding SelectedItem, ElementName=ApplySettigsParams}"
+                                Content="{Binding ApplyButtonContent}"
+                                Style="{StaticResource NormalButtonStyle}"
+                                Visibility="{Binding SelectedPlateSource, Converter={StaticResource NullToVisibilityConverter}}" />
+                            <TextBlock
+                                Width="160"
+                                Margin="5"
+                                HorizontalAlignment="Left"
+                                Text="Note: The button above will copy the settings from the current source to all sources of the same type."
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Grid>
+                </ContentControl.Content>
+            </hc:TransitioningContentControl>-->
+
+            <Border
+                Grid.Row="1"
+                Margin="10"
+                Visibility="{Binding SelectedPlateSource, Converter={StaticResource NullToVisibilityConverter}}">
+                <Grid Visibility="{Binding SelectedStorageConfiguration.SelectedPlateSource, Converter={StaticResource NullToVisibilityConverter}}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock
+                            Margin="5"
+                            VerticalAlignment="Center"
+                            Text="Type:"
+                            Visibility="{Binding StorageManager.ShowTypeSelector, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                        <ComboBox
+                            Grid.Column="1"
+                            Width="120"
+                            Height="25"
+                            Margin="5"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Center"
+                            ItemsSource="{Binding SelectedStorageConfiguration.PlateSourceTypes}"
+                            SelectedItem="{Binding SelectedStorageConfiguration.SelectedType}" />
+                    </Grid>
+
+                    <hc:TransitioningContentControl
+                        Grid.Row="1"
+                        Margin="0,10"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Top"
+                        Content="{Binding SelectedPlateSource.View}"
+                        DataContext="{Binding DataContext, ElementName=SourceSelectionBox}" />
+                    <StackPanel
+                        Grid.Row="2"
+                        Margin="0,10"
+                        HorizontalAlignment="Left"
+                        DataContext="{Binding DataContext, ElementName=SourceSelectionBox}">
+                        <Button
+                            Margin="5"
+                            HorizontalAlignment="Center"
+                            Command="{Binding ApplyToAll}"
+                            CommandParameter="{Binding SelectedItem, ElementName=ApplySettigsParams}"
+                            Content="{Binding ApplyButtonContent}"
+                            Style="{StaticResource NormalButtonStyle}"
+                            Visibility="{Binding SelectedPlateSource, Converter={StaticResource NullToVisibilityConverter}}" />
+                        <TextBlock
+                            Width="160"
+                            Margin="5"
+                            HorizontalAlignment="Left"
+                            Text=""
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+        <Border
+            Grid.Column="3"
+            Margin="10,42,10,10"
+            BorderBrush="#FF000000"
+            BorderThickness=".5,0,0,0" />
+        <StackPanel Grid.Column="3">
+            <TextBlock
+                Margin="25,5,5,5"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Top"
+                FontSize="20"
+                Text="{Binding [Teach Points], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"
+                />
+            <Button
+                Margin="25,12,0,0"
+                HorizontalAlignment="Left"
+                Click="Button_Click"
+                Content="{Binding [Teach Points], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"
+                Style="{StaticResource NormalButtonStyle}" />
+        </StackPanel>
+    </Grid>
+</ctr:XWindow>

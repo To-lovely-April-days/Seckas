@@ -1,0 +1,172 @@
+﻿<UserControl
+    x:Class="BioFoundry.FileModule.Views.FileLeftMenuView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:hc="https://handyorg.github.io/handycontrol"
+    xmlns:local="clr-namespace:BioFoundry.FileModule.Views"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    Width="204"
+    d:DesignHeight="1042"
+    d:DesignWidth="204"
+    mc:Ignorable="d">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/BioFoundry.Controls;component/Styles/BaseResources.xaml" />
+                <ResourceDictionary Source="pack://application:,,,/HandyControl;component/Themes/Theme.xaml" />
+                <ResourceDictionary>
+
+                    <!--  ListBoxItem：样式-是可以改变具体的button，也可以改变整个ListBox里面的每个数据项  -->
+                    <Style x:Key="FileMenuListBoxStyle" TargetType="ListBoxItem">
+                        <Setter Property="Height" Value="51" />
+                        <Setter Property="Background" Value="#F7F9FA" />
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        <Setter Property="BorderThickness" Value="0" />
+                        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="{x:Type ListBoxItem}">
+                                    <ContentPresenter />
+                                    <ControlTemplate.Triggers>
+                                        <!--<Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="root" Property="Background" Value="{StaticResource MainBackBrush}" />
+                                        </Trigger>
+
+                                        <Trigger Property="IsChecked" Value="true">
+                                            <Setter TargetName="root" Property="Background" Value="{StaticResource MainHighlightBrush}" />
+                                        </Trigger>-->
+
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+
+                    <!--  listbox里面的数据项放置RadioButton[RadioButton里面有border+textblock+radiobutton自身]  -->
+                    <Style x:Key="FileMenuListBoxItemRadioButtonStyle" TargetType="RadioButton">
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="RadioButton">
+
+                                    <Border
+                                        Name="keyBorder"
+                                        Padding="20,0,0,0"
+                                        Background="Transparent">
+                                        <Grid
+                                            Height="23"
+                                            HorizontalAlignment="Left"
+                                            VerticalAlignment="Center">
+
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="16" />
+                                                <ColumnDefinition Width="auto" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <TextBlock
+                                                Name="keyIcon"
+                                                Grid.Column="0"
+                                                HorizontalAlignment="Left"
+                                                VerticalAlignment="Center"
+                                                FontFamily="{StaticResource Iconfont}"
+                                                FontSize="14"
+                                                Text="{Binding MenuIcon}" />
+
+                                            <TextBlock
+                                                Name="keyName"
+                                                Grid.Column="1"
+                                                Margin="16,0,0,0"
+                                                HorizontalAlignment="Left"
+                                                VerticalAlignment="Center"
+                                                Cursor="Hand"
+                                                FontSize="16"
+                                                FontWeight="Regular"
+                                                Text="{Binding MenuName}" />
+                                        </Grid>
+                                    </Border>
+
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="keyBorder" Property="Background" Value="{StaticResource MainBackBrush}" />
+
+                                        </Trigger>
+
+                                        <Trigger Property="IsChecked" Value="true">
+                                            <Setter TargetName="keyBorder" Property="Background" Value="{StaticResource MainHighlightBrush}" />
+                                            <Setter TargetName="keyIcon" Property="Foreground" Value="White" />
+                                            <Setter TargetName="keyName" Property="Foreground" Value="White" />
+                                        </Trigger>
+
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+
+                </ResourceDictionary>
+
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <Grid Background="{StaticResource InstrumentBackBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="60" />
+            <RowDefinition Height="auto" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="4*" />
+                <ColumnDefinition Width="1*" />
+            </Grid.ColumnDefinitions>
+            <!--  ttf文件  -->
+            <Button
+                Grid.Column="1"
+                Command="{Binding FileBackMainCommand}"
+                Content="&#xe674;"
+                Style="{StaticResource BetterMetroCircleButtonStyle}" />
+        </Grid>
+
+
+        <ListBox
+            Grid.Row="1"
+            Width="180"
+            Margin="18,0,6,0"
+            Background="{StaticResource InstrumentBackBrush}"
+            BorderThickness="0"
+            FocusVisualStyle="{x:Null}"
+            ItemContainerStyle="{StaticResource FileMenuListBoxStyle}"
+            ItemsSource="{Binding LeftMenus}">
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <RadioButton
+                        Command="{Binding OpenNaviGateViewCommand}"
+                        CommandParameter="{Binding}"
+                        Content="{Binding MenuIcon}"
+                        Cursor="Hand"
+                        Style="{StaticResource FileMenuListBoxItemRadioButtonStyle}"
+                        ToolTip="{Binding MenuName}">
+                        <RadioButton.IsChecked>
+                            <Binding
+                                Mode="TwoWay"
+                                Path="IsSelected"
+                                RelativeSource="{RelativeSource AncestorType=ListBoxItem}" />
+                        </RadioButton.IsChecked>
+                        <RadioButton.Resources>
+                            <Style TargetType="{x:Type Border}">
+                                <Setter Property="CornerRadius" Value="3" />
+                            </Style>
+                        </RadioButton.Resources>
+                    </RadioButton>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+
+
+
+
+        <!--<Label Grid.Row="1" Content="PrimaryBrush" Style="{StaticResource LabelPrimary}"/>-->
+
+    </Grid>
+</UserControl>

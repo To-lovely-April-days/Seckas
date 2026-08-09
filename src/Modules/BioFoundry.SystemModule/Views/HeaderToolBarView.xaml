@@ -1,0 +1,356 @@
+﻿<UserControl
+    x:Class="BioFoundry.SystemModule.Views.HeaderToolBarView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:convert="clr-namespace:BioFoundry.Controls.Common;assembly=BioFoundry.Controls"
+    xmlns:ctr="clr-namespace:BioFoundry.Controls.Ctrs;assembly=BioFoundry.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:lang="clr-namespace:BioFoundry.Controls.Languages;assembly=BioFoundry.Controls"
+    xmlns:local="clr-namespace:BioFoundry.SystemModule.Views"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:prims="http://prismlibrary.com/"
+    d:DesignHeight="48"
+    d:DesignWidth="1920"
+    prims:ViewModelLocator.AutoWireViewModel="True"
+    mc:Ignorable="d">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/BioFoundry.Controls;component/Styles/BaseResources.xaml" />
+                <ResourceDictionary>
+
+                    <convert:BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+                    <Style TargetType="TextBlock">
+                        <Setter Property="VerticalAlignment" Value="Center" />
+                        <Setter Property="FontSize" Value="14" />
+                    </Style>
+
+                    <Style x:Key="CloseButtonStyle" TargetType="Button">
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="Button">
+                                    <Grid Name="root" Background="Transparent">
+                                        <TextBlock
+                                            HorizontalAlignment="Center"
+                                            VerticalAlignment="Center"
+                                            FontFamily="{StaticResource Iconfont}"
+                                            FontSize="16"
+                                            Text="{TemplateBinding Content}" />
+                                    </Grid>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="root" Property="Background" Value="#B22222" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+
+                    <Style x:Key="ListBoxItemModuleContainerStyle" TargetType="ListBoxItem">
+                        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+
+                        <Setter Property="IsSelected" Value="{Binding NavState}" />
+                        <Setter Property="BorderThickness" Value="0" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="{x:Type ListBoxItem}">
+                                    <Grid>
+                                        <Border Name="border" />
+                                        <ContentPresenter />
+                                    </Grid>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="border" Property="Background" Value="Transparent" />
+                                        </Trigger>
+                                        <Trigger Property="IsEnabled" Value="False">
+                                            <Setter TargetName="border" Property="Background" Value="#5677FC" />
+                                        </Trigger>
+
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+
+
+                    <Style x:Key="RadioButtonRunBarStyle" TargetType="{x:Type RadioButton}">
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="RadioButton">
+                                    <Grid Name="root" Background="Transparent">
+                                        <TextBlock
+                                            Name="txt"
+                                            HorizontalAlignment="Center"
+                                            VerticalAlignment="Center"
+                                            FontFamily="{DynamicResource Iconfont}"
+                                            FontSize="{TemplateBinding FontSize}"
+                                            Text="{TemplateBinding Content}" />
+                                    </Grid>
+
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="txt" Property="FontWeight" Value="Bold" />
+                                        </Trigger>
+
+                                        <Trigger Property="IsChecked" Value="true">
+                                            <Setter TargetName="txt" Property="Foreground" Value="{Binding FrontColor}" />
+                                        </Trigger>
+                                        <Trigger Property="IsEnabled" Value="False">
+                                            <Setter Property="Background" Value="{StaticResource DisableBrush}" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+
+                            </Setter.Value>
+
+                        </Setter>
+                    </Style>
+
+                    <Style x:Key="RadioButtonModuleBarStyle" TargetType="{x:Type RadioButton}">
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="RadioButton">
+                                    <Grid Name="root" Background="Transparent">
+                                        <TextBlock
+                                            Name="txt"
+                                            Margin="7,3"
+                                            HorizontalAlignment="Center"
+                                            VerticalAlignment="Center"
+                                            FontSize="16"
+                                            Text="{TemplateBinding Content}" />
+                                    </Grid>
+
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="txt" Property="FontWeight" Value="Bold" />
+                                            <!--<Setter TargetName="txt" Property="FontSize" Value="18" />-->
+                                        </Trigger>
+
+                                        <Trigger Property="IsChecked" Value="true">
+                                            <Setter TargetName="txt" Property="Foreground" Value="{StaticResource ForeTextBrush}" />
+                                            <Setter TargetName="root" Property="Background" Value="{StaticResource MainHighlightBrush}" />
+                                        </Trigger>
+
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+
+                            </Setter.Value>
+
+                        </Setter>
+                    </Style>
+                </ResourceDictionary>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="50" />
+        </Grid.RowDefinitions>
+        <Border
+            Grid.Row="1"
+            Panel.ZIndex="100"
+            BorderBrush="Black"
+            BorderThickness="0,0,0,0.5" />
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1*" />
+                <ColumnDefinition Width="1.6*" />
+                <ColumnDefinition Width="1*" />
+                <ColumnDefinition Width="1.5*" />
+                <ColumnDefinition Width="1*" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel
+                Margin="5,0"
+                VerticalAlignment="Center"
+                Orientation="Horizontal">
+                <Button
+                    Command="{Binding GoFileCommand}"
+                    Content="&#xe641;"
+                    FontSize="30"
+                    Style="{StaticResource BioHandlerIcoButtonStyle}" />
+
+                <!--<Button
+                    Margin="20,0,0,0"
+                    Command="{Binding CreateFileCommand}"
+                    Content="&#xe652;"
+                    FontSize="26"
+                    Style="{StaticResource BioHandlerIcoButtonStyle}" />
+
+                <Button
+                    Command="{Binding OpenFileCommand}"
+                    Content="&#xe62f;"
+                    FontSize="26"
+                    Style="{StaticResource BioHandlerIcoButtonStyle}" />-->
+
+                <Button
+                    Margin="100,0,0,0"
+                    Command="{Binding SaveFileCommand}"
+                    Content="&#xe631;"
+                    FontSize="26"
+                    Style="{StaticResource BioHandlerIcoButtonStyle}" />
+
+                <!--<Button
+                    Command="{Binding SaveAsFileCommand}"
+                    Content="&#xe655;"
+                    FontSize="24"
+                    Style="{StaticResource BioHandlerIcoButtonStyle}" />-->
+
+
+                <Border
+                    Margin="5"
+                    BorderBrush="Gray"
+                    BorderThickness="0,0,0.5,0" />
+            </StackPanel>
+
+            <ListBox
+                Grid.Column="1"
+                HorizontalAlignment="Left"
+                BorderThickness="0"
+                FocusVisualStyle="{x:Null}"
+                ItemContainerStyle="{StaticResource ListBoxItemModuleContainerStyle}"
+                ItemsSource="{Binding ModuleMenus}"
+                ScrollViewer.HorizontalScrollBarVisibility="Hidden">
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel
+                            VerticalAlignment="Center"
+                            IsItemsHost="True"
+                            Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <RadioButton
+                            Margin="10,0"
+                            Command="{Binding OpenViewCommand}"
+                            CommandParameter="{Binding}"
+                            Content="{Binding Name}"
+                            Style="{StaticResource RadioButtonModuleBarStyle}">
+                            <RadioButton.IsChecked>
+                                <Binding
+                                    Mode="TwoWay"
+                                    Path="IsSelected"
+                                    RelativeSource="{RelativeSource AncestorType=ListBoxItem}" />
+                            </RadioButton.IsChecked>
+                        </RadioButton>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+
+            <StackPanel
+                Grid.Column="3"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Center"
+                Orientation="Horizontal">
+                <TextBlock
+                    FontSize="18"
+                    FontWeight="Regular"
+                    Foreground="{StaticResource ErrorBrush}"
+                    Text="{Binding [SimulationModel], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"
+                    Visibility="{Binding IsSimulationModel, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                <Border
+                    Margin="10,0,30,0"
+                    BorderBrush="Gray"
+                    BorderThickness="0,0,0.5,0" />
+            </StackPanel>
+
+            <ListBox
+                Grid.Column="2"
+                HorizontalAlignment="Left"
+                BorderThickness="0"
+                FocusVisualStyle="{x:Null}"
+                ItemContainerStyle="{StaticResource ListBoxItemContainerStyle}"
+                ItemsSource="{Binding RunBarMenus}"
+                Visibility="Collapsed">
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel
+                            VerticalAlignment="Center"
+                            IsItemsHost="True"
+                            Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <RadioButton
+                            Margin="10,0"
+                            Command="{Binding OpenViewCommand}"
+                            CommandParameter="{Binding}"
+                            Content="{Binding MenuIcon}"
+                            Cursor="Hand"
+                            FontSize="28"
+                            Style="{StaticResource RadioButtonRunBarStyle}"
+                            ToolTip="{Binding Name}">
+                            <RadioButton.IsChecked>
+                                <Binding
+                                    Mode="TwoWay"
+                                    Path="IsSelected"
+                                    RelativeSource="{RelativeSource AncestorType=ListBoxItem}" />
+                            </RadioButton.IsChecked>
+                        </RadioButton>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+
+            <StackPanel
+                Grid.Column="2"
+                Orientation="Horizontal"
+                Visibility="Visible">
+                <Button
+                    Margin="15,0,0,0"
+                    Command="{Binding RunCommand}"
+                    Content="&#xe63c;"
+                    FontSize="28"
+                    FontWeight="Bold"
+                    Style="{StaticResource BetterMetroCircleButtonStyle}" />
+                <Button
+                    Margin="15,0,0,0"
+                    Command="{Binding PauseCommand}"
+                    Content="&#xe663;"
+                    FontSize="28"
+                    FontWeight="Bold"
+                    Style="{StaticResource BioHandlerIcoButtonStyle}" />
+                <Button
+                    Margin="15,0,0,0"
+                    Command="{Binding StopCommand}"
+                    Content="&#xe66a;"
+                    FontSize="28"
+                    FontWeight="Bold"
+                    Style="{StaticResource BioHandlerIcoButtonStyle}" />
+            </StackPanel>
+
+            <StackPanel Grid.Column="4" Orientation="Horizontal">
+
+                <Button
+                    Margin="15,0,0,0"
+                    Command="{Binding AdminCommand}"
+                    Content="&#xe65b;"
+                    FontSize="24"
+                    Style="{StaticResource BioHandlerIcoButtonStyle}" />
+                <TextBlock Text="{Binding RealName}" />
+
+
+                <!--<Button
+                    Margin="15,0,0,0"
+                    Command="{Binding SettingCommand}"
+                    Content="&#xe65d;"
+                    FontSize="24"
+                    Style="{StaticResource BioHandlerIcoButtonStyle}" />-->
+                <!--<Button
+                    Command="{Binding OpenMenuCommand}"
+                    Content="&#xe62d;"
+                    FontSize="24"
+                    Style="{StaticResource BioHandlerIcoButtonStyle}" />
+                <Button
+                    Command="{Binding PluginCommand}"
+                    Content="&#xe634;"
+                    FontSize="24"
+                    Style="{StaticResource BioHandlerIcoButtonStyle}" />-->
+            </StackPanel>
+        </Grid>
+
+    </Grid>
+</UserControl>

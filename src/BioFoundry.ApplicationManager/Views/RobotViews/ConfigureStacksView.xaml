@@ -1,0 +1,170 @@
+﻿<UserControl
+    x:Class="BioFoundry.ApplicationManager.Views.ConfigureStacksView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:converts="clr-namespace:BioFoundry.Controls.Common;assembly=BioFoundry.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="clr-namespace:BioFoundry.ApplicationManager.Views"
+    xmlns:lang="clr-namespace:BioFoundry.Controls.Languages;assembly=BioFoundry.Controls"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+    <FrameworkElement.Resources>
+        <ResourceDictionary>
+            <converts:NullToVisibilityConverter x:Key="nullToVisibilityConverter" />
+        </ResourceDictionary>
+    </FrameworkElement.Resources>
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="2*" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <ListBox
+            Margin="5"
+            DisplayMemberPath="Name"
+            ItemsSource="{Binding Stacks.StackDefinitions}"
+            SelectedItem="{Binding SelectedStack}" />
+        <StackPanel
+            Grid.RowSpan="2"
+            Grid.Column="1"
+            Margin="0,5,5,5"
+            Visibility="{Binding SelectedStack, Converter={StaticResource nullToVisibilityConverter}}">
+            <TextBlock >
+            <Run Text="{Binding [Name], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"/>
+            <Run Text=":"/>
+            </TextBlock>
+            <TextBox Text="{Binding SelectedStack.Name}" ToolTip="Name/Rename Stack" />
+            <TextBlock >
+            <Run Text="{Binding [TopTeachPoint], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"/>
+            <Run Text=":"/>
+            </TextBlock>
+            <ComboBox
+                DisplayMemberPath="Name"
+                IsEditable="True"
+                ItemsSource="{Binding Locations}"
+                Text="{Binding SelectedStack.TopTeachPoint}"
+                ToolTip="Name Of Location At Top Of Stack" />
+            <TextBlock >
+            <Run Text="{Binding [BottomTeachPoint], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"/>
+            <Run Text=":"/>
+            </TextBlock>
+            <ComboBox
+                DisplayMemberPath="Name"
+                IsEditable="True"
+                ItemsSource="{Binding Locations}"
+                Text="{Binding SelectedStack.BottomTeachPoint}"
+                ToolTip="Name Of Location At Bottom Of Stack" />
+            <TextBlock >
+            <Run Text="{Binding [SafePoint], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"/>
+            <Run Text=":"/>
+            </TextBlock>
+            <ComboBox
+                DisplayMemberPath="Name"
+                IsEditable="True"
+                ItemsSource="{Binding Locations}"
+                Text="{Binding SelectedStack.WayPoint}"
+                ToolTip="Name Of Location Above Stack" />
+            <TextBlock >
+            <Run Text="{Binding [StackHeight], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"/>
+            <Run Text=" (mm):"/>
+            </TextBlock>
+            <TextBox Text="{Binding SelectedStack.StackHeightInMM}" ToolTip="Height of the Stack from bottom platform to clearance height" />
+            <TextBlock >
+            <Run Text="{Binding [LiftHeight], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"/>
+            <Run Text=" (mm):"/>
+            </TextBlock>
+            <TextBox Text="{Binding SelectedStack.LiftHeightInMM, ValidatesOnExceptions=True}" ToolTip="Height above top of Stack to lift plate" />
+            <TextBlock >
+            <Run Text="{Binding [TeachPlateGripHeight], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"/>
+            <Run Text=" (mm):"/>
+            </TextBlock>
+            <TextBox Text="{Binding SelectedStack.TeachPlateGripHeightInMM, ValidatesOnExceptions=True}" ToolTip="Select a mode to determine gripper values" />
+            <TextBlock >
+            <Run Text="{Binding [PlateOrientation], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"/>
+            <Run Text=":"/>
+            </TextBlock>
+            <ComboBox
+                IsEditable="True"
+                ItemsSource="{Binding SelectedStack.GripModes}"
+                SelectedItem="{Binding SelectedStack.SelectedGripMode}"
+                ToolTip="Select a mode to determine gripper values" />
+            <TextBlock >
+            <Run Text="{Binding [XOffset(mm)ForCount], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"/>
+            <Run Text=":"/>
+            </TextBlock>
+            <TextBox Text="{Binding SelectedStack.XOffset, ValidatesOnExceptions=True}" ToolTip="Offset from Top Teach Point to perform count" />
+            <TextBlock >
+            <Run Text="{Binding [YOffset(mm)ForCount], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"/>
+            <Run Text=":"/>
+            </TextBlock>
+            <TextBox Text="{Binding SelectedStack.YOffset, ValidatesOnExceptions=True}" ToolTip="Offset from Top Teach Point to perform count" />
+            <CheckBox
+                Name="UseSensor"
+                Margin="0,5,0,2"
+                Content="{Binding [UseSensor], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"
+                IsChecked="{Binding SelectedStack.UseSensorToFindPlate}"
+                ToolTip="Use Arm Sensor (If Equipped) To Find Next Plate" />
+            <TextBlock >
+            <Run Text="{Binding [SensorOffset], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"/>
+            <Run Text=" (mm):"/>
+            </TextBlock>
+            <TextBox Text="{Binding SelectedStack.SensorOffsetFromGripInMM, ValidatesOnExceptions=True}" ToolTip="Distance Of Sensor From Grip Position" />
+            <TextBlock
+                Margin="0,30,0,0"
+                FontWeight="Bold"/>
+            <TextBlock >
+            <Run Text="{Binding [TestPosition], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"/>
+            <Run Text=":"/>
+            </TextBlock>
+            <TextBox Text="{Binding Position, ValidatesOnExceptions=True, ValidatesOnDataErrors=True, UpdateSourceTrigger=PropertyChanged}" ToolTip="Plate Number For Get/Put Buttons" />
+            <CheckBox
+                Name="UseSafe"
+                Margin="0,5,0,2"
+                Content="{Binding [UseSafePoint], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"
+                IsChecked="{Binding UseSafePoint}"
+                ToolTip="Use Arm Sensor (If Equipped) To Find Next Plate" />
+            <Grid MaxWidth="120">
+                <Button
+                    Width="50"
+                    Margin="0,5,0,5"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Center"
+                    Command="{Binding GetPlate}"
+                    Content="{Binding [Get], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"
+                    Style="{StaticResource NormalButtonStyle}"
+                    ToolTip="Get Plate From Stack" />
+                <Button
+                    Width="50"
+                    Margin="0"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Center"
+                    Command="{Binding PutPlate}"
+                    Content="{Binding [Put], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"
+                    Style="{StaticResource NormalButtonStyle}"
+                    ToolTip="Put Plate In Stack" />
+            </Grid>
+        </StackPanel>
+        <Grid
+            MaxWidth="200"
+            Margin="5,0,5,5"
+            VerticalAlignment="Center"
+            ColumnSpan="1"
+            Row="2">
+            <Button
+                Width="70"
+                HorizontalAlignment="Left"
+                Command="{Binding Add}"
+                Content="{Binding [Add], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"
+                Style="{StaticResource NormalButtonStyle}" />
+            <Button
+                Width="70"
+                HorizontalAlignment="Right"
+                Command="{Binding Delete}"
+                Content="{Binding [Delete], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"
+                Style="{StaticResource NormalButtonStyle}" />
+        </Grid>
+    </Grid>
+</UserControl>

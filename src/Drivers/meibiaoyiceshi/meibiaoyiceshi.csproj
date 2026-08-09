@@ -1,0 +1,285 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>{322C1C1D-C110-4014-AE5F-7EEED177DFF6}</ProjectGuid>
+    <OutputType>Library</OutputType>
+    <AppDesignerFolder>Properties</AppDesignerFolder>
+    <RootNamespace>meibiaoyiceshi</RootNamespace>
+    <AssemblyName>meibiaoyiceshi</AssemblyName>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <FileAlignment>512</FileAlignment>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>bin\Debug\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <DebugType>pdbonly</DebugType>
+    <Optimize>true</Optimize>
+    <OutputPath>bin\Release\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Infragistics2.Shared.v9.2">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Infragistics2.Shared.v9.2.dll</HintPath>
+    </Reference>
+    <Reference Include="Infragistics2.Win.Misc.v9.2">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Infragistics2.Win.Misc.v9.2.dll</HintPath>
+    </Reference>
+    <Reference Include="Infragistics2.Win.UltraWinChart.v9.2">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Infragistics2.Win.UltraWinChart.v9.2.dll</HintPath>
+    </Reference>
+    <Reference Include="Infragistics2.Win.UltraWinDock.v9.2">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Infragistics2.Win.UltraWinDock.v9.2.dll</HintPath>
+    </Reference>
+    <Reference Include="Infragistics2.Win.UltraWinExplorerBar.v9.2">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Infragistics2.Win.UltraWinExplorerBar.v9.2.dll</HintPath>
+    </Reference>
+    <Reference Include="Infragistics2.Win.UltraWinGrid.v9.2">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Infragistics2.Win.UltraWinGrid.v9.2.dll</HintPath>
+    </Reference>
+    <Reference Include="Infragistics2.Win.UltraWinTabControl.v9.2">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Infragistics2.Win.UltraWinTabControl.v9.2.dll</HintPath>
+    </Reference>
+    <Reference Include="Infragistics2.Win.UltraWinTree.v9.2">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Infragistics2.Win.UltraWinTree.v9.2.dll</HintPath>
+    </Reference>
+    <Reference Include="Infragistics2.Win.v9.2">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Infragistics2.Win.v9.2.dll</HintPath>
+    </Reference>
+    <Reference Include="Interop.Magellan2">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Interop.Magellan2.dll</HintPath>
+      <EmbedInteropTypes>True</EmbedInteropTypes>
+    </Reference>
+    <Reference Include="Interop.MCSLib, Version=2.4.0.0, Culture=neutral, PublicKeyToken=8e50b597b35d6a46">
+      <SpecificVersion>False</SpecificVersion>
+      <EmbedInteropTypes>True</EmbedInteropTypes>
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Interop.MCSLib.dll</HintPath>
+    </Reference>
+    <Reference Include="Interop.RdrOleDll4">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Interop.RdrOleDll4.dll</HintPath>
+      <EmbedInteropTypes>True</EmbedInteropTypes>
+    </Reference>
+    <Reference Include="Ionic.Utils.Zip">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Ionic.Utils.Zip.dll</HintPath>
+    </Reference>
+    <Reference Include="log4net">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\log4net.dll</HintPath>
+    </Reference>
+    <Reference Include="Measurement.Shell">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Measurement.Shell.exe</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Office.Interop.Excel, Version=15.0.0.0, Culture=neutral, PublicKeyToken=71e9bce111e9429c, processorArchitecture=MSIL">
+      <SpecificVersion>False</SpecificVersion>
+      <EmbedInteropTypes>True</EmbedInteropTypes>
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Microsoft.Office.Interop.Excel.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Vbe.Interop, Version=15.0.0.0, Culture=neutral, PublicKeyToken=71e9bce111e9429c, processorArchitecture=MSIL">
+      <SpecificVersion>False</SpecificVersion>
+      <EmbedInteropTypes>True</EmbedInteropTypes>
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Microsoft.Vbe.Interop.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.VisualBasic" />
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Xml.Linq" />
+    <Reference Include="System.Data.DataSetExtensions" />
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.Xml" />
+    <Reference Include="Tecan.At.Common">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Common.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.Common.DocumentManagement">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Common.DocumentManagement.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.Common.DocumentManagement.Reader">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Common.DocumentManagement.Reader.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.Common.MCS">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Common.MCS.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.Common.Results">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Common.Results.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.Common.Script">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Common.Script.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.Common.UI">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Common.UI.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.Communication.Common">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Communication.Common.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.Communication.Port.IP">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Communication.Port.IP.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.Communication.Port.PIPE">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Communication.Port.PIPE.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.Communication.Port.RS232">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Communication.Port.RS232.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.Communication.Port.SIM.Common">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Communication.Port.SIM.Common.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.Communication.Port.USB">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Communication.Port.USB.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.Communication.Server">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Communication.Server.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.Communication.SIM.AMR">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Communication.SIM.AMR.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.Communication.SIM.AMRPlus">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Communication.SIM.AMRPlus.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.Communication.SIM.Connect">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Communication.SIM.Connect.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.Communication.SIM.GeniosUltra">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Communication.SIM.GeniosUltra.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.Communication.SIM.Safire3">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Communication.SIM.Safire3.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.Communication.SIM.Safire3Pro">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Communication.SIM.Safire3Pro.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.Communication.SIM.SunriseMini">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Communication.SIM.SunriseMini.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.Instrument.Common">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Instrument.Common.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.Instrument.Common.GCM">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Instrument.Common.GCM.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.Instrument.Common.Reader">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Instrument.Common.Reader.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.Instrument.Common.Stacker">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Instrument.Common.Stacker.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.Instrument.Gas.GCM">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Instrument.Gas.GCM.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.Instrument.GCM.Server">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Instrument.GCM.Server.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.Instrument.ParkDevice">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Instrument.ParkDevice.exe</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.Instrument.Reader.AMR">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Instrument.Reader.AMR.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.Instrument.Reader.AMRPlus">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Instrument.Reader.AMRPlus.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.Instrument.Reader.GeniosUltra">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Instrument.Reader.GeniosUltra.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.Instrument.Reader.Safire3">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Instrument.Reader.Safire3.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.Instrument.Reader.Safire3Pro">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Instrument.Reader.Safire3Pro.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.Instrument.Reader.SunriseMini">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Instrument.Reader.SunriseMini.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.Instrument.Reader.TestApp">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Instrument.Reader.TestApp.exe</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.Instrument.Server">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Instrument.Server.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.Instrument.Stacker.Connect">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Instrument.Stacker.Connect.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.Instrument.Stacker.Server">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Instrument.Stacker.Server.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.Measurement.BuiltInTest.AMR">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Measurement.BuiltInTest.AMR.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.Measurement.BuiltInTest.Common">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Measurement.BuiltInTest.Common.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.Measurement.Common">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Measurement.Common.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.Measurement.Server">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.Measurement.Server.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.XFluor">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.XFluor.exe</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.XFluor.Connect.Reader">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.XFluor.Connect.Reader.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.XFluor.Core">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.XFluor.Core.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.XFluor.Device">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.XFluor.Device.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.XFluor.Device.AMR">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.XFluor.Device.AMR.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.XFluor.Device.AMRPlus">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.XFluor.Device.AMRPlus.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.XFluor.Device.GeniosUltra">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.XFluor.Device.GeniosUltra.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.XFluor.Device.Reader">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.XFluor.Device.Reader.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.XFluor.Device.Safire3">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.XFluor.Device.Safire3.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.XFluor.Device.Safire3Pro">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.XFluor.Device.Safire3Pro.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.XFluor.Device.SunriseMini">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.XFluor.Device.SunriseMini.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.XFluor.ExcelOutput">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.XFluor.ExcelOutput.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.XFluor.NanoQuant">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.XFluor.NanoQuant.dll</HintPath>
+    </Reference>
+    <Reference Include="Tecan.At.XFluor.ReaderEditor">
+      <HintPath>C:\Users\it192\Desktop\新建文件夹\Tecan.At.XFluor.ReaderEditor.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="AssemblyInfo.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="TecanInfinite200Driver.cs" />
+    <Compile Include="TecanInfinite200Instrument.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\BioFoundry.ApplicationManager\BioFoundry.ApplicationManager.csproj">
+      <Project>{2f706053-3dd3-4cd6-8d2b-58288834d5bd}</Project>
+      <Name>BioFoundry.ApplicationManager</Name>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>

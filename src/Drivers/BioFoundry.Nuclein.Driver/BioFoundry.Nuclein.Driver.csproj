@@ -1,0 +1,31 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Remove="images\deck.png" />
+    <None Remove="images\Front.png" />
+    <None Remove="images\i5deck.png" />
+    <None Remove="images\i7deck.png" />
+    <None Remove="images\Icon.png" />
+    <None Remove="images\Top.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\BioFoundry.LiquidHandler\BioFoundry.LiquidHandler.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="images\deck.png" />
+    <Resource Include="images\Front.png" />
+    <Resource Include="images\Icon.png">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\Top.png" />
+  </ItemGroup>
+
+</Project>

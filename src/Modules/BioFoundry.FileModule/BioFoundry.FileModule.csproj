@@ -1,0 +1,42 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="ViewModels\FileLeftMenuViewModel.cs" />
+    <Compile Remove="Views\SideMenuDemoView.xaml.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Remove="BioHandlerLogo.png" />
+    <None Remove="公众号二维码.jpg" />
+    <None Remove="微信视频号二维码.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Page Remove="Views\SideMenuDemoView.xaml" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Prism.Unity" Version="8.1.97" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\BioFoundry.ApplicationManager\BioFoundry.ApplicationManager.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="BioHandlerLogo.png" />
+    <Resource Include="公众号二维码.jpg" />
+    <Resource Include="微信视频号二维码.png" />
+  </ItemGroup>
+
+  <Target Name="PostBuild" AfterTargets="PostBuildEvent">
+    <Exec Command="copy $(TargetPath) $(SolutionDir)BioFoundry.Shell\bin\Debug\net6.0-windows\Modules\$(TargetFileName) /y" />
+  </Target>
+
+</Project>

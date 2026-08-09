@@ -1,0 +1,72 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<TargetFramework>net6.0-windows</TargetFramework>
+		<Nullable>enable</Nullable>
+		<UseWPF>true</UseWPF>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<Compile Remove="Common\Attibutes\**" />
+		<EmbeddedResource Remove="Common\Attibutes\**" />
+		<None Remove="Common\Attibutes\**" />
+		<Page Remove="Common\Attibutes\**" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<Compile Remove="Common\FindControl.cs" />
+		<Compile Remove="Common\MessageService.cs" />
+		<Compile Remove="Common\ModelBase.cs" />
+		<Compile Remove="Common\PageViewModelBase.cs" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<None Remove="Fonts\229136134231187132_1.ttf" />
+		<None Remove="Fonts\iconfont.ttf" />
+		<None Remove="Images\InstrumentIcos\1.png" />
+		<None Remove="Images\InstrumentIcos\2.png" />
+		<None Remove="Images\InstrumentIcos\3.png" />
+		<None Remove="Images\InstrumentIcos\4.png" />
+		<None Remove="Images\InstrumentIcos\5.png" />
+		<None Remove="Images\InstrumentImages\1.png" />
+		<None Remove="Images\InstrumentImages\2.png" />
+		<None Remove="Images\InstrumentImages\3.png" />
+		<None Remove="Images\InstrumentImages\PCR.png" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<Page Remove="Styles\ComboBoxStyle1.xaml" />
+		<Page Remove="Styles\LeftTabControlStyle.xaml" />
+		<Page Remove="Styles\XTabControlStyle.xaml" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="HandyControls" Version="3.4.2" />
+		<PackageReference Include="Microsoft.Xaml.Behaviors.Wpf" Version="1.1.39" />
+		<PackageReference Include="Prism.Unity" Version="8.1.97" />
+	</ItemGroup>
+
+	<ItemGroup>
+	  <ProjectReference Include="..\BioFoundry.Base\BioFoundry.Base.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<Resource Include="Fonts\iconfont.ttf" />
+		<Resource Include="Images\InstrumentIcos\1.png" />
+		<Resource Include="Images\InstrumentIcos\2.png" />
+		<Resource Include="Images\InstrumentIcos\3.png" />
+		<Resource Include="Images\InstrumentIcos\4.png" />
+		<Resource Include="Images\InstrumentIcos\5.png" />
+		<Resource Include="Images\InstrumentImages\1.png" />
+		<Resource Include="Images\InstrumentImages\2.png" />
+		<Resource Include="Images\InstrumentImages\3.png" />
+		<Resource Include="Images\InstrumentImages\PCR.png" />
+	</ItemGroup>
+
+	<ItemGroup>
+	  <Page Update="Styles\RadioButtonStyle.xaml">
+	    <XamlRuntime>$(DefaultXamlRuntime)</XamlRuntime>
+	  </Page>
+	</ItemGroup>
+
+</Project>

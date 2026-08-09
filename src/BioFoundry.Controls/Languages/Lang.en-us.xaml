@@ -1,0 +1,66 @@
+﻿<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+
+    <sys:String x:Key="SearchWaterMark">Please input seacher text</sys:String>
+    <sys:String x:Key="SearchInstrumentName">Please input instrument name</sys:String>
+    
+    <sys:String x:Key="LoginWelcome">Welcome Use Biohandler Automation Platform</sys:String>
+    <sys:String x:Key="LoginTitle">User Login</sys:String>
+    <sys:String x:Key="Language">Language</sys:String>
+    <sys:String x:Key="Account">Account</sys:String>
+    <sys:String x:Key="Password">Password</sys:String>
+    <sys:String x:Key="SystemName">BioHandler Automation Software Platform</sys:String>
+    <sys:String x:Key="Login">Login</sys:String>
+    <sys:String x:Key="EnterMask_UN">Please enter user name</sys:String>
+    <sys:String x:Key="EnterMask_PWD">Please enter password</sys:String>
+
+    <sys:String x:Key="LoginExceptionHeader">Login failed!</sys:String>
+    <sys:String x:Key="LoginUserError">Username can not be empty! please enter user name</sys:String>
+
+    <sys:String x:Key="SelectedInstrument">Selected Instrument</sys:String>
+    <sys:String x:Key="Robots">Robots</sys:String>
+    <sys:String x:Key="Storage">Storage</sys:String>
+    <sys:String x:Key="Liquid_Handling">Liquid Handling</sys:String>
+    <sys:String x:Key="Dispensers_and_Washers">Dispensers and Washers</sys:String>
+    <sys:String x:Key="Centrifugation">Centrifugation</sys:String>
+    <sys:String x:Key="Readers">Readers</sys:String>
+    <sys:String x:Key="Imagers">Imagers</sys:String>
+    <sys:String x:Key="Thermocyclers">Thermocyclers</sys:String>
+    <sys:String x:Key="Sealing_and_Desealing">Sealing and Desealing</sys:String>
+    <sys:String x:Key="Shakers_and_Mixers">Shakers and Mixers</sys:String>
+
+    <sys:String x:Key="UniversalCommands">Universal Commands</sys:String>
+    <sys:String x:Key="New_Consumables">New Consumables</sys:String>
+    <sys:String x:Key="Reuse_Consumables">Reuse Consumables</sys:String>
+    <sys:String x:Key="Setting_Positions">Setting Positions</sys:String>
+    <sys:String x:Key="Change_Positions">Change Positions</sys:String>
+    <sys:String x:Key="Set_Variables">Set Variables</sys:String>
+
+    <sys:String x:Key="CollectionMethods">Collection Methods</sys:String>
+
+    <sys:String x:Key="TableLayout">TableLayout</sys:String>
+    <sys:String x:Key="ConsumablesProgress">ConsumablesProgress</sys:String>
+    <sys:String x:Key="GanttChart">GanttChart</sys:String>
+    <sys:String x:Key="View">ProgramView</sys:String>
+    <sys:String x:Key="RunLog">RunLog</sys:String>
+    <sys:String x:Key="Equipmentprogress">Equipmentprogress</sys:String>
+    <!--  Error  -->
+    <sys:String x:Key="DragError">Could not do drag and drop. ErrorMessage:</sys:String>
+
+    <!--  File  -->
+    <sys:String x:Key="File_NewCreate">New Create</sys:String>
+    <sys:String x:Key="File_Open">Open</sys:String>
+    <sys:String x:Key="File_CloudDoc">Cloud Doc</sys:String>
+    <sys:String x:Key="File_HistoryVersion">History Version</sys:String>
+    <sys:String x:Key="File_Save">Save</sys:String>
+    <sys:String x:Key="File_SaveAs">SaveAs</sys:String>
+    <sys:String x:Key="File_Import">Import</sys:String>
+    <sys:String x:Key="File_Export">Export</sys:String>
+    <sys:String x:Key="File_Help">Help</sys:String>
+    <sys:String x:Key="File_About">About</sys:String>
+    <!-- END File  -->
+    
+
+</ResourceDictionary>

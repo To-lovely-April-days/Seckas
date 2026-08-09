@@ -1,0 +1,10 @@
+﻿// To access a variable simply reference the variable by name, replacing spaces with underscores, all non alphanumeric characters with x,
+// and adding a leading underscore if the name starts with a non alphabetical character.  
+// For example:
+//     Variable 1 becomes Variable_1
+//     1Variable becomes _1Variable
+//     Variable.The.First becomes VariablexThexFirst
+
+//The RuntimeInfo object can be used as modeled in the MessageBox below:
+//Access the .Net Framework using fully qualified namespaces:
+System.Windows.MessageBox.Show("Number of items in the runtime bag: " + RuntimeInfo.ObjectBag.Count );

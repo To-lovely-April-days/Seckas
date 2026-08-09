@@ -1,0 +1,143 @@
+﻿<UserControl
+    x:Class="BioFoundry.ApplicationManager.Views.CalendarEventPropertiesControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:converters="clr-namespace:BioFoundry.ApplicationManager.Converts"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="clr-namespace:BioFoundry.ApplicationManager.Views"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:lang="clr-namespace:BioFoundry.Controls.Languages;assembly=BioFoundry.Controls"
+    mc:Ignorable="d">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/BioFoundry.Controls;component/Styles/BaseResources.xaml" />
+                <ResourceDictionary>
+                    <converters:ListboxFormatConverter x:Key="listboxFormatConverter" />
+                    <Style
+                        x:Key="CircleButtonStyle"
+                        BasedOn="{StaticResource BetterMetroCircleButtonStyle}"
+                        TargetType="{x:Type Button}">
+                        <Setter Property="Width" Value="45" />
+                        <Setter Property="Height" Value="45" />
+                    </Style>
+
+                </ResourceDictionary>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+
+    </UserControl.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="30" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Border Background="{StaticResource MainHighlightBrush}">
+            <TextBlock
+                Margin="5,0,0,0"
+                VerticalAlignment="Center"
+                Foreground="{StaticResource ForeTextBrush}"
+                Text="{Binding [Attribute],Source={x:Static lang:LanguageManager.Instance},Mode=OneWay}" />
+        </Border>
+
+        <Grid Margin="5,0,0,0" Row="1">
+
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <TextBlock
+                Grid.Row="0"
+                Margin="5"
+                Foreground="{StaticResource BlockBackBrush}"
+                Text="{Binding WarningMessage}"
+                TextWrapping="Wrap" />
+
+
+            <Grid Grid.Row="1" DataContext="{Binding CalendarEventsInfoVM}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock
+                    Margin="0,5,0,3"
+                    FontWeight="DemiBold"
+                    Text="Selected Calendar Event"
+                    Visibility="{Binding BatchesVisibility}" />
+                <ListBox
+                    Grid.Row="1"
+                    MinHeight="60"
+                    BorderBrush="{StaticResource SolidBorderBrush}"
+                    BorderThickness="1"
+                    ItemsSource="{Binding BatchesItemList}"
+                    ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                    ScrollViewer.VerticalScrollBarVisibility="Auto"
+                    SelectedItem="{Binding SelectedBatchItem}"
+                    Visibility="{Binding BatchesVisibility}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <ContentControl>
+                                <Binding Converter="{StaticResource listboxFormatConverter}" />
+                            </ContentControl>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ListBox>
+                <TextBlock
+                    Grid.Row="2"
+                    Margin="0,10,0,3"
+                    FontWeight="DemiBold"
+                    Text="Related Events or Cycles"
+                    Visibility="{Binding CycleVisibility}" />
+                <ListBox
+                    Grid.Row="3"
+                    MinHeight="60"
+                    BorderBrush="{StaticResource SolidBorderBrush}"
+                    BorderThickness="1"
+                    ItemsSource="{Binding CycleItemList}"
+                    ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                    ScrollViewer.VerticalScrollBarVisibility="Auto"
+                    SelectedItem="{Binding SelectedCycleItem}"
+                    Visibility="{Binding CycleVisibility}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <ContentControl>
+                                <Binding Converter="{StaticResource listboxFormatConverter}" />
+                            </ContentControl>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ListBox>
+            </Grid>
+
+            <StackPanel
+                Grid.Row="2"
+                Margin="0,5"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Orientation="Horizontal">
+                <Button
+                    Command="{Binding CalendarEventsInfoVM.DeleteCalendarEvents}"
+                    Content="{StaticResource DeleteRow}"
+                    Style="{StaticResource IconButtonStyle}"
+                    ToolTip="Delete selected job" />
+                <Button
+                    Command="{Binding CalendarEventsInfoVM.EditCalendarEvents}"
+                    Content="{StaticResource EditButtonContent}"
+                    Style="{StaticResource IconButtonStyle}"
+                    ToolTip="Edit job" />
+                <Button
+                    Command="{Binding CalendarEventsInfoVM.CancelCalendarEvents}"
+                    Content="{StaticResource CancelButtonContent}"
+                    Style="{StaticResource IconButtonStyle}"
+                    ToolTip="Cancel selected job" />
+                <Button
+                    Command="{Binding CalendarEventsInfoVM.RecoverCalendarEvents}"
+                    Content="{StaticResource RecoverButtonContent}"
+                    Style="{StaticResource IconButtonStyle}"
+                    ToolTip="Recover/Resume" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</UserControl>

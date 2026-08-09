@@ -1,0 +1,158 @@
+﻿<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+
+    <SolidColorBrush x:Key="MainBrush" Color="#42B0B9" />
+
+
+    <SolidColorBrush x:Key="MainBackBrush" Color="#E2F0F5" />
+    <SolidColorBrush x:Key="MainHighlightBrush" Color="#51B6D6" />
+
+    <SolidColorBrush x:Key="ForeTextBrush" Color="White" />
+    <SolidColorBrush x:Key="ForeWaterMarkBrush" Color="#88FFFFFF" />
+    <SolidColorBrush x:Key="WaterMarkBrush" Color="#DDD" />
+    <SolidColorBrush x:Key="LightBackgroundBrush" Color="#F7F7F7" />
+
+    <SolidColorBrush x:Key="InstrumentBackBrush" Color="#F7F9FA" />
+    <SolidColorBrush x:Key="InstrumentSelectedBrush" Color="#FCEBE6" />
+    <SolidColorBrush x:Key="ScrollBrush" Color="#9EA09B" />
+    <SolidColorBrush x:Key="ToolBarBackBrush" Color="#F2F2F2" />
+
+    <SolidColorBrush x:Key="LabelHighLightBrush" Color="#0b3d90" />
+    <SolidColorBrush x:Key="LabelBrush" Color="#CC0b3d90" />
+
+    <SolidColorBrush x:Key="PopupBorderBrush" Color="#42B0B9" />
+
+    <SolidColorBrush x:Key="WarnBrush" Color="#FF7F00" />
+    <SolidColorBrush x:Key="AlarmBrush" Color="Red" />
+    <SolidColorBrush x:Key="ErrorBrush" Color="Red" />
+    <SolidColorBrush x:Key="NormalBrush" Color="#00FF00" />
+    <SolidColorBrush x:Key="BlockBackBrush" Color="#3269DE" />
+    <SolidColorBrush x:Key="DisableBrush" Color="#BABABA" />
+    <SolidColorBrush x:Key="OnBrush" Color="#43CF7C" />
+    <SolidColorBrush x:Key="OffBrush" Color="DarkOliveGreen" />
+    <SolidColorBrush x:Key="NomalGreen" Color="LimeGreen" />
+    <SolidColorBrush x:Key="ForeTextBlackTitleBrush" Color="#2E2C34" />
+    <SolidColorBrush x:Key="CloudBrush" Color="#333333" />
+    <SolidColorBrush x:Key="FileFunctionBrush" Color="#333333" />
+
+    <SolidColorBrush x:Key="BlankBrush" Color="#00FFFFFF" />
+
+
+    <SolidColorBrush x:Key="SolidBorderBrush" Color="#888" />
+    <SolidColorBrush x:Key="GrayBackBrush" Color="LightGray" />
+
+    <x:Array x:Key="CompareStringType" Type="sys:String">
+        <sys:String>=</sys:String>
+        <sys:String>!=</sys:String>
+        <sys:String>&gt;=</sys:String>
+        <sys:String>&gt;</sys:String>
+        <sys:String>&lt;</sys:String>
+        <sys:String>&lt;=</sys:String>
+    </x:Array>
+
+    <Style TargetType="TextBlock">
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <Style TargetType="TextBox">
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Height" Value="30" />
+    </Style>
+
+    <Style TargetType="Button">
+        <Setter Property="FontSize" Value="14" />
+    </Style>
+    <Style TargetType="CheckBox">
+        <Setter Property="BorderBrush" Value="{StaticResource MainBrush}" />
+    </Style>
+
+
+    <Viewbox x:Key="CalculatorButtonContent">
+        <Canvas
+            Width="24"
+            Height="24"
+            Margin="5">
+            <Path Data="M7,2 L17,2 A2,2 0 0 1 19,4L19,20 A2,2 0 0 1 17,22L7,22 A2,2 0 0 1 5,20L5,4 A2,2 0 0 1 7,2M7,4 L7,8 L17,8 L17,4 L7,4 M7,10 L7,12 L9,12 L9,10 L7,10 M11,10 L11,12 L13,12 L13,10 L11,10 M15,10 L15,12 L17,12 L17,10 L15,10 M7,14 L7,16 L9,16 L9,14 L7,14 M11,14 L11,16 L13,16 L13,14 L11,14 M15,14 L15,16 L17,16 L17,14 L15,14 M7,18 L7,20 L9,20 L9,18 L7,18 M11,18 L11,20 L13,20 L13,18 L11,18 M15,18 L15,20 L17,20 L17,18 L15,18" Fill="#FF000000" />
+        </Canvas>
+    </Viewbox>
+
+    <Viewbox x:Key="DeleteRow">
+        <Canvas
+            Width="76"
+            Height="76"
+            Clip="F1 M0,0 L76,0 L76,76 L0,76 L0,0">
+            <Path
+                Canvas.Left="19"
+                Canvas.Top="23"
+                Width="38"
+                Height="35.25"
+                Data="F1 M31.886,55.6716 L35.4216,52.1361 L31.886,48.6005 L34.4645,46.0221 L38,49.5576 L41.5355,46.0221 L44.1139,48.6005 L40.5784,52.136 L44.114,55.6716 L41.5355,58.25 L38,54.7145 L34.4645,58.25 L31.886,55.6716 M19,23 L27,23 L27,31 L19,31 L19,23 M30.9999,23.0003 L56.9997,23.0003 L56.9997,31.0003 L30.9999,31.0003 L30.9999,23.0003 M19,34 L27,34 L27,42 L19,42 L19,34 M20,35 L20,41 L26,41 L26,35 L20,35 M21,36 L25,36 L25,40 L21,40 L21,36 M31,34 L57,34 L57,42 L31,42 L31,34"
+                Fill="#FF000000"
+                Stretch="Fill" />
+        </Canvas>
+    </Viewbox>
+
+    <Viewbox x:Key="EditButtonContent">
+        <Canvas
+            Width="76"
+            Height="76"
+            Clip="F1 M0,0 L76,0 L76,76 L0,76 L0,0">
+            <Path
+                Canvas.Left="20.9792"
+                Canvas.Top="19.5431"
+                Width="35.4775"
+                Height="35.4776"
+                Data="F1 M42.7499,25.3335 L50.6666,33.2501 L31.6667,52.25 L23.75,44.3334 L42.7499,25.3335 M52.1704,31.6664 L44.3333,23.8293 L47.6921,20.4706 C48.9288,19.2339 50.9338,19.2339 52.1705,20.4706 L55.5292,23.8293 C56.7659,25.066 56.7659,27.071 55.5292,28.3077 L52.1704,31.6664 M21.7709,55.0207 L20.9792,54.2291 L23.0573,47.5988 L28.4011,52.9426 L21.7709,55.0207"
+                Fill="#FF000000"
+                Stretch="Fill" />
+        </Canvas>
+    </Viewbox>
+
+    <Viewbox x:Key="CancelButtonContent">
+        <Canvas
+            Width="76"
+            Height="76"
+            Clip="F1 M0,0 L76,0 L76,76 L0,76 L0,0">
+            <Path
+                Canvas.Left="22.1666"
+                Canvas.Top="22.1667"
+                Width="31.6666"
+                Height="31.6667"
+                Data="F1 M26.9166,22.1667 L37.9999,33.25 L49.0832,22.1668 L53.8332,26.9168 L42.7499,38 L53.8332,49.0834 L49.0833,53.8334 L37.9999,42.75 L26.9166,53.8334 L22.1666,49.0833 L33.25,38 L22.1667,26.9167 L26.9166,22.1667"
+                Fill="#FF000000"
+                Stretch="Fill" />
+        </Canvas>
+    </Viewbox>
+
+    <Viewbox x:Key="RecoverButtonContent">
+        <Canvas
+            Width="76"
+            Height="76"
+            Clip="F1 M0,0 L76,0 L76,76 L0,76 L0,0">
+            <Path
+                Canvas.Left="19.0027"
+                Canvas.Top="19.0027"
+                Width="38.0053"
+                Height="38.0053"
+                Data="F1 M38.0053,19.0027 C48.5002,19.0027 57.008,27.5104 57.008,38.0053 C57.008,48.5002 48.5002,57.008 38.0053,57.008 C27.5104,57.008 19.0027,48.5002 19.0027,38.0053 C19.0027,27.5104 27.5104,19.0027 38.0053,19.0027 M38.0053,28.504 C32.7579,28.504 28.504,32.7579 28.504,38.0053 C28.504,43.2528 32.7579,47.5066 38.0053,47.5066 C43.2527,47.5066 47.5066,43.2528 47.5066,38.0053 C47.5066,32.7579 43.2527,28.504 38.0053,28.504 M38.0053,20.9821 C35.6305,20.9821 33.3668,21.4573 31.3039,22.3178 L33.7408,27.7705 C35.0535,27.2228 36.4941,26.9204 38.0053,26.9204 C39.5165,26.9204 40.9571,27.2228 42.2698,27.7705 L44.7067,22.3178 C42.6438,21.4573 40.3801,20.9821 38.0053,20.9821 M26.9204,38.0053 C26.9204,36.4941 27.2228,35.0535 27.7704,33.7408 L22.3178,31.3039 C21.4572,33.3668 20.982,35.6306 20.982,38.0053 C20.982,40.3801 21.4572,42.6438 22.3178,44.7067 L27.7704,42.2698 C27.2228,40.9571 26.9204,39.5165 26.9204,38.0053 M55.0285,38.0053 C55.0285,35.6306 54.5533,33.3668 53.6928,31.3039 L48.2401,33.7408 C48.7878,35.0535 49.0902,36.4941 49.0902,38.0053 C49.0902,39.5165 48.7878,40.9571 48.2402,42.2698 L53.6928,44.7067 C54.5533,42.6438 55.0285,40.3801 55.0285,38.0053 M38.0053,55.0286 C40.38,55.0286 42.6438,54.5534 44.7067,53.6929 L42.2698,48.2402 C40.9571,48.7878 39.5165,49.0902 38.0053,49.0902 C36.4941,49.0902 35.0535,48.7878 33.7408,48.2402 L31.3039,53.6929 C33.3668,54.5534 35.6305,55.0286 38.0053,55.0286"
+                Fill="#FF000000"
+                Stretch="Fill" />
+        </Canvas>
+    </Viewbox>
+
+    <Style x:Key="SelectableBorderStyle" TargetType="{x:Type Border}">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                <Setter Property="BorderBrush" Value="{StaticResource MainBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IsSelected}" Value="False">
+                <Setter Property="BorderBrush" Value="{StaticResource BlankBrush}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+</ResourceDictionary>

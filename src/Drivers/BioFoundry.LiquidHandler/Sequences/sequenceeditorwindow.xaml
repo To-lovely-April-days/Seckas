@@ -1,0 +1,63 @@
+<Window x:Class="BioFoundry.LiquidHandler.Sequences.SequenceEditorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="clr-namespace:BioFoundry.LiquidHandler" 
+          xmlns:baseConvert="clr-namespace:BioFoundry.Controls.Common;assembly=BioFoundry.Controls"
+        
+        xmlns:converts="clr-namespace:BioFoundry.ApplicationManager.Converts;assembly=BioFoundry.ApplicationManager"
+        Title="SequenceEditorWindow" Height="300" Width="300">
+    <FrameworkElement.Resources>
+        <baseConvert:NullToVisibilityConverter x:Key="nullToVisibilityConverter"/>
+    </FrameworkElement.Resources>
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="2*"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <ListBox Margin="5" DisplayMemberPath="Name" ItemsSource="{Binding Driver.MotionProfiles}"
+             SelectedItem="{Binding SelectedProfile}"/>
+        <StackPanel Grid.Column="1" Margin="0,5,5,5" Grid.RowSpan="2"
+              >
+            <!--Visibility="{Binding SelectedProfile, Converter={StaticResource nullToVisibilityConverter}}"-->
+            <TextBlock Text="Name:"/>
+            <TextBox ToolTip="Name/Rename Profile" Text="{Binding SelectedProfile.Name}"/>
+            <TextBlock Text="Velocity (%):"/>
+            <TextBox ToolTip="Movement velocity as a percent" Text="{Binding SelectedProfile.Velocity}"/>
+            <TextBlock Text="Acceleration (%):"/>
+            <TextBox ToolTip="Movement acceleration as a percent" Text="{Binding SelectedProfile.Acceleration}"/>
+            <TextBlock Text="Deceleration (%):"/>
+            <TextBox ToolTip="Movement deceleration as a percent" Text="{Binding SelectedProfile.Deceleration}"/>
+            <Expander Name="Advanced" ExpandDirection="Down" IsExpanded="false" HorizontalAlignment="Left"
+                Margin="-5,5,5,5">
+                <HeaderedContentControl.Header>
+                    <TextBlock>ADVANCED</TextBlock>
+                </HeaderedContentControl.Header>
+                <StackPanel Orientation="Vertical" HorizontalAlignment="Left">
+                    <TextBlock Text="In Range" Margin="0,5,0,0"/>
+                    <TextBox ToolTip="Degree of accuracy checked at stop. Recommended 0."
+                   Text="{Binding SelectedProfile.InRange}"/>
+                    <TextBlock Text="Acceleration Ramp:" HorizontalAlignment="Center"/>
+                    <TextBox ToolTip="Seconds to reach full acceleration (recommended 1 second)"
+                   Text="{Binding SelectedProfile.AccelerationRamp}"/>
+                    <TextBlock Text="Deceleration Ramp:" HorizontalAlignment="Center"/>
+                    <TextBox Margin="0,0,0,10" ToolTip="Seconds to reach full deceleration (recommended 1 second)"
+                   Text="{Binding SelectedProfile.DecelerationRamp}"/>
+                </StackPanel>
+            </Expander>
+        </StackPanel>
+        <Grid Row="2" ColumnSpan="1" Margin="5,0,5,5" MaxWidth="200">
+            <Button Content="Add" Width="70" HorizontalAlignment="Left"
+              Command="{Binding Add}"/>
+            <!--Style="{DynamicResource SquareButtonStyle}"-->
+            <Button Content="Delete"  Width="70" HorizontalAlignment="Right"
+              Command="{Binding Delete}"/>
+                <!--Style="{DynamicResource SquareButtonStyle}-->
+        </Grid>
+    </Grid>
+</Window>

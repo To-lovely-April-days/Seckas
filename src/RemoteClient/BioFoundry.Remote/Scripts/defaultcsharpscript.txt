@@ -1,0 +1,48 @@
+﻿using System;
+using System.IO;
+using System.Windows.Forms;
+using System.Collections.Generic;
+using System.Linq;
+using BioSero.GreenButtonGo.Scripting;
+
+namespace GreenButtonGo.Scripting
+{
+    public class {ScriptName} : BioSero.GreenButtonGo.GBGScript
+    {
+
+        public void Run(Dictionary<String, Object> variables, RuntimeInfo runtimeInfo)
+        {
+            // Insert code here:
+            int numberOfVariables = variables.Count;
+            int numberOfBagItems = runtimeInfo.ObjectBag.Count;
+            MessageBox.Show("Number of variables: " + numberOfVariables.ToString() + "   User: " + runtimeInfo.CurrentUser +
+               "   Number of items in object bag: " + numberOfBagItems.ToString(), "This is the title");
+
+
+
+
+
+            // To get/set number variables:
+            //	int myNumber = (int)variables["MyNumber"];
+            //	variables["MyNumber"] = myNumber;
+            //
+            // To get/set True/False variables:
+            //	bool myBoolean = (bool)variables["MyBoolean"];
+            //	variables["MyBoolean"] = myBoolean;
+            //
+            // To get/set Text variables:
+            //	string myText = (string)variables["MyText"];
+            //	variables["MyText"] = myText;
+            //
+            // To get/set runtimeInfo CurrentUser:
+            //  string user = runtimeInfo.CurrentUser;
+            //  runtimeInfo.CurrentUser = "John Smith";
+            //
+            // To get/set runtimeInfo ObjectBag (Note: "Key" is a specific string value used to identify an item in the ObjectBag):
+            //  object item = runtimeInfo.ObjectBag["Key"];
+            //  string stringItem = runtimeInfo.ObjectBag["Key"].ToString();
+            //  runtimeInfo.ObjectBag.Add("Key", object);
+
+        }
+    }
+}

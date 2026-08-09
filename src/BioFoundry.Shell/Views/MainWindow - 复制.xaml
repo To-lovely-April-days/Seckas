@@ -1,0 +1,140 @@
+﻿<Window
+    x:Class="BioFoundry.Shell.Views.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:cv="clr-namespace:BioFoundry.Controls.Common;assembly=BioFoundry.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:lang="clr-namespace:BioFoundry.Controls.Languages;assembly=BioFoundry.Controls"
+    xmlns:local="clr-namespace:BioFoundry.Shell.Views"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:prism="http://prismlibrary.com/"
+    Width=" 1280"
+    Height="860"
+    prism:ViewModelLocator.AutoWireViewModel="True"
+    Background="Transparent"
+    FontFamily="Microsoft YaHei"
+    FontSize="13"
+    FontWeight="ExtraLight"
+    WindowStartupLocation="CenterScreen"
+    WindowState="Normal"
+    mc:Ignorable="d">
+    <WindowChrome.WindowChrome>
+        <WindowChrome GlassFrameThickness="-1" ResizeBorderThickness="4" />
+    </WindowChrome.WindowChrome>
+    <Window.Resources>
+        <cv:Bool2BlurConverter x:Key="Bool2BlurConverter" />
+        <Style x:Key="TabCloseButtonStyle" TargetType="Button">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border
+                            Name="back"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Background="Transparent"
+                            CornerRadius="3">
+                            <Path
+                                Margin="5"
+                                Data="M0 0 8 8M0 8 8 0"
+                                Stroke="{TemplateBinding Foreground}"
+                                StrokeThickness="1" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="back" Property="Background" Value="#19000000" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="TabItem">
+            <Setter Property="Header" Value="{Binding DataContext.PageTitle}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Margin" Value="2,0" />
+            <Setter Property="Foreground" Value="#444" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Grid Height="30" Background="{TemplateBinding Background}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition />
+                                <ColumnDefinition
+                                    Width="auto"
+                                    MinWidth="10"
+                                    MaxWidth="30" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock
+                                Margin="10,5,5,5"
+                                VerticalAlignment="Center"
+                                Text="{TemplateBinding Header}" />
+                            <Grid
+                                Name="close_grid"
+                                Grid.Column="1"
+                                Width="30"
+                                Margin="0,0,3,0"
+                                Visibility="Collapsed">
+                                <Button
+                                    Name="close_btn"
+                                    Grid.Column="1"
+                                    Command="{Binding DataContext.CloseCommand}"
+                                    CommandParameter="{Binding DataContext.NavUri}"
+                                    Foreground="{TemplateBinding Foreground}"
+                                    Style="{StaticResource TabCloseButtonStyle}"
+                                    Visibility="Collapsed" />
+                            </Grid>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding DataContext.IsCanClose}" Value="True">
+                                <Setter TargetName="close_grid" Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="close_btn" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="close_btn" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#EEE" />
+                </Trigger>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="#FF0ABEFF" />
+                    <Setter Property="Foreground" Value="White" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="auto" />
+            <RowDefinition />
+        </Grid.RowDefinitions>
+
+        <!--  主页头-标题栏  -->
+        <ContentControl prism:RegionManager.RegionName="HeaderTitleBarRegion" DockPanel.Dock="Top" />
+
+        <DockPanel Grid.Row="1" Visibility="{Binding MainPanelVisiable}">
+
+            <!--  主页头-工具栏  -->
+            <ContentControl prism:RegionManager.RegionName="HeaderToolBarRegion" DockPanel.Dock="Top" />
+            <!--  左侧菜单  -->
+            <ContentControl prism:RegionManager.RegionName="LeftMenuTreeRegion" DockPanel.Dock="Left" />
+            <!--  页面显示区域  -->
+            <ContentControl prism:RegionManager.RegionName="MainViewRegion" />
+
+        </DockPanel>
+
+        <DockPanel Grid.Row="1" Visibility="{Binding FilePanelVisiable}">
+            <!--  主页头-文件区域  -->
+            <ContentControl prism:RegionManager.RegionName="MainFileRegion" />
+        </DockPanel>
+
+    </Grid>
+
+</Window>

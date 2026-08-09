@@ -1,0 +1,130 @@
+﻿<hardware:DeckViewControl
+    x:Class="BioFoundry.ApplicationManager.Views.DefaultInstrumentDeckView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:convert="clr-namespace:BioFoundry.ApplicationManager.Converts"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:hardware="clr-namespace:BioFoundry.ApplicationManager.Hardware"
+    xmlns:local="clr-namespace:BioFoundry.ApplicationManager.Views"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">
+    <Grid ToolTip="{Binding InstanceName}">
+        <FrameworkElement.Resources>
+            <ResourceDictionary>
+                <ResourceDictionary.MergedDictionaries>
+                    <ResourceDictionary Source="pack://application:,,,/BioFoundry.Controls;component/Styles/BaseResources.xaml" />
+                    <ResourceDictionary>
+                        <convert:DimensionAndScaleConverter x:Key="DimensionAndScaleConverter" />
+                        <convert:ImageUriToSourceConverter x:Key="ImageUriToSourceConverter" />
+                    </ResourceDictionary>
+                </ResourceDictionary.MergedDictionaries>
+
+            </ResourceDictionary>
+        </FrameworkElement.Resources>
+        <Border
+            Name="Border"
+            Width="{Binding WidthInMillimeters, Converter={StaticResource DimensionAndScaleConverter}}"
+            Height="{Binding HeithInMillimeters, Converter={StaticResource DimensionAndScaleConverter}}"
+            Margin="15"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Background="{DynamicResource BlankBrush}"
+            BorderThickness="2"
+            CornerRadius="3"
+            RenderTransformOrigin="0.5,0.5"
+            Style="{DynamicResource SelectableBorderStyle}">
+            <UIElement.RenderTransform>
+                <RotateTransform x:Name="borderTransform" Angle="{Binding Rotation, Mode=TwoWay}" CenterX="0.5" CenterY="0.5" />
+            </UIElement.RenderTransform>
+            <Grid>
+                <Viewbox>
+                    <Image Source="{Binding TopDownImage, Converter={StaticResource ImageUriToSourceConverter}}" />
+                </Viewbox>
+                <Thumb
+                    Width="30"
+                    Height="30"
+                    Margin="0,0,0,-50"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Bottom"
+                    DragDelta="Rectangle_DragDelta"
+                    DragStarted="Rectangle_DragStarted"
+                    RenderTransformOrigin="0.5,0.5">
+                    <UIElement.RenderTransform>
+                        <ScaleTransform ScaleX="1" ScaleY="1" />
+                    </UIElement.RenderTransform>
+                    <FrameworkElement.Style>
+                        <Style TargetType="{x:Type Thumb}">
+                            <Style.Setters>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="{x:Type Thumb}">
+                                            <Grid>
+                                                <Ellipse
+                                                    Fill="{DynamicResource MainBrush}"
+                                                    Stroke="{DynamicResource MainBrush}"
+                                                    StrokeThickness="2" />
+                                                <Viewbox>
+                                                    <Canvas
+                                                        Width="76"
+                                                        Height="76"
+                                                        Clip="F1 M0,0 L76,0 L76,76 L0,76 L0,0">
+                                                        <Path
+                                                            Canvas.Left="19"
+                                                            Canvas.Top="19"
+                                                            Width="38"
+                                                            Height="38"
+                                                            Data="F1 M19,57 L34,57 L34,42 L28.8076,47.1924 C26.4551,44.8399 25,41.5899 25,38 C25,30.8203 30.8203,25 38,25 C45.1797,25 51,30.8203 51,38 C51,42.6137 48.5965,46.6661 44.9734,48.9734 L49.2862,53.2862 C53.9658,49.8254 57,44.2671 57,38 C57,27.5066 48.4934,19 38,19 C27.5066,19 19,27.5066 19,38 C19,43.2467 21.1266,47.9967 24.565,51.435 L19,57"
+                                                            Fill="#FF000000"
+                                                            Stretch="Fill" />
+                                                    </Canvas>
+                                                </Viewbox>
+                                            </Grid>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style.Setters>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding BorderBrush, ElementName=Border}" Value="{StaticResource MainBrush}">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding BorderBrush, ElementName=Border}" Value="{StaticResource BlankBrush}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+
+                                </DataTrigger>
+
+
+                                <!--<EventTrigger RoutedEvent="Mouse.MouseEnter">
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation
+                                                Storyboard.TargetProperty="RenderTransform.ScaleX"
+                                                To="1.15"
+                                                Duration="0:0:0.05" />
+                                            <DoubleAnimation
+                                                Storyboard.TargetProperty="RenderTransform.ScaleY"
+                                                To="1.15"
+                                                Duration="0:0:0.05" />
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </EventTrigger>
+                                <EventTrigger RoutedEvent="Mouse.MouseLeave">
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation
+                                                Storyboard.TargetProperty="RenderTransform.ScaleX"
+                                                To="1"
+                                                Duration="0:0:0.05" />
+                                            <DoubleAnimation
+                                                Storyboard.TargetProperty="RenderTransform.ScaleY"
+                                                To="1"
+                                                Duration="0:0:0.05" />
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </EventTrigger>-->
+                            </Style.Triggers>
+                        </Style>
+                    </FrameworkElement.Style>
+                </Thumb>
+            </Grid>
+        </Border>
+    </Grid>
+</hardware:DeckViewControl>

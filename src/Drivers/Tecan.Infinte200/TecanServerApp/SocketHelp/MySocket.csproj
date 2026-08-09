@@ -1,0 +1,17 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <AssemblyName>MySocket</AssemblyName>
+    <PackageId>MySocket</PackageId>
+    <RootNamespace>MySocket</RootNamespace>
+    <Version>2.0.2</Version>
+    <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+    <WarningLevel>3</WarningLevel>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
+    <DocumentationFile>bin\Debug\netstandard2.0\MySocket.xml</DocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WorkQueue" Version="1.0.2" />
+  </ItemGroup>
+</Project>

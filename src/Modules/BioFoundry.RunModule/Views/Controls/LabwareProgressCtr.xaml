@@ -1,0 +1,93 @@
+﻿<UserControl
+    x:Class="BioFoundry.RunModule.Views.LabwareProgressCtr"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:converts="clr-namespace:BioFoundry.ApplicationManager.Converts;assembly=BioFoundry.ApplicationManager"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="clr-namespace:BioFoundry.RunModule.Views"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    Background="{StaticResource ForeTextBrush}"
+    mc:Ignorable="d">
+    <FrameworkElement.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/BioFoundry.Controls;component/Styles/BaseResources.xaml" />
+                <ResourceDictionary>
+                    <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+                    <converts:RunLogDisplayConverter x:Key="RunLogDisplayConverter" />
+                    <converts:LogEventErrorToVisibilityConverter x:Key="LogEventErrorToVisibilityConverter" />
+                    <converts:SelectedColorsToColorBrushConverter x:Key="SelectedColorsToColorBrushConverter" />
+                </ResourceDictionary>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </FrameworkElement.Resources>
+    <ScrollViewer
+        Margin="5,5,10,10"
+        DataContext="{Binding LogEventViewModel}"
+        HorizontalScrollBarVisibility="Auto"
+        PanningMode="VerticalOnly"
+        VerticalScrollBarVisibility="Auto">
+        <ItemsControl VerticalAlignment="Stretch" ItemsSource="{Binding LogEvents}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <TextBox
+                        Height="auto"
+                        Margin="1"
+                        VerticalAlignment="Center"
+                        Background="{StaticResource BlankBrush}"
+                        BorderThickness="0"
+                        IsReadOnly="True"
+                        Text="{Binding Converter={StaticResource RunLogDisplayConverter}, Mode=OneWay}"
+                        TextWrapping="Wrap">
+                        <!--<Control.Foreground>
+                                    <MultiBinding Converter="{StaticResource SelectedColorsToColorBrushConverter}" Mode="OneWay">
+                                        <Binding />
+                                        <Binding ElementName="layoutRoot" Path="DataContext.TraceTextColor" />
+                                        <Binding ElementName="layoutRoot" Path="DataContext.OperationTextColor" />
+                                        <Binding ElementName="layoutRoot" Path="DataContext.ErrorTextColor" />
+                                    </MultiBinding>
+                                </Control.Foreground>-->
+                    </TextBox>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </ScrollViewer>
+    <!--<TabControl Margin="5,5,10,10">
+        <TabItem
+            DataContext="{Binding LogEventViewModel}"
+            Header=" 日志  "
+            Style="{StaticResource XTabItemStyle}">
+            <ScrollViewer
+                HorizontalScrollBarVisibility="Auto"
+                PanningMode="VerticalOnly"
+                VerticalScrollBarVisibility="Auto">
+                <ItemsControl VerticalAlignment="Stretch" ItemsSource="{Binding LogEvents}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBox
+                                VerticalAlignment="Center"
+                                Background="{StaticResource BlankBrush}"
+                                BorderThickness="0"
+                                IsReadOnly="True"
+                                Text="{Binding Converter={StaticResource RunLogDisplayConverter}, Mode=OneWay}">
+    -->
+    <!--<Control.Foreground>
+                                    <MultiBinding Converter="{StaticResource SelectedColorsToColorBrushConverter}" Mode="OneWay">
+                                        <Binding />
+                                        <Binding ElementName="layoutRoot" Path="DataContext.TraceTextColor" />
+                                        <Binding ElementName="layoutRoot" Path="DataContext.OperationTextColor" />
+                                        <Binding ElementName="layoutRoot" Path="DataContext.ErrorTextColor" />
+                                    </MultiBinding>
+                                </Control.Foreground>-->
+    <!--
+                            </TextBox>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </TabItem>
+
+
+        <TabItem Header=" 耗材进度 " Style="{StaticResource XTabItemStyle}" />
+    </TabControl>-->
+</UserControl>

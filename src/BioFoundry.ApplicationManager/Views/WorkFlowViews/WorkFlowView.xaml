@@ -1,0 +1,1122 @@
+﻿<UserControl
+    x:Class="BioFoundry.ApplicationManager.Views.WorkFlowView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:baseConverters="clr-namespace:BioFoundry.Controls.Common;assembly=BioFoundry.Controls"
+    xmlns:converters="clr-namespace:BioFoundry.ApplicationManager.Converts"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="clr-namespace:BioFoundry.ApplicationManager.Views"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:workflow="clr-namespace:BioFoundry.ApplicationManager.Engine"
+    Focusable="True"
+    mc:Ignorable="d">
+    <UIElement.CommandBindings>
+        <CommandBinding
+            CanExecute="Redo_CanExecute"
+            Command="Redo"
+            Executed="Redo_Executed" />
+        <CommandBinding
+            CanExecute="Undo_CanExecute"
+            Command="Undo"
+            Executed="Undo_Executed" />
+        <CommandBinding
+            CanExecute="CommandBinding_CanExecute"
+            Command="ApplicationCommands.Copy"
+            Executed="CommandBindingCopy_Executed" />
+        <CommandBinding
+            CanExecute="CommandBinding_CanExecute"
+            Command="ApplicationCommands.Cut"
+            Executed="CommandBindingCut_Executed" />
+        <CommandBinding
+            CanExecute="CommandBinding_CanExecute"
+            Command="ApplicationCommands.SelectAll"
+            Executed="CommandBindingSelectAll_Executed" />
+    </UIElement.CommandBindings>
+    <FrameworkElement.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/BioFoundry.Controls;component/Styles/BaseResources.xaml" />
+                <ResourceDictionary>
+                    <converters:ImageUriToSourceConverter x:Key="ImageUriToSourceConverter" />
+                    <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+                    <baseConverters:EmptyCollectionToCollapsedConverter x:Key="EmptyCollectionToCollapsedConverter" />
+                    <SolidColorBrush x:Key="LineBrush" Color="Black" />
+
+                    <Style x:Key="DropTargetGridStyle" TargetType="{x:Type Grid}">
+                        <Style.Triggers>
+                            <Trigger Property="UIElement.IsMouseOver" Value="True">
+                                <TriggerBase.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard BeginTime="00:00:01" TargetProperty="Opacity">
+                                            <DoubleAnimation
+                                                FillBehavior="HoldEnd"
+                                                To="1"
+                                                Duration="0:0:0.1" />
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </TriggerBase.EnterActions>
+                                <TriggerBase.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard BeginTime="00:00:00" TargetProperty="Opacity">
+                                            <DoubleAnimation
+                                                FillBehavior="HoldEnd"
+                                                To="0"
+                                                Duration="0:0:0" />
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </TriggerBase.ExitActions>
+                            </Trigger>
+                            <EventTrigger RoutedEvent="DragOver">
+                                <BeginStoryboard>
+                                    <Storyboard TargetProperty="Opacity">
+                                        <DoubleAnimation
+                                            FillBehavior="Stop"
+                                            To="1"
+                                            Duration="0:0:0.1" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </EventTrigger>
+                        </Style.Triggers>
+                    </Style>
+
+                    <Style x:Key="DropDownCheckBox" TargetType="{x:Type CheckBox}">
+                        <Setter Property="UIElement.SnapsToDevicePixels" Value="True" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="{x:Type CheckBox}">
+                                    <Border>
+                                        <Grid>
+                                            <ContentPresenter
+                                                Margin="{TemplateBinding Padding}"
+                                                Content="{TemplateBinding Content}"
+                                                ContentTemplate="{TemplateBinding ContentTemplate}" />
+
+                                            <TextBlock
+                                                Name="t1"
+                                                FontFamily="{StaticResource Iconfont}"
+                                                Text="&#xe65e;"
+                                                Visibility="Visible" />
+
+                                            <TextBlock
+                                                Name="t2"
+                                                FontFamily="{StaticResource Iconfont}"
+                                                RenderTransformOrigin="0.5,0.5"
+                                                Text="&#xe65e;"
+                                                Visibility="Collapsed">
+                                                <!--<FrameworkElement.LayoutTransform>
+                                                    <RotateTransform Angle="45" />
+                                                </FrameworkElement.LayoutTransform>-->
+                                            </TextBlock>
+
+                                        </Grid>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="ToggleButton.IsChecked" Value="True">
+                                            <Setter TargetName="t1" Property="Visibility" Value="Collapsed" />
+                                            <Setter TargetName="t2" Property="Visibility" Value="Visible" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+
+                    <Style x:Key="DisableableImageStyle" TargetType="{x:Type Image}">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsDisabledOrNotViable}" Value="True">
+                                <Setter Property="UIElement.Opacity" Value="0.5" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+
+                    <Grid
+                        x:Key="TopDropTargetGrid"
+                        Name="TopDropTarget"
+                        Width="64"
+                        AllowDrop="True"
+                        Background="#00FFFFFF"
+                        DragOver="DropTarget_DragOver"
+                        Drop="TopDropTarget_Drop"
+                        Focusable="True"
+                        Opacity="0"
+                        Row="0"
+                        RowSpan="2"
+                        Tag="{Binding}">
+                        <FrameworkElement.Triggers>
+                            <EventTrigger RoutedEvent="DragOver">
+                                <BeginStoryboard>
+                                    <Storyboard TargetProperty="Opacity">
+                                        <DoubleAnimation
+                                            FillBehavior="Stop"
+                                            To="1"
+                                            Duration="0:0:0.1" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </EventTrigger>
+
+                        </FrameworkElement.Triggers>
+                        <Image
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Source="pack://application:,,,/BioFoundry.ApplicationManager;component/images/UpArrowBlue32.png"
+                            Stretch="None" />
+                    </Grid>
+
+                    <ContextMenu
+                        x:Key="ContextMenu"
+                        DataContext="{Binding Path=PlacementTarget.Tag, RelativeSource={RelativeSource Self}}"
+                        Opened="ContextMenu_Opened">
+                        <UIElement.CommandBindings>
+                            <CommandBinding
+                                CanExecute="CommandBinding_CanExecute"
+                                Command="ApplicationCommands.Copy"
+                                Executed="CommandBindingCopy_Executed" />
+                            <CommandBinding
+                                CanExecute="CommandBinding_CanExecute"
+                                Command="ApplicationCommands.Cut"
+                                Executed="CommandBindingCut_Executed" />
+                            <CommandBinding
+                                CanExecute="CommandBindingPaste_CanExecute"
+                                Command="ApplicationCommands.Paste"
+                                Executed="CommandBindingPaste_Executed" />
+                        </UIElement.CommandBindings>
+                        <MenuItem Command="{Binding DeleteCommand}" Header="Delete" />
+                        <MenuItem Command="{Binding SetPauseCommand}" Header="Set Pause Point" />
+                        <MenuItem Command="{Binding RemovePauseCommand}" Header="Remove Pause Point" />
+                        <MenuItem Command="{Binding ExecuteFromContextMenu}" Header="Execute" />
+                        <MenuItem Command="{Binding Enable}" Header="Enable" />
+                        <MenuItem Command="{Binding Disable}" Header="Disable" />
+                        <MenuItem Command="ApplicationCommands.Copy" Header="Copy" />
+                        <MenuItem Command="ApplicationCommands.Cut" Header="Cut" />
+                        <MenuItem Command="ApplicationCommands.Paste" Header="Paste" />
+                    </ContextMenu>
+
+                    <ContextMenu
+                        x:Key="DropTargetContextMenu"
+                        DataContext="{Binding Path=PlacementTarget.Tag, RelativeSource={RelativeSource Self}}"
+                        Opened="DropTargetContextMenu_Opened">
+                        <UIElement.CommandBindings>
+                            <CommandBinding
+                                CanExecute="CommandBindingPaste_CanExecute"
+                                Command="ApplicationCommands.Paste"
+                                Executed="CommandBindingPaste_Executed" />
+                        </UIElement.CommandBindings>
+                        <MenuItem Command="ApplicationCommands.Paste" Header="Paste" />
+                    </ContextMenu>
+
+                    <Grid
+                        x:Key="BottomDropTargetGrid"
+                        Name="BottomDropTarget"
+                        Width="64"
+                        AllowDrop="True"
+                        Background="#00FFFFFF"
+                        DragOver="DropTarget_DragOver"
+                        Drop="BottomDropTarget_Drop"
+                        Opacity="0"
+                        Row="2"
+                        RowSpan="2"
+                        Tag="{Binding}">
+                        <FrameworkElement.Triggers>
+                            <EventTrigger RoutedEvent="DragOver">
+                                <BeginStoryboard>
+                                    <Storyboard TargetProperty="Opacity">
+                                        <DoubleAnimation
+                                            FillBehavior="Stop"
+                                            To="1"
+                                            Duration="0:0:0.1" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </EventTrigger>
+
+                        </FrameworkElement.Triggers>
+                        <Image
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Source="pack://application:,,,/BioFoundry.ApplicationManager;component/images/DownArrowBlue32.png"
+                            Stretch="None" />
+                    </Grid>
+
+                    <Grid
+                        x:Key="BottomOfLoopDropTargetGrid"
+                        Name="BottomOfLoopDropTarget"
+                        Width="64"
+                        AllowDrop="True"
+                        Background="#00FFFFFF"
+                        ContextMenu="{StaticResource DropTargetContextMenu}"
+                        DragOver="DropTarget_DragOver"
+                        Drop="BottomOfLoopDropTarget_Drop"
+                        Opacity="0"
+                        Style="{StaticResource DropTargetGridStyle}"
+                        Tag="{Binding}">
+                        <Image
+                            Width="30"
+                            Height="30"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Bottom"
+                            Source="pack://application:,,,/BioFoundry.ApplicationManager;component/images/UpArrowBlue32.png"
+                            Stretch="Uniform" />
+                    </Grid>
+
+                    <Grid
+                        x:Key="BelowLoopDropTargetGrid"
+                        Name="BelowLoopDropTarget"
+                        Width="64"
+                        AllowDrop="True"
+                        Background="#00FFFFFF"
+                        ContextMenu="{StaticResource DropTargetContextMenu}"
+                        DragOver="DropTarget_DragOver"
+                        Drop="BelowLoopDropTarget_Drop"
+                        Opacity="0"
+                        Style="{StaticResource DropTargetGridStyle}"
+                        Tag="{Binding}">
+                        <Image
+                            Width="30"
+                            Height="30"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Bottom"
+                            Source="pack://application:,,,/BioFoundry.ApplicationManager;component/images/DownArrowBlue32.png"
+                            Stretch="Uniform" />
+                    </Grid>
+
+                    <Grid
+                        x:Key="BottomOfBranchDropTargetGrid"
+                        Name="BottomOfBranchDropTarget"
+                        Width="64"
+                        AllowDrop="True"
+                        Background="#00FFFFFF"
+                        ContextMenu="{StaticResource DropTargetContextMenu}"
+                        DragOver="DropTarget_DragOver"
+                        Drop="BottomOfBranchDropTarget_Drop"
+                        Opacity="0"
+                        Style="{StaticResource DropTargetGridStyle}"
+                        Tag="{Binding}">
+                        <Image
+                            Width="30"
+                            Height="30"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Bottom"
+                            Source="pack://application:,,,/BioFoundry.ApplicationManager;component/images/DownArrowBlue32.png"
+                            Stretch="Uniform" />
+                    </Grid>
+
+                    <DataTemplate x:Key="MainTemplate">
+                        <Grid
+                            HorizontalAlignment="Left"
+                            ContextMenu="{StaticResource ContextMenu}"
+                            MouseLeftButtonDown="MainTemplateGrid_MouseLeftButtonDown"
+                            MouseLeftButtonUp="MainTemplateGrid_MouseLeftButtonUp"
+                            MouseMove="MainTemplateGrid_MouseMove"
+                            PreviewMouseRightButtonDown="Grid_PreviewMouseRightButtonDown"
+                            Tag="{Binding}">
+                            <Grid HorizontalAlignment="Left">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" MinHeight="10" />
+                                    <RowDefinition Height="32" />
+                                    <RowDefinition Height="32" />
+                                    <RowDefinition Height="Auto" MinHeight="10" />
+                                </Grid.RowDefinitions>
+
+                                <Rectangle
+                                    Grid.Row="1"
+                                    Grid.RowSpan="2"
+                                    Width="7"
+                                    Height="62"
+                                    Margin="-12,1,0,1"
+                                    HorizontalAlignment="Left"
+                                    Fill="#FF90EE90"
+                                    Stroke="#FF90EE90"
+                                    Visibility="{Binding IsActive, Converter={StaticResource BooleanToVisibilityConverter}}" />
+
+                                <Line
+                                    Grid.Row="0"
+                                    Width="2"
+                                    Margin="30,-1,0,-3"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Stretch"
+                                    Stretch="Fill"
+                                    Stroke="{StaticResource LineBrush}"
+                                    StrokeThickness="2"
+                                    X1="0"
+                                    X2="0"
+                                    Y1="0"
+                                    Y2="1" />
+
+                                <StackPanel
+                                    Grid.Row="1"
+                                    Grid.RowSpan="2"
+                                    HorizontalAlignment="Left"
+                                    Orientation="Horizontal">
+                                    <Line
+                                        Name="AsyncLine1"
+                                        Width="2"
+                                        Margin="30,-1,0,-1"
+                                        HorizontalAlignment="Left"
+                                        VerticalAlignment="Stretch"
+                                        Stretch="Fill"
+                                        StrokeThickness="2"
+                                        Visibility="Collapsed"
+                                        X1="0"
+                                        X2="0"
+                                        Y1="0"
+                                        Y2="1" />
+                                    <Line
+                                        Name="AsyncLine2"
+                                        Width="10"
+                                        Margin="0"
+                                        HorizontalAlignment="Stretch"
+                                        VerticalAlignment="Center"
+                                        Stretch="Fill"
+                                        StrokeThickness="2"
+                                        Visibility="Collapsed"
+                                        X1="0"
+                                        X2="1"
+                                        Y1="0"
+                                        Y2="0" />
+                                    <Grid Row="1" RowSpan="2">
+                                        <Border
+                                            Name="Border"
+                                            Width="64"
+                                            Height="64"
+                                            HorizontalAlignment="Center"
+                                            BorderBrush="{StaticResource LineBrush}"
+                                            BorderThickness="2"
+                                            CornerRadius="1">
+                                            <Grid>
+                                                <Image
+                                                    Margin="0"
+                                                    Source="{Binding BackgroundImageLocation, Converter={StaticResource ImageUriToSourceConverter}}"
+                                                    Stretch="Uniform"
+                                                    Style="{StaticResource DisableableImageStyle}"
+                                                    Tag="{Binding}" />
+                                                <Image
+                                                    Margin="0"
+                                                    Source="{Binding ImageLocation, Converter={StaticResource ImageUriToSourceConverter}}"
+                                                    Stretch="Uniform"
+                                                    Style="{StaticResource DisableableImageStyle}"
+                                                    Tag="{Binding}" />
+                                            </Grid>
+                                        </Border>
+                                    </Grid>
+                                    <TextBlock
+                                        MaxWidth="180"
+                                        MaxHeight="64"
+                                        Margin="5,0,5,0"
+                                        VerticalAlignment="Center"
+                                        Foreground="{DynamicResource BlackBrush}"
+                                        Tag="{Binding}"
+                                        Text="{Binding Description}"
+                                        TextWrapping="WrapWithOverflow" />
+                                </StackPanel>
+                                <Image
+                                    Grid.Row="1"
+                                    Grid.RowSpan="2"
+                                    Width="20"
+                                    Height="20"
+                                    Margin="40,3,0,0"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Top"
+                                    Source="pack://application:,,,/BioFoundry.ApplicationManager;component/images/Pause20.png"
+                                    Stretch="Uniform"
+                                    Visibility="{Binding HasBreakPointSet, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource BooleanToVisibilityConverter}}" />
+
+
+                                <Line
+                                    Grid.Row="3"
+                                    Width="2"
+                                    Margin="30,-3,0,-1"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Stretch"
+                                    Stretch="Fill"
+                                    Stroke="{StaticResource LineBrush}"
+                                    StrokeThickness="2"
+                                    Visibility="Visible"
+                                    X1="0"
+                                    X2="0"
+                                    Y1="0"
+                                    Y2="1" />
+                                <ContentControl
+                                    Grid.Row="0"
+                                    Grid.RowSpan="2"
+                                    HorizontalAlignment="Left"
+                                    Content="{StaticResource TopDropTargetGrid}" />
+                                <ContentControl
+                                    Grid.Row="2"
+                                    Grid.RowSpan="2"
+                                    HorizontalAlignment="Left"
+                                    Content="{StaticResource BottomDropTargetGrid}" />
+                            </Grid>
+                        </Grid>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding Path=IsActive}" Value="True">
+                                <Setter TargetName="Border" Property="Border.BorderBrush" Value="#FF90EE90" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Path=IsSelected}" Value="True">
+                                <Setter TargetName="Border" Property="Border.BorderBrush" Value="#FFADD8E6" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Path=IsInError}" Value="True">
+                                <Setter TargetName="Border" Property="Border.BorderBrush" Value="#FFFF0000" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Path=IsAsyncronous}" Value="True">
+                                <Setter TargetName="AsyncLine1" Property="UIElement.Visibility" Value="Visible" />
+                                <Setter TargetName="AsyncLine2" Property="UIElement.Visibility" Value="Visible" />
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+
+                    <DataTemplate x:Key="{DataTemplateKey {x:Type workflow:WorkflowCommandHandler}}" DataType="{x:Type workflow:WorkflowCommandHandler}">
+                        <ContentPresenter
+                            Content="{Binding}"
+                            ContentTemplate="{StaticResource MainTemplate}"
+                            ContextMenuOpening="ContextMenu_ContextMenuOpening" />
+                    </DataTemplate>
+                    <DataTemplate x:Key="{DataTemplateKey {x:Type workflow:EndLoopWorkflow}}" DataType="{x:Type workflow:EndLoopWorkflow}">
+                        <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource MainTemplate}" />
+                    </DataTemplate>
+                    <DataTemplate x:Key="{DataTemplateKey {x:Type workflow:WorkFlow}}" DataType="{x:Type workflow:WorkFlow}">
+                        <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource MainTemplate}" />
+                    </DataTemplate>
+                    <DataTemplate x:Key="{DataTemplateKey {x:Type workflow:ActionWorkflow}}" DataType="{x:Type workflow:ActionWorkflow}">
+                        <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource MainTemplate}" />
+                    </DataTemplate>
+                    <DataTemplate x:Key="{DataTemplateKey {x:Type workflow:CallProcedureWorkflow}}" DataType="{x:Type workflow:CallProcedureWorkflow}">
+                        <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource MainTemplate}" />
+                    </DataTemplate>
+                    <DataTemplate x:Key="{DataTemplateKey {x:Type workflow:RunScriptWorkflow}}" DataType="{x:Type workflow:RunScriptWorkflow}">
+                        <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource MainTemplate}" />
+                    </DataTemplate>
+                    <!--<DataTemplate x:Key="{DataTemplateKey {x:Type workflow:ShowScreenWorkflow}}" DataType="{x:Type workflow:ShowScreenWorkflow}">
+                        <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource MainTemplate}" />
+                    </DataTemplate>-->
+                    <DataTemplate x:Key="{DataTemplateKey {x:Type workflow:SequentialWorkflow}}" DataType="{x:Type workflow:SequentialWorkflow}">
+                        <Grid HorizontalAlignment="Left" VerticalAlignment="Stretch">
+                            <Rectangle
+                                Width="2"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Stretch"
+                                Stroke="#FF000000"
+                                StrokeThickness="1" />
+                            <ItemsControl ItemsSource="{Binding Sequence}">
+                                <Control.Template>
+                                    <ControlTemplate TargetType="{x:Type ItemsControl}">
+                                        <ItemsPresenter />
+                                    </ControlTemplate>
+                                </Control.Template>
+                            </ItemsControl>
+                        </Grid>
+                    </DataTemplate>
+                    <DataTemplate x:Key="{DataTemplateKey {x:Type workflow:BranchingWorkflow}}" DataType="{x:Type workflow:BranchingWorkflow}">
+                        <Grid HorizontalAlignment="Left">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="32" />
+                                <RowDefinition Height="20" />
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" MinWidth="128" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Grid
+                                HorizontalAlignment="Left"
+                                Background="#00FFFFFF"
+                                ContextMenu="{StaticResource ContextMenu}"
+                                MouseLeftButtonDown="MainTemplateGrid_MouseLeftButtonDown"
+                                MouseLeftButtonUp="MainTemplateGrid_MouseLeftButtonUp"
+                                MouseMove="MainTemplateGrid_MouseMove"
+                                Tag="{Binding}">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="10" />
+                                    <RowDefinition Height="32" />
+                                    <RowDefinition Height="32" />
+                                </Grid.RowDefinitions>
+                                <Rectangle
+                                    Grid.Row="1"
+                                    Grid.RowSpan="2"
+                                    Width="7"
+                                    Height="62"
+                                    Margin="-12,1,0,1"
+                                    HorizontalAlignment="Left"
+                                    Fill="#FF90EE90"
+                                    Stroke="#FF90EE90"
+                                    Visibility="{Binding IsActive, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                <Line
+                                    Width="2"
+                                    Margin="31,-1,0,-1"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Stretch"
+                                    Stroke="{StaticResource LineBrush}"
+                                    StrokeThickness="2"
+                                    Visibility="Visible"
+                                    X1="0"
+                                    X2="0"
+                                    Y1="0"
+                                    Y2="10" />
+                                <StackPanel
+                                    Grid.Row="1"
+                                    Grid.RowSpan="2"
+                                    Orientation="Horizontal">
+                                    <Border
+                                        Name="Border"
+                                        Width="64"
+                                        Height="64"
+                                        HorizontalAlignment="Left"
+                                        VerticalAlignment="Center"
+                                        Background="#00FFFFFF"
+                                        BorderBrush="#00FFFFFF"
+                                        BorderThickness="2"
+                                        CornerRadius="1"
+                                        Tag="{Binding}">
+                                        <Image
+                                            Margin="0"
+                                            Source="{Binding ImageLocation, Converter={StaticResource ImageUriToSourceConverter}}"
+                                            Stretch="Uniform"
+                                            Style="{StaticResource DisableableImageStyle}" />
+                                    </Border>
+                                </StackPanel>
+                                <Image
+                                    Grid.Row="1"
+                                    Grid.RowSpan="2"
+                                    Width="20"
+                                    Height="20"
+                                    Margin="40,3,0,0"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Top"
+                                    Source="pack://application:,,,/BioFoundry.ApplicationManager;component/images/Pause20.png"
+                                    Stretch="Uniform"
+                                    Visibility="{Binding HasBreakPointSet, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource BooleanToVisibilityConverter}}" />
+
+
+                                <ContentControl
+                                    Grid.Row="0"
+                                    Grid.RowSpan="2"
+                                    HorizontalAlignment="Left"
+                                    Content="{StaticResource TopDropTargetGrid}" />
+                                <CheckBox
+                                    Name="LoopExpansionCheckBox"
+                                    Grid.RowSpan="3"
+                                    Width="11"
+                                    Height="11"
+                                    Margin="3,13,0,0"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Top"
+                                    IsChecked="True"
+                                    Style="{StaticResource DropDownCheckBox}" />
+                            </Grid>
+                            <Grid
+                                Margin="64,0,0,31"
+                                HorizontalAlignment="Stretch"
+                                VerticalAlignment="Bottom"
+                                Visibility="{Binding ElementName=LoopExpansionCheckBox, Path=IsChecked, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <Line
+                                    HorizontalAlignment="Stretch"
+                                    Stretch="Fill"
+                                    Stroke="{StaticResource LineBrush}"
+                                    StrokeThickness="2"
+                                    X1="0"
+                                    X2="1"
+                                    Y1="0"
+                                    Y2="0" />
+                            </Grid>
+                            <TextBlock
+                                MaxWidth="128"
+                                MaxHeight="64"
+                                Margin="69,10,0,0"
+                                VerticalAlignment="Center"
+                                Background="#99FFFFFF"
+                                Foreground="{DynamicResource BlackBrush}"
+                                Text="{Binding Description}"
+                                TextWrapping="WrapWithOverflow" />
+                            <DockPanel
+                                Grid.Row="1"
+                                Grid.Column="0"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Stretch"
+                                LastChildFill="True"
+                                Visibility="{Binding ElementName=LoopExpansionCheckBox, Path=IsChecked, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding NoBranch.Sequence}" />
+                                <Line
+                                    Margin="30,-1,0,-2"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Stretch"
+                                    Panel.ZIndex="0"
+                                    DockPanel.Dock="Top"
+                                    Stretch="Fill"
+                                    Stroke="{StaticResource LineBrush}"
+                                    StrokeThickness="2"
+                                    X1="0"
+                                    X2="0"
+                                    Y1="0"
+                                    Y2="1" />
+                            </DockPanel>
+                            <DockPanel
+                                Grid.Row="1"
+                                Grid.Column="1"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Stretch"
+                                LastChildFill="True"
+                                Visibility="{Binding ElementName=LoopExpansionCheckBox, Path=IsChecked, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding YesBranch.Sequence}" />
+                                <Line
+                                    Margin="30,-2,0,-2"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Stretch"
+                                    Panel.ZIndex="0"
+                                    DockPanel.Dock="Top"
+                                    Stretch="Fill"
+                                    Stroke="{StaticResource LineBrush}"
+                                    StrokeThickness="2"
+                                    X1="0"
+                                    X2="0"
+                                    Y1="0"
+                                    Y2="1" />
+                            </DockPanel>
+                            <Path
+                                Grid.Row="0"
+                                Grid.Column="1"
+                                Margin="-1,-1,0,-1"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Bottom"
+                                Panel.ZIndex="0"
+                                Stretch="None"
+                                Stroke="{StaticResource LineBrush}"
+                                StrokeThickness="2"
+                                Visibility="{Binding ElementName=LoopExpansionCheckBox, Path=IsChecked, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <Path.Data>
+                                    <PathGeometry>
+                                        <PathGeometry.Figures>
+                                            <PathFigure StartPoint="0,32">
+                                                <PathFigure.Segments>
+                                                    <BezierSegment
+                                                        Point1="16,32"
+                                                        Point2="32,48"
+                                                        Point3="32,64" />
+                                                </PathFigure.Segments>
+                                            </PathFigure>
+                                        </PathGeometry.Figures>
+                                    </PathGeometry>
+                                </Path.Data>
+                            </Path>
+                            <Path
+                                Grid.Row="2"
+                                Grid.Column="1"
+                                Margin="-2,-3,0,0"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Top"
+                                Panel.ZIndex="0"
+                                Stretch="Fill"
+                                Stroke="{StaticResource LineBrush}"
+                                StrokeThickness="2"
+                                Visibility="{Binding ElementName=LoopExpansionCheckBox, Path=IsChecked, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <Path.Data>
+                                    <PathGeometry>
+                                        <PathGeometry.Figures>
+                                            <PathFigure StartPoint="32,0">
+                                                <PathFigure.Segments>
+                                                    <BezierSegment
+                                                        Point1="32,48"
+                                                        Point2="18,64"
+                                                        Point3="0,64" />
+                                                </PathFigure.Segments>
+                                            </PathFigure>
+                                        </PathGeometry.Figures>
+                                    </PathGeometry>
+                                </Path.Data>
+                            </Path>
+                            <Line
+                                Grid.Row="2"
+                                Grid.RowSpan="2"
+                                Margin="30,0,0,-1"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Stretch"
+                                Panel.ZIndex="0"
+                                Stretch="Fill"
+                                Stroke="{StaticResource LineBrush}"
+                                StrokeThickness="2"
+                                X1="0"
+                                X2="0"
+                                Y1="0"
+                                Y2="1" />
+                            <Line
+                                Grid.Row="2"
+                                Margin="30,0,0,0"
+                                HorizontalAlignment="Stretch"
+                                VerticalAlignment="Bottom"
+                                Panel.ZIndex="0"
+                                Stretch="Fill"
+                                Stroke="{StaticResource LineBrush}"
+                                StrokeThickness="2"
+                                Visibility="{Binding ElementName=LoopExpansionCheckBox, Path=IsChecked, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                X1="0"
+                                X2="1"
+                                Y1="0"
+                                Y2="0" />
+                            <ContentControl
+                                Grid.Row="2"
+                                Grid.RowSpan="2"
+                                Grid.Column="0"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Center"
+                                ClipToBounds="False"
+                                Content="{StaticResource BottomOfBranchDropTargetGrid}" />
+                        </Grid>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding Path=IsActive}" Value="True">
+                                <Setter TargetName="Border" Property="Border.BorderBrush" Value="#FF90EE90" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Path=IsSelected}" Value="True">
+                                <Setter TargetName="Border" Property="Border.BorderBrush" Value="#FFADD8E6" />
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+
+                    <DataTemplate x:Key="LoopTemplate">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="74" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="32" />
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="64" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Grid
+                                HorizontalAlignment="Left"
+                                Background="#00FFFFFF"
+                                ContextMenu="{StaticResource ContextMenu}"
+                                MouseLeftButtonDown="MainTemplateGrid_MouseLeftButtonDown"
+                                MouseLeftButtonUp="MainTemplateGrid_MouseLeftButtonUp"
+                                MouseMove="MainTemplateGrid_MouseMove"
+                                Tag="{Binding}">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="10" />
+                                    <RowDefinition Height="32" />
+                                    <RowDefinition Height="32" />
+                                </Grid.RowDefinitions>
+                                <Rectangle
+                                    Grid.Row="1"
+                                    Grid.RowSpan="2"
+                                    Width="7"
+                                    Height="62"
+                                    Margin="-12,1,0,1"
+                                    HorizontalAlignment="Left"
+                                    Fill="#FF90EE90"
+                                    Stroke="#FF90EE90"
+                                    Visibility="{Binding IsActive, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                <Line
+                                    Width="2"
+                                    Margin="31,-1,0,-1"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Stretch"
+                                    Stroke="{StaticResource LineBrush}"
+                                    StrokeThickness="2"
+                                    Visibility="Visible"
+                                    X1="0"
+                                    X2="0"
+                                    Y1="0"
+                                    Y2="10" />
+                                <Border
+                                    Name="Border"
+                                    Grid.Row="1"
+                                    Grid.RowSpan="2"
+                                    Width="64"
+                                    Height="64"
+                                    HorizontalAlignment="Left"
+                                    Background="#00FFFFFF"
+                                    BorderBrush="#00FFFFFF"
+                                    BorderThickness="2"
+                                    CornerRadius="1"
+                                    Tag="{Binding}">
+                                    <Image
+                                        Margin="0"
+                                        Source="{Binding ImageLocation, Converter={StaticResource ImageUriToSourceConverter}}"
+                                        Stretch="Uniform"
+                                        Style="{StaticResource DisableableImageStyle}" />
+                                </Border>
+                                <Image
+                                    Grid.Row="1"
+                                    Grid.RowSpan="2"
+                                    Width="20"
+                                    Height="20"
+                                    Margin="40,3,0,0"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Top"
+                                    Source="pack://application:,,,/BioFoundry.ApplicationManager;component/images/Pause20.png"
+                                    Stretch="Uniform"
+                                    Visibility="{Binding HasBreakPointSet, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource BooleanToVisibilityConverter}}" />
+
+
+                                <ContentControl
+                                    Grid.Row="0"
+                                    Grid.RowSpan="2"
+                                    Content="{StaticResource TopDropTargetGrid}" />
+                                <CheckBox
+                                    Name="LoopExpansionCheckBox"
+                                    Grid.RowSpan="3"
+                                    Width="11"
+                                    Height="11"
+                                    Margin="3,13,0,0"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Top"
+                                    IsChecked="True"
+                                    Style="{StaticResource DropDownCheckBox}" />
+                            </Grid>
+                            <ItemsControl
+                                Grid.Row="1"
+                                Grid.Column="1"
+                                ItemsSource="{Binding Sequence.Sequence}"
+                                Visibility="{Binding ElementName=LoopExpansionCheckBox, Path=IsChecked, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            <Path
+                                Grid.Row="0"
+                                Grid.Column="1"
+                                Margin="-1,0,0,-1"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Bottom"
+                                Stretch="None"
+                                Stroke="{StaticResource LineBrush}"
+                                StrokeThickness="2"
+                                Visibility="{Binding ElementName=LoopExpansionCheckBox, Path=IsChecked, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <Path.Data>
+                                    <PathGeometry>
+                                        <PathGeometry.Figures>
+                                            <PathFigure StartPoint="0,32">
+                                                <PathFigure.Segments>
+                                                    <BezierSegment
+                                                        Point1="16,32"
+                                                        Point2="32,48"
+                                                        Point3="32,64" />
+                                                </PathFigure.Segments>
+                                            </PathFigure>
+                                        </PathGeometry.Figures>
+                                    </PathGeometry>
+                                </Path.Data>
+                            </Path>
+                            <Path
+                                Grid.Row="2"
+                                Grid.RowSpan="1"
+                                Grid.Column="0"
+                                Margin="30,0,0,1"
+                                HorizontalAlignment="Stretch"
+                                VerticalAlignment="Stretch"
+                                Stretch="Fill"
+                                Stroke="{StaticResource LineBrush}"
+                                StrokeThickness="2"
+                                Visibility="{Binding ElementName=LoopExpansionCheckBox, Path=IsChecked, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <Path.Data>
+                                    <PathGeometry>
+                                        <PathGeometry.Figures>
+                                            <PathFigure StartPoint="0,0">
+                                                <PathFigure.Segments>
+                                                    <BezierSegment
+                                                        Point1="0,32"
+                                                        Point2="14,64"
+                                                        Point3="32,64" />
+                                                </PathFigure.Segments>
+                                            </PathFigure>
+                                        </PathGeometry.Figures>
+                                    </PathGeometry>
+                                </Path.Data>
+                            </Path>
+                            <Path
+                                Grid.Row="2"
+                                Grid.Column="1"
+                                Margin="-2,-1,0,1"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Top"
+                                Stretch="Fill"
+                                Stroke="{StaticResource LineBrush}"
+                                StrokeThickness="2"
+                                Visibility="{Binding ElementName=LoopExpansionCheckBox, Path=IsChecked, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <Path.Data>
+                                    <PathGeometry>
+                                        <PathGeometry.Figures>
+                                            <PathFigure StartPoint="32,0">
+                                                <PathFigure.Segments>
+                                                    <BezierSegment
+                                                        Point1="32,48"
+                                                        Point2="18,64"
+                                                        Point3="0,64" />
+                                                </PathFigure.Segments>
+                                            </PathFigure>
+                                        </PathGeometry.Figures>
+                                    </PathGeometry>
+                                </Path.Data>
+                            </Path>
+                            <Line
+                                Grid.Row="1"
+                                Grid.RowSpan="2"
+                                Margin="-2,-1,0,-1"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Stretch"
+                                Stretch="Fill"
+                                Stroke="{StaticResource LineBrush}"
+                                StrokeThickness="2"
+                                X1="0"
+                                X2="0"
+                                Y1="0"
+                                Y2="1" />
+                            <ContentControl
+                                Grid.Row="2"
+                                Grid.RowSpan="1"
+                                Grid.Column="1"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Center"
+                                ClipToBounds="False"
+                                Content="{StaticResource BottomOfLoopDropTargetGrid}" />
+                            <ContentControl
+                                Grid.Row="2"
+                                Grid.RowSpan="1"
+                                Grid.Column="0"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Center"
+                                ClipToBounds="False"
+                                Content="{StaticResource BelowLoopDropTargetGrid}" />
+                            <TextBlock
+                                Grid.Column="1"
+                                MaxWidth="128"
+                                MaxHeight="64"
+                                Margin="5,0,5,0"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Center"
+                                Background="#99FFFFFF"
+                                Foreground="{DynamicResource BlackBrush}"
+                                Text="{Binding Description}"
+                                TextWrapping="WrapWithOverflow" />
+                        </Grid>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding Path=IsActive}" Value="True">
+                                <Setter TargetName="Border" Property="Border.BorderBrush" Value="#FF90EE90" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Path=IsSelected}" Value="True">
+                                <Setter TargetName="Border" Property="Border.BorderBrush" Value="#FFADD8E6" />
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                    <DataTemplate x:Key="{DataTemplateKey {x:Type workflow:WhileLoopWorkflow}}" DataType="{x:Type workflow:WhileLoopWorkflow}">
+                        <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource LoopTemplate}" />
+                    </DataTemplate>
+                    <DataTemplate x:Key="{DataTemplateKey {x:Type workflow:FileLoopWorkflow}}" DataType="{x:Type workflow:FileLoopWorkflow}">
+                        <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource LoopTemplate}" />
+                    </DataTemplate>
+                    <DataTemplate x:Key="{DataTemplateKey {x:Type workflow:FolderLoopWorkflow}}" DataType="{x:Type workflow:FolderLoopWorkflow}">
+                        <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource LoopTemplate}" />
+                    </DataTemplate>
+                </ResourceDictionary>
+
+
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+
+
+
+    </FrameworkElement.Resources>
+    <Grid AllowDrop="False" ClipToBounds="True">
+        <ScrollViewer Name="ScrollView" HorizontalScrollBarVisibility="Auto">
+            <Grid Name="WorkflowGrid">
+                <FrameworkElement.LayoutTransform>
+                    <ScaleTransform ScaleX="{Binding WorkFlow.Scale}" ScaleY="{Binding WorkFlow.Scale}" />
+                </FrameworkElement.LayoutTransform>
+                <StackPanel
+                    Name="MainPanel"
+                    HorizontalAlignment="Stretch"
+                    Background="{StaticResource ForeTextBrush}"
+                    MouseLeftButtonDown="Grid_MouseLeftButtonDown"
+                    MouseLeftButtonUp="Grid_MouseLeftButtonUp"
+                    MouseMove="MainGrid_MouseMove">
+                    <Grid Margin="15,5,0,0" HorizontalAlignment="Left">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="32" />
+                            <RowDefinition Height="32" />
+                            <RowDefinition Height="10" />
+                        </Grid.RowDefinitions>
+                        <Grid Row="0" RowSpan="2">
+                            <Ellipse
+                                Width="64"
+                                Height="64"
+                                Fill="{StaticResource NomalGreen}"
+                                Stroke="{StaticResource LineBrush}"
+                                StrokeThickness="2" />
+                            <TextBlock
+                                Margin="0,-5,0,0"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                FontFamily="Segoe UI Light"
+                                FontSize="22"
+                                Foreground="{StaticResource ForeTextBrush}"
+                                Text="begin" />
+                        </Grid>
+                        <Line
+                            Grid.Row="2"
+                            Width="2"
+                            HorizontalAlignment="Center"
+                            Stroke="{StaticResource LineBrush}"
+                            StrokeThickness="2"
+                            X1="0"
+                            X2="0"
+                            Y1="0"
+                            Y2="10" />
+                        <ContentControl
+                            Grid.Row="1"
+                            Grid.RowSpan="2"
+                            Content="{StaticResource BottomDropTargetGrid}"
+                            ContextMenu="{StaticResource DropTargetContextMenu}" />
+                    </Grid>
+
+                    <ItemsControl
+                        Name="RootItemsControl"
+                        Margin="15,0,0,0"
+                        ItemsSource="{Binding WorkFlow.Sequence}" />
+
+                    <Grid Margin="15,0,0,5" HorizontalAlignment="Left">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="10" />
+                            <RowDefinition Height="32" />
+                            <RowDefinition Height="32" />
+                        </Grid.RowDefinitions>
+                        <Line
+                            Width="2"
+                            HorizontalAlignment="Center"
+                            Stroke="{StaticResource LineBrush}"
+                            StrokeThickness="2"
+                            X1="0"
+                            X2="0"
+                            Y1="0"
+                            Y2="10" />
+                        <Grid Row="1" RowSpan="2">
+                            <Ellipse
+                                Fill="{StaticResource ErrorBrush}"
+                                Stroke="{StaticResource LineBrush}"
+                                StrokeThickness="2" />
+                            <TextBlock
+                                Margin="0,-5,0,0"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                FontFamily="Segoe UI Light"
+                                FontSize="22"
+                                Foreground="{StaticResource ForeTextBrush}"
+                                Text="end" />
+                        </Grid>
+                        <ContentControl
+                            Grid.Row="0"
+                            Grid.RowSpan="2"
+                            Content="{StaticResource TopDropTargetGrid}"
+                            ContextMenu="{StaticResource DropTargetContextMenu}" />
+                    </Grid>
+                </StackPanel>
+                <Rectangle
+                    Name="SelectionRectangle"
+                    Width="100"
+                    Height="100"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Top"
+                    Focusable="False"
+                    IsHitTestVisible="False"
+                    RadiusX="3"
+                    RadiusY="3"
+                    Stroke="{StaticResource MainHighlightBrush}"
+                    StrokeThickness="2"
+                    Visibility="Collapsed" />
+            </Grid>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

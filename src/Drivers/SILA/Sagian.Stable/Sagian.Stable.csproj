@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="Communications\SyncWindow.cs" />
+    <Compile Remove="UI\ControlBinders\BoolControlPropertyManager.cs" />
+    <Compile Remove="UI\ControlBinders\CheckboxManager.cs" />
+    <Compile Remove="UI\ControlBinders\ComboBoxManager.cs" />
+    <Compile Remove="UI\ControlBinders\ControlBinder.cs" />
+    <Compile Remove="UI\ControlBinders\EnumComboBoxManager.cs" />
+    <Compile Remove="UI\ControlBinders\EnumRadioButtonManager`1.cs" />
+    <Compile Remove="UI\ControlBinders\IndexedCheckboxManager.cs" />
+    <Compile Remove="UI\ControlBinders\PropertyManager.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Drawing.Common" Version="6.0.2-mauipre.1.22102.15" />
+  </ItemGroup>
+
+</Project>

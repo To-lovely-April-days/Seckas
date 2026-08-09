@@ -1,0 +1,85 @@
+<UserControl x:Class="BioFoundry.LiquidHandler.ActiveDeckView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:baseConvert="clr-namespace:BioFoundry.Controls.Common;assembly=BioFoundry.Controls"
+             
+             xmlns:local="clr-namespace:BioFoundry.LiquidHandler">
+    <!--xmlns:localconvert="clr-namespace:BioFoundry.ApplicationManager.Converts"-->
+    <Grid>
+    <FrameworkElement.Resources>
+            <baseConvert:StringNullOrEmptyToCollapsedConverter x:Key="StringNullOrEmptyToCollapsedConverter"/>
+    </FrameworkElement.Resources>
+    <Viewbox HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+      <Grid>
+        <Image Source="pack://application:,,,/BioFoundry.LiquidHandler;component/Images/Bravo Deck.png"/>
+        <Canvas>
+          <Rectangle Width="237" Height="159" Canvas.Left="100" Canvas.Top="122" Fill="Green" Opacity=".5"
+                     Visibility="{Binding Nest1Barcode, Converter={StaticResource StringNullOrEmptyToCollapsedConverter}}"/>
+          <TextBlock Text="1" Canvas.Left="105" Canvas.Top="115" FontSize="36"/>
+          <Viewbox Width="237" Height="159" Canvas.Left="100" Canvas.Top="122"
+                   Visibility="{Binding Nest1Barcode, Converter={StaticResource StringNullOrEmptyToCollapsedConverter}}">
+            <TextBlock Margin="5" Text="{Binding Nest1Barcode}"/>
+          </Viewbox>
+          <Rectangle Width="237" Height="159" Canvas.Left="454" Canvas.Top="122" Fill="Green" Opacity=".5"
+                     Visibility="{Binding Nest2Barcode, Converter={StaticResource StringNullOrEmptyToCollapsedConverter}}"/>
+          <TextBlock Text="2" Canvas.Left="459" Canvas.Top="115" FontSize="36"/>
+          <Viewbox Width="237" Height="159" Canvas.Left="455" Canvas.Top="122"
+                   Visibility="{Binding Nest2Barcode, Converter={StaticResource StringNullOrEmptyToCollapsedConverter}}">
+            <TextBlock Margin="5" Text="{Binding Nest2Barcode}"/>
+          </Viewbox>
+          <Rectangle Width="237" Height="159" Canvas.Left="808" Canvas.Top="122" Fill="Green" Opacity=".5"
+                     Visibility="{Binding Nest3Barcode, Converter={StaticResource StringNullOrEmptyToCollapsedConverter}}"/>
+          <TextBlock Text="3" Canvas.Left="813" Canvas.Top="115" FontSize="36"/>
+          <Viewbox Width="237" Height="159" Canvas.Left="808" Canvas.Top="122"
+                   Visibility="{Binding Nest3Barcode, Converter={StaticResource StringNullOrEmptyToCollapsedConverter}}">
+            <TextBlock Margin="5" Text="{Binding Nest3Barcode}"/>
+          </Viewbox>
+          <Rectangle Width="237" Height="159" Canvas.Left="100" Canvas.Top="324" Fill="Green" Opacity=".5"
+                     Visibility="{Binding Nest4Barcode, Converter={StaticResource StringNullOrEmptyToCollapsedConverter}}"/>
+          <TextBlock Text="4" Canvas.Left="105" Canvas.Top="319" FontSize="36"/>
+          <Viewbox Width="237" Height="159" Canvas.Left="100" Canvas.Top="324"
+                   Visibility="{Binding Nest4Barcode, Converter={StaticResource StringNullOrEmptyToCollapsedConverter}}">
+            <TextBlock Margin="5" Text="{Binding Nest4Barcode}"/>
+          </Viewbox>
+          <Rectangle Width="237" Height="159" Canvas.Left="454" Canvas.Top="324" Fill="Green" Opacity=".5"
+                     Visibility="{Binding Nest5Barcode, Converter={StaticResource StringNullOrEmptyToCollapsedConverter}}"/>
+          <TextBlock Text="5" Canvas.Left="459" Canvas.Top="319" FontSize="36"/>
+          <Viewbox Width="237" Height="159" Canvas.Left="455" Canvas.Top="324"
+                   Visibility="{Binding Nest5Barcode, Converter={StaticResource StringNullOrEmptyToCollapsedConverter}}">
+            <TextBlock Margin="5" Text="{Binding Nest5Barcode}"/>
+          </Viewbox>
+          <Rectangle Width="237" Height="159" Canvas.Left="808" Canvas.Top="324" Fill="Green" Opacity=".5"
+                     Visibility="{Binding Nest6Barcode, Converter={StaticResource StringNullOrEmptyToCollapsedConverter}}"/>
+          <TextBlock Text="6" Canvas.Left="813" Canvas.Top="319" FontSize="36"/>
+          <Viewbox Width="237" Height="159" Canvas.Left="808" Canvas.Top="324"
+                   Visibility="{Binding Nest6Barcode, Converter={StaticResource StringNullOrEmptyToCollapsedConverter}}">
+            <TextBlock Margin="5" Text="{Binding Nest6Barcode}"/>
+          </Viewbox>
+          <Rectangle Width="237" Height="159" Canvas.Left="100" Canvas.Top="526" Fill="Green" Opacity=".5"
+                     Visibility="{Binding Nest7Barcode, Converter={StaticResource StringNullOrEmptyToCollapsedConverter}}"/>
+          <TextBlock Text="7" Canvas.Left="105" Canvas.Top="519" FontSize="36"/>
+          <Viewbox Width="237" Height="159" Canvas.Left="100" Canvas.Top="526"
+                   Visibility="{Binding Nest7Barcode, Converter={StaticResource StringNullOrEmptyToCollapsedConverter}}">
+            <TextBlock Margin="5" Text="{Binding Nest7Barcode}"/>
+          </Viewbox>
+          <Rectangle Width="237" Height="159" Canvas.Left="454" Canvas.Top="526" Fill="Green" Opacity=".5"
+                     Visibility="{Binding Nest8Barcode, Converter={StaticResource StringNullOrEmptyToCollapsedConverter}}"/>
+          <TextBlock Text="8" Canvas.Left="459" Canvas.Top="519" FontSize="36"/>
+          <Viewbox Width="237" Height="159" Canvas.Left="455" Canvas.Top="526"
+                   Visibility="{Binding Nest8Barcode, Converter={StaticResource StringNullOrEmptyToCollapsedConverter}}">
+            <TextBlock Margin="5" Text="{Binding Nest8Barcode}"/>
+          </Viewbox>
+          <Rectangle Width="237" Height="159" Canvas.Left="808" Canvas.Top="526" Fill="Green" Opacity=".5"
+                     Visibility="{Binding Nest9Barcode, Converter={StaticResource StringNullOrEmptyToCollapsedConverter}}"/>
+          <TextBlock Text="9" Canvas.Left="813" Canvas.Top="519" FontSize="36"/>
+          <Viewbox Width="237" Height="159" Canvas.Left="808" Canvas.Top="526"
+                   Visibility="{Binding Nest9Barcode, Converter={StaticResource StringNullOrEmptyToCollapsedConverter}}">
+            <TextBlock Margin="5" Text="{Binding Nest9Barcode}"/>
+          </Viewbox>
+        </Canvas>
+      </Grid>
+    </Viewbox>
+  </Grid>
+</UserControl>

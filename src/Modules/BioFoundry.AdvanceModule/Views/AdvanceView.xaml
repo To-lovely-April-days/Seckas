@@ -1,0 +1,206 @@
+﻿<UserControl
+    x:Class="BioFoundry.AdvanceModule.Views.AdvanceView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="clr-namespace:BioFoundry.AdvanceModule.Views"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:sys="clr-namespace:System;assembly=mscorlib"
+    xmlns:views="clr-namespace:BioFoundry.ApplicationManager.Views;assembly=BioFoundry.ApplicationManager"
+    mc:Ignorable="d">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/BioFoundry.Controls;component/Styles/BaseResources.xaml" />
+                <ResourceDictionary />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Grid HorizontalAlignment="Stretch">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Name="CommandPaletteColumn" Width="370" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Name="ProgramExplorerColumn" Width="240" />
+        </Grid.ColumnDefinitions>
+        <local:CommandPaletteView Margin="5" />
+
+        <GridSplitter
+            Grid.Column="1"
+            Width="1"
+            Margin="-13,0,0,0"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Stretch"
+            Background="#00FFFFFF"
+            Foreground="#00FFFFFF"
+            ResizeBehavior="PreviousAndNext" />
+
+        <Grid Margin="0,5" Column="2">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Name="lowerRow" Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Name="ClipboardColumn" Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <local:BookmarkBar />
+
+            <ScrollViewer
+                Name="DocumentScrollViewer"
+                Grid.Row="1"
+                HorizontalAlignment="Stretch"
+                HorizontalScrollBarVisibility="Visible"
+                PanningMode="HorizontalOnly"
+                VerticalScrollBarVisibility="Disabled">
+                <ItemsControl Name="DocumentItemsControl" ItemsSource="{Binding DocumentManager.AllOpenDocuments}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Loaded="Grid_Loaded" Tag="{Binding}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <local:DocumentView Grid.Column="0" />
+                                <GridSplitter
+                                    Grid.Column="1"
+                                    Width="10"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Stretch"
+                                    Background="#00FFFFFF" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+            <!--<Grid
+                Name="ClipboardViewerGrid"
+                Margin="10,0,0,0"
+                Background="{StaticResource SilverBackground}"
+                Column="1"
+                LayoutUpdated="ClipboardViewerGrid_LayoutUpdated"
+                RowSpan="2"
+                Visibility="{Binding Clipboard.Items, Converter={StaticResource EmptyCollectionToCollapsedConverter}}">
+                <view:ClipboardView
+                    Name="ClipboardView"
+                    Margin="0,0,0,0"
+                    Visibility="{Binding IsEditable, ElementName=TheControl, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            </Grid>
+            <GridSplitter
+                Name="GridSplitter"
+                Grid.RowSpan="2"
+                Grid.Column="1"
+                Width="8"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Stretch"
+                Background="#00FFFFFF"
+                Foreground="#00FFFFFF"
+                Visibility="Collapsed" />
+            <Grid
+                Margin="10,0,0,0"
+                VerticalAlignment="Stretch"
+                Column="2"
+                RowSpan="2"
+                Visibility="{Binding Program.ShowCurrentlyExecutingCommands, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <view:CurrentlyExecutingCommandsList />
+            </Grid>-->
+            <Grid ColumnSpan="3" Row="2">
+                <!--<Grid Visibility="{Binding ShowLog, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <local:LogView />
+                </Grid>
+                <Grid Visibility="{Binding ShowSearch, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <search:SearchToolWindow />
+                </Grid>-->
+                <views:ValidationErrorView />
+            </Grid>
+
+        </Grid>
+
+        <GridSplitter
+            Name="LeftSplitter"
+            Grid.Column="3"
+            Width="1"
+            Margin="0,5,-10,5"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Stretch"
+            ResizeBehavior="PreviousAndNext" />
+
+        <Grid Margin="5" Column="4">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Name="PropertiesRow" Height="300" />
+            </Grid.RowDefinitions>
+            <views:ProgramExplorerView />
+            <Grid
+                Name="PropertiesGrid"
+                Margin="0,10,0,0"
+                Row="1">
+                <Grid
+                    Height="35"
+                    HorizontalAlignment="Stretch"
+                    VerticalAlignment="Top">
+                    <FrameworkElement.ToolTip>
+                        <TextBlock Text="{Binding PropertiesName}">
+                            <FrameworkElement.Style>
+                                <Style TargetType="{x:Type TextBlock}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding PropertiesName}" Value="{x:Static sys:String.Empty}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding PropertiesName}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </FrameworkElement.Style>
+                        </TextBlock>
+                    </FrameworkElement.ToolTip>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock
+                            Margin="5,0,5,5"
+                            VerticalAlignment="Center"
+                            FontFamily="Segoe UI Light"
+                            FontSize="24"
+                            Text="Properties:" />
+                        <Image
+                            Width="16"
+                            Height="16"
+                            Source="{Binding PropertiesImage}" />
+                        <TextBlock
+                            Name="PropertiesNameTextBlock"
+                            Width="200"
+                            Margin="5,0,5,3"
+                            VerticalAlignment="Center"
+                            FontFamily="Segoe UI Light"
+                            FontSize="18"
+                            Text="{Binding PropertiesName}"
+                            TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Grid>
+            </Grid>
+            <ScrollViewer
+                Grid.Row="1"
+                Margin="0,45,0,0"
+                HorizontalScrollBarVisibility="Disabled"
+                VerticalScrollBarVisibility="Auto">
+                <views:PropertiesView />
+            </ScrollViewer>
+            <GridSplitter
+                Grid.Row="1"
+                Height="10"
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Top"
+                Background="#00FFFFFF"
+                Foreground="#00FFFFFF" />
+        </Grid>
+    </Grid>
+</UserControl>

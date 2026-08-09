@@ -1,0 +1,63 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
+    <PlatformTarget>x86</PlatformTarget>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Remove="images\i5deck.png" />
+    <None Remove="images\i7deck.png" />
+    <None Remove="images\Icon.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\BioFoundry.ApplicationManager\BioFoundry.ApplicationManager.csproj" />
+    <ProjectReference Include="..\SILA\IntegratedSolutionsNet60\IntegratedSolutionsNet60.csproj" />
+    <ProjectReference Include="..\SILA\Interop.SILASMessages\Interop.SILASMessages.csproj" />
+    <ProjectReference Include="..\SILA\NetSILAS2005\NetSILAS2005.csproj" />
+    <ProjectReference Include="..\SILA\Sagian.Stable\Sagian.Stable.csproj" />
+    <ProjectReference Include="..\SILA\Sagian\Sagian.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="Interop.FXControlLib">
+      <HintPath>..\..\dll\Biomek.Fxp\FXControlLib.dll</HintPath>
+    </Reference>
+    <Reference Include="Interop.Othros">
+      <HintPath>..\..\dll\Biomek.Fxp\Othros.dll</HintPath>
+    </Reference>
+    <Reference Include="Interop.OthrosCommonLib">
+      <HintPath>..\..\dll\Biomek.Fxp\OthrosCommonLib.dll</HintPath>
+    </Reference>
+    <Reference Include="Interop.OTHROSENGINELib">
+      <HintPath>..\..\dll\Biomek.Fxp\OTHROSENGINELib.dll</HintPath>
+    </Reference>
+    <Reference Include="Thermo.Automation.Devices.Components.Thermo.ActiveXWrapper">
+      <HintPath>..\..\dll\Biomek.Fxp\ActiveXWrapper.dll</HintPath>
+    </Reference>
+    <Reference Include="Interop.Workspace">
+      <HintPath>..\..\dll\Biomek.Fxp\Workspace.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="images\i5deck.png">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\i7deck.png">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\Icon.png">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Resource>
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.ServiceModel.Primitives" Version="6.0.0" />
+  </ItemGroup>
+
+</Project>

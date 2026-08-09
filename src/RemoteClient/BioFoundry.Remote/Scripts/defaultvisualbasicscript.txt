@@ -1,0 +1,40 @@
+﻿Imports System
+Imports System.Windows.Forms
+Imports System.Collections.Generic
+Imports BioSero.GreenButtonGo.Scripting
+
+Namespace GreenButtonGo.Scripting
+
+	Public Class {ScriptName}
+
+	    Public Sub Run(ByVal variables As Dictionary(Of String, Object), ByVal runtimeInfo As RuntimeInfo)
+
+			' Insert code here:  
+
+			Dim numberOfVariables As Integer = variables.Count
+			Dim numberOfBagItems As Integer = runtimeInfo.ObjectBag.Count
+			MessageBox.Show("Number of variables: " + numberOfVariables.ToString() + "   User: " + runtimeInfo.CurrentUser + 
+			   "   Number of items in object bag: " + numberOfBagItems.ToString(), "This is the title")
+
+			' To get/set number variables:
+			'	Dim myNumber As Integer = CType(variables("MyNumber"), Integer)
+			'	variables("MyNumber") = myNumber
+			'
+			' To get/set True/False variables:
+			'	Dim myBoolean As Boolean = CType(variables("MyBoolean"), Boolean)
+			'	variables("MyBoolean") = myBoolean
+			'
+			' To get/set Text variables:
+			'	Dim myText As String = CType(variables("MyText"), String)
+			'	variables("MyText") = myText
+			'
+			' To get/set runtimeInfo ObjectBag (Note: "Key" is a specific string value used to identify an item in the ObjectBag):
+			'  Dim item As object = runtimeInfo.ObjectBag("Key")
+			'  string stringItem = runtimeInfo.ObjectBag("Key").ToString()
+			'  runtimeInfo.ObjectBag.Add("Key", object)
+
+		End Sub
+
+	End Class
+
+End Namespace

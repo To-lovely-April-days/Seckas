@@ -1,0 +1,47 @@
+<converter:UserControl x:Class="BioFoundry.LiquidHandler.Sequences.EvaluationParametersView"
+                       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                       xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                       xmlns:converter="clr-namespace:System.Windows.Controls;assembly=PresentationFramework"
+                         xmlns:appConverters="clr-namespace:BioFoundry.Controls.Common;assembly=BioFoundry.Controls"
+                         xmlns:localconvert="clr-namespace:BioFoundry.ApplicationManager.Converts"
+                       >
+    <FrameworkElement.Resources>
+    <converter:BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
+    <appConverters:EnumDescriptionConverter x:Key="EnumDescriptionConverter"/>
+  </FrameworkElement.Resources>
+  <converter:Grid >
+        <!--converter:TextBlock.Foreground="{StaticResource BlackBrush}"-->
+        <converter:StackPanel>
+      <converter:Grid Visibility="{Binding IsWhileLoop, Converter={StaticResource BooleanToVisibilityConverter}}">
+        <converter:Grid.RowDefinitions>
+          <converter:RowDefinition Height="Auto"/>
+          <converter:RowDefinition Height="Auto"/>
+          <converter:RowDefinition Height="Auto"/>
+        </converter:Grid.RowDefinitions>
+        <converter:StackPanel>
+          <converter:TextBlock Text="Select Variable" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="5,10,5,5"/>
+          <converter:ComboBox Margin="5" MaxWidth="150" DisplayMemberPath="Name" ItemsSource="{Binding Variables}"
+                              SelectedItem="{Binding LeftVariable}"/>
+        </converter:StackPanel>
+        <converter:StackPanel converter:Grid.Row="1">
+          <converter:ComboBox Margin="5" MaxWidth="150" ItemsSource="{Binding LeftVariable.ValidOperators}"
+                              SelectedItem="{Binding Comparison}">
+            <converter:ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <converter:TextBlock HorizontalAlignment="Center" Text="{Binding Converter={StaticResource EnumDescriptionConverter}}"/>
+              </DataTemplate>
+            </converter:ItemsControl.ItemTemplate>
+          </converter:ComboBox>
+        </converter:StackPanel>
+        <converter:StackPanel converter:Grid.Row="2">
+          <converter:ComboBox Margin="5" IsEditable="true" Width="150"
+                              Text="{Binding RightValue, UpdateSourceTrigger=PropertyChanged}"
+                              ItemsSource="{Binding LeftVariable.SettableValuesAndVariables}"
+                              Visibility="{Binding RightIsValue, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+        </converter:StackPanel>
+      </converter:Grid>
+    </converter:StackPanel>
+  </converter:Grid>
+</converter:UserControl>

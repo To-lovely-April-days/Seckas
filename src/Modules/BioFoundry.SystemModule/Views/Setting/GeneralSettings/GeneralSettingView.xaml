@@ -1,0 +1,325 @@
+﻿<UserControl x:Class="BioFoundry.SystemModule.Views.Setting.GeneralSettings.GeneralSettingView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:prims="http://prismlibrary.com/"
+             xmlns:local="clr-namespace:BioFoundry.SystemModule.Views.Setting.GeneralSettings"
+             mc:Ignorable="d" 
+             d:DesignHeight="750" d:DesignWidth="750">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/BioFoundry.Controls;component/Styles/BaseResources.xaml" />
+                <ResourceDictionary Source="pack://application:,,,/HandyControl;component/Themes/Theme.xaml" />
+                <ResourceDictionary>
+                    <SolidColorBrush x:Key="FileNewBackBrush" Color="#F7F7F7" />
+                    <Style x:Key="FileNewCancelButtonStyle" TargetType="Button">
+                        <Setter Property="Foreground" Value="Black" />
+                        <Setter Property="Width" Value="50" />
+                        <Setter Property="Height" Value="30" />
+                        <Setter Property="Background" Value="{StaticResource FileNewBackBrush}" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="Button">
+                                    <Border
+                                        Name="back"
+                                        Padding="1"
+                                        Background="#FF0ABEFF"
+                                        CornerRadius="4">
+                                        <Border Background="{StaticResource FileNewBackBrush}" CornerRadius="4">
+                                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                                        </Border>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="back" Property="Background" Value="Blue" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ResourceDictionary>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <Grid Background="White">
+        <Grid.RowDefinitions>
+            <!--<RowDefinition Height="70"/>-->
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <!--<ColumnDefinition/>-->
+            <ColumnDefinition Width="auto" MinWidth="1271"/>
+        </Grid.ColumnDefinitions>
+
+        <Grid Grid.Row="1" Grid.Column="1">
+            <TabControl Margin="10" BorderThickness="0">
+                <TabItem Header="文件">
+                    <StackPanel Margin="0,0,700,0">
+                        <StackPanel Orientation="Horizontal" Margin="5,5">
+                            <TextBlock Text="默认程序保存路径" Margin="4,0"/>
+                            <TextBox Width="500" Text="{Binding Location1}" Margin="12,0"/>
+                            <Button
+                            Grid.Row="2"
+                            Grid.Column="2"
+                            Margin="5,5"
+                            HorizontalAlignment="Left"
+                            Background="#FFA043"
+                            Command="{Binding OpenChoosePathCommand}"
+                            CommandParameter="T1"
+                            Content="&#xe670;"
+                            FontSize="24"
+                            Style="{StaticResource IconButtonStyle}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="5,5">
+                            <TextBlock Text="系统日志路径" Margin="17,0"/>
+                            <TextBox Width="500" Text="{Binding Location2}" Margin="13,0"/>
+                            <Button
+                            Grid.Row="2"
+                            Grid.Column="2"
+                            Margin="5,5"
+                            HorizontalAlignment="Left"
+                            Background="#FFA043"
+                            Command="{Binding OpenChoosePathCommand}"
+                            CommandParameter="T2"
+                            Content="&#xe670;"
+                            FontSize="24"
+                            Style="{StaticResource IconButtonStyle}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="5,5">
+                            <TextBlock Text="诊断日志路径" Margin="17,0"/>
+                            <TextBox Width="500" Text="{Binding Location3}" Margin="13,0"/>
+                            <Button
+                            Grid.Row="2"
+                            Grid.Column="2"
+                            Margin="5,5"
+                            HorizontalAlignment="Left"
+                            Background="#FFA043"
+                            Command="{Binding OpenChoosePathCommand}"
+                            CommandParameter="T3"
+                            Content="&#xe670;"
+                            FontSize="24"
+                            Style="{StaticResource IconButtonStyle}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="5,5">
+                            <TextBlock Text="工作区日志路径" Margin="9,0"/>
+                            <TextBox Width="500" Text="{Binding Location4}" Margin="15,0"/>
+                            <Button
+                            Grid.Row="2"
+                            Grid.Column="2"
+                            Margin="5,5"
+                            HorizontalAlignment="Left"
+                            Background="#FFA043"
+                            Command="{Binding OpenChoosePathCommand}"
+                            CommandParameter="T4"
+                            Content="&#xe670;"
+                            FontSize="24"
+                            Style="{StaticResource IconButtonStyle}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="5,5">
+                            <TextBlock Text="方法日志路径" Margin="15,0"/>
+                            <TextBox Width="500" Text="{Binding Location5}" Margin="17,0"/>
+                            <Button
+                            Grid.Row="2"
+                            Grid.Column="2"
+                            Margin="5,5"
+                            HorizontalAlignment="Left"
+                            Background="#FFA043"
+                            Command="{Binding OpenChoosePathCommand}"
+                            CommandParameter="T5"
+                            Content="&#xe670;"
+                            FontSize="24"
+                            Style="{StaticResource IconButtonStyle}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="5,5">
+                            <TextBlock Text="运行日志路径" Margin="15,0"/>
+                            <TextBox Width="500" Text="{Binding Location6}" Margin="17,0"/>
+                            <Button
+                            Grid.Row="2"
+                            Grid.Column="2"
+                            Margin="5,5"
+                            HorizontalAlignment="Left"
+                            Background="#FFA043"
+                            Command="{Binding OpenChoosePathCommand}"
+                            CommandParameter="T6"
+                            Content="&#xe670;"
+                            FontSize="24"
+                            Style="{StaticResource IconButtonStyle}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="5,5">
+                            <TextBlock Text="排程日志路径" Margin="15,0"/>
+                            <TextBox Width="500" Text="{Binding Location7}" Margin="17,0"/>
+                            <Button
+                            Grid.Row="2"
+                            Grid.Column="2"
+                            Margin="5,5"
+                            HorizontalAlignment="Left"
+                            Background="#FFA043"
+                            Command="{Binding OpenChoosePathCommand}"
+                            CommandParameter="T7"
+                            Content="&#xe670;"
+                            FontSize="24"
+                            Style="{StaticResource IconButtonStyle}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="5,5">
+                            <TextBlock Text="高级日志路径" Margin="15,0"/>
+                            <TextBox Width="500" Text="{Binding Location8}" Margin="17,0"/>
+                            <Button
+                            Grid.Row="2"
+                            Grid.Column="2"
+                            Margin="5,5"
+                            HorizontalAlignment="Left"
+                            Background="#FFA043"
+                            Command="{Binding OpenChoosePathCommand}"
+                            CommandParameter="T8"
+                            Content="&#xe670;"
+                            FontSize="24"
+                            Style="{StaticResource IconButtonStyle}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="5,5">
+                            <TextBlock Text="错误日志路径" Margin="15,0"/>
+                            <TextBox Width="500" Text="{Binding Location9}" Margin="17,0"/>
+                            <Button
+                            Grid.Row="2"
+                            Grid.Column="2"
+                            Margin="5,5"
+                            HorizontalAlignment="Left"
+                            Background="#FFA043"
+                            Command="{Binding OpenChoosePathCommand}"
+                            CommandParameter="T9"
+                            Content="&#xe670;"
+                            FontSize="24"
+                            Style="{StaticResource IconButtonStyle}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="-1,5">
+                            <TextBlock Text="默认日志文件扩展名"/>
+                            <TextBox Width="500" Margin="12,0" Height="50" Text=".txt"/>
+                            <!--<Button
+                            Grid.Row="2"
+                            Grid.Column="2"
+                            Margin="5,5"
+                            HorizontalAlignment="Left"
+                            Background="#FFA043"
+                            Command="{Binding OpenChoosePathCommand}"
+                            CommandParameter="T10"
+                            Content="&#xe670;"
+                            FontSize="24"
+                            Style="{StaticResource IconButtonStyle}" />-->
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="5,15">
+                            <Button
+                                Width="88"
+                                Height="38"
+                                Margin="120,10,0,0"
+                                HorizontalAlignment="Left"
+                                Content="取消"
+                                IsCancel="True"
+                                Style="{StaticResource FileNewCancelButtonStyle}" />
+                            <Button
+                                Width="88"
+                                Height="38"
+                                Margin="120,10,0,0"
+                                HorizontalAlignment="Right"
+                                Background="#51B6D6"
+                                Command="{Binding OkPathCommand}"
+                                Content="保存"
+                                IsDefault="True"
+                                Style="{StaticResource NormalButtonStyle}" />
+                        </StackPanel>
+                    </StackPanel>
+                </TabItem>
+                <TabItem Header="视图">
+                    <StackPanel Margin="10">
+                        <!--<CheckBox IsThreeState="True" Name="cbSelectAll" Checked="cbSelectAll_CheckedChanged" Unchecked="cbSelectAll_CheckedChanged">Select All</CheckBox>-->
+                        <StackPanel Margin="20,5">
+                            <CheckBox  Margin="25" Background="#FFFFFF" Content="菜单栏显示方法" IsChecked="{Binding CheckForPlate}" ToolTip="Return/Don't Return Error If No Plate Grasped" Checked="CheckBox_Checked" />
+                            <CheckBox  Margin="25" Background="#FFFFFF" Content="菜单栏显示排程" IsChecked="{Binding CheckForPlate}" ToolTip="Return/Don't Return Error If No Plate Grasped" Checked="CheckBox_Checked" />
+                            <CheckBox  Margin="25" Background="#FFFFFF" Content="菜单栏显示高级" IsChecked="{Binding CheckForPlate}" ToolTip="Return/Don't Return Error If No Plate Grasped" Checked="CheckBox_Checked" />
+                            <CheckBox  Margin="25" Background="#FFFFFF" Content="主界面显示超级工具栏" IsChecked="{Binding CheckForPlate}" ToolTip="Return/Don't Return Error If No Plate Grasped" Checked="CheckBox_Checked" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="5,15">
+                            <Button
+                                Width="88"
+                                Height="38"
+                                Margin="120,350,0,0"
+                                HorizontalAlignment="Left"
+                                Content="取消"
+                                IsCancel="True"
+                                Style="{StaticResource FileNewCancelButtonStyle}" />
+                            <Button
+                                Width="88"
+                                Height="38"
+                                Margin="120,350,0,0"
+                                HorizontalAlignment="Right"
+                                Background="#51B6D6"
+                                Command="{Binding OkPathCommand}"
+                                Content="保存"
+                                IsDefault="True"
+                                Style="{StaticResource NormalButtonStyle}" />
+                        </StackPanel>
+                    </StackPanel>
+                </TabItem>
+                <TabItem Header="语言">
+                    <StackPanel>
+                        <StackPanel>
+                            <!--<ComboBox
+                Grid.Row="2"
+                Width="{Binding ElementName=grid, Path=ActualWidth}"
+                Margin="20,20"
+                BorderBrush="{StaticResource WaterMarkBrush}"
+                DisplayMemberPath="DisplayName"
+                FontSize="26"
+                IsEditable="True"
+                ItemsSource="{Binding Langs}"
+                SelectedIndex="0"
+                SelectedValue="{Binding CurrentLangName, UpdateSourceTrigger=PropertyChanged}"
+                SelectedValuePath="Key"
+                Style="{StaticResource XComboBoxStyle}" />-->
+                            <!--<TextBlock
+                Grid.Row="1"
+                Margin="0,10,0,5"
+                FontWeight="Normal"
+                Foreground="{StaticResource LabelBrush}"
+                Text="{Binding Path=(lang:LangProvider.Language)}" />-->
+                            <ComboBox
+                Grid.Row="2"
+                Width="{Binding ElementName=grid, Path=ActualWidth}"
+                Margin="0,0,0,0"
+                BorderBrush="{StaticResource WaterMarkBrush}"
+                DisplayMemberPath="DisplayName"
+                FontSize="13"
+                IsEditable="True"
+                ItemsSource="{Binding Langs}"
+                SelectedIndex="0"
+                SelectedValue="{Binding CurrentLangName, UpdateSourceTrigger=PropertyChanged}"
+                SelectedValuePath="Key"
+                Style="{StaticResource XComboBoxStyle}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="5,15">
+                            <Button
+                                Width="88"
+                                Height="38"
+                                Margin="120,350,0,0"
+                                HorizontalAlignment="Left"
+                                Content="取消"
+                                IsCancel="True"
+                                Style="{StaticResource FileNewCancelButtonStyle}" />
+                            <Button
+                                Width="88"
+                                Height="38"
+                                Margin="120,350,0,0"
+                                HorizontalAlignment="Right"
+                                Background="#51B6D6"
+                                Command="{Binding OkPathCommand}"
+                                Content="保存"
+                                IsDefault="True"
+                                Style="{StaticResource NormalButtonStyle}" />
+                        </StackPanel>
+                    </StackPanel>
+                </TabItem>
+            </TabControl>
+        </Grid>
+    </Grid>
+</UserControl>

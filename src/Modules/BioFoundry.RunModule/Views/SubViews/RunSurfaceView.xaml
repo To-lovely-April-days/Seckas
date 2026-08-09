@@ -1,0 +1,271 @@
+﻿<UserControl
+    x:Class="BioFoundry.RunModule.Views.RunSurfaceView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:baseConvert="clr-namespace:BioFoundry.Controls.Common;assembly=BioFoundry.Controls"
+    xmlns:converts="clr-namespace:BioFoundry.ApplicationManager.Converts;assembly=BioFoundry.ApplicationManager"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:hc="https://handyorg.github.io/handycontrol"
+    xmlns:lang="clr-namespace:BioFoundry.Controls.Languages;assembly=BioFoundry.Controls"
+    xmlns:local="clr-namespace:BioFoundry.RunModule.Views"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:mdi="clr-namespace:WPFMDI;assembly=WPFMDI"
+    xmlns:sys="clr-namespace:System;assembly=mscorlib"
+    HorizontalAlignment="Stretch"
+    mc:Ignorable="d">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/HandyControl;component/Themes/Theme.xaml" />
+                <ResourceDictionary Source="pack://application:,,,/BioFoundry.Controls;component/Styles/BaseResources.xaml" />
+                <ResourceDictionary>
+                    <converts:DimensionAndScaleConverter x:Key="DimensionAndScaleConverter" />
+                    <converts:ImageUriToSourceConverter x:Key="ImageUriToSourceConverter" />
+                    <baseConvert:NullToCollapsedConverter x:Key="NullToCollapsedConverter" />
+                    <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+                    <baseConvert:NullToVisibleConverter x:Key="NullToVisibleConverter" />
+                    <baseConvert:IsSimulatedToOpacityConverter x:Key="IsSimulatedToOpacityConverter" />
+
+                    <Style x:Key="TxBaseStyle" TargetType="TextBlock">
+                        <Setter Property="HorizontalAlignment" Value="Right" />
+                        <Setter Property="VerticalAlignment" Value="Center" />
+                        <Setter Property="FontSize" Value="12" />
+                        <Setter Property="Margin" Value="3" />
+                    </Style>
+
+                    <Style
+                        x:Key="TxStyle"
+                        BasedOn="{StaticResource TxBaseStyle}"
+                        TargetType="TextBlock">
+                        <Setter Property="Padding" Value="5" />
+                        <Setter Property="Background" Value="{StaticResource ForeTextBrush}" />
+                        <Setter Property="FontWeight" Value="Bold" />
+                        <Setter Property="HorizontalAlignment" Value="Stretch" />
+                        <Setter Property="Margin" Value="3" />
+                    </Style>
+
+                    <Style x:Key="MouseOverStackPanelStyle" TargetType="StackPanel">
+                        <Setter Property="Margin" Value="5" />
+                        <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="{StaticResource MainBackBrush}" />
+                                <Setter Property="TextBlock.FontWeight" Value="Bold" />
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </ResourceDictionary>
+
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <UserControl.Triggers>
+        <EventTrigger RoutedEvent="UserControl.Loaded">
+            <BeginStoryboard>
+                <Storyboard>
+
+                    <ObjectAnimationUsingKeyFrames
+                        RepeatBehavior="Forever"
+                        Storyboard.TargetName="txt_time"
+                        Storyboard.TargetProperty="DataContext"
+                        Duration="0:0:2">
+                        <DiscreteObjectKeyFrame KeyTime="0:0:0" Value="{x:Static sys:DateTime.Now}" />
+                        <DiscreteObjectKeyFrame KeyTime="0:0:1" Value="{x:Static sys:DateTime.Now}" />
+                    </ObjectAnimationUsingKeyFrames>
+                </Storyboard>
+            </BeginStoryboard>
+        </EventTrigger>
+    </UserControl.Triggers>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid Margin="5,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="auto" />
+                <ColumnDefinition />
+                <ColumnDefinition />
+            </Grid.ColumnDefinitions>
+            <Border
+                Width="8"
+                Height="62"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Top"
+                Background="{StaticResource DisableBrush}"
+                CornerRadius="3 0 0 3"
+                SnapsToDevicePixels="True" />
+
+            <Border
+                Grid.Column="1"
+                Height="62"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Top"
+                Background="{StaticResource ToolBarBackBrush}"
+                CornerRadius="0 3 3 0"
+                SnapsToDevicePixels="True">
+                <Border.Effect>
+                    <DropShadowEffect
+                        BlurRadius="1"
+                        Opacity="0.5"
+                        ShadowDepth="1" />
+                </Border.Effect>
+
+                <UniformGrid Columns="6">
+                    <StackPanel Style="{StaticResource MouseOverStackPanelStyle}">
+                        <Button
+                            Command="{Binding DisplayLayoutCommand}"
+                            CommandParameter="{Binding ElementName=Container}"
+                            Content="&#xe66b;"
+                            FontSize="18"
+                            Style="{StaticResource BioHandlerIcoButtonStyle}" />
+                        <TextBlock HorizontalAlignment="Center" Text="{Binding [Tablelayout],Source={x:Static lang:LanguageManager.Instance},Mode=OneWay}" />
+                    </StackPanel>
+
+                    <StackPanel Style="{StaticResource MouseOverStackPanelStyle}">
+                        <Button
+                            Command="{Binding DisplayGanttChartCommand}"
+                            CommandParameter="{Binding ElementName=Container}"
+                            Content="&#xe629;"
+                            FontSize="18"
+                            Style="{StaticResource BioHandlerIcoButtonStyle}" />
+                        <TextBlock HorizontalAlignment="Center" Text="{Binding [Gantt],Source={x:Static lang:LanguageManager.Instance},Mode=OneWay}" />
+                    </StackPanel>
+
+                    <StackPanel Style="{StaticResource MouseOverStackPanelStyle}">
+                        <Button
+                            Command="{Binding DisplayProgramCommand}"
+                            CommandParameter="{Binding ElementName=Container}"
+                            Content="&#xe635;"
+                            FontSize="18"
+                            Style="{StaticResource BioHandlerIcoButtonStyle}" />
+                        <TextBlock HorizontalAlignment="Center" Text="{Binding [View],Source={x:Static lang:LanguageManager.Instance},Mode=OneWay}" Width="auto" />
+                    </StackPanel>
+
+                    <StackPanel Style="{StaticResource MouseOverStackPanelStyle}">
+                        <Button
+                            Command="{Binding DisplayLabwareCommand}"
+                            CommandParameter="{Binding ElementName=Container}"
+                            Content="&#xe665;"
+                            FontSize="18"
+                            Style="{StaticResource BioHandlerIcoButtonStyle}" />
+                        <TextBlock HorizontalAlignment="Center" Text="{Binding [DailyRecord],Source={x:Static lang:LanguageManager.Instance},Mode=OneWay}" />
+                    </StackPanel>
+
+                    <StackPanel Style="{StaticResource MouseOverStackPanelStyle}">
+                        <Button
+                            Command="{Binding DisplayProcessStatusCommand}"
+                            CommandParameter="{Binding ElementName=Container}"
+                            Content="&#xe6a2;"
+                            FontSize="18"
+                            Style="{StaticResource BioHandlerIcoButtonStyle}" />
+                        <TextBlock HorizontalAlignment="Center" Text="{Binding [Status],Source={x:Static lang:LanguageManager.Instance},Mode=OneWay}" />
+                    </StackPanel>
+
+                    <StackPanel Style="{StaticResource MouseOverStackPanelStyle}">
+                        <Button
+                            Command="{Binding DisplayAllViewCommand}"
+                            CommandParameter="{Binding ElementName=Container}"
+                            Content="&#xe6a1;"
+                            FontSize="18"
+                            Style="{StaticResource BioHandlerIcoButtonStyle}" />
+                        <TextBlock HorizontalAlignment="Center" Text="{Binding [AllViews],Source={x:Static lang:LanguageManager.Instance},Mode=OneWay}" />
+                    </StackPanel>
+
+                </UniformGrid>
+
+            </Border>
+
+            <StackPanel
+                Grid.Column="2"
+                HorizontalAlignment="Right"
+                Orientation="Horizontal">
+                <UniformGrid
+                    HorizontalAlignment="Right"
+                    Columns="2"
+                    Rows="2">
+                    <TextBlock Style="{StaticResource TxBaseStyle}" Text="{Binding [Current Time:],Source={x:Static lang:LanguageManager.Instance},Mode=OneWay}" />
+                    <TextBlock
+                        Name="txt_time"
+                        DataContext="{x:Static sys:DateTime.Now}"
+                        Style="{StaticResource TxStyle}"
+                        Text="{Binding Now, Mode=OneWay, StringFormat='yyyy-MM-dd HH:mm:ss'}" />
+
+                    <TextBlock Style="{StaticResource TxBaseStyle}" Text="{Binding [Start Time:],Source={x:Static lang:LanguageManager.Instance},Mode=OneWay}" />
+                    <TextBlock Style="{StaticResource TxStyle}" Text="{Binding CurJobStartTime, StringFormat='yyyy-MM-dd HH:mm:ss'}" />
+                </UniformGrid>
+
+
+                <UniformGrid
+                    HorizontalAlignment="Right"
+                    Columns="2"
+                    Rows="2">
+                    <TextBlock Style="{StaticResource TxBaseStyle}" Text="{Binding [Run Time:],Source={x:Static lang:LanguageManager.Instance},Mode=OneWay}" />
+                    <TextBlock
+                        FontWeight="Bold"
+                        Style="{StaticResource TxStyle}"
+                        Text="{Binding CurJobRunTime, StringFormat='{}{0:hh\\:mm\\:ss}'}" />
+
+                    <TextBlock Style="{StaticResource TxBaseStyle}" Text="{Binding [Simulation Run:],Source={x:Static lang:LanguageManager.Instance},Mode=OneWay}" />
+                    <CheckBox
+                        x:Name="simulateCbk"
+                        Height="25"
+                        Margin="5,0,0,0"
+                        HorizontalAlignment="Left"
+                        IsChecked="{Binding SimulationMode}"
+                        IsEnabled="{Binding NotRunning}"
+                        Style="{StaticResource chkBase}" />
+                </UniformGrid>
+
+                <!--  Visibility="{Binding ElementName=simulateCbk, Path=IsChecked, Converter={StaticResource BooleanToVisibilityConverter}}"  -->
+                <UniformGrid
+                    HorizontalAlignment="Right"
+                    Columns="2"
+                    Rows="2"
+                    Visibility="Collapsed">
+                    <TextBlock Style="{StaticResource TxBaseStyle}" Text="Throtte:" />
+
+                    <Slider
+                        VerticalAlignment="Center"
+                        IsMoveToPointEnabled="True"
+                        Value="{Binding Scale}" />
+
+                    <TextBlock Style="{StaticResource TxBaseStyle}" Text="快速仿真:" />
+                    <CheckBox
+                        Height="25"
+                        HorizontalAlignment="Left"
+                        Style="{StaticResource chkBase}" />
+                </UniformGrid>
+            </StackPanel>
+
+
+        </Grid>
+
+        <DockPanel Grid.Row="1">
+            <mdi:ControlContainer x:Name="Container">
+                <mdi:ControlChild Msg="{Binding [Tablelayout],Source={x:Static lang:LanguageManager.Instance},Mode=OneWay}">
+                    <local:IntegrationCtr />
+                </mdi:ControlChild>
+
+                <mdi:ControlChild Msg="{Binding [Gantt],Source={x:Static lang:LanguageManager.Instance},Mode=OneWay}">
+                    <local:RuntimeDataView />
+                </mdi:ControlChild>
+
+                <mdi:ControlChild Msg="{Binding [View],Source={x:Static lang:LanguageManager.Instance},Mode=OneWay}">
+                    <local:WorkflowCtr />
+                </mdi:ControlChild>
+
+                <mdi:ControlChild Msg="{Binding [DailyRecord],Source={x:Static lang:LanguageManager.Instance},Mode=OneWay}">
+                    <local:LabwareProgressCtr />
+                </mdi:ControlChild>
+
+                <mdi:ControlChild Msg="{Binding [Status],Source={x:Static lang:LanguageManager.Instance},Mode=OneWay}">
+                    <local:ProcessStatusRecordCtr />
+                </mdi:ControlChild>
+
+            </mdi:ControlContainer>
+        </DockPanel>
+    </Grid>
+
+</UserControl>

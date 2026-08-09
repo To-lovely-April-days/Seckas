@@ -1,0 +1,344 @@
+﻿<UserControl
+    x:Class="BioFoundry.FileModule.Views.Dialog.FileNewDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="clr-namespace:BioFoundry.FileModule.Views.Dialog"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:lang="clr-namespace:BioFoundry.Controls.Languages;assembly=BioFoundry.Controls"
+    Height="343"
+    Width="703"
+    mc:Ignorable="d">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/BioFoundry.Controls;component/Styles/BaseResources.xaml" />
+                <ResourceDictionary Source="pack://application:,,,/HandyControl;component/Themes/Theme.xaml" />
+                <ResourceDictionary Source="pack://application:,,,/BioFoundry.Controls;component/Styles/TextBoxStyles.xaml" />
+                <ResourceDictionary>
+                    <SolidColorBrush x:Key="FileNewBackBrush" Color="#F7F7F7" />
+                    <SolidColorBrush x:Key="LineBrush" Color="#999999" />
+
+                    <Style x:Key="FileNewCloseIconButtonStyle" TargetType="Button">
+                        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                        <Setter Property="BorderThickness" Value="0" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="Button">
+
+                                    <TextBlock
+                                        Name="backIcon"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        FontFamily="{StaticResource Iconfont}"
+                                        FontSize="20"
+                                        Text="&#xe637;" />
+
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="backIcon" Property="FontSize" Value="23" />
+                                            <Setter TargetName="backIcon" Property="Foreground" Value="Blue" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+
+                    <Style x:Key="FileNewTextBoxStyle" TargetType="TextBox">
+                        <Setter Property="Height" Value="36" />
+                        <Setter Property="FontSize" Value="14" />
+                        <Setter Property="Padding" Value="5,0,0,0" />
+                        <Setter Property="Background" Value="{DynamicResource {x:Static SystemColors.WindowBrushKey}}" />
+                        <Setter Property="BorderBrush" Value="{StaticResource TextBox.Static.Border}" />
+                        <Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.ControlTextBrushKey}}" />
+                        <Setter Property="BorderThickness" Value="1" />
+                        <Setter Property="KeyboardNavigation.TabNavigation" Value="None" />
+                        <Setter Property="HorizontalAlignment" Value="Left" />
+                        <Setter Property="HorizontalContentAlignment" Value="Left" />
+                        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                        <Setter Property="AllowDrop" Value="true" />
+                        <Setter Property="ScrollViewer.PanningMode" Value="VerticalFirst" />
+                        <Setter Property="Stylus.IsFlicksEnabled" Value="False" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="{x:Type TextBox}">
+
+                                    <Border
+                                        x:Name="border"
+                                        Height="30"
+                                        Background="{TemplateBinding Background}"
+                                        BorderBrush="{TemplateBinding BorderBrush}"
+                                        BorderThickness="{TemplateBinding BorderThickness}"
+                                        CornerRadius="5"
+                                        SnapsToDevicePixels="True">
+                                        <ScrollViewer
+                                            x:Name="PART_ContentHost"
+                                            Grid.Column="1"
+                                            Margin="5,0"
+                                            VerticalAlignment="Center"
+                                            Focusable="false"
+                                            HorizontalScrollBarVisibility="Hidden"
+                                            VerticalScrollBarVisibility="Hidden" />
+                                    </Border>
+
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsEnabled" Value="false">
+                                            <Setter TargetName="border" Property="Opacity" Value="0.56" />
+                                        </Trigger>
+                                        <Trigger Property="IsMouseOver" Value="true">
+                                            <Setter TargetName="border" Property="BorderBrush" Value="{StaticResource TextBox.MouseOver.Border}" />
+                                        </Trigger>
+                                        <Trigger Property="IsKeyboardFocused" Value="true">
+                                            <Setter TargetName="border" Property="BorderBrush" Value="{StaticResource TextBox.Focus.Border}" />
+                                        </Trigger>
+                                        <Trigger Property="IsReadOnly" Value="True">
+                                            <Setter TargetName="border" Property="Background" Value="#F7F9FA" />
+                                        </Trigger>
+                                        <Trigger Property="Text" Value="{x:Null}">
+                                            <Setter Property="Background" Value="{DynamicResource HintText}" />
+                                        </Trigger>
+                                        <Trigger Property="Text" Value="">
+                                            <Setter Property="Background" Value="{DynamicResource HintText}" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                        <Style.Triggers>
+
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsInactiveSelectionHighlightEnabled" Value="true" />
+                                    <Condition Property="IsSelectionActive" Value="false" />
+                                </MultiTrigger.Conditions>
+                                <Setter Property="SelectionBrush" Value="{DynamicResource {x:Static SystemColors.InactiveSelectionHighlightBrushKey}}" />
+                            </MultiTrigger>
+                        </Style.Triggers>
+                    </Style>
+
+
+                    <Style x:Key="FileNewCancelButtonStyle" TargetType="Button">
+                        <Setter Property="Foreground" Value="Black" />
+                        <Setter Property="Width" Value="50" />
+                        <Setter Property="Height" Value="30" />
+                        <Setter Property="Background" Value="{StaticResource FileNewBackBrush}" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="Button">
+                                    <Border
+                                        Name="back"
+                                        Padding="1"
+                                        Background="#FF0ABEFF"
+                                        CornerRadius="4">
+                                        <Border Background="{StaticResource FileNewBackBrush}" CornerRadius="4">
+                                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                                        </Border>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="back" Property="Background" Value="Blue" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+
+                </ResourceDictionary>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Grid Background="Transparent">
+        <Border Margin="2,1,2,3" CornerRadius="5">
+            <Border.Effect>
+                <DropShadowEffect
+                    BlurRadius="10"
+                    Opacity="0.5"
+                    ShadowDepth="0"
+                    Color="#000000" />
+            </Border.Effect>
+            <!--  700 340  -->
+            <Grid Background="{StaticResource FileNewBackBrush}" Margin="0,-1,0,1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="60" />
+                    <RowDefinition Height="280" />
+                </Grid.RowDefinitions>
+                <Grid Grid.Row="0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="20" />
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="40" MinWidth="40" />
+                        <ColumnDefinition Width="30" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock
+                        Grid.Column="1"
+                        VerticalAlignment="Center"
+                        FontSize="20"
+                        Text="{Binding [File_NewCreateDoc], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"  />
+
+
+                    <Button
+                        Grid.Column="3"
+                        Width="40"
+                        Command="{Binding CloseWindowCommand}"
+                        Style="{StaticResource FileNewCloseIconButtonStyle}" />
+
+                    <!--  空占位，遮盖X  -->
+
+                    <TextBlock
+                        Grid.Column="4"
+                        HorizontalAlignment="Stretch"
+                        VerticalAlignment="Stretch" />
+                </Grid>
+
+                <Grid Grid.Row="1">
+
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="auto" />
+                            <RowDefinition Height="auto" />
+                            <RowDefinition Height="auto" />
+                            <RowDefinition Height="auto" />
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="215" />
+                            <ColumnDefinition Width="350" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <!--  横杠  -->
+                        <Rectangle
+                            Grid.Row="0"
+                            Grid.ColumnSpan="3"
+                            Height="1"
+                            HorizontalAlignment="Stretch"
+                            VerticalAlignment="Top"
+                            Fill="{StaticResource LineBrush}" />
+
+                        <TextBlock
+                            Grid.Row="1"
+                            Grid.Column="0"
+                            Margin="0,44,0,0"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            FontSize="16">
+                            <Run Text="{Binding [File_DocName], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"/>
+                            <Run Text=":"/>
+                        </TextBlock>
+                        
+                        
+                        <TextBox
+                            Grid.Row="1"
+                            Grid.Column="1"
+                            Grid.ColumnSpan="2"
+                            Width="350"
+                            Margin="2,44,0,0"
+                            Style="{StaticResource FileNewTextBoxStyle}"
+                            Text="{Binding ProgramName}">
+                            <TextBox.Resources>
+                                <VisualBrush
+                                    x:Key="HintText"
+                                    AlignmentX="Left"
+                                    AlignmentY="Center"
+                                    Opacity="0.5"
+                                    Stretch="None"
+                                    TileMode="None">
+                                    <VisualBrush.Visual>
+                                        <Grid Background="Transparent">
+                                            <TextBlock
+                                                Margin="12,0,0,0"
+                                                FontSize="14"
+                                                Text="{Binding [File_PleaseLogin], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"/>
+                                        </Grid>
+                                    </VisualBrush.Visual>
+                                </VisualBrush>
+                            </TextBox.Resources>
+
+                        </TextBox>
+
+                        <TextBlock
+                            Grid.Row="2"
+                            Grid.Column="0"
+                            Margin="0,27,0,0"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            FontSize="16">
+                            <Run Text="{Binding [File_SaveLocation], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"/>
+                            <Run Text=":"/>
+                        </TextBlock>
+                        <TextBox
+                            Grid.Row="2"
+                            Grid.Column="1"
+                            Width="350"
+                            Margin="2,27,0,0"
+                            Style="{StaticResource FileNewTextBoxStyle}"
+                            Text="{Binding Location}">
+
+                            <TextBox.Resources>
+                                <VisualBrush
+                                    x:Key="HintText"
+                                    AlignmentX="Left"
+                                    AlignmentY="Center"
+                                    Opacity="0.5"
+                                    Stretch="None"
+                                    TileMode="None">
+                                    <VisualBrush.Visual>
+                                        <Grid Background="Transparent">
+                                            <TextBlock
+                                                Margin="12,0,0,0"
+                                                FontSize="14"
+                                                Text="C:\" />
+                                        </Grid>
+                                    </VisualBrush.Visual>
+                                </VisualBrush>
+                            </TextBox.Resources>
+                        </TextBox>
+                        <Button
+                            Grid.Row="2"
+                            Grid.Column="2"
+                            Margin="0,27,0,0"
+                            HorizontalAlignment="Left"
+                            Background="#FFA043"
+                            Command="{Binding OpenChoosePathCommand}"
+                            Content="&#xe670;"
+                            FontSize="24"
+                            Style="{StaticResource IconButtonStyle}" />
+                        <StackPanel
+                            Grid.Row="3"
+                            Grid.ColumnSpan="3"
+                            Margin="0,70,0,0"
+                            Orientation="Horizontal">
+
+                            <Button
+                                Width="88"
+                                Height="38"
+                                Margin="258,0,0,0"
+                                HorizontalAlignment="Left"
+                                Content="{Binding [Cancel], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"
+                                IsCancel="True"
+                                Style="{StaticResource FileNewCancelButtonStyle}" />
+
+                            <Button
+                                Width="88"
+                                Height="38"
+                                Margin="48,0,0,0"
+                                HorizontalAlignment="Right"
+                                Background="#51B6D6"
+                                Command="{Binding OkPathCommand}"
+                                Content="{Binding [Confirm], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"
+                                IsDefault="True"
+                                Style="{StaticResource NormalButtonStyle}" />
+
+
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </Grid>
+        </Border>
+    </Grid>
+
+
+</UserControl>

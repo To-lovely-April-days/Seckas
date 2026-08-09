@@ -1,0 +1,40 @@
+﻿<UserControl x:Class="BioFoundry.LiquidHandler.Sequences.ShuffleStepPropertiesView2"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:BioFoundry.LiquidHandler.Sequences"
+              xmlns:convert="clr-namespace:BioFoundry.Controls.Common;assembly=BioFoundry.Controls">
+
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/BioFoundry.Controls;component/Styles/BaseResources.xaml" />
+                <!--<ResourceDictionary Source="pack://application:,,,/HandyControl;component/Themes/Theme.xaml" />-->
+                <ResourceDictionary>
+                    <convert:BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+                </ResourceDictionary>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Grid>
+        <StackPanel>
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Margin="5" Text="Starting Nest:" Width="110"/>
+                <ComboBox Margin="5" Width="100" IsEditable="true" ToolTip="Select the nest to to move from"
+                  ItemsSource="{Binding SequenceManager.Instrument.Nests}" SelectedItem="{Binding StartingNest}"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Margin="5" Text="Ending Nest:" Width="110"/>
+                <ComboBox Margin="5" Width="100" IsEditable="true" ToolTip="Select the nest to to move to"
+                  ItemsSource="{Binding SequenceManager.Instrument.Nests}" SelectedItem="{Binding EndingNest}"/>
+            </StackPanel>
+            <CheckBox Margin="5" Content="Make Step Conditional" IsChecked="{Binding IsConditional}"/>
+            <UserControl Content="{Binding GetEvaluationView}"
+                         Visibility="{Binding IsConditional, Converter={StaticResource BooleanToVisibilityConverter}}"
+                   /> 
+            <UserControl MaxHeight="150" Content="{Binding DeckView}"/>
+        </StackPanel>
+    </Grid>
+</UserControl>

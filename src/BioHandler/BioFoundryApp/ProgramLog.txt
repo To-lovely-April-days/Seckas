@@ -1,0 +1,313 @@
+2022/10/17 14:36:37,Starting BioFoundry: 1.0.0.0
+2022/10/17 14:38:12,Starting BioFoundry: 1.0.0.0
+2022/10/17 14:39:36,Starting BioFoundry: 1.0.0.0
+2022/10/17 14:40:38,Starting BioFoundry: 1.0.0.0
+2022/10/17 14:40:57,Starting BioFoundry: 1.0.0.0
+2022/10/17 14:41:12,Starting BioFoundry: 1.0.0.0
+2022/10/17 14:41:59,Starting BioFoundry: 1.0.0.0
+2022/10/17 14:42:34,Starting BioFoundry: 1.0.0.0
+2022/10/17 14:48:01,Starting BioFoundry: 1.0.0.0
+2022/10/17 14:50:45,Starting BioFoundry: 1.0.0.0
+2022/10/17 14:55:04,Starting BioFoundry: 1.0.0.0
+2022/10/17 14:55:45,Starting BioFoundry: 1.0.0.0
+2022/10/17 14:56:28,Starting BioFoundry: 1.0.0.0
+2022/10/17 14:59:41,Starting BioFoundry: 1.0.0.0
+2022/10/17 15:01:11,Starting BioFoundry: 1.0.0.0
+2022/10/17 15:24:50,Starting BioFoundry: 1.0.0.0
+2022/10/17 15:27:02,Starting BioFoundry: 1.0.0.0
+2022/10/17 15:27:14,Starting BioFoundry: 1.0.0.0
+2022/10/17 15:35:58,Starting BioFoundry: 1.0.0.0
+2022/10/17 15:39:38,Starting BioFoundry: 1.0.0.0
+2022/10/17 15:39:39,Program Load Complete.
+2022/10/17 15:43:29,Starting BioFoundry: 1.0.0.0
+2022/10/17 15:43:30,Program Load Complete.
+2022/10/17 15:45:07,Starting BioFoundry: 1.0.0.0
+2022/10/17 15:45:08,Program Load Complete.
+2022/10/17 16:39:43,Starting BioFoundry: 1.0.0.0
+2022/10/17 16:39:44,Program Load Complete.
+2022/10/17 16:41:06,Starting BioFoundry: 1.0.0.0
+2022/10/17 16:41:06,Program Load Complete.
+2022/10/17 16:41:57,Starting BioFoundry: 1.0.0.0
+2022/10/17 16:41:58,Program Load Complete.
+2022/10/17 16:56:49,Starting BioFoundry: 1.0.0.0
+2022/10/17 16:56:50,Program Load Complete.
+2022/10/17 16:59:33,Starting BioFoundry: 1.0.0.0
+2022/10/17 16:59:34,Program Load Complete.
+2022/10/17 16:59:55,Starting BioFoundry: 1.0.0.0
+2022/10/17 16:59:55,Program Load Complete.
+2022/10/17 17:00:26,Starting BioFoundry: 1.0.0.0
+2022/10/17 17:00:27,Program Load Complete.
+2022/10/17 17:01:24,Starting BioFoundry: 1.0.0.0
+2022/10/17 17:01:24,Program Load Complete.
+2022/10/17 17:58:35,Starting BioFoundry: 1.0.0.0
+2022/10/17 18:03:20,Program Load Complete.
+2022/10/17 19:12:12,Starting BioFoundry: 1.0.0.0
+2022/10/17 19:12:17,Program Load Complete.
+2022/10/17 19:12:38,Starting BioFoundry: 1.0.0.0
+2022/10/17 19:12:38,Program Load Complete.
+2022/10/17 19:12:49,Program Close Requested.
+2022/10/17 19:12:49,Program Closing.
+2022/10/17 19:13:19,Starting BioFoundry: 1.0.0.0
+2022/10/17 19:13:19,Program Load Complete.
+2022/10/17 19:14:52,Program Close Requested.
+2022/10/17 19:14:52,Program Closing.
+2022/10/17 19:15:23,Starting BioFoundry: 1.0.0.0
+2022/10/17 19:15:23,Program Load Complete.
+2022/10/17 19:16:40,Program Close Requested.
+2022/10/17 19:16:40,Program Closing.
+2022/10/17 19:16:53,Starting BioFoundry: 1.0.0.0
+2022/10/17 19:16:54,Program Load Complete.
+2022/10/17 19:18:14,Program Close Requested.
+2022/10/17 19:18:14,Program Closing.
+2022/10/17 19:18:28,Starting BioFoundry: 1.0.0.0
+2022/10/17 19:18:29,Program Load Complete.
+2022/10/17 19:20:26,Program Close Requested.
+2022/10/17 19:20:28,Program Closing.
+2022/10/17 19:21:19,Starting BioFoundry: 1.0.0.0
+2022/10/17 19:21:20,Program Load Complete.
+2022/10/17 19:24:43,Program Close Requested.
+2022/10/17 19:24:43,Program Closing.
+2022/10/17 19:25:51,Starting BioFoundry: 1.0.0.0
+2022/10/17 19:25:52,Program Load Complete.
+2022/10/17 19:26:21,Program Close Requested.
+2022/10/17 19:26:21,Program Closing.
+2022/10/17 19:28:07,Starting BioFoundry: 1.0.0.0
+2022/10/17 19:28:08,Program Load Complete.
+2022/10/17 19:29:17,Starting BioFoundry: 1.0.0.0
+2022/10/17 19:29:17,Program Load Complete.
+2022/10/17 19:30:14,Starting BioFoundry: 1.0.0.0
+2022/10/17 19:30:15,Program Load Complete.
+2022/10/17 19:30:41,Program Close Requested.
+2022/10/17 19:30:41,Program Closing.
+2022/10/17 19:33:46,Starting BioFoundry: 1.0.0.0
+2022/10/17 19:33:46,Program Load Complete.
+2022/10/17 19:33:54,Program Close Requested.
+2022/10/17 19:33:54,Program Closing.
+2022/10/17 19:46:50,Starting BioFoundry: 1.0.0.0
+2022/10/17 19:46:50,Program Load Complete.
+2022/10/17 19:47:02,Starting BioFoundry: 1.0.0.0
+2022/10/17 19:47:03,Program Load Complete.
+2022/10/17 19:55:57,Starting BioFoundry: 1.0.0.0
+2022/10/17 19:55:58,Program Load Complete.
+2022/10/17 21:31:09,Starting BioFoundry: 1.0.0.0
+2022/10/17 21:31:10,Program Load Complete.
+2022/10/17 21:31:19,Program Close Requested.
+2022/10/17 21:31:19,Program Closing.
+2022/10/17 21:33:01,Starting BioFoundry: 1.0.0.0
+2022/10/17 21:33:02,Program Load Complete.
+2022/10/17 21:33:20,Program Close Requested.
+2022/10/17 21:33:20,Program Closing.
+2022/10/17 21:33:43,Starting BioFoundry: 1.0.0.0
+2022/10/17 21:33:43,Program Load Complete.
+2022/10/17 21:35:53,Starting BioFoundry: 1.0.0.0
+2022/10/17 21:35:54,Program Load Complete.
+2022/10/17 21:36:26,Starting BioFoundry: 1.0.0.0
+2022/10/17 21:36:26,Program Load Complete.
+2022/10/17 21:36:52,Starting BioFoundry: 1.0.0.0
+2022/10/17 21:36:53,Program Load Complete.
+2022/10/17 21:36:58,Program Close Requested.
+2022/10/17 21:36:58,Program Closing.
+2022/10/17 21:37:57,Starting BioFoundry: 1.0.0.0
+2022/10/17 21:37:58,Program Load Complete.
+2022/10/17 21:38:02,Program Close Requested.
+2022/10/17 21:38:02,Program Closing.
+2022/10/17 21:38:27,Starting BioFoundry: 1.0.0.0
+2022/10/17 21:38:28,Program Load Complete.
+2022/10/17 21:38:38,Program Close Requested.
+2022/10/17 21:38:38,Program Closing.
+2022/10/17 21:41:42,Starting BioFoundry: 1.0.0.0
+2022/10/17 21:41:42,Program Load Complete.
+2022/10/17 21:41:49,Program Close Requested.
+2022/10/17 21:41:49,Program Closing.
+2022/10/17 21:41:54,Program Close Requested.
+2022/10/17 21:41:54,Program Closing.
+2022/10/17 21:42:02,Program Close Requested.
+2022/10/17 21:42:02,Program Closing.
+2022/10/17 21:50:56,Starting BioFoundry: 1.0.0.0
+2022/10/17 21:50:56,Program Load Complete.
+2022/10/17 21:51:03,Program Close Requested.
+2022/10/17 21:51:03,Program Closing.
+2022/10/17 21:51:31,Starting BioFoundry: 1.0.0.0
+2022/10/17 21:51:31,Program Load Complete.
+2022/10/17 21:51:43,Program Close Requested.
+2022/10/17 21:51:43,Program Closing.
+2022/10/17 21:54:08,Starting BioFoundry: 1.0.0.0
+2022/10/17 21:54:08,Program Load Complete.
+2022/10/17 21:54:35,Starting BioFoundry: 1.0.0.0
+2022/10/17 21:54:35,Program Load Complete.
+2022/10/17 21:54:47,Program Close Requested.
+2022/10/17 21:54:47,Program Closing.
+2022/10/17 21:56:11,Starting BioFoundry: 1.0.0.0
+2022/10/17 21:56:11,Program Load Complete.
+2022/10/17 21:56:49,Program Close Requested.
+2022/10/17 21:56:52,Program Closing.
+2022/10/17 21:57:32,Starting BioFoundry: 1.0.0.0
+2022/10/17 21:57:33,Program Load Complete.
+2022/10/17 21:57:48,Program Close Requested.
+2022/10/17 21:57:48,Program Closing.
+2022/10/17 22:04:13,Starting BioFoundry: 1.0.0.0
+2022/10/17 22:04:13,Program Load Complete.
+2022/10/17 22:04:21,Starting BioFoundry: 1.0.0.0
+2022/10/17 22:04:22,Program Load Complete.
+2022/10/17 22:04:55,Program Close Requested.
+2022/10/17 22:04:55,Program Closing.
+2022/10/18 8:49:33,Starting BioFoundry: 1.0.0.0
+2022/10/18 8:50:10,Error:Error loading driver: 'D:\Xiao\BioFoundry\src\BioFoundry.Shell\bin\Debug\net6.0-windows\Drivers\KX2RobotControl.dll': Could not load file or assembly 'KX2RobotControl, Version=1.0.1.7, Culture=neutral, PublicKeyToken=null, processorArchitecture=x86'. The given assembly name or codebase was invalid. (0x80131047)
+2022/10/18 8:50:12,Error:Error loading driver: 'D:\Xiao\BioFoundry\src\BioFoundry.Shell\bin\Debug\net6.0-windows\Drivers\PeakRobotics.KX2.Driver.dll': Could not load file or assembly 'BioSero.GreenButtonGo.Base, Version=4.5.7198.12771, Culture=neutral, PublicKeyToken=null'. 系统找不到指定的文件。
+2022/10/18 8:50:55,Error:Error loading driver: 'D:\Xiao\BioFoundry\src\BioFoundry.Shell\bin\Debug\net6.0-windows\Drivers\PeakRobotics.KX2.Driver.dll': Could not load file or assembly 'EdgyCode.ApplicationManager, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null'. 系统找不到指定的文件。
+2022/10/18 8:50:56,Program Load Complete.
+2022/10/18 8:52:18,Starting BioFoundry: 1.0.0.0
+2022/10/18 12:39:12,Starting BioFoundry: 1.0.0.0
+2022/10/18 12:39:52,Loaded PeakRobotics.KX2.Driver, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+2022/10/18 12:40:08,Error:Error loading driver: 'D:\Xiao\BioFoundry\src\BioFoundry.Shell\bin\Debug\net6.0-windows\Drivers\KX2RobotControl.dll': Could not load file or assembly 'KX2RobotControl, Version=1.0.1.7, Culture=neutral, PublicKeyToken=null, processorArchitecture=x86'. The given assembly name or codebase was invalid. (0x80131047)
+2022/10/18 12:40:08,Program Load Complete.
+2022/10/18 12:47:04,Starting BioFoundry: 1.0.0.0
+2022/10/18 12:47:07,Loaded PeakRobotics.KX2.Driver, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+2022/10/18 12:47:07,Error:Error loading driver: 'D:\Xiao\BioFoundry\src\BioFoundry.Shell\bin\Debug\net6.0-windows\Drivers\KX2RobotControl.dll': Could not load file or assembly 'KX2RobotControl, Version=1.0.1.7, Culture=neutral, PublicKeyToken=null, processorArchitecture=x86'. The given assembly name or codebase was invalid. (0x80131047)
+2022/10/18 12:47:08,Program Load Complete.
+2022/10/18 12:47:58,Starting BioFoundry: 1.0.0.0
+2022/10/18 12:48:05,Loaded PeakRobotics.KX2.Driver, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+2022/10/18 12:49:07,Error:Error loading driver: 'D:\Xiao\BioFoundry\src\BioFoundry.Shell\bin\Debug\net6.0-windows\Drivers\KX2RobotControl.dll': Could not load file or assembly 'KX2RobotControl, Version=1.0.1.7, Culture=neutral, PublicKeyToken=null, processorArchitecture=x86'. The given assembly name or codebase was invalid. (0x80131047)
+2022/10/18 12:52:03,Program Load Complete.
+2022/10/18 12:55:08,Starting BioFoundry: 1.0.0.0
+2022/10/18 12:55:09,Loaded PeakRobotics.KX2.Driver, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+2022/10/18 12:55:09,Error:Error loading driver: 'D:\Xiao\BioFoundry\src\BioFoundry.Shell\bin\Debug\net6.0-windows\Drivers\KX2RobotControl.dll': Could not load file or assembly 'KX2RobotControl, Version=1.0.1.7, Culture=neutral, PublicKeyToken=null, processorArchitecture=x86'. The given assembly name or codebase was invalid. (0x80131047)
+2022/10/18 12:55:14,Program Load Complete.
+2022/10/18 12:56:29,Starting BioFoundry: 1.0.0.0
+2022/10/18 12:56:29,Loaded PeakRobotics.KX2.Driver, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+2022/10/18 12:56:29,Error:Error loading driver: 'D:\Xiao\BioFoundry\src\BioFoundry.Shell\bin\Debug\net6.0-windows\Drivers\KX2RobotControl.dll': Could not load file or assembly 'KX2RobotControl, Version=1.0.1.7, Culture=neutral, PublicKeyToken=null, processorArchitecture=x86'. The given assembly name or codebase was invalid. (0x80131047)
+2022/10/18 12:56:30,Program Load Complete.
+2022/10/18 13:04:12,Starting BioFoundry: 1.0.0.0
+2022/10/18 13:04:12,Loaded PeakRobotics.KX2.Driver, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+2022/10/18 13:04:12,Error:Error loading driver: 'D:\Xiao\BioFoundry\src\BioFoundry.Shell\bin\Debug\net6.0-windows\Drivers\KX2RobotControl.dll': Could not load file or assembly 'KX2RobotControl, Version=1.0.1.7, Culture=neutral, PublicKeyToken=null, processorArchitecture=x86'. The given assembly name or codebase was invalid. (0x80131047)
+2022/10/18 13:04:13,Program Load Complete.
+2022/10/18 13:06:05,Starting BioFoundry: 1.0.0.0
+2022/10/18 13:06:06,Loaded PeakRobotics.KX2.Driver, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+2022/10/18 13:06:06,Error:Error loading driver: 'D:\Xiao\BioFoundry\src\BioFoundry.Shell\bin\Debug\net6.0-windows\Drivers\KX2RobotControl.dll': Could not load file or assembly 'KX2RobotControl, Version=1.0.1.7, Culture=neutral, PublicKeyToken=null, processorArchitecture=x86'. The given assembly name or codebase was invalid. (0x80131047)
+2022/10/18 13:06:06,Program Load Complete.
+2022/10/18 13:10:04,Starting BioFoundry: 1.0.0.0
+2022/10/18 13:10:05,Loaded PeakRobotics.KX2.Driver, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+2022/10/18 13:10:05,Error:Error loading driver: 'D:\Xiao\BioFoundry\src\BioFoundry.Shell\bin\Debug\net6.0-windows\Drivers\KX2RobotControl.dll': Could not load file or assembly 'KX2RobotControl, Version=1.0.1.7, Culture=neutral, PublicKeyToken=null, processorArchitecture=x86'. The given assembly name or codebase was invalid. (0x80131047)
+2022/10/18 13:10:05,Program Load Complete.
+2022/10/18 13:31:23,Starting BioFoundry: 1.0.0.0
+2022/10/18 13:31:23,Loaded PeakRobotics.KX2.Driver, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+2022/10/18 13:31:23,Error:Error loading driver: 'D:\Xiao\BioFoundry\src\BioFoundry.Shell\bin\Debug\net6.0-windows\Drivers\KX2RobotControl.dll': Could not load file or assembly 'KX2RobotControl, Version=1.0.1.7, Culture=neutral, PublicKeyToken=null, processorArchitecture=x86'. The given assembly name or codebase was invalid. (0x80131047)
+2022/10/18 13:31:24,Program Load Complete.
+2022/10/18 13:55:17,Starting BioFoundry: 1.0.0.0
+2022/10/18 13:55:18,Loaded PeakRobotics.KX2.Driver, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+2022/10/18 13:55:18,Error:Error loading driver: 'D:\Xiao\BioFoundry\src\BioFoundry.Shell\bin\Debug\net6.0-windows\Drivers\KX2RobotControl.dll': Could not load file or assembly 'KX2RobotControl, Version=1.0.1.7, Culture=neutral, PublicKeyToken=null, processorArchitecture=x86'. The given assembly name or codebase was invalid. (0x80131047)
+2022/10/18 13:55:18,Program Load Complete.
+2022/10/18 13:55:46,Starting BioFoundry: 1.0.0.0
+2022/10/18 13:55:47,Loaded PeakRobotics.KX2.Driver, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+2022/10/18 13:55:47,Error:Error loading driver: 'D:\Xiao\BioFoundry\src\BioFoundry.Shell\bin\Debug\net6.0-windows\Drivers\KX2RobotControl.dll': Could not load file or assembly 'KX2RobotControl, Version=1.0.1.7, Culture=neutral, PublicKeyToken=null, processorArchitecture=x86'. The given assembly name or codebase was invalid. (0x80131047)
+2022/10/18 13:55:47,Program Load Complete.
+2022/10/18 14:29:29,Starting BioFoundry: 1.0.0.0
+2022/10/18 14:29:29,Loaded PeakRobotics.KX2.Driver, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+2022/10/18 14:29:29,Error:Error loading driver: 'D:\Xiao\BioFoundry\src\BioFoundry.Shell\bin\Debug\net6.0-windows\Drivers\KX2RobotControl.dll': Could not load file or assembly 'KX2RobotControl, Version=1.0.1.7, Culture=neutral, PublicKeyToken=null, processorArchitecture=x86'. The given assembly name or codebase was invalid. (0x80131047)
+2022/10/18 14:29:30,Program Load Complete.
+2022/10/18 14:30:42,Starting BioFoundry: 1.0.0.0
+2022/10/18 14:30:43,Loaded PeakRobotics.KX2.Driver, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+2022/10/18 14:30:43,Error:Error loading driver: 'D:\Xiao\BioFoundry\src\BioFoundry.Shell\bin\Debug\net6.0-windows\Drivers\KX2RobotControl.dll': Could not load file or assembly 'KX2RobotControl, Version=1.0.1.7, Culture=neutral, PublicKeyToken=null, processorArchitecture=x86'. The given assembly name or codebase was invalid. (0x80131047)
+2022/10/18 14:30:43,Program Load Complete.
+2022/10/18 14:31:19,Program Close Requested.
+2022/10/18 14:31:19,Program Closing.
+2022/10/18 14:35:55,Starting BioFoundry: 1.0.0.0
+2022/10/18 14:35:55,Loaded PeakRobotics.KX2.Driver, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+2022/10/18 14:35:55,Error:Error loading driver: 'D:\Xiao\BioFoundry\src\BioFoundry.Shell\bin\Debug\net6.0-windows\Drivers\KX2RobotControl.dll': Could not load file or assembly 'KX2RobotControl, Version=1.0.1.7, Culture=neutral, PublicKeyToken=null, processorArchitecture=x86'. The given assembly name or codebase was invalid. (0x80131047)
+2022/10/18 14:35:55,Program Load Complete.
+2022/10/18 14:38:30,Starting BioFoundry: 1.0.0.0
+2022/10/18 14:38:30,Loaded PeakRobotics.KX2.Driver, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+2022/10/18 14:38:30,Error:Error loading driver: 'D:\Xiao\BioFoundry\src\BioFoundry.Shell\bin\Debug\net6.0-windows\Drivers\KX2RobotControl.dll': Could not load file or assembly 'KX2RobotControl, Version=1.0.1.7, Culture=neutral, PublicKeyToken=null, processorArchitecture=x86'. The given assembly name or codebase was invalid. (0x80131047)
+2022/10/18 14:38:31,Program Load Complete.
+2022/10/18 14:38:40,Program Close Requested.
+2022/10/18 14:38:40,Program Closing.
+2022/10/18 14:39:09,Starting BioFoundry: 1.0.0.0
+2022/10/18 14:39:09,Loaded PeakRobotics.KX2.Driver, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+2022/10/18 14:39:09,Error:Error loading driver: 'D:\Xiao\BioFoundry\src\BioFoundry.Shell\bin\Debug\net6.0-windows\Drivers\KX2RobotControl.dll': Could not load file or assembly 'KX2RobotControl, Version=1.0.1.7, Culture=neutral, PublicKeyToken=null, processorArchitecture=x86'. The given assembly name or codebase was invalid. (0x80131047)
+2022/10/18 14:39:10,Program Load Complete.
+2022/10/18 14:43:50,Starting BioFoundry: 1.0.0.0
+2022/10/18 14:43:51,Loaded PeakRobotics.KX2.Driver, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+2022/10/18 14:43:51,Error:Error loading driver: 'D:\Xiao\BioFoundry\src\BioFoundry.Shell\bin\Debug\net6.0-windows\Drivers\KX2RobotControl.dll': Could not load file or assembly 'KX2RobotControl, Version=1.0.1.7, Culture=neutral, PublicKeyToken=null, processorArchitecture=x86'. The given assembly name or codebase was invalid. (0x80131047)
+2022/10/18 14:43:51,Program Load Complete.
+2022/10/18 15:31:31,Starting BioFoundry: 1.0.0.0
+2022/10/18 15:31:31,Loaded PeakRobotics.KX2.Driver, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+2022/10/18 15:31:31,Error:Error loading driver: 'D:\Xiao\BioFoundry\src\BioFoundry.Shell\bin\Debug\net6.0-windows\Drivers\KX2RobotControl.dll': Could not load file or assembly 'KX2RobotControl, Version=1.0.1.7, Culture=neutral, PublicKeyToken=null, processorArchitecture=x86'. The given assembly name or codebase was invalid. (0x80131047)
+2022/10/18 15:31:32,Program Load Complete.
+2022/10/18 15:36:46,Starting BioFoundry: 1.0.0.0
+2022/10/18 15:36:46,Loaded PeakRobotics.KX2.Driver, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+2022/10/18 15:36:46,Error:Error loading driver: 'D:\Xiao\BioFoundry\src\BioFoundry.Shell\bin\Debug\net6.0-windows\Drivers\KX2RobotControl.dll': Could not load file or assembly 'KX2RobotControl, Version=1.0.1.7, Culture=neutral, PublicKeyToken=null, processorArchitecture=x86'. The given assembly name or codebase was invalid. (0x80131047)
+2022/10/18 15:36:47,Program Load Complete.
+2022/10/18 15:43:07,Starting BioFoundry: 1.0.0.0
+2022/10/18 15:43:07,Loaded PeakRobotics.KX2.Driver, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+2022/10/18 15:43:07,Error:Error loading driver: 'D:\Xiao\BioFoundry\src\BioFoundry.Shell\bin\Debug\net6.0-windows\Drivers\KX2RobotControl.dll': Could not load file or assembly 'KX2RobotControl, Version=1.0.1.7, Culture=neutral, PublicKeyToken=null, processorArchitecture=x86'. The given assembly name or codebase was invalid. (0x80131047)
+2022/10/18 15:43:08,Program Load Complete.
+2022/10/18 15:44:36,Starting BioFoundry: 1.0.0.0
+2022/10/18 15:44:37,Loaded PeakRobotics.KX2.Driver, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+2022/10/18 15:44:37,Error:Error loading driver: 'D:\Xiao\BioFoundry\src\BioFoundry.Shell\bin\Debug\net6.0-windows\Drivers\KX2RobotControl.dll': Could not load file or assembly 'KX2RobotControl, Version=1.0.1.7, Culture=neutral, PublicKeyToken=null, processorArchitecture=x86'. The given assembly name or codebase was invalid. (0x80131047)
+2022/10/18 15:44:37,Program Load Complete.
+2022/10/18 15:46:45,Starting BioFoundry: 1.0.0.0
+2022/10/18 15:46:46,Loaded PeakRobotics.KX2.Driver, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+2022/10/18 15:46:46,Error:Error loading driver: 'D:\Xiao\BioFoundry\src\BioFoundry.Shell\bin\Debug\net6.0-windows\Drivers\KX2RobotControl.dll': Could not load file or assembly 'KX2RobotControl, Version=1.0.1.7, Culture=neutral, PublicKeyToken=null, processorArchitecture=x86'. The given assembly name or codebase was invalid. (0x80131047)
+2022/10/18 15:46:46,Program Load Complete.
+2022/10/18 16:03:16,Starting BioFoundry: 1.0.0.0
+2022/10/18 16:03:16,Loaded PeakRobotics.KX2.Driver, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+2022/10/18 16:03:16,Error:Error loading driver: 'D:\Xiao\BioFoundry\src\BioFoundry.Shell\bin\Debug\net6.0-windows\Drivers\KX2RobotControl.dll': Could not load file or assembly 'KX2RobotControl, Version=1.0.1.7, Culture=neutral, PublicKeyToken=null, processorArchitecture=x86'. The given assembly name or codebase was invalid. (0x80131047)
+2022/10/18 16:03:17,Program Load Complete.
+2022/10/18 16:26:17,Starting BioFoundry: 1.0.0.0
+2022/10/18 16:26:18,Loaded PeakRobotics.KX2.Driver, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+2022/10/18 16:26:18,Error:Error loading driver: 'D:\Xiao\BioFoundry\src\BioFoundry.Shell\bin\Debug\net6.0-windows\Drivers\KX2RobotControl.dll': Could not load file or assembly 'KX2RobotControl, Version=1.0.1.7, Culture=neutral, PublicKeyToken=null, processorArchitecture=x86'. The given assembly name or codebase was invalid. (0x80131047)
+2022/10/18 16:26:18,Program Load Complete.
+2022/10/18 16:30:05,Program Close Requested.
+2022/10/18 16:30:05,Program Closing.
+2022/10/18 16:47:41,Starting BioFoundry: 1.0.0.0
+2022/10/18 16:47:42,Loaded PeakRobotics.KX2.Driver, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+2022/10/18 16:47:42,Error:Error loading driver: 'D:\Xiao\BioFoundry\src\BioFoundry.Shell\bin\Debug\net6.0-windows\Drivers\KX2RobotControl.dll': Could not load file or assembly 'KX2RobotControl, Version=1.0.1.7, Culture=neutral, PublicKeyToken=null, processorArchitecture=x86'. The given assembly name or codebase was invalid. (0x80131047)
+2022/10/18 16:47:42,Program Load Complete.
+2022/10/18 16:58:58,Starting BioFoundry: 1.0.0.0
+2022/10/18 16:58:58,Loaded PeakRobotics.KX2.Driver, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+2022/10/18 16:58:58,Error:Error loading driver: 'D:\Xiao\BioFoundry\src\BioFoundry.Shell\bin\Debug\net6.0-windows\Drivers\KX2RobotControl.dll': Could not load file or assembly 'KX2RobotControl, Version=1.0.1.7, Culture=neutral, PublicKeyToken=null, processorArchitecture=x86'. The given assembly name or codebase was invalid. (0x80131047)
+2022/10/18 16:58:59,Program Load Complete.
+2022/10/18 17:14:42,Program Close Requested.
+2022/10/18 17:14:42,Program Closing.
+2022/10/18 17:16:16,Starting BioFoundry: 1.0.0.0
+2022/10/18 17:16:16,Loaded PeakRobotics.KX2.Driver, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+2022/10/18 17:16:16,Error:Error loading driver: 'D:\Xiao\BioFoundry\src\BioFoundry.Shell\bin\Debug\net6.0-windows\Drivers\KX2RobotControl.dll': Could not load file or assembly 'KX2RobotControl, Version=1.0.1.7, Culture=neutral, PublicKeyToken=null, processorArchitecture=x86'. The given assembly name or codebase was invalid. (0x80131047)
+2022/10/18 17:16:17,Program Load Complete.
+2022/10/18 17:19:17,Starting BioFoundry: 1.0.0.0
+2022/10/18 17:19:18,Loaded PeakRobotics.KX2.Driver, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+2022/10/18 17:19:18,Error:Error loading driver: 'D:\Xiao\BioFoundry\src\BioFoundry.Shell\bin\Debug\net6.0-windows\Drivers\KX2RobotControl.dll': Could not load file or assembly 'KX2RobotControl, Version=1.0.1.7, Culture=neutral, PublicKeyToken=null, processorArchitecture=x86'. The given assembly name or codebase was invalid. (0x80131047)
+2022/10/18 17:19:18,Program Load Complete.
+2022/10/18 17:19:38,Starting BioFoundry: 1.0.0.0
+2022/10/18 17:19:38,Loaded PeakRobotics.KX2.Driver, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+2022/10/18 17:19:38,Error:Error loading driver: 'D:\Xiao\BioFoundry\src\BioFoundry.Shell\bin\Debug\net6.0-windows\Drivers\KX2RobotControl.dll': Could not load file or assembly 'KX2RobotControl, Version=1.0.1.7, Culture=neutral, PublicKeyToken=null, processorArchitecture=x86'. The given assembly name or codebase was invalid. (0x80131047)
+2022/10/18 17:19:39,Program Load Complete.
+2022/10/18 22:49:36,Starting BioFoundry: 1.0.0.0
+2022/10/18 22:49:37,Loaded PeakRobotics.KX2.Driver, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+2022/10/18 22:49:37,Error:Error loading driver: 'D:\Xiao\BioFoundry\src\BioFoundry.Shell\bin\Debug\net6.0-windows\Drivers\KX2RobotControl.dll': Could not load file or assembly 'KX2RobotControl, Version=1.0.1.7, Culture=neutral, PublicKeyToken=null, processorArchitecture=x86'. The given assembly name or codebase was invalid. (0x80131047)
+2022/10/18 22:49:38,Program Load Complete.
+2022/10/18 22:49:50,Starting BioFoundry: 1.0.0.0
+2022/10/18 22:49:50,Loaded PeakRobotics.KX2.Driver, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+2022/10/18 22:49:50,Error:Error loading driver: 'D:\Xiao\BioFoundry\src\BioFoundry.Shell\bin\Debug\net6.0-windows\Drivers\KX2RobotControl.dll': Could not load file or assembly 'KX2RobotControl, Version=1.0.1.7, Culture=neutral, PublicKeyToken=null, processorArchitecture=x86'. The given assembly name or codebase was invalid. (0x80131047)
+2022/10/18 22:49:51,Program Load Complete.
+2022/10/18 22:50:06,Program Close Requested.
+2022/10/18 22:50:06,Program Closing.
+2022/10/18 22:50:10,Starting BioFoundry: 1.0.0.0
+2022/10/18 22:50:10,Loaded PeakRobotics.KX2.Driver, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+2022/10/18 22:50:10,Error:Error loading driver: 'D:\Xiao\BioFoundry\src\BioFoundry.Shell\bin\Debug\net6.0-windows\Drivers\KX2RobotControl.dll': Could not load file or assembly 'KX2RobotControl, Version=1.0.1.7, Culture=neutral, PublicKeyToken=null, processorArchitecture=x86'. The given assembly name or codebase was invalid. (0x80131047)
+2022/10/18 22:50:11,Program Load Complete.
+2022/10/18 22:51:52,Program Close Requested.
+2022/10/18 22:51:52,Program Closing.
+2022/10/19 8:42:16,Starting BioFoundry: 1.0.0.0
+2022/10/19 8:42:16,Loaded PeakRobotics.KX2.Driver, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+2022/10/19 8:42:16,Error:Error loading driver: 'D:\Xiao\BioFoundry\src\BioFoundry.Shell\bin\Debug\net6.0-windows\Drivers\KX2RobotControl.dll': Could not load file or assembly 'KX2RobotControl, Version=1.0.1.7, Culture=neutral, PublicKeyToken=null, processorArchitecture=x86'. The given assembly name or codebase was invalid. (0x80131047)
+2022/10/19 8:42:17,Program Load Complete.
+2022/10/19 8:42:56,Starting BioFoundry: 1.0.0.0
+2022/10/19 8:42:56,Loaded PeakRobotics.KX2.Driver, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+2022/10/19 8:42:56,Error:Error loading driver: 'D:\Xiao\BioFoundry\src\BioFoundry.Shell\bin\Debug\net6.0-windows\Drivers\KX2RobotControl.dll': Could not load file or assembly 'KX2RobotControl, Version=1.0.1.7, Culture=neutral, PublicKeyToken=null, processorArchitecture=x86'. The given assembly name or codebase was invalid. (0x80131047)
+2022/10/19 8:42:57,Program Load Complete.
+2022/10/19 8:44:21,Starting BioFoundry: 1.0.0.0
+2022/10/19 8:44:21,Loaded PeakRobotics.KX2.Driver, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+2022/10/19 8:44:21,Error:Error loading driver: 'D:\Xiao\BioFoundry\src\BioFoundry.Shell\bin\Debug\net6.0-windows\Drivers\KX2RobotControl.dll': Could not load file or assembly 'KX2RobotControl, Version=1.0.1.7, Culture=neutral, PublicKeyToken=null, processorArchitecture=x86'. The given assembly name or codebase was invalid. (0x80131047)
+2022/10/19 8:44:22,Program Load Complete.
+2022/10/19 8:45:22,Program Close Requested.
+2022/10/19 8:45:22,Program Closing.

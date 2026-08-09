@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'" />
+
+  <ItemGroup>
+    <Compile Remove="Steps\**" />
+    <EmbeddedResource Remove="Steps\**" />
+    <None Remove="Steps\**" />
+    <Page Remove="Steps\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Remove="NemoDll\ModbusHelp.cs" />
+    <Compile Remove="OccpiedProcess.cs" />
+    <Compile Remove="Test2LiquidDriver - 复制.cs" />
+    <Compile Remove="Test2LiquidDriver2.cs" />
+    <Compile Remove="Test2LiquidInstrument - 复制.cs" />
+    <Compile Remove="Test2LiquidInstrument2.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Remove="images\i5deck.png" />
+    <None Remove="images\i7deck.png" />
+    <None Remove="images\Icon.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\BioFoundry.LiquidHandler\BioFoundry.LiquidHandler.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="images\i5deck.png">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\i7deck.png">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\Icon.png">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Resource>
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,69 @@
+﻿<UserControl
+    x:Class="BioFoundry.ProcessModule.Views.ProcessSimulationTimesControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="clr-namespace:BioFoundry.ProcessModule.Views"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+    <Grid>
+        <Border Margin="1,1,1,1.5" Background="#FFFFFFFF">
+            <Grid Margin="3">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="3" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="3" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="45" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock
+                    Grid.Row="0"
+                    Grid.Column="0"
+                    HorizontalAlignment="Right"
+                    Text="Est. Duration:" />
+                <TextBox
+                    Grid.Row="0"
+                    Grid.Column="1"
+                    Margin="3,0"
+                    Text="{Binding ExecutionTimeSeconds}" />
+                <TextBlock
+                    Grid.Row="0"
+                    Grid.Column="2"
+                    Text="(sec.)" />
+                <TextBlock
+                    Grid.Row="2"
+                    Grid.Column="0"
+                    HorizontalAlignment="Right"
+                    Text="Robot Get Time:" />
+                <TextBox
+                    Grid.Row="2"
+                    Grid.Column="1"
+                    Margin="3,0"
+                    Text="{Binding RobotGetTimeInSeconds}" />
+                <TextBlock
+                    Grid.Row="2"
+                    Grid.Column="2"
+                    Text="(sec.)" />
+                <TextBlock
+                    Grid.Row="4"
+                    Grid.Column="0"
+                    HorizontalAlignment="Right"
+                    Text="Robot Put Time:" />
+                <TextBox
+                    Grid.Row="4"
+                    Grid.Column="1"
+                    Margin="3,0"
+                    Text="{Binding RobotPutTimeInSeconds}" />
+                <TextBlock
+                    Grid.Row="4"
+                    Grid.Column="2"
+                    Text="(sec.)" />
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

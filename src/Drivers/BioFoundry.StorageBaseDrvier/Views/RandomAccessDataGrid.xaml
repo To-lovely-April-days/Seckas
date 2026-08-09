@@ -1,0 +1,279 @@
+<UserControl
+    x:Class="BioFoundry.StorageBaseDrvier.Views.RandomAccessDataGrid"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:baseStorage="clr-namespace:BioFoundry.ApplicationManager.Storages;assembly=BioFoundry.ApplicationManager"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:storage="clr-namespace:BioFoundry.StorageBaseDrvier"
+    xmlns:views="clr-namespace:BioFoundry.StorageBaseDrvier.Views">
+    <FrameworkElement.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/BioFoundry.Controls;component/Styles/BaseResources.xaml" />
+                <!--<ResourceDictionary Source="pack://application:,,,/HandyControl;component/Themes/Theme.xaml" />-->
+
+            </ResourceDictionary.MergedDictionaries>
+
+        </ResourceDictionary>
+    </FrameworkElement.Resources>
+    <Grid DataContext="{Binding StorageManager}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <DataGrid
+            Name="MyDataGrid"
+            AutoGenerateColumns="False"
+            CanUserAddRows="False"
+            CanUserDeleteRows="False"
+            CanUserReorderColumns="False"
+            CanUserSortColumns="False"
+            EnableRowVirtualization="False"
+            ItemsSource="{Binding DataTableHelper.WorkingShelfCollection}">
+            <DataGrid.Columns>
+                <DataGridTextColumn
+                    Binding="{Binding Hotel}"
+                    Header="Hotel"
+                    IsReadOnly="True">
+                    <DataGridBoundColumn.ElementStyle>
+                        <Style TargetType="{x:Type TextBlock}">
+                            <Setter Property="TextBlock.TextAlignment" Value="Center" />
+                        </Style>
+                    </DataGridBoundColumn.ElementStyle>
+                </DataGridTextColumn>
+                <DataGridTextColumn
+                    Binding="{Binding Shelf}"
+                    Header="Shelf"
+                    IsReadOnly="True">
+                    <DataGridBoundColumn.ElementStyle>
+                        <Style TargetType="{x:Type TextBlock}">
+                            <Setter Property="TextBlock.TextAlignment" Value="Center" />
+                        </Style>
+                    </DataGridBoundColumn.ElementStyle>
+                </DataGridTextColumn>
+                <DataGridTextColumn Binding="{Binding Barcode}" Header="Barcode">
+                    <DataGridBoundColumn.ElementStyle>
+                        <Style TargetType="{x:Type TextBlock}">
+                            <Setter Property="TextBlock.TextAlignment" Value="Center" />
+                        </Style>
+                    </DataGridBoundColumn.ElementStyle>
+                </DataGridTextColumn>
+                <DataGridTextColumn Binding="{Binding Previous_Barcode}" Header="Previous Barcode">
+                    <DataGridBoundColumn.ElementStyle>
+                        <Style TargetType="{x:Type TextBlock}">
+                            <Setter Property="TextBlock.TextAlignment" Value="Center" />
+                        </Style>
+                    </DataGridBoundColumn.ElementStyle>
+                </DataGridTextColumn>
+                <DataGridTextColumn Binding="{Binding Zone}" Header="Zone">
+                    <DataGridBoundColumn.ElementStyle>
+                        <Style TargetType="{x:Type TextBlock}">
+                            <Setter Property="TextBlock.TextAlignment" Value="Center" />
+                        </Style>
+                    </DataGridBoundColumn.ElementStyle>
+                </DataGridTextColumn>
+                <DataGridComboBoxColumn
+                    Header="Labware"
+                    ItemsSource="{Binding Source={x:Static baseStorage:Content.AllLabware}}"
+                    SelectedItemBinding="{Binding Labware}" />
+                <DataGridTextColumn Binding="{Binding Incubation_Start}" Header="Incubation Start">
+                    <DataGridBoundColumn.ElementStyle>
+                        <Style TargetType="{x:Type TextBlock}">
+                            <Setter Property="TextBlock.TextAlignment" Value="Center" />
+                        </Style>
+                    </DataGridBoundColumn.ElementStyle>
+                </DataGridTextColumn>
+                <DataGridTextColumn Binding="{Binding Incubation_Duration}" Header="Incubation Duration">
+                    <DataGridBoundColumn.ElementStyle>
+                        <Style TargetType="{x:Type TextBlock}">
+                            <Setter Property="TextBlock.TextAlignment" Value="Center" />
+                        </Style>
+                    </DataGridBoundColumn.ElementStyle>
+                </DataGridTextColumn>
+                <DataGridTextColumn Binding="{Binding Has_Been_Run}" Header="Has_Been_Run">
+                    <DataGridBoundColumn.ElementStyle>
+                        <Style TargetType="{x:Type TextBlock}">
+                            <Setter Property="TextBlock.TextAlignment" Value="Center" />
+                        </Style>
+                    </DataGridBoundColumn.ElementStyle>
+                </DataGridTextColumn>
+                <DataGridTextColumn Binding="{Binding Is_Lidded}" Header="Is_Lidded">
+                    <DataGridBoundColumn.ElementStyle>
+                        <Style TargetType="{x:Type TextBlock}">
+                            <Setter Property="TextBlock.TextAlignment" Value="Center" />
+                        </Style>
+                    </DataGridBoundColumn.ElementStyle>
+                </DataGridTextColumn>
+                <DataGridTextColumn Binding="{Binding Is_Sealed}" Header="Is_Sealed">
+                    <DataGridBoundColumn.ElementStyle>
+                        <Style TargetType="{x:Type TextBlock}">
+                            <Setter Property="TextBlock.TextAlignment" Value="Center" />
+                        </Style>
+                    </DataGridBoundColumn.ElementStyle>
+                </DataGridTextColumn>
+                <DataGridTextColumn Binding="{Binding Placed_By_Process}" Header="Incubation Process">
+                    <DataGridBoundColumn.ElementStyle>
+                        <Style TargetType="{x:Type TextBlock}">
+                            <Setter Property="TextBlock.TextAlignment" Value="Center" />
+                        </Style>
+                    </DataGridBoundColumn.ElementStyle>
+                </DataGridTextColumn>
+                <DataGridTextColumn
+                    Binding="{Binding Hotel_Physical_Position}"
+                    Header="Hotel Physical Position"
+                    IsReadOnly="True">
+                    <DataGridBoundColumn.ElementStyle>
+                        <Style TargetType="{x:Type TextBlock}">
+                            <Setter Property="TextBlock.TextAlignment" Value="Center" />
+                        </Style>
+                    </DataGridBoundColumn.ElementStyle>
+                </DataGridTextColumn>
+            </DataGrid.Columns>
+            <DataGrid.RowStyle>
+                <Style TargetType="{x:Type DataGridRow}">
+                    <Setter Property="DataGridRow.IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
+                </Style>
+            </DataGrid.RowStyle>
+        </DataGrid>
+        <Expander
+            Grid.Row="1"
+            Header="Advanced"
+            IsExpanded="True">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="10" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock
+                    Grid.Row="0"
+                    Grid.Column="0"
+                    VerticalAlignment="Center"
+                    Text="Set Zone in Selection to" />
+                <ComboBox
+                    Grid.Row="0"
+                    Grid.Column="1"
+                    Width="100"
+                    Margin="5"
+                    VerticalAlignment="Center"
+                    IsEditable="True"
+                    ItemsSource="{Binding ZoneOptions}"
+                    Text="{Binding DataTableHelper.Zone}" />
+                <Button
+                    Grid.Row="0"
+                    Grid.Column="2"
+                    Width="60"
+                    Margin="0,5,5,5"
+                    VerticalAlignment="Center"
+                    Command="{Binding DataTableHelper.SetZone}"
+                    Content="Set"
+                    Style="{StaticResource NormalButtonStyle}" />
+                <TextBlock
+                    Grid.Row="1"
+                    Grid.Column="0"
+                    VerticalAlignment="Center"
+                    Text="Set Labware in Selection to" />
+                <ComboBox
+                    Grid.Row="1"
+                    Grid.Column="1"
+                    Width="100"
+                    Margin="5"
+                    VerticalAlignment="Center"
+                    IsEditable="True"
+                    ItemsSource="{Binding Source={x:Static baseStorage:Content.AllLabware}}"
+                    Text="{Binding DataTableHelper.Labware}" />
+                <Button
+                    Grid.Row="1"
+                    Grid.Column="2"
+                    Width="60"
+                    Margin="0,5,5,5"
+                    VerticalAlignment="Center"
+                    Command="{Binding DataTableHelper.SetLabware}"
+                    Content="Set"
+                    Style="{StaticResource NormalButtonStyle}" />
+                <TextBlock
+                    Grid.Row="2"
+                    Grid.Column="0"
+                    VerticalAlignment="Center"
+                    Text="Set Is Lidded in Selection to" />
+                <ComboBox
+                    Grid.Row="2"
+                    Grid.Column="1"
+                    Width="100"
+                    Margin="5"
+                    VerticalAlignment="Center"
+                    Text="{Binding DataTableHelper.IsLidded}">
+                    <ComboBoxItem>True</ComboBoxItem>
+                    <ComboBoxItem>False</ComboBoxItem>
+                </ComboBox>
+                <Button
+                    Grid.Row="2"
+                    Grid.Column="2"
+                    Width="60"
+                    Margin="0,5,5,5"
+                    VerticalAlignment="Center"
+                    Command="{Binding DataTableHelper.SetIsLidded}"
+                    Content="Set"
+                    Style="{StaticResource NormalButtonStyle}" />
+                <TextBlock
+                    Grid.Row="0"
+                    Grid.Column="4"
+                    VerticalAlignment="Center"
+                    Text="Set Is Sealed in Selection to" />
+                <ComboBox
+                    Grid.Row="0"
+                    Grid.Column="5"
+                    Width="100"
+                    Margin="5"
+                    VerticalAlignment="Center"
+                    Text="{Binding DataTableHelper.IsSealed}">
+                    <ComboBoxItem>True</ComboBoxItem>
+                    <ComboBoxItem>False</ComboBoxItem>
+                </ComboBox>
+                <Button
+                    Grid.Row="0"
+                    Grid.Column="6"
+                    Width="60"
+                    Margin="0,5,5,5"
+                    VerticalAlignment="Center"
+                    Command="{Binding DataTableHelper.SetIsSealed}"
+                    Content="Set"
+                    Style="{StaticResource NormalButtonStyle}" />
+                <TextBlock
+                    Grid.Row="1"
+                    Grid.Column="4"
+                    VerticalAlignment="Center"
+                    Text="Create Barcode Sequence" />
+                <ComboBox
+                    Grid.Row="1"
+                    Grid.Column="5"
+                    Width="100"
+                    Margin="5"
+                    VerticalAlignment="Center"
+                    IsEditable="True"
+                    ItemsSource="{Binding PlateBarcodeOptions}"
+                    Text="{Binding DataTableHelper.SequenceText}" />
+                <Button
+                    Grid.Row="1"
+                    Grid.Column="6"
+                    Width="60"
+                    Margin="0,5,5,5"
+                    VerticalAlignment="Center"
+                    Command="{Binding DataTableHelper.GenerateBarcodeSequence}"
+                    Content="Set"
+                    Style="{StaticResource NormalButtonStyle}" />
+            </Grid>
+        </Expander>
+    </Grid>
+</UserControl>

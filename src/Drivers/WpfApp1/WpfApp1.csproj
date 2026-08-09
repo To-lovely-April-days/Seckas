@@ -1,0 +1,22 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.IO.Ports" Version="6.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SILA\IntegratedSolutionsNet60\IntegratedSolutionsNet60.csproj" />
+    <ProjectReference Include="..\SILA\Interop.SILASMessages\Interop.SILASMessages.csproj" />
+    <ProjectReference Include="..\SILA\NetSILAS2005\NetSILAS2005.csproj" />
+    <ProjectReference Include="..\SILA\Sagian.Stable\Sagian.Stable.csproj" />
+    <ProjectReference Include="..\SILA\Sagian\Sagian.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,33 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Remove="images\icon.png" />
+    <None Remove="images\icononrail.png" />
+    <None Remove="images\top.png" />
+    <None Remove="images\toponrail.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\BioFoundry.ApplicationManager\BioFoundry.ApplicationManager.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="ClassLibrary_ControlBean">
+      <HintPath>..\..\dll\hitbot\ClassLibrary_ControlBean.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="images\icon.png" />
+    <Resource Include="images\icononrail.png" />
+    <Resource Include="images\top.png" />
+    <Resource Include="images\toponrail.png" />
+  </ItemGroup>
+
+</Project>

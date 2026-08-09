@@ -1,0 +1,96 @@
+<Window
+    x:Class="BioFoundry.StorageBaseDrvier.Editor.Basic.RuntimeOrderStarterWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="clr-namespace:BioFoundry.StorageBaseDrvier.Editor.Basic"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    Title="Start Order"
+    Width="1200"
+    Height="800"
+    BorderBrush="#FFD3D3D3"
+    BorderThickness="1">
+    <FrameworkElement.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/BioFoundry.Controls;component/Styles/BaseResources.xaml" />
+                <ResourceDictionary Source="pack://application:,,,/HandyControl;component/Themes/Theme.xaml" />
+                <ResourceDictionary>
+                    <local:ZoneToBrushConverter x:Key="ZoneToBrushConverter" />
+                    <local:LabwareToBrushConverter x:Key="LabwareToBrushConverter" />
+                </ResourceDictionary>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </FrameworkElement.Resources>
+
+    <Grid Name="mainGrid" Background="#FFFFFFFF">
+        <FrameworkElement.Resources>
+            <ResourceDictionary>
+                <!--<Style
+                    x:Key="{x:Type ListBoxItem}"
+                    BasedOn="{StaticResource MetroListBoxItem}"
+                    TargetType="{x:Type ListBoxItem}">
+                    <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                </Style>-->
+            </ResourceDictionary>
+        </FrameworkElement.Resources>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" MinWidth="200" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <ScrollViewer
+            Name="Scroller"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Stretch"
+            HorizontalContentAlignment="Center"
+            VerticalContentAlignment="Stretch"
+            HorizontalScrollBarVisibility="Auto"
+            VerticalScrollBarVisibility="Disabled">
+            <StackPanel VerticalAlignment="Stretch" Orientation="Horizontal">
+                <ItemsControl
+                    Name="hotelsItems"
+                    VerticalAlignment="Stretch"
+                    VerticalContentAlignment="Stretch"
+                    ItemsSource="{Binding Hotels}">
+                    <!--<ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <local:HotelView x:Name="hotelView" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>-->
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel VerticalAlignment="Stretch" Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+            </StackPanel>
+        </ScrollViewer>
+        <StackPanel Grid.RowSpan="2" Grid.Column="2">
+            <TextBlock
+                Margin="10,10,10,0"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                FontSize="24"
+                FontWeight="Light"
+                Text="Orders" />
+            <ListBox
+                MinHeight="200"
+                Margin="10"
+                BorderBrush="#FFD3D3D3"
+                BorderThickness="1"
+                ItemsSource="{Binding Zones}"
+                SelectedItem="{Binding SelectedZone}" />
+            <Button
+                HorizontalAlignment="Center"
+                Command="{Binding Start}"
+                Content="Start"
+                Style="{StaticResource NormalButtonStyle}" />
+        </StackPanel>
+    </Grid>
+</Window>

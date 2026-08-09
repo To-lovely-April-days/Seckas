@@ -1,0 +1,661 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
+
+
+    <UseWindowsForms>true</UseWindowsForms>
+
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="Drivers\StorageBase\**" />
+    <Compile Remove="Hardware\**" />
+    <Compile Remove="UI\**" />
+    <EmbeddedResource Remove="Drivers\StorageBase\**" />
+    <EmbeddedResource Remove="Hardware\**" />
+    <EmbeddedResource Remove="UI\**" />
+    <None Remove="Drivers\StorageBase\**" />
+    <None Remove="Hardware\**" />
+    <None Remove="UI\**" />
+    <Page Remove="Drivers\StorageBase\**" />
+    <Page Remove="Hardware\**" />
+    <Page Remove="UI\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Remove="Gantts\GanttIndividualProcessRecord - 复制%282%29.cs" />
+    <Compile Remove="Gantts\GanttIndividualProcessRecord - 复制.cs" />
+    <Compile Remove="Instruments\Instrument - 复制.cs" />
+    <Compile Remove="Managers\ConfigurationFactory_废弃.cs" />
+    <Compile Remove="Managers\ProgramManager - 复制.cs" />
+    <Compile Remove="Programes\Program1.cs" />
+    <Compile Remove="ViewModels\SchedulePluginBaseVM.cs" />
+    <Compile Remove="ViewModels\ScheduleViewModels\SchedulePluginBaseVM - 复制.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Remove="images\begin.png" />
+    <None Remove="images\blackghost24.png" />
+    <None Remove="images\blueplus24.png" />
+    <None Remove="images\bluerefresh48.png" />
+    <None Remove="images\booleanvariable16.png" />
+    <None Remove="images\booleanvariable24.png" />
+    <None Remove="images\buttoncontrol64.png" />
+    <None Remove="images\checkbox64.png" />
+    <None Remove="images\clipboard.png" />
+    <None Remove="images\clock.png" />
+    <None Remove="images\collapsedarrow.png" />
+    <None Remove="images\command-line.png" />
+    <None Remove="images\copyfile.png" />
+    <None Remove="images\crossarrows.png" />
+    <None Remove="images\datatable.png" />
+    <None Remove="images\datatable2.png" />
+    <None Remove="images\delete.png" />
+    <None Remove="images\deletefile.png" />
+    <None Remove="images\designmode.png" />
+    <None Remove="images\donebutton64.png" />
+    <None Remove="images\downarrowblue32.png" />
+    <None Remove="images\email64.png" />
+    <None Remove="images\empty.png" />
+    <None Remove="images\end.png" />
+    <None Remove="images\endloop64.png" />
+    <None Remove="images\endprocedure.png" />
+    <None Remove="images\endprogram.png" />
+    <None Remove="images\error-64.png" />
+    <None Remove="images\errorimage48.png" />
+    <None Remove="images\filecontrol64.png" />
+    <None Remove="images\fileloop64.png" />
+    <None Remove="images\fileopen.png" />
+    <None Remove="images\floppydisk.png" />
+    <None Remove="images\foldercontrol64.png" />
+    <None Remove="images\folderloop.png" />
+    <None Remove="images\folderopen.png" />
+    <None Remove="images\folder_open.png" />
+    <None Remove="images\bioFoundry-20splash-20screen.png" />
+    <None Remove="images\bioFoundry.ico" />
+    <None Remove="images\gear.png" />
+    <None Remove="images\generic_document.png" />
+    <None Remove="images\graydot16.png" />
+    <None Remove="images\greenbuttongologo128.png" />
+    <None Remove="images\greenbuttongologo256.png" />
+    <None Remove="images\greenbuttongologo32.png" />
+    <None Remove="images\greenbuttongologo64.png" />
+    <None Remove="images\greencheck.png" />
+    <None Remove="images\greendot24.png" />
+    <None Remove="images\greenplus.png" />
+    <None Remove="images\greenquestion64.png" />
+    <None Remove="images\help.png" />
+    <None Remove="images\icons8-alphabetical-sorting-26.png" />
+    <None Remove="images\icons8-ascending-sorting-32.png" />
+    <None Remove="images\icons8-decending-sorting-32.png" />
+    <None Remove="images\icons8-filter-26.png" />
+    <None Remove="images\icons8-filter-32.png" />
+    <None Remove="images\image.png" />
+    <None Remove="images\instrument24.png" />
+    <None Remove="images\instrument64.png" />
+    <None Remove="images\label64.png" />
+    <None Remove="images\lin_agt_wrench.png" />
+    <None Remove="images\listbox64.png" />
+    <None Remove="images\lock16.png" />
+    <None Remove="images\locknoback16.png" />
+    <None Remove="images\loop64.png" />
+    <None Remove="images\messagebubble.png" />
+    <None Remove="images\messagebubbleexclamation.png" />
+    <None Remove="images\messagebubblequestion.png" />
+    <None Remove="images\metrologo-color.png" />
+    <None Remove="images\metrologo2.ico" />
+    <None Remove="images\metrologocolor.ico" />
+    <None Remove="images\monitor.png" />
+    <None Remove="images\moveplate64.png" />
+    <None Remove="images\mute.png" />
+    <None Remove="images\newdocument.png" />
+    <None Remove="images\newinstrument24.png" />
+    <None Remove="images\newprocedureplus.png" />
+    <None Remove="images\newprocedurestar.png" />
+    <None Remove="images\newscreenplus.png" />
+    <None Remove="images\newscreenstar.png" />
+    <None Remove="images\newscriptplus.png" />
+    <None Remove="images\newscriptstar.png" />
+    <None Remove="images\newvariableplus.png" />
+    <None Remove="images\newvariablestar.png" />
+    <None Remove="images\nodot.png" />
+    <None Remove="images\numbervariable16.png" />
+    <None Remove="images\numbervariable24.png" />
+    <None Remove="images\orangedot24.png" />
+    <None Remove="images\pause20.png" />
+    <None Remove="images\pause64.png" />
+    <None Remove="images\pencil24.png" />
+    <None Remove="images\pipe.png" />
+    <None Remove="images\play-20earliest-20morning.png" />
+    <None Remove="images\play-20earliest.png" />
+    <None Remove="images\play-20next.png" />
+    <None Remove="images\play64.png" />
+    <None Remove="images\playsoundfile.png" />
+    <None Remove="images\pool.png" />
+    <None Remove="images\postitnote64.png" />
+    <None Remove="images\procedure24.png" />
+    <None Remove="images\procedure64.png" />
+    <None Remove="images\questionyellow.png" />
+    <None Remove="images\reddot24.png" />
+    <None Remove="images\redo.png" />
+    <None Remove="images\redx.png" />
+    <None Remove="images\robot.png" />
+    <None Remove="images\runtime.png" />
+    <None Remove="images\saveas.png" />
+    <None Remove="images\schedule.png" />
+    <None Remove="images\screen24.png" />
+    <None Remove="images\screen64.png" />
+    <None Remove="images\script24.png" />
+    <None Remove="images\script64.png" />
+    <None Remove="images\selectall.png" />
+    <None Remove="images\smallcheck16.png" />
+    <None Remove="images\smalln.png" />
+    <None Remove="images\smallt.png" />
+    <None Remove="images\start.png" />
+    <None Remove="images\step.png" />
+    <None Remove="images\stepback.png" />
+    <None Remove="images\stepbutton64.png" />
+    <None Remove="images\stop64.png" />
+    <None Remove="images\stopwatch.png" />
+    <None Remove="images\stopwatch48.png" />
+    <None Remove="images\stringvariable16.png" />
+    <None Remove="images\stringvariable24.png" />
+    <None Remove="images\textbox64.png" />
+    <None Remove="images\transparent12x12.png" />
+    <None Remove="images\trigger.png" />
+    <None Remove="images\twitter64.png" />
+    <None Remove="images\uncollapsedarrow.png" />
+    <None Remove="images\undo.png" />
+    <None Remove="images\uparrowblue32.png" />
+    <None Remove="images\userinput64.png" />
+    <None Remove="images\v2procedure.png" />
+    <None Remove="images\v2procedure2.png" />
+    <None Remove="images\v2screen64.png" />
+    <None Remove="images\v2script2.png" />
+    <None Remove="images\v2script64.png" />
+    <None Remove="images\variable24.png" />
+    <None Remove="images\variable64.png" />
+    <None Remove="images\variableequals64.png" />
+    <None Remove="images\wellplate.png" />
+    <None Remove="images\whiteghost24.png" />
+    <None Remove="images\whiteghostbacked16.png" />
+    <None Remove="images\writefile.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="Hardware\DeckViewControl.cs" />
+    <Compile Include="Hardware\WorkcellItem.cs" />
+    <Compile Include="UI\DragSelectionHelper.cs" />
+    <Compile Include="UI\MouseUtilities.cs" />
+    <Compile Include="UI\UIHelper.cs" />
+    <Compile Include="UI\ViewProvider.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="DocumentFormat.OpenXml" Version="2.18.0" />
+    <PackageReference Include="EPPlus" Version="5.0.3" />
+    <PackageReference Include="linq2db" Version="5.0.0" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="6.0.10" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.1" />
+    <PackageReference Include="NPOI" Version="2.5.6" />
+    <PackageReference Include="Prism.Core" Version="8.1.97" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.2" />
+    <PackageReference Include="SQLitePCLRaw.provider.dynamic_cdecl" Version="2.1.2" />
+    <PackageReference Include="System.ComponentModel.Composition" Version="6.0.0" />
+    <PackageReference Include="System.Drawing.Common" Version="4.7.0" />
+    <PackageReference Include="System.IO.Ports" Version="6.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\BioFoundry.Base\BioFoundry.Base.csproj" />
+    <ProjectReference Include="..\BioFoundry.Controls\BioFoundry.Controls.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="Jint">
+      <HintPath>..\dll\Jint.dll</HintPath>
+    </Reference>
+    <Reference Include="ScheduleLib">
+      <HintPath>..\dll\ScheduleLib.dll</HintPath>
+    </Reference>
+    <Reference Include="Telerik.Windows.Controls">
+      <HintPath>..\dll\Telerik破解\Telerik.Windows.Controls.dll</HintPath>
+    </Reference>
+    <Reference Include="Telerik.Windows.Controls.Chart">
+      <HintPath>..\dll\Telerik破解\Telerik.Windows.Controls.Chart.dll</HintPath>
+    </Reference>
+    <Reference Include="Telerik.Windows.Controls.GanttView">
+      <HintPath>..\dll\Telerik破解\Telerik.Windows.Controls.GanttView.dll</HintPath>
+    </Reference>
+    <Reference Include="Telerik.Windows.Controls.Input">
+      <HintPath>..\dll\Telerik破解\Telerik.Windows.Controls.Input.dll</HintPath>
+    </Reference>
+    <Reference Include="Telerik.Windows.Data">
+      <HintPath>..\dll\Telerik破解\Telerik.Windows.Data.dll</HintPath>
+    </Reference>
+    <Reference Include="Telerik.Windows.Scheduling.Core">
+      <HintPath>..\dll\Telerik破解\Telerik.Windows.Scheduling.Core.dll</HintPath>
+    </Reference>
+    <Reference Include="Telerik.Windows.Themes.Windows8">
+      <HintPath>..\dll\Telerik破解\Telerik.Windows.Themes.Windows8.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="images\begin.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\blackghost24.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\blueplus24.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\bluerefresh48.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\booleanvariable16.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\booleanvariable24.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\buttoncontrol64.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\checkbox64.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\clipboard.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\clock.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\collapsedarrow.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\command-line.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\copyfile.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\crossarrows.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\datatable.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\datatable2.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\delete.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\deletefile.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\designmode.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\donebutton64.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\downarrowblue32.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\email64.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\empty.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\end.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\endloop64.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\endprocedure.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\endprogram.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\error-64.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\errorimage48.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\filecontrol64.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\fileloop64.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\fileopen.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\floppydisk.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\foldercontrol64.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\folderloop.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\folderopen.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\folder_open.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\gear.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\generic_document.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\graydot16.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\greencheck.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\greendot24.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\greenplus.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\greenquestion64.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\help.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\icons8-alphabetical-sorting-26.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\icons8-ascending-sorting-32.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\icons8-decending-sorting-32.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\icons8-filter-26.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\icons8-filter-32.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\image.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\instrument24.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\instrument64.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\label64.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\lin_agt_wrench.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\listbox64.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\lock16.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\locknoback16.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\loop64.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\messagebubble.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\messagebubbleexclamation.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\messagebubblequestion.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\monitor.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\moveplate64.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\mute.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\newdocument.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\newinstrument24.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\newprocedureplus.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\newprocedurestar.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\newscreenplus.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\newscreenstar.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\newscriptplus.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\newscriptstar.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\newvariableplus.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\newvariablestar.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\nodot.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\numbervariable16.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\numbervariable24.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\orangedot24.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\pause20.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\pause64.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\pencil24.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\pipe.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\play-20earliest-20morning.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\play-20earliest.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\play-20next.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\play64.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\playsoundfile.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\pool.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\postitnote64.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\procedure24.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\procedure64.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\questionyellow.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\reddot24.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\redo.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\redx.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\robot.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\runtime.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\saveas.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\schedule.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\screen24.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\screen64.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\script24.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\script64.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\selectall.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\smallcheck16.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\smalln.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\smallt.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\start.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\step.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\stepback.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\stepbutton64.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\stop64.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\stopwatch.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\stopwatch48.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\stringvariable16.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\stringvariable24.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\textbox64.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\transparent12x12.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\trigger.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\twitter64.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\uncollapsedarrow.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\undo.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\uparrowblue32.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\userinput64.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\v2procedure.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\v2procedure2.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\v2screen64.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\v2script2.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\v2script64.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\variable24.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\variable64.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\variableequals64.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\wellplate.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\whiteghost24.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\whiteghostbacked16.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\writefile.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+  </ItemGroup>
+
+</Project>

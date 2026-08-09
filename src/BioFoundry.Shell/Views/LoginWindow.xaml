@@ -1,0 +1,292 @@
+﻿<Window
+    x:Class="BioFoundry.Shell.Views.LoginWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:common="clr-namespace:BioFoundry.Shell.Common"
+    xmlns:cv="clr-namespace:BioFoundry.Controls.Common;assembly=BioFoundry.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:lang="clr-namespace:BioFoundry.Controls.Languages;assembly=BioFoundry.Controls"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:prism="http://prismlibrary.com/"
+    Title="用户登录"
+    Width="710"
+    Height="415"
+    prism:ViewModelLocator.AutoWireViewModel="True"
+    Background="Transparent"
+    FontFamily="Microsoft YaHei"
+    FontSize="14"
+    ResizeMode="NoResize"
+    WindowStartupLocation="CenterScreen"
+    mc:Ignorable="d">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CornerRadius="40" GlassFrameThickness="-1" />
+    </WindowChrome.WindowChrome>
+    <Window.Resources>
+        <cv:Bool2BlurConverter x:Key="Bool2BlurConverter" />
+
+        <Style x:Key="UsernameTextBoxStyle" TargetType="TextBox">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type TextBox}">
+                        <Border
+                            x:Name="border"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{StaticResource WaterMarkBrush}"
+                            BorderThickness="0,0,0,1"
+                            SnapsToDevicePixels="True">
+                            <Grid>
+                                <TextBlock
+                                    Name="markText"
+                                    Grid.Column="1"
+                                    Margin="2,0"
+                                    VerticalAlignment="Center"
+                                    FontSize="12"
+                                    Foreground="{StaticResource WaterMarkBrush}"
+                                    Text="{Binding [EnterMask_UN], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"
+                                    Visibility="Collapsed" />
+                                <ScrollViewer
+                                    x:Name="PART_ContentHost"
+                                    Grid.Column="1"
+                                    MinHeight="20"
+                                    VerticalAlignment="Center"
+                                    Focusable="false"
+                                    HorizontalScrollBarVisibility="Hidden"
+                                    VerticalScrollBarVisibility="Hidden" />
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="true">
+                                <Setter TargetName="border" Property="BorderBrush" Value="{StaticResource LabelHighLightBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="true">
+                                <Setter TargetName="border" Property="BorderBrush" Value="{StaticResource LabelHighLightBrush}" />
+                            </Trigger>
+                            <DataTrigger Binding="{Binding Path=Text, RelativeSource={RelativeSource Mode=Self}}" Value="">
+                                <Setter TargetName="markText" Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="PasswordBoxStyle" TargetType="{x:Type PasswordBox}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type PasswordBox}">
+                        <Border
+                            x:Name="border"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{StaticResource WaterMarkBrush}"
+                            BorderThickness="0,0,0,1"
+                            SnapsToDevicePixels="True">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition />
+                                    <ColumnDefinition Width="20" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock
+                                    Name="markText"
+                                    VerticalAlignment="Center"
+                                    Foreground="{StaticResource WaterMarkBrush}"
+                                    Text="{Binding [EnterMask_PWD], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"
+                                    Visibility="Collapsed" />
+
+                                <!--  用来显示密文  *  -->
+                                <ScrollViewer
+                                    x:Name="PART_ContentHost"
+                                    MinHeight="20"
+                                    VerticalAlignment="Center"
+                                    Focusable="false"
+                                    HorizontalScrollBarVisibility="Hidden"
+                                    VerticalScrollBarVisibility="Hidden" />
+
+                                <!--  用来显示是明文  -->
+                                <TextBox
+                                    Name="textBox"
+                                    VerticalAlignment="Center"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    Text="{Binding UserInfo.Password, UpdateSourceTrigger=PropertyChanged}"
+                                    Visibility="Collapsed" />
+
+                                <!--  眼睛的样式修改，修改此控件的模板  -->
+                                <CheckBox
+                                    Name="checkBox"
+                                    Grid.Column="1"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center" />
+                            </Grid>
+                        </Border>
+
+
+
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="true">
+                                <Setter TargetName="border" Property="BorderBrush" Value="{StaticResource LabelHighLightBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="true">
+                                <Setter TargetName="border" Property="BorderBrush" Value="{StaticResource LabelHighLightBrush}" />
+                            </Trigger>
+                            <DataTrigger Binding="{Binding Path=UserInfo.Password}" Value="">
+                                <Setter TargetName="markText" Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding ElementName=checkBox, Path=IsChecked}" Value="True">
+                                <Setter TargetName="textBox" Property="Visibility" Value="Visible" />
+                                <Setter TargetName="PART_ContentHost" Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="TextBlock" TargetType="TextBlock">
+            <Setter Property="Margin" Value="0,10,0,5" />
+        </Style>
+
+
+    </Window.Resources>
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="6*" />
+            <ColumnDefinition Width="4*" />
+        </Grid.ColumnDefinitions>
+        <Grid Background="#F0FAFC">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="7*" />
+                <RowDefinition Height="2*" />
+            </Grid.RowDefinitions>
+            <Image Margin="40,60,30,20" Source="/Images/Demo.png" />
+
+            <TextBlock
+                Grid.Row="1"
+                Margin="0,5"
+                HorizontalAlignment="Center"
+                FontSize="30"
+                FontWeight="Bold"
+                Foreground="#D1001C"
+                RenderTransformOrigin="0.5,0.5"
+                Text="BioHandler">
+                <TextBlock.RenderTransform>
+                    <SkewTransform AngleX="-15" AngleY="0" />
+                </TextBlock.RenderTransform>
+            </TextBlock>
+        </Grid>
+
+        <Grid
+            x:Name="grid"
+            Grid.Column="1"
+            Margin="30,0,30,20"
+            VerticalAlignment="Center">
+            <Grid.RowDefinitions>
+                <RowDefinition />
+                <RowDefinition />
+                <RowDefinition />
+                <RowDefinition />
+                <RowDefinition />
+                <RowDefinition />
+                <RowDefinition />
+                <RowDefinition Height="auto" />
+                <RowDefinition Height="auto" />
+            </Grid.RowDefinitions>
+            <TextBlock
+                Margin="0,10"
+                FontSize="13"
+                FontWeight="Normal"
+                Foreground="{StaticResource LabelHighLightBrush}"
+                Text="{Binding [UserLogin], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}" />
+
+            <TextBlock
+                Grid.Row="1"
+                Margin="0,10,0,5"
+                FontWeight="Normal"
+                Foreground="{StaticResource LabelBrush}"
+                Text="{Binding [Language], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}" />
+            <StackPanel Grid.Row="2" Orientation="Vertical">
+                <ComboBox
+                    Grid.Row="2"
+                    Width="{Binding ElementName=grid, Path=ActualWidth}"
+                    Margin="0,0,0,0"
+                    BorderBrush="{StaticResource WaterMarkBrush}"
+                    DisplayMemberPath="DisplayName"
+                    FontSize="13"
+                    IsEditable="True"
+                    ItemsSource="{Binding Langs}"
+                    SelectedIndex="0"
+                    SelectedValue="{Binding CurrentLangName, UpdateSourceTrigger=PropertyChanged}"
+                    SelectedValuePath="Key"
+                    Style="{StaticResource XComboBoxStyle}"
+                    Visibility="Collapsed" />
+
+                <ComboBox
+                    Grid.Row="2"
+                    BorderBrush="{StaticResource WaterMarkBrush}"
+                    IsEditable="True"
+                    ItemsSource="{Binding Langs, Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"
+                    SelectedIndex="0"
+                    SelectedValue="{Binding CurrentLang, Source={x:Static lang:LanguageManager.Instance}}" />
+            </StackPanel>
+
+
+            <TextBlock
+                Grid.Row="3"
+                Margin="0,10,0,5"
+                FontWeight="Normal"
+                Foreground="{StaticResource LabelBrush}"
+                Text="{Binding [Accont], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}" />
+            <TextBox
+                Grid.Row="4"
+                Height="26"
+                Style="{StaticResource UsernameTextBoxStyle}"
+                Text="{Binding UserInfo.UserName, UpdateSourceTrigger=PropertyChanged}"
+                TextChanged="TextBox_TextChanged" />
+
+            <TextBlock
+                Grid.Row="5"
+                Margin="0,10,0,5"
+                FontWeight="Normal"
+                Foreground="{StaticResource LabelBrush}"
+                Text="{Binding [Password], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}" />
+            <PasswordBox
+                Grid.Row="6"
+                Height="26"
+                common:PasswordHelper.Attach="1"
+                common:PasswordHelper.Password="{Binding UserInfo.Password, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                Style="{StaticResource PasswordBoxStyle}" />
+
+            <Button
+                Grid.Row="7"
+                Height="28"
+                Margin="0,10,0,5"
+                Command="{Binding LoginCommand}"
+                CommandParameter="{Binding RelativeSource={RelativeSource AncestorType=Window}}"
+                Content="{Binding [Login], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"
+                FontWeight="Normal"
+                Foreground="{StaticResource ForeTextBrush}"
+                Style="{StaticResource NormalButtonStyle}" />
+
+            <CheckBox
+                Grid.Row="8"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Center"
+                VerticalContentAlignment="Center"
+                Content="{Binding [RememberPassword], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"
+                FontSize="11"
+                Foreground="#BBB"
+                IsChecked="{Binding RememberUser}" />
+
+        </Grid>
+
+        <TextBlock
+            Grid.Column="1"
+            Margin="30,0,30,10"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Bottom"
+            FontSize="11"
+            Foreground="{StaticResource ErrorBrush}"
+            Text="{Binding ErrorMessage}"
+            TextAlignment="Center"
+            TextWrapping="Wrap" />
+    </Grid>
+</Window>

@@ -1,0 +1,82 @@
+﻿<Window
+    x:Class="BioFoundry.ApplicationManager.Views.MessageBoxExView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="clr-namespace:BioFoundry.ApplicationManager.Views"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    x:Name="TheWindow"
+    Title="MessageBoxExView"
+    Width="800"
+    Height="450"
+    MinWidth="180"
+    MinHeight="130"
+    MaxWidth="750"
+    MaxHeight="400"
+    BorderBrush="#FFD3D3D3"
+    BorderThickness="1"
+    Loaded="TheWindow_Loaded"
+    ResizeMode="NoResize"
+    SizeToContent="WidthAndHeight"
+    WindowStartupLocation="CenterOwner"
+    mc:Ignorable="d">
+    <Grid Name="MyGrid">
+        <Grid.RowDefinitions>
+            <RowDefinition Name="TextRow" Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition />
+        </Grid.ColumnDefinitions>
+        <Image
+            Name="OptionalIcon"
+            Grid.Column="0"
+            Width="28"
+            Height="28"
+            Margin="5,10,1,0"
+            VerticalAlignment="Top" />
+        <TextBox
+            Name="MessageText"
+            Grid.Row="0"
+            Grid.Column="0"
+            Grid.ColumnSpan="2"
+            Width="Auto"
+            Height="Auto"
+            Margin="7,10,7,15"
+            HorizontalAlignment="Stretch"
+            VerticalAlignment="Stretch"
+            HorizontalContentAlignment="Left"
+            AcceptsReturn="True"
+            BorderThickness="0"
+            HorizontalScrollBarVisibility="Auto"
+            IsReadOnly="True"
+            Text="1&#xA;2&#xA;3"
+            TextWrapping="Wrap"
+            VerticalScrollBarVisibility="Auto" />
+        <Border
+            Grid.Row="2"
+            Grid.Column="0"
+            Grid.ColumnSpan="2" />
+        <Button
+            Name="ClipboardButton"
+            Grid.Row="2"
+            Grid.Column="0"
+            Width="25"
+            Height="25"
+            Margin="10,7,0,7"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Center"
+            Background="Transparent"
+            Click="ClipboardButton_Click"
+            ToolTip="Copy message to clipboard." />
+        <DockPanel
+            Name="ButtonStack"
+            Grid.Row="2"
+            Grid.Column="0"
+            Grid.ColumnSpan="2"
+            Margin="0,0,7,0"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Center" />
+    </Grid>
+</Window>

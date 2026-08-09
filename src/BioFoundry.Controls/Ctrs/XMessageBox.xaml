@@ -1,0 +1,82 @@
+﻿<Window
+    x:Class="BioFoundry.Controls.Ctrs.XMessageBox"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="clr-namespace:BioFoundry.Controls.Ctrs"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    Title="XMessageBox"
+    Width="400"
+    Height="200"
+    HorizontalContentAlignment="Stretch"
+    BorderThickness="0,3,0,3"
+    ResizeMode="NoResize"
+    ShowInTaskbar="False"
+    SnapsToDevicePixels="True"
+    WindowStyle="None"
+    mc:Ignorable="d">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/BioFoundry.Controls;component/Styles/BaseResources.xaml" />
+                <ResourceDictionary />
+
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
+    <Border HorizontalAlignment="Stretch" BorderBrush="{StaticResource PopupBorderBrush}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <ScrollViewer Grid.Row="1" Margin="6,6,0,0">
+                <TextBox
+                    Name="tbMessage"
+                    Height="Auto"
+                    BorderThickness="0"
+                    FontSize="16"
+                    IsReadOnly="True"
+                    TextWrapping="Wrap" />
+            </ScrollViewer>
+            <StackPanel
+                Grid.Row="2"
+                HorizontalAlignment="Center"
+                Orientation="Horizontal">
+                <Button
+                    Name="btnYes"
+                    Width="70"
+                    Margin="10"
+                    Click="btnYes_Click"
+                    Content="Yes"
+                    IsDefault="True"
+                    Style="{DynamicResource SquareButtonStyle}" />
+                <Button
+                    Name="btnNo"
+                    Width="70"
+                    Margin="10"
+                    Click="btnNo_Click"
+                    Content="No"
+                    IsCancel="True"
+                    Style="{DynamicResource SquareButtonStyle}" />
+                <Button
+                    Name="btnOk"
+                    Width="70"
+                    Margin="10"
+                    Click="btnOk_Click"
+                    Content="OK"
+                    IsDefault="True"
+                    Style="{DynamicResource SquareButtonStyle}" />
+                <Button
+                    Name="btnCancel"
+                    Width="70"
+                    Margin="10"
+                    Click="btnCancel_Click"
+                    Content="Cancel"
+                    IsCancel="True"
+                    Style="{DynamicResource SquareButtonStyle}" />
+            </StackPanel>
+        </Grid>
+    </Border>
+</Window>

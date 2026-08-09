@@ -1,0 +1,44 @@
+﻿<UserControl
+    x:Class="BioFoundry.RunModule.Views.RunView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:hc="https://handyorg.github.io/handycontrol"
+    xmlns:lang="clr-namespace:BioFoundry.Controls.Languages;assembly=BioFoundry.Controls"
+    xmlns:local="clr-namespace:BioFoundry.RunModule.Views"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:mdi="clr-namespace:WPFMDI;assembly=WPFMDI"
+    xmlns:prism="http://prismlibrary.com/"
+    mc:Ignorable="d">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/BioFoundry.Controls;component/Styles/BaseResources.xaml" />
+                <ResourceDictionary Source="pack://application:,,,/HandyControl;component/Themes/Theme.xaml" />
+                <ResourceDictionary />
+
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Grid>
+
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <Border
+            Grid.ColumnSpan="2"
+            BorderBrush="{StaticResource SolidBorderBrush}"
+            BorderThickness="0,0,0,0.5" />
+
+        <local:RunPaletteView HorizontalAlignment="Left" />
+
+        <local:RunSurfaceView
+            Grid.Column="1"
+            Margin="0,0,0,5"
+            HorizontalAlignment="Stretch" />
+
+    </Grid>
+</UserControl>

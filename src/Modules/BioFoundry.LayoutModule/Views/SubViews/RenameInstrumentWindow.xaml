@@ -1,0 +1,99 @@
+﻿<ctr:XWindow
+    x:Class="BioFoundry.LayoutModule.Views.RenameInstrumentWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ctr="clr-namespace:BioFoundry.Controls.Ctrs;assembly=BioFoundry.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="clr-namespace:BioFoundry.LayoutModule.Views"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:prism="http://prismlibrary.com/"
+    Title="Rename Instrument"
+    Width="320"
+    Height="450"
+    prism:ViewModelLocator.AutoWireViewModel="False"
+    WindowStartupLocation="CenterOwner"
+    mc:Ignorable="d">
+    <FrameworkElement.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/BioFoundry.Controls;component/Styles/BaseResources.xaml" />
+
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </FrameworkElement.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <StackPanel Margin="20" Orientation="Horizontal">
+            <TextBlock
+                Margin="5,10,5,5"
+                HorizontalAlignment="Center"
+                FontSize="18"
+                Text="Name" />
+            <TextBox
+                Width="180"
+                Height="25"
+                Margin="10"
+                Text="{Binding InstrumentName, UpdateSourceTrigger=LostFocus}"
+                TextAlignment="Center" />
+        </StackPanel>
+        <StackPanel Grid.Row="1" Margin="20,0,20,0">
+            <TextBlock
+                Margin="5,0,5,10"
+                HorizontalAlignment="Center"
+                FontSize="18"
+                Text="Options" />
+            <CheckBox
+                Margin="0,7"
+                Content="Rename Variables"
+                IsChecked="{Binding Variables}" />
+            <CheckBox
+                Margin="0,7"
+                Content="Rename Teach Points"
+                IsChecked="{Binding TeachPoints}" />
+            <CheckBox
+                Margin="0,7"
+                Content="Rename Sequences"
+                IsChecked="{Binding Sequences}" />
+            <CheckBox
+                Margin="0,7"
+                Content="Rename Procedures"
+                IsChecked="{Binding Procedures}" />
+            <CheckBox
+                Margin="0,7"
+                Content="Rename Commands"
+                IsChecked="{Binding Commands}" />
+            <CheckBox
+                Margin="0,7"
+                Content="Rename Processes"
+                IsChecked="{Binding Processes}" />
+            <CheckBox
+                Margin="0,7"
+                Content="Rename Datatables"
+                IsChecked="{Binding Tables}" />
+        </StackPanel>
+        <StackPanel
+            Grid.Row="2"
+            HorizontalAlignment="Center"
+            Orientation="Horizontal">
+            <Button
+                Width="80"
+                Height="30"
+                Margin="10"
+                VerticalAlignment="Center"
+                Command="{Binding Save}"
+                Content="Update"
+                Style="{StaticResource NormalButtonStyle}" />
+            <Button
+                Width="80"
+                Margin="10"
+                VerticalAlignment="Center"
+                Command="{Binding Cancel}"
+                Content="Cancel"
+                Style="{StaticResource CancelButtonStyle}" />
+        </StackPanel>
+    </Grid>
+</ctr:XWindow>

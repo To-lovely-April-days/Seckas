@@ -1,0 +1,112 @@
+﻿<UserControl
+    x:Class="BioFoundry.RunModule.Views.IntegrationCtr"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:convets="clr-namespace:BioFoundry.ApplicationManager.Converts;assembly=BioFoundry.ApplicationManager"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="clr-namespace:BioFoundry.RunModule.Views"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    x:Name="uc"
+    mc:Ignorable="d">
+    <FrameworkElement.Resources>
+        <ResourceDictionary>
+            <convets:DimensionAndScaleConverter x:Key="DimensionAndScaleConverter" />
+        </ResourceDictionary>
+    </FrameworkElement.Resources>
+    <Grid Background="White" IsHitTestVisible="True">
+        <Grid.RowDefinitions>
+            <!--<RowDefinition Height="*" />
+            <RowDefinition Height="auto" />-->
+            <RowDefinition Height="7*" />
+            <RowDefinition Height="2*" />
+        </Grid.RowDefinitions>
+        <Viewbox IsHitTestVisible="True" MouseLeftButtonUp="Grid_MouseLeftButtonUp">
+            <Grid Margin="5" RenderTransformOrigin="0.5,0.5">
+                <ItemsControl ItemsSource="{Binding ProgramManager.CurrentProgram.Instruments}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <Canvas
+                                Width="{Binding IntegrationWidth}"
+                                Height="{Binding IntegrationHeight}"
+                                HorizontalAlignment="Stretch"
+                                VerticalAlignment="Stretch" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <local:InstrumentRuntimeCtr>
+                                <FrameworkElement.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem
+                                            Command="{Binding DataContext.LockInstrument, Source={x:Reference uc}}"
+                                            CommandParameter="{Binding}"
+                                            Header="Lock" />
+                                        <MenuItem
+                                            Command="{Binding DataContext.UnlockInstrument, Source={x:Reference uc}}"
+                                            CommandParameter="{Binding}"
+                                            Header="Unlock" />
+                                        <MenuItem
+                                            Header="Simulate"
+                                            IsCheckable="True"
+                                            IsChecked="{Binding IsSelectivelySimulated}" />
+                                        <MenuItem
+                                            Command="{Binding DataContext.ShowGetProcedure, Source={x:Reference uc}}"
+                                            CommandParameter="{Binding}"
+                                            Header="Show Get Procedure" />
+                                        <MenuItem
+                                            Command="{Binding DataContext.ShowPutProcedure, Source={x:Reference uc}}"
+                                            CommandParameter="{Binding}"
+                                            Header="Show Put Procedure" />
+                                        <MenuItem
+                                            Command="{Binding DataContext.Advanced, Source={x:Reference uc}}"
+                                            CommandParameter="{Binding}"
+                                            Header="Advanced" />
+                                    </ContextMenu>
+                                </FrameworkElement.ContextMenu>
+                            </local:InstrumentRuntimeCtr>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                    <ItemsControl.ItemContainerStyle>
+                        <Style>
+                            <Setter Property="Canvas.Left" Value="{Binding LayoutPositionLeftInMillimeters, Converter={StaticResource DimensionAndScaleConverter}}" />
+                            <Setter Property="Canvas.Top" Value="{Binding LayoutPositionTopInMillimeters, Converter={StaticResource DimensionAndScaleConverter}}" />
+                        </Style>
+                    </ItemsControl.ItemContainerStyle>
+                </ItemsControl>
+            </Grid>
+        </Viewbox>
+
+        <Viewbox Grid.Row="1">
+            <ScrollViewer
+                Grid.Row="1"
+                Margin="0,0,0,5"
+                HorizontalScrollBarVisibility="Visible"
+                VerticalScrollBarVisibility="Hidden">
+
+                <ItemsControl
+                    Grid.Row="1"
+                    Margin="0,0,0,10"
+                    ItemsSource="{Binding InstrumentStatusViews}"
+                    PreviewMouseWheel="MouseWheelToSelectionChanged"
+                    ScrollViewer.HorizontalScrollBarVisibility="Visible"
+                    ScrollViewer.VerticalScrollBarVisibility="Hidden">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Bottom"
+                                Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <ContentControl Content="{Binding}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+            </ScrollViewer>
+        </Viewbox>
+
+    </Grid>
+</UserControl>

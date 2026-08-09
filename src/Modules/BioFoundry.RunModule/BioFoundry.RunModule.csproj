@@ -1,0 +1,46 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+  </PropertyGroup>
+	<ItemGroup>
+		<Compile Remove="Models\**" />
+		<EmbeddedResource Remove="Models\**" />
+		<None Remove="Models\**" />
+		<Page Remove="Models\**" />
+	</ItemGroup>
+	<ItemGroup>
+		<Compile Remove="Views\Controls\GanttChartCtr.xaml.cs" />
+		<Compile Remove="Views\SubControls\InstrumentRuntimeStatusView.xaml.cs" />
+		<Compile Remove="Views\SubViews\InstrumentPaletteViews.xaml.cs" />
+		<Compile Remove="Views\SubViews\RunSurfaceView - 复制.xaml.cs" />
+	</ItemGroup>
+	<ItemGroup>
+		<Page Remove="Views\Controls\GanttChartCtr.xaml" />
+		<Page Remove="Views\SubControls\InstrumentRuntimeStatusView.xaml" />
+		<Page Remove="Views\SubViews\InstrumentPaletteViews.xaml" />
+		<Page Remove="Views\SubViews\RunSurfaceView - 复制.xaml" />
+	</ItemGroup>
+	<ItemGroup>
+	  <Compile Include="Models\RunToolMenuModel.cs" />
+	</ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Prism.Unity" Version="8.1.97" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\BioFoundry.ApplicationManager\BioFoundry.ApplicationManager.csproj" />
+    <ProjectReference Include="..\..\BioFoundry.Controls\BioFoundry.Controls.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="WPFMDI">
+      <HintPath>..\..\dll\WPFMDI.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+  <Target Name="PostBuild" AfterTargets="PostBuildEvent">
+    <Exec Command="copy $(TargetPath) $(SolutionDir)BioFoundry.Shell\bin\Debug\net6.0-windows\Modules\$(TargetFileName) /y" />
+  </Target>
+</Project>

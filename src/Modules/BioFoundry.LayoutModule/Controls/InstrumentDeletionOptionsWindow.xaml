@@ -1,0 +1,73 @@
+﻿<ctr:XWindow
+    x:Class="BioFoundry.LayoutModule.Controls.InstrumentDeletionOptionsWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ctr="clr-namespace:BioFoundry.Controls.Ctrs;assembly=BioFoundry.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="clr-namespace:BioFoundry.LayoutModule.Controls"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    Title="Delete Instrument?"
+    Width="300"
+    Height="450"
+    Background="White"
+    mc:Ignorable="d">
+    <FrameworkElement.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/BioFoundry.Controls;component/Styles/BaseResources.xaml" />
+                <ResourceDictionary />
+
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </FrameworkElement.Resources>
+
+    <Grid>
+        <StackPanel Margin="10,10,10,0">
+            <StackPanel.Resources>
+                <Style BasedOn="{StaticResource chkBase}" TargetType="CheckBox">
+                    <Setter Property="Margin" Value="5" />
+                    <Setter Property="Height" Value="25" />
+                    <Setter Property="FontSize" Value="25" />
+                    <Setter Property="HorizontalAlignment" Value="Left" />
+                </Style>
+            </StackPanel.Resources>
+            <CheckBox Content="Delete Variables" IsChecked="{Binding DeleteVariables}" />
+            <CheckBox Content="Delete Procedures" IsChecked="{Binding DeleteProcedures}" />
+            <CheckBox Content="Delete Commands" IsChecked="{Binding DeleteCommands}" />
+            <CheckBox Content="Delete Instrument Processes" IsChecked="{Binding DeleteProcesses}" />
+            <CheckBox Content="Delete Data Tables" IsChecked="{Binding DeleteDataTables}" />
+            <CheckBox Content="Delete Delete Teach Points" IsChecked="{Binding DeleteTeachPoints}" />
+            <TextBlock
+                HorizontalAlignment="Center"
+                Foreground="{StaticResource ErrorBrush}"
+                Text="(Warning, effects all Programs!)" />
+            <CheckBox Content="Delete Delete Sequences" IsChecked="{Binding DeleteSequences}" />
+            <TextBlock
+                HorizontalAlignment="Center"
+                Foreground="{StaticResource ErrorBrush}"
+                Text="(Warning, effects all Programs!)" />
+            <TextBlock
+                Margin="0,10,0,0"
+                HorizontalAlignment="Center"
+                Text="Are you sure you want to delete the selected instrument and the above selected items related to it?"
+                TextWrapping="Wrap" />
+        </StackPanel>
+        <UniformGrid
+            Margin="0,0,0,-10"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Bottom">
+            <Button
+                Width="80"
+                Height="30"
+                Margin="20,0,10,0"
+                Click="Yes_Click"
+                Content="Yes"
+                Style="{StaticResource NormalButtonStyle}" />
+            <Button
+                Width="80"
+                Click="No_Click"
+                Content="No"
+                Style="{StaticResource CancelButtonStyle}" />
+        </UniformGrid>
+    </Grid>
+</ctr:XWindow>

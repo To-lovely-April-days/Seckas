@@ -1,0 +1,88 @@
+﻿<UserControl
+    x:Class="BioFoundry.Controls.Ctrs.ToggleButton"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    d:DesignHeight="250"
+    d:DesignWidth="600"
+    mc:Ignorable="d">
+    <UserControl.Resources>
+        <ControlTemplate x:Key="ToggleButtonTemplate" TargetType="ToggleButton">
+            <Viewbox>
+                <Border
+                    Width="90"
+                    Height="40"
+                    BorderBrush="#AAA"
+                    BorderThickness="1"
+                    CornerRadius="20">
+                    <Border.Background>
+                        <SolidColorBrush x:Name="background" Color="#555" />
+                    </Border.Background>
+                    <Ellipse
+                        x:Name="ellipse"
+                        Width="35"
+                        Height="35"
+                        Margin="1,0"
+                        HorizontalAlignment="Left"
+                        Fill="White">
+                        <Ellipse.RenderTransform>
+                            <TranslateTransform x:Name="tt" X="0" />
+                        </Ellipse.RenderTransform>
+                    </Ellipse>
+
+                </Border>
+            </Viewbox>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsChecked" Value="True">
+                    <!--  -这种方式也可以，但是这种方式无法实现动画，所以改RenderTansform /Trigger.EnterActions那种方式  -->
+                    <!--<Setter Property="HorizontalAlignment" Value="Right" TargetName="ellipse"/>-->
+                    <Trigger.EnterActions>
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation
+                                    Storyboard.TargetName="tt"
+                                    Storyboard.TargetProperty="(TranslateTransform.X)"
+                                    From="0"
+                                    To="50"
+                                    Duration="0:0:0.2" />
+                                <ColorAnimation
+                                    Storyboard.TargetName="background"
+                                    Storyboard.TargetProperty="(Color)"
+                                    From="#EEE"
+                                    To="LightSeaGreen"
+                                    Duration="0:0:0.2" />
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </Trigger.EnterActions>
+
+                    <Trigger.ExitActions>
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation
+                                    Storyboard.TargetName="tt"
+                                    Storyboard.TargetProperty="(TranslateTransform.X)"
+                                    From="50"
+                                    To="0"
+                                    Duration="0:0:0.2" />
+                                <ColorAnimation
+                                    Storyboard.TargetName="background"
+                                    Storyboard.TargetProperty="(Color)"
+                                    From="LightSeaGreen"
+                                    To="#555"
+                                    Duration="0:0:0.2" />
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </Trigger.ExitActions>
+                </Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
+    </UserControl.Resources>
+
+    <Grid>
+        <ToggleButton
+            x:Name="btn"
+            Click="Button_Click"
+            Template="{StaticResource ToggleButtonTemplate}" />
+    </Grid>
+</UserControl>

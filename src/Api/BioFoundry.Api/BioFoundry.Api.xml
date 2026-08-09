@@ -1,0 +1,71 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>BioFoundry.Api</name>
+    </assembly>
+    <members>
+        <member name="T:BioFoundry.Api.Controllers.LoginController">
+            <summary>
+            登录
+            </summary>
+        </member>
+        <member name="M:BioFoundry.Api.Controllers.LoginController.#ctor(BioFoundry.IServices.ISysUserInfoServices)">
+            <summary>
+            构造函数注入
+            </summary>
+            <param name="sysUserInfoServices"></param>
+        </member>
+        <member name="M:BioFoundry.Api.Controllers.LoginController.GetJwtStr(System.String,System.String)">
+            <summary>
+            获取JWT的方法,仅供测试使用
+            </summary>
+            <param name="name"></param>
+            <param name="pass"></param>
+            <returns></returns>
+        </member>
+        <member name="T:BioFoundry.Api.Controllers.UserController">
+            <summary>
+            用户管理
+            </summary>
+        </member>
+        <member name="M:BioFoundry.Api.Controllers.UserController.#ctor(BioFoundry.Common.HttpContextUser.IUser,AutoMapper.IMapper,BioFoundry.IServices.ISysUserInfoServices)">
+            <summary>
+            构造函数
+            </summary>
+        </member>
+        <member name="M:BioFoundry.Api.Controllers.UserController.AddUser(BioFoundry.Model.ViewModels.InputModels.SysUserInfoDto)">
+            <summary>
+            添加用户
+            </summary>
+            <returns></returns>
+        </member>
+        <member name="T:BioFoundry.Api.Filter.GlobalExceptionsFilter">
+            <summary>
+            全局异常错误日志
+            </summary>
+        </member>
+        <member name="M:BioFoundry.Api.Filter.GlobalExceptionsFilter.WriteLog(System.String,System.Exception)">
+            <summary>
+            自定义返回格式
+            </summary>
+            <param name="throwMsg"></param>
+            <param name="ex"></param>
+            <returns></returns>
+        </member>
+        <member name="P:BioFoundry.Api.Filter.JsonErrorResponse.Message">
+            <summary>
+            生产环境的消息
+            </summary>
+        </member>
+        <member name="P:BioFoundry.Api.Filter.JsonErrorResponse.DevelopmentMessage">
+            <summary>
+            开发环境的消息
+            </summary>
+        </member>
+        <member name="T:BioFoundry.Api.Filter.GlobalRoutePrefixFilter">
+            <summary>
+            全局路由前缀公约
+            </summary>
+        </member>
+    </members>
+</doc>

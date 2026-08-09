@@ -1,0 +1,4 @@
+﻿def run(variables, runtimeInfo, database):
+    print('ensure python 3.6 (32-bit) is installed and set in Windows Environment Variable PATH')
+    #variables['Barcode'] = 'some value'
+    #database.Insert('Barcode_Queue', [ 'Barcode' ], [ 'ABC1234' ])

@@ -1,0 +1,262 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">x86</Platform>
+    <ProjectGuid>{992CAD9D-DCDF-4117-B1F1-01A173A6D1B1}</ProjectGuid>
+    <OutputType>Library</OutputType>
+    <RootNamespace>Sagian.SILAS2005</RootNamespace>
+    <AssemblyName>NetSILAS2005a</AssemblyName>
+    <TargetFrameworkVersion>v3.5</TargetFrameworkVersion>
+    <FileAlignment>4096</FileAlignment>
+    <ProjectTypeGuids>{60DC8134-EBA5-43B8-BCC9-BB4BC16C2548};{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}</ProjectTypeGuids>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|x86' ">
+    <PlatformTarget>x86</PlatformTarget>
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>bin\Debug\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|x86' ">
+    <PlatformTarget>x86</PlatformTarget>
+    <DebugType>pdbonly</DebugType>
+    <Optimize>true</Optimize>
+    <OutputPath>bin\Release\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="IntegratedSolutionsNet35">
+      <HintPath>..\..\驱动资料\高通量自动化大肠杆菌表达系统系统\Transfer Orbit\Beckman Coulter\Shuttle\ServoShuttle\IntegratedSolutionsNet35.dll</HintPath>
+    </Reference>
+    <Reference Include="Interop.SILASMessages">
+      <HintPath>..\..\驱动资料\高通量自动化大肠杆菌表达系统系统\Transfer Orbit\Beckman Coulter\Shuttle\ServoShuttle\Interop.SILASMessages.dll</HintPath>
+    </Reference>
+    <Reference Include="PresentationFramework">
+      <HintPath>D:\办公软件\vs2022\dnspy\dnSpy-net-6.1.8win64\bin\PresentationFramework.dll</HintPath>
+    </Reference>
+    <Reference Include="Sagian.Stable">
+      <HintPath>..\..\驱动资料\高通量自动化大肠杆菌表达系统系统\Transfer Orbit\Beckman Coulter\Shuttle\ServoShuttle\Sagian.Stable.dll</HintPath>
+    </Reference>
+    <Reference Include="System" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="WindowsBase">
+      <HintPath>D:\办公软件\vs2022\dnspy\dnSpy-net-6.1.8win64\bin\WindowsBase.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <AppDesigner Include="Properties\" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Abort.cs" />
+    <Compile Include="AbortHandler.cs" />
+    <Compile Include="AbortReply.cs" />
+    <Compile Include="ActionConfig.cs" />
+    <Compile Include="ActionConfigDialogBase.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="ActionConfigDialogBase.Designer.cs">
+      <DependentUpon>ActionConfigDialogBase.cs</DependentUpon>
+    </Compile>
+    <Compile Include="ActionConfigReply.cs" />
+    <Compile Include="ActionConfigUsageMode.cs" />
+    <Compile Include="AddressedMessage.cs" />
+    <Compile Include="BaseMessageList.cs" />
+    <Compile Include="BaseValueList.cs" />
+    <Compile Include="BasicModuleSettings.cs" />
+    <Compile Include="CannotSetReadonlyFieldException.cs" />
+    <Compile Include="ClearModuleCache.cs" />
+    <Compile Include="Command.cs" />
+    <Compile Include="CommandAbortedException.cs" />
+    <Compile Include="CommandAttribute.cs" />
+    <Compile Include="CommandDispatch.cs" />
+    <Compile Include="CommandDispatchException.cs" />
+    <Compile Include="CommandExecutor.cs" />
+    <Compile Include="CommandHandler.cs" />
+    <Compile Include="CommandParameters.cs" />
+    <Compile Include="CommandProgressDialog.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="CommandProgressDialog.Designer.cs">
+      <DependentUpon>CommandProgressDialog.cs</DependentUpon>
+    </Compile>
+    <Compile Include="CommandReply.cs" />
+    <Compile Include="ConfigurationDialog.cs" />
+    <Compile Include="ConfigurationDialogBase.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="ConfigurationDialogBase.Designer.cs">
+      <DependentUpon>ConfigurationDialogBase.cs</DependentUpon>
+    </Compile>
+    <Compile Include="ConfigurationDialogReply.cs" />
+    <Compile Include="ConsumerBase.cs" />
+    <Compile Include="ConsumerDialogBase.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="ConsumerDialogBase.Designer.cs">
+      <DependentUpon>ConsumerDialogBase.cs</DependentUpon>
+    </Compile>
+    <Compile Include="CoreWrapper.cs" />
+    <Compile Include="DeviceData.cs" />
+    <Compile Include="DeviceDataFormat.cs" />
+    <Compile Include="DeviceDataType.cs" />
+    <Compile Include="DeviceError.cs" />
+    <Compile Include="DeviceModule.cs" />
+    <Compile Include="DeviceModulePart.cs" />
+    <Compile Include="DeviceModuleUI.cs" />
+    <Compile Include="DialogButton.cs" />
+    <Compile Include="DialogButtonCollection.cs" />
+    <Compile Include="DialogButtonConverter.cs" />
+    <Compile Include="DialogButtonManager.cs" />
+    <Compile Include="DialogCompleteArgs.cs" />
+    <Compile Include="DialogCompleteHandler.cs" />
+    <Compile Include="DialogEnvironment.cs" />
+    <Compile Include="DialogLocation.cs" />
+    <Compile Include="DialogLocationHelper.cs" />
+    <Compile Include="DialogMessage.cs" />
+    <Compile Include="DialogReplyMessage.cs" />
+    <Compile Include="EndRun.cs" />
+    <Compile Include="EndRunErrorReason.cs" />
+    <Compile Include="EndRunReply.cs" />
+    <Compile Include="ErrorLevel.cs" />
+    <Compile Include="ErrorType.cs" />
+    <Compile Include="Exceptions.cs" />
+    <Compile Include="ExistenceQuery.cs" />
+    <Compile Include="ExistenceQueryReply.cs" />
+    <Compile Include="GetModuleData.cs" />
+    <Compile Include="IncidentReporter.cs" />
+    <Compile Include="IRcvMessages.cs" />
+    <Compile Include="IStructuredMessage.cs" />
+    <Compile Include="KeeperData.cs" />
+    <Compile Include="KeeperException.cs" />
+    <Compile Include="KeeperInfoChanged.cs" />
+    <Compile Include="LineAddedHandler.cs" />
+    <Compile Include="LoadableModule.cs" />
+    <Compile Include="LoadFinished.cs" />
+    <Compile Include="LoadModule.cs" />
+    <Compile Include="MessageAddress.cs" />
+    <Compile Include="MessageEventArgs.cs" />
+    <Compile Include="MessageEventErrorArgs.cs" />
+    <Compile Include="MessageEventErrorHandler.cs" />
+    <Compile Include="MessageEventHandler.cs" />
+    <Compile Include="MessageHandlerException.cs" />
+    <Compile Include="MessageHandlerInvocation.cs" />
+    <Compile Include="MessageLoopWithTimeout.cs" />
+    <Compile Include="MessageWaiter.cs" />
+    <Compile Include="ModalHelper.cs" />
+    <Compile Include="ModuleChecksumQuery.cs" />
+    <Compile Include="ModuleChecksumReply.cs" />
+    <Compile Include="ModuleDataReply.cs" />
+    <Compile Include="ModuleListQuery.cs" />
+    <Compile Include="ModuleListReply.cs" />
+    <Compile Include="NamedDispatch.cs" />
+    <Compile Include="NamedDispatchAttribute.cs" />
+    <Compile Include="NamespaceDoc.cs" />
+    <Compile Include="OneBasedMessageList.cs" />
+    <Compile Include="OneBasedValueList.cs" />
+    <Compile Include="PathInMessagesAttribute.cs" />
+    <Compile Include="Pause.cs" />
+    <Compile Include="PauseReply.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="Properties\Resources.cs" />
+    <Compile Include="ProtocolList\AddProtocolQueryCommandAction.cs" />
+    <Compile Include="ProtocolList\DeleteProtocolQueryCommandAction.cs" />
+    <Compile Include="ProtocolList\EditProtocolQueryCommandAction.cs" />
+    <Compile Include="ProtocolList\IExecutableProtocolAction.cs" />
+    <Compile Include="ProtocolList\IProtocolListActionConfigUserAction.cs" />
+    <Compile Include="ProtocolList\IQueryCommandAction.cs" />
+    <Compile Include="ProtocolList\IRegisterLists.cs" />
+    <Compile Include="ProtocolList\ISupportProtocolList.cs" />
+    <Compile Include="ProtocolList\ISupportProtocolListHandling.cs" />
+    <Compile Include="ProtocolList\NewProtocolSelected.cs" />
+    <Compile Include="ProtocolList\ProtocolListCommandActionBase.cs" />
+    <Compile Include="ProtocolList\ProtocolListConstants.cs" />
+    <Compile Include="ProtocolList\QueryCommandActionBase.cs" />
+    <Compile Include="ProtocolList\QueryListQueryCommandAction.cs" />
+    <Compile Include="ProtocolList\StandardExecutableCommandAction.cs" />
+    <Compile Include="ProtocolList\StandardSupportProtocolListHandling.cs" />
+    <Compile Include="ProtocolList\UpdateTimeEstimateArgs.cs" />
+    <Compile Include="ProtocolList\UpdateTimeEstimateHandler.cs" />
+    <Compile Include="ReflectionHelpers.cs" />
+    <Compile Include="ResumableError.cs" />
+    <Compile Include="ResumableErrorReply.cs" />
+    <Compile Include="ResumableErrorsOption.cs" />
+    <Compile Include="Resume.cs" />
+    <Compile Include="ResumeReply.cs" />
+    <Compile Include="RollingLog.cs" />
+    <Compile Include="RunConfigDialog.cs" />
+    <Compile Include="RunConfigReply.cs" />
+    <Compile Include="RunConfigReplyErrorReason.cs" />
+    <Compile Include="RunTouch.cs" />
+    <Compile Include="SAMI4ExecutiveTags.cs" />
+    <Compile Include="SampleTouch.cs" />
+    <Compile Include="SetModuleData.cs" />
+    <Compile Include="SetModuleDataReply.cs" />
+    <Compile Include="SILASConstants.cs" />
+    <Compile Include="SILASInputAttribute.cs" />
+    <Compile Include="SILASMessage.cs" />
+    <Compile Include="SILASOutputAttribute.cs" />
+    <Compile Include="SILASPortal.cs" />
+    <Compile Include="StandardDialogBase.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="StandardDialogBase.Designer.cs">
+      <DependentUpon>StandardDialogBase.cs</DependentUpon>
+    </Compile>
+    <Compile Include="StandardDialogHandler.cs" />
+    <Compile Include="StartRun.cs" />
+    <Compile Include="StartRunErrorReason.cs" />
+    <Compile Include="StartRunReply.cs" />
+    <Compile Include="Status.cs" />
+    <Compile Include="StatusApproachType.cs" />
+    <Compile Include="StatusProperties.cs" />
+    <Compile Include="StructuredMessage.cs" />
+    <Compile Include="StructuredStackTrace.cs" />
+    <Compile Include="SubmessagesAreAttribute.cs" />
+    <Compile Include="Tags.cs" />
+    <Compile Include="ThreadStarter.cs" />
+    <Compile Include="TimeToEndModalLoopHandler.cs" />
+    <Compile Include="Touch.cs" />
+    <Compile Include="TraceSettings.cs" />
+    <Compile Include="TraceWindow.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="TraceWindow.Designer.cs">
+      <DependentUpon>TraceWindow.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Translation.cs" />
+    <Compile Include="TranslationBinder.cs" />
+    <Compile Include="TranslationCollection.cs" />
+    <Compile Include="UISettingException.cs" />
+    <Compile Include="UnableToRegisterException.cs" />
+    <Compile Include="Unload.cs" />
+    <Compile Include="UnloadFinished.cs" />
+    <Compile Include="UnloadModule.cs" />
+    <Compile Include="UnloadReply.cs" />
+    <Compile Include="UpperLeft.cs" />
+    <Compile Include="ValidateMethodHandler.cs" />
+    <Compile Include="Waiter.cs" />
+    <Compile Include="WaitTimeoutException.cs" />
+    <Compile Include="ZeroBasedMessageList.cs" />
+    <Compile Include="ZeroBasedValueList.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="ActionConfigDialogBase.resources" />
+    <EmbeddedResource Include="CommandProgressDialog.resources" />
+    <EmbeddedResource Include="ConfigurationDialogBase.resources" />
+    <EmbeddedResource Include="ConsumerDialogBase.resources" />
+    <EmbeddedResource Include="DialogButtonManager.resources" />
+    <EmbeddedResource Include="Properties\Resources.resources" />
+    <EmbeddedResource Include="TraceWindow.resources" />
+    <EmbeddedResource Include="WrenchNoShadow.png" />
+    <EmbeddedResource Include="WrenchWithShadow.png" />
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>

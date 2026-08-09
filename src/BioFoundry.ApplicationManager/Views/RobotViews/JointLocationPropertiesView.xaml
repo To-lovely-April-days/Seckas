@@ -1,0 +1,67 @@
+﻿<UserControl
+    x:Class="BioFoundry.ApplicationManager.Views.JointLocationPropertiesView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:converts="clr-namespace:BioFoundry.Controls.Common;assembly=BioFoundry.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="clr-namespace:BioFoundry.ApplicationManager.Views"
+    xmlns:lang="clr-namespace:BioFoundry.Controls.Languages;assembly=BioFoundry.Controls"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+    <FrameworkElement.Resources>
+        <ResourceDictionary>
+            <converts:NullToVisibilityConverter x:Key="nullToVisibilityConverter" />
+        </ResourceDictionary>
+    </FrameworkElement.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="auto" />
+            <RowDefinition Height="auto" />
+            <RowDefinition Height="auto" />
+            <RowDefinition Height="auto" />
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <StackPanel
+            Grid.RowSpan="2"
+            Margin="0,5,5,5"
+            Visibility="{Binding SelectedLocation, Converter={StaticResource nullToVisibilityConverter}}">
+            <TextBlock >
+            <Run Text="{Binding [Name], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"/>
+            <Run Text=":"/>
+            </TextBlock>
+            <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" ToolTip="Name/Rename location" />
+            <TextBlock>
+            <Run Text="{Binding [Joint], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"/>
+            <Run Text=" 1:"/>
+            </TextBlock>
+            <TextBox Text="{Binding Joint1}" ToolTip="Joint 1 (joint location type)" />
+            <TextBlock>
+            <Run Text="{Binding [Joint], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"/>
+            <Run Text=" 2:"/>
+            </TextBlock>
+            <TextBox Text="{Binding Joint2}" ToolTip="Joint 2 (joint location type)" />
+            <TextBlock>
+            <Run Text="{Binding [Joint], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"/>
+            <Run Text=" 3:"/>
+            </TextBlock>
+            <TextBox Text="{Binding Joint3}" ToolTip="Joint 3 (joint location type)" />
+            <TextBlock>
+            <Run Text="{Binding [Joint], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"/>
+            <Run Text=" 4:"/>
+            </TextBlock>
+            <TextBox Text="{Binding Joint4}" ToolTip="Joint 4 (joint location type)" />
+            <TextBlock>
+            <Run Text="{Binding [Joint], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"/>
+            <Run Text=" 5:"/>
+            </TextBlock>
+            <TextBox Text="{Binding Joint5}" ToolTip="Joint 5 (joint location type)" />
+            <TextBlock>
+            <Run Text="{Binding [Joint], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"/>
+            <Run Text=" 6:"/>
+            </TextBlock>
+            <TextBox Text="{Binding Joint6}" ToolTip="Joint 6 (joint location type)" />
+        </StackPanel>
+    </Grid>
+</UserControl>

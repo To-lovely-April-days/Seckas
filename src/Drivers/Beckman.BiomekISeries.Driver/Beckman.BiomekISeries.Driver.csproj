@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="Beckman\BiomekISeries\Driver\Steps\MoveProtocolStepPropertiesView.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Remove="images\beckman_002520iseries_002520icon.png" />
+    <None Remove="images\i5deck.png" />
+    <None Remove="images\i7deck.png" />
+    <None Remove="images\icon.png" />
+    <None Remove="images\top.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Page Remove="steps\moveprotocolsteppropertiesview.xaml" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\BioFoundry.ApplicationManager\BioFoundry.ApplicationManager.csproj" />
+    <ProjectReference Include="..\BioFoundry.LiquidHandler\BioFoundry.LiquidHandler.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="images\beckman_002520iseries_002520icon.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\i5deck.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\i7deck.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\icon.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\top.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,25 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
+	<PlatformTarget>x86</PlatformTarget>
+	<Platforms>AnyCPU;x64;x86</Platforms>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Folder Include="images\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\BioFoundry.ApplicationManager\BioFoundry.ApplicationManager.csproj" />
+    <ProjectReference Include="..\SILA\IntegratedSolutionsNet60\IntegratedSolutionsNet60.csproj" />
+    <ProjectReference Include="..\SILA\Interop.SILASMessages\Interop.SILASMessages.csproj" />
+    <ProjectReference Include="..\SILA\NetSILAS2005\NetSILAS2005.csproj" />
+    <ProjectReference Include="..\SILA\Sagian.Stable\Sagian.Stable.csproj" />
+    <ProjectReference Include="..\SILA\Sagian\Sagian.csproj" />
+  </ItemGroup>
+  
+</Project>

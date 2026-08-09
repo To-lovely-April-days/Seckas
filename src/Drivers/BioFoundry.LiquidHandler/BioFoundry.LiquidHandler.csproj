@@ -1,0 +1,94 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="DeckRuntimeDeckView.xaml.cs" />
+    <Compile Remove="Deck\DeckDeckLayoutEditorPropertiesPanel.xaml.cs" />
+    <Compile Remove="Deck\DeckEditorWindow.xaml.cs" />
+    <Compile Remove="Processes\SequenceProcess - 复制.cs" />
+    <Compile Remove="Sequences\EvaluationParametersView.cs" />
+    <Compile Remove="Sequences\LoadAndRunProtocolStepPropertiesView.cs" />
+    <Compile Remove="Sequences\MovePlateStepPropertiesView.cs" />
+    <Compile Remove="Sequences\RemovePlateStepPropertiesView.cs" />
+    <Compile Remove="Sequences\SequenceEditorView.cs" />
+    <Compile Remove="Sequences\SequenceEditor\SequenceNameWindow.cs" />
+    <Compile Remove="Sequences\SequenceEditor\Step_Property_Views\GetVariableParametersView.cs" />
+    <Compile Remove="Sequences\SequenceEditor\Step_Property_Views\InstrumentCommandStepPropertiesView.cs" />
+    <Compile Remove="Sequences\SequenceEditor\Step_Property_Views\SpecificInstrumentCommandStepPropertiesView.cs" />
+    <Compile Remove="Sequences\SetVariablesParametersView.cs" />
+    <Compile Remove="Sequences\ShuffleStepPropertiesView.cs" />
+    <Compile Remove="Sequences\SideControlPanelView.cs" />
+    <Compile Remove="Sequences\TrashStepPropertiesView.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Remove="images\bravo-top_002520down.png" />
+    <None Remove="images\bravo.png" />
+    <None Remove="images\bravo_002520deck.png" />
+    <None Remove="images\bravo_002520side.png" />
+    <None Remove="images\icon.png" />
+    <None Remove="images\nest.png" />
+    <None Remove="images\vworks.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Page Remove="Deck\deckeditorwindow.xaml" />
+    <Page Remove="Deck\decklayouteditorpropertiespanel.xaml" />
+    <Page Remove="Deck\deckview.xaml" />
+    <Page Remove="Deck\runtimedeckview.xaml" />
+    <Page Remove="Sequences\evalutationparametersview.xaml" />
+    <Page Remove="Sequences\getvariableparametersview.xaml" />
+    <Page Remove="Sequences\instrumentcommandsteppropertiesview.xaml" />
+    <Page Remove="Sequences\loadandrunprotocolsteppropertiesview.xaml" />
+    <Page Remove="Sequences\loadprotocolsteppropertiesview.xaml" />
+    <Page Remove="Sequences\moveplatesteppropertiesview.xaml" />
+    <Page Remove="Sequences\removeplatesteppropertiesview.xaml" />
+    <Page Remove="Sequences\rungbgscriptsteppropertiesview.xaml" />
+    <Page Remove="Sequences\runprotocolsteppropertiesview.xaml" />
+    <Page Remove="Sequences\SequenceEditor\sequenceeditorview.xaml" />
+    <Page Remove="Sequences\SequenceEditor\sequencenamewindow.xaml" />
+    <Page Remove="Sequences\SequenceEditor\sidecontrolpanelview.xaml" />
+    <Page Remove="Sequences\setgbgvariablesteppropertiesview.xaml" />
+    <Page Remove="Sequences\setvariablesparametersview.xaml" />
+    <Page Remove="Sequences\shufflesteppropertiesview.xaml" />
+    <Page Remove="Sequences\specificinstrumentcommandsteppropertiesview.xaml" />
+    <Page Remove="Sequences\trashsteppropertiesview.xaml" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="images\vworks.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\BioFoundry.ApplicationManager\BioFoundry.ApplicationManager.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="images\bravo-top_002520down.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\bravo.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\bravo_002520deck.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\bravo_002520side.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\icon.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="images\nest.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+  </ItemGroup>
+
+</Project>

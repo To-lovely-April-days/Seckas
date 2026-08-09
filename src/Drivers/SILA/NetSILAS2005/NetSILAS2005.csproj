@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="ActionConfigDialogBase.cs" />
+    <Compile Remove="ActionConfigDialogBase.Designer.cs" />
+    <Compile Remove="CommandProgressDialog.cs" />
+    <Compile Remove="CommandProgressDialog.Designer.cs" />
+    <Compile Remove="ConfigurationDialogBase.cs" />
+    <Compile Remove="ConfigurationDialogBase.Designer.cs" />
+    <Compile Remove="ConsumerDialogBase.cs" />
+    <Compile Remove="ConsumerDialogBase.Designer.cs" />
+    <Compile Remove="DialogButtonManager.cs" />
+    <Compile Remove="StandardDialogBase.cs" />
+    <Compile Remove="StandardDialogBase.Designer.cs" />
+    <Compile Remove="TraceWindow.cs" />
+    <Compile Remove="TraceWindow.Designer.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Remove="ActionConfigDialogBase.resources" />
+    <None Remove="CommandProgressDialog.resources" />
+    <None Remove="ConfigurationDialogBase.resources" />
+    <None Remove="ConsumerDialogBase.resources" />
+    <None Remove="DialogButtonManager.resources" />
+    <None Remove="TraceWindow.resources" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\IntegratedSolutionsNet60\IntegratedSolutionsNet60.csproj" />
+    <ProjectReference Include="..\Interop.SILASMessages\Interop.SILASMessages.csproj" />
+    <ProjectReference Include="..\Sagian.Stable\Sagian.Stable.csproj" />
+  </ItemGroup>
+
+</Project>

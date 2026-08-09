@@ -1,0 +1,64 @@
+﻿<ctr:XWindow
+    x:Class="BioFoundry.ApplicationManager.Views.RunDurationCalculatorWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ctr="clr-namespace:BioFoundry.Controls.Ctrs;assembly=BioFoundry.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="clr-namespace:BioFoundry.ApplicationManager.Views"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    Title="Run Duration Calculator"
+    Width="400"
+    Height="250"
+    BorderBrush="{StaticResource MainBrush}"
+    mc:Ignorable="d">
+    <FrameworkElement.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/BioFoundry.Controls;component/Styles/BaseResources.xaml" />
+
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </FrameworkElement.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="30" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="60" />
+        </Grid.RowDefinitions>
+        <StackPanel Grid.Row="1" VerticalAlignment="Center">
+            <StackPanel HorizontalAlignment="Center" Orientation="Horizontal">
+                <TextBlock VerticalAlignment="Center" Text="Number of Plates: " />
+                <TextBox
+                    Width="60"
+                    Height="26"
+                    Margin="5"
+                    VerticalAlignment="Center"
+                    VerticalContentAlignment="Center"
+                    Text="{Binding NumberOfPlates}" />
+                <Button
+                    Margin="0,5,0,5"
+                    VerticalAlignment="Center"
+                    Command="{Binding Calculate}"
+                    Content="计算"
+                    Style="{StaticResource NormalButtonStyle}"
+                    ToolTip="Calculates run duration." />
+            </StackPanel>
+            <TextBlock
+                Margin="0,-5,0,0"
+                HorizontalAlignment="Center"
+                Text="(In Primary Plate Process)" />
+            <TextBlock
+                Margin="10"
+                HorizontalAlignment="Center"
+                Text="{Binding Results}" />
+        </StackPanel>
+        <Button
+            Grid.Row="2"
+            Width="80"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Click="Button_Click"
+            Content="Done"
+            Style="{StaticResource NormalButtonStyle}" />
+    </Grid>
+</ctr:XWindow>

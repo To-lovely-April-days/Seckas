@@ -1,0 +1,159 @@
+﻿<UserControl
+    x:Class="BioFoundry.FileModule.Views.Content.FileOpenView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:b="http://schemas.microsoft.com/xaml/behaviors"
+    xmlns:common="clr-namespace:BioFoundry.Controls.Common;assembly=BioFoundry.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:hc="https://handyorg.github.io/handycontrol"
+    xmlns:lang="clr-namespace:BioFoundry.Controls.Languages;assembly=BioFoundry.Controls"
+    xmlns:local="clr-namespace:BioFoundry.FileModule.Views.Content"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+    x:Name="openView"
+    d:DesignHeight="450"
+    d:DesignWidth="800"
+    mc:Ignorable="d">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/BioFoundry.Controls;component/Styles/BaseResources.xaml" />
+                <ResourceDictionary Source="pack://application:,,,/HandyControl;component/Themes/Theme.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <common:InverseBooleanToVisibilityConverter x:Key="InverseBooleanToVisibilityConverter" />
+
+
+            <Style x:Key="IcoLayout" TargetType="RadioButton">
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="RadioButton">
+                            <Border
+                                x:Name="border"
+                                MinHeight="150"
+                                Margin="10"
+                                Background="Transparent"
+                                BorderBrush="{StaticResource GrayBackBrush}"
+                                BorderThickness="1"
+                                CornerRadius="5">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="1*" />
+                                        <RowDefinition Height="3*" />
+                                        <RowDefinition Height="2*" />
+                                    </Grid.RowDefinitions>
+
+                                    <StackPanel
+                                        Margin="0,5,10,0"
+                                        HorizontalAlignment="Right"
+                                        Orientation="Horizontal" />
+
+                                    <TextBlock
+                                        Grid.Row="1"
+                                        HorizontalAlignment="Center"
+                                        FontFamily="{StaticResource Iconfont}"
+                                        FontSize="60"
+                                        Foreground="Orange"
+                                        Text="&#xe698;" />
+
+                                    <TextBlock
+                                        Grid.Row="2"
+                                        HorizontalAlignment="Center"
+                                        Text="{Binding DisplayName}" />
+                                </Grid>
+                            </Border>
+
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="border" Property="Background" Value="{StaticResource LightBackgroundBrush}" />
+
+                                </Trigger>
+
+
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <x:Array x:Key="IcoTypes" Type="sys:String">
+                <sys:String>&#xe66b;</sys:String>
+                <sys:String>&#xe641;</sys:String>
+            </x:Array>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="90" />
+            <RowDefinition Height="auto" />
+            <RowDefinition Height="auto" />
+        </Grid.RowDefinitions>
+        <UniformGrid Columns=" 2">
+            <TextBlock
+                Margin="50,0"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Bottom"
+                FontSize="40"
+                FontWeight="Bold"
+                Text="{Binding [File_Open], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}" />
+
+            <StackPanel VerticalAlignment="Bottom" Orientation="Horizontal">
+                <hc:SearchBar
+                    Width="240"
+                    Height="42"
+                    hc:InfoElement.Placeholder="{Binding [SearchWaterMark], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"
+                    hc:InfoElement.ShowClearButton="true"
+                    BorderBrush="{StaticResource WaterMarkBrush}"
+                    Command="{Binding SearchCommand}"
+                    CommandParameter="{Binding RelativeSource={RelativeSource Mode=Self}, Path=Text}"
+                    FontSize="16"
+                    IsRealTime="False"
+                    Style="{StaticResource SearchBarPlus}" />
+
+                <Button
+                    Width=" 100"
+                    Height="42"
+                    Margin="10"
+                    Command="{Binding OpenFromDialogCommand}"
+                    Content="{Binding [File_LocalFiles], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"
+                    Style="{StaticResource CancelButtonStyle}" />
+
+
+            </StackPanel>
+
+        </UniformGrid>
+
+        <Border
+            Grid.Row="1"
+            Margin="30,30,30,10"
+            BorderBrush="{StaticResource MainBrush}"
+            BorderThickness="0,0,0,1">
+            <TextBlock
+                Margin="20,5"
+                FontSize="18"
+                Text="{Binding [File_RecentFiles], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}" />
+        </Border>
+
+        <Grid Grid.Row="2" Margin="50,10">
+            <ItemsControl ItemsSource="{Binding RecentPrograms}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Columns="5" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <RadioButton GroupName="gp" Style="{StaticResource IcoLayout}">
+                            <b:Interaction.Triggers>
+                                <b:EventTrigger EventName="MouseDoubleClick">
+                                    <b:InvokeCommandAction Command="{Binding ElementName=openView, Path=DataContext.OpenCommand}" CommandParameter="{Binding}" />
+                                </b:EventTrigger>
+                            </b:Interaction.Triggers>
+                        </RadioButton>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+
+        </Grid>
+    </Grid>
+</UserControl>

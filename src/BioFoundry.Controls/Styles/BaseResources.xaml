@@ -1,0 +1,18 @@
+﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <FontFamily x:Key="Iconfont">pack://application:,,,/BioFoundry.Controls;component/Fonts/#iconfont</FontFamily>
+    <FontFamily x:Key="SourceHanMedium">pack://application:,,,/BioFoundry.Controls;component/Fonts/#SourceHanSansCN-Medium</FontFamily>
+    <FontFamily x:Key="SourceHanRegular">pack://application:,,,/BioFoundry.Controls;component/Fonts/#SourceHanSansCN-Regular</FontFamily>
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="pack://application:,,,/BioFoundry.Controls;component/Styles/Theme.xaml" />
+        <ResourceDictionary Source="pack://application:,,,/BioFoundry.Controls;component/Styles/TextBoxStyles.xaml" />
+        <ResourceDictionary Source="pack://application:,,,/BioFoundry.Controls;component/Styles/ButtonStyles.xaml" />
+        <ResourceDictionary Source="pack://application:,,,/BioFoundry.Controls;component/Styles/ComboBoxStyle.xaml" />
+        <ResourceDictionary Source="pack://application:,,,/BioFoundry.Controls;component/Styles/ListBoxStyle.xaml" />
+        <ResourceDictionary Source="pack://application:,,,/BioFoundry.Controls;component/Styles/DataGridStyle.xaml" />
+        <ResourceDictionary Source="pack://application:,,,/BioFoundry.Controls;component/Styles/CheckBoxStyle.xaml" />
+        <ResourceDictionary Source="pack://application:,,,/BioFoundry.Controls;component/Styles/RadioButtonStyle.xaml" />
+        <ResourceDictionary Source="pack://application:,,,/BioFoundry.Controls;component/Styles/TabControlStyle.xaml" />
+        <ResourceDictionary Source="pack://application:,,,/BioFoundry.Controls;component/Themes/Generic.xaml" />
+
+    </ResourceDictionary.MergedDictionaries>
+</ResourceDictionary>

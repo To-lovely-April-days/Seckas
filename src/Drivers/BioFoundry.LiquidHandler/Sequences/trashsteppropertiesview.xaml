@@ -1,0 +1,54 @@
+<UserControl x:Class="BioFoundry.LiquidHandler.Sequences.TrashStepPropertiesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:converters="clr-namespace:BioFoundry.ApplicationManager.Converts;assembly=BioFoundry.ApplicationManager"
+              xmlns:convert="clr-namespace:BioFoundry.Controls.Common;assembly=BioFoundry.Controls"
+             >
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/BioFoundry.Controls;component/Styles/BaseResources.xaml" />
+                <ResourceDictionary Source="pack://application:,,,/HandyControl;component/Themes/Theme.xaml" />
+                <ResourceDictionary> 
+                    <convert:BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" /> 
+                    <convert:InverseBooleanConverter x:Key="InverseBooleanConverter" />
+                </ResourceDictionary>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Grid>
+      
+        <StackPanel>
+      <StackPanel Orientation="Horizontal">
+        <TextBlock Margin="5" Text="Position:" Width="110"/>
+        <ComboBox Margin="5" Width="100" IsEditable="true" ToolTip="Select the nest to load or unload"
+                  ItemsSource="{Binding SequenceManager.Instrument.Nests}" SelectedItem="{Binding Position}"/>
+      </StackPanel>
+      <StackPanel Orientation="Horizontal"
+                  ToolTip="This is the plate process where the plate was added to the liquid handler">
+        <TextBlock Margin="5" Text="Plate Process:" Width="110"/>
+        <ComboBox Margin="5" Width="100" IsEditable="true"
+                  ToolTip="Select the name of the plate process that will execute this step"
+                  ItemsSource="{Binding PlateProcesses}" Text="{Binding TriggeringPlateProcess}"/>
+      </StackPanel>
+      <StackPanel Orientation="Horizontal"
+                  ToolTip="This is the specific instrument process where the plate was added to the liquid handler and should therefore match the step that added this plate">
+        <TextBlock Margin="5" Text="Instrument Process:" Width="110"/>
+        <ComboBox Margin="5" Width="100" IsEditable="true"
+                  ToolTip="Select the name of the instrument process that will execute this step"
+                  ItemsSource="{Binding InstrumentProcesses}" Text="{Binding TriggeringInstrumentProcess}"/>
+      </StackPanel>
+      <CheckBox Margin="5" Content="Make Step Conditional" IsChecked="{Binding IsConditional}"/>
+            <CheckBox Margin="5" Content="Remove If Present" IsChecked="{Binding RemoveIfPresent}"    Visibility="{Binding IsConditional, Converter={StaticResource BooleanToVisibilityConverter}}" 
+              />
+        
+            <UserControl Content="{Binding GetEvaluationView}" 
+                         IsEnabled="{Binding RemoveIfPresent, Converter={StaticResource InverseBooleanConverter}}"
+                   Visibility="{Binding IsConditional, Converter={StaticResource BooleanToVisibilityConverter}}"  />
+            <UserControl MaxHeight="150" Content="{Binding DeckView}"/>
+    </StackPanel>
+  </Grid>
+</UserControl>

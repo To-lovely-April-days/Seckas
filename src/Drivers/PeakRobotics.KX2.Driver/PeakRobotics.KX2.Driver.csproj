@@ -1,0 +1,41 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Remove="images\icon.png" />
+    <None Remove="images\icononrail.png" />
+    <None Remove="images\top.png" />
+    <None Remove="images\toponrail.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Bcl.AsyncInterfaces" Version="6.0.0" />
+    <PackageReference Include="System.IO.Ports" Version="6.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\BioFoundry.ApplicationManager\BioFoundry.ApplicationManager.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="CsvHelper">
+      <HintPath>..\dll\_PAA.KX2 Robot_1.1.7984.1806\Drivers\CsvHelper.dll</HintPath>
+    </Reference>
+    <Reference Include="KX2RobotControl">
+      <HintPath>..\dll\_PAA.KX2 Robot_1.1.7984.1806\Drivers\KX2RobotControl.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="images\icon.png" />
+    <Resource Include="images\icononrail.png" />
+    <Resource Include="images\top.png" />
+    <Resource Include="images\toponrail.png" />
+  </ItemGroup>
+
+</Project>

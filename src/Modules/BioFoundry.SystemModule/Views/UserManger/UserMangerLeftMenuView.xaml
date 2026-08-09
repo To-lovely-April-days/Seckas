@@ -1,0 +1,203 @@
+﻿<UserControl
+    x:Class="BioFoundry.SystemModule.Views.UserManger.UserMangerLeftMenuView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:converter="clr-namespace:BioFoundry.Controls.Common;assembly=BioFoundry.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:hc="https://handyorg.github.io/handycontrol"
+    xmlns:lang="clr-namespace:BioFoundry.Controls.Languages;assembly=BioFoundry.Controls"
+    xmlns:local="clr-namespace:BioFoundry.SystemModule.Views.UserManger"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:prims="http://prismlibrary.com/"
+    xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+    x:Name="UserMangerLeftMenuViewControl"
+    Width="160"
+    Height="600"
+    mc:Ignorable="d">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/BioFoundry.Controls;component/Styles/BaseResources.xaml" />
+                <ResourceDictionary Source="pack://application:,,,/HandyControl;component/Themes/Theme.xaml" />
+                <!--<ResourceDictionary Source="pack://application:,,,/BioFoundry.ProcessModule;component/Resources/ToolBox.xaml" />-->
+                <ResourceDictionary>
+                    <converter:Bool2BrushValue x:Key="Bool2BrushValue" />
+                    <converter:PathToImageConverter x:Key="PathToImage" />
+                    <converter:Bool2SelectedBrushValue x:Key="Bool2SelectedBrush" />
+                    <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+                    <converter:NullOrEmptyCollectionToCollapsedConverter x:Key="EmptyCollectionToCollapsedConverter" />
+                    <SolidColorBrush x:Key="FileNewBackBrush" Color="#F7F7F7" />
+                    <Style x:Key="TextBlockStyle" TargetType="TextBlock">
+                        <Setter Property="HorizontalAlignment" Value="Left" />
+                        <Setter Property="VerticalAlignment" Value="Center" />
+                        <Setter Property="FontSize" Value="14" />
+                    </Style>
+                    <Style
+                        x:Key="InstrumentListBoxItemBaseStyle"
+                        BasedOn="{StaticResource ListBoxItemBaseStyle}"
+                        TargetType="ListBoxItem">
+                        <Style.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter Property="FontWeight" Value="Regular" />
+                                <Setter Property="Background" Value="{StaticResource ForeTextBrush}" />
+                                <Setter Property="Foreground" Value="{StaticResource ForeTextBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground" Value="{StaticResource ForeTextBrush}" />
+                                <Setter Property="Background" Value="{StaticResource ForeTextBrush}" />
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                    <!--
+                        MouseDown="Button_PreviewMouseLeftButtonDown"
+                        MouseMove="Grid_MouseMove"
+                        MouseUp="Grid_MouseUp"
+                        PreviewMouseDown="border_PreviewMouseDown"
+                    -->
+                    <Style x:Key="RadioButtonXStyle" TargetType="{x:Type RadioButton}">
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="RadioButton">
+                                    <Grid Name="root" Background="Transparent">
+                                        <Border Name="bor" BorderThickness="0">
+                                            <TextBlock
+                                                Name="txt"
+                                                Margin="7,3"
+                                                HorizontalAlignment="Center"
+                                                VerticalAlignment="Center"
+                                                FontSize="16"
+                                                Text="{TemplateBinding Content}" />
+                                        </Border>
+                                    </Grid>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="bor" Property="Background" Value="red" />
+                                            <Setter TargetName="txt" Property="FontWeight" Value="Bold" />
+                                            <Setter TargetName="txt" Property="FontSize" Value="18" />
+                                        </Trigger>
+                                        <Trigger Property="IsMouseOver" Value="False">
+                                            <Setter TargetName="bor" Property="Background" Value="Transparent" />
+                                            <Setter TargetName="txt" Property="FontWeight" Value="Normal" />
+                                            <Setter TargetName="txt" Property="FontSize" Value="16" />
+                                        </Trigger>
+                                        <Trigger Property="IsChecked" Value="true">
+                                            <Setter TargetName="bor" Property="Background" Value="Transparent" />
+                                            <Setter TargetName="txt" Property="Foreground" Value="{StaticResource ForeTextBrush}" />
+                                            <Setter TargetName="root" Property="Background" Value="{StaticResource MainHighlightBrush}" />
+                                            <Setter Property="Cursor" Value="Hand" />
+                                        </Trigger>
+                                        <Trigger Property="IsChecked" Value="False">
+                                            <Setter TargetName="bor" Property="Background" Value="Transparent" />
+                                            <Setter TargetName="txt" Property="Foreground" Value="black" />
+                                            <Setter TargetName="root" Property="Background" Value="{StaticResource ForeTextBrush}" />
+                                        </Trigger>
+
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+
+                            </Setter.Value>
+
+                        </Setter>
+                    </Style>
+
+                    <DataTemplate x:Key="ProcesstPaletteItemTemplate">
+                        <RadioButton
+                            Width="160"
+                            Height="50"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Command="{Binding DataContext.ChooseUserCommand, ElementName=UserMangerLeftMenuViewControl}"
+                            CommandParameter="{Binding UserName}"
+                            Content="{Binding RealName}"
+                            FontSize="20"
+                            GroupName="MyGroup"
+                            Style="{StaticResource RadioButtonXStyle}" />
+                    </DataTemplate>
+                </ResourceDictionary>
+
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+
+    <Grid Background="White">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="auto" />
+            <RowDefinition Height="480" />
+            <RowDefinition Height="auto" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0">
+            <!--  hc:InfoElement.Placeholder="{Binding Path=(lang:LangProvider.SearchInstrumentName)}"  -->
+            <hc:SearchBar
+                Margin="4,4,0,4"
+                hc:InfoElement.ShowClearButton="true"
+                Command="{Binding SearchCommand}"
+                CommandParameter="{Binding RelativeSource={RelativeSource Mode=Self}, Path=Text}"
+                IsRealTime="False"
+                Style="{StaticResource SearchBarPlus}" />
+        </Grid>
+
+        <!--<RadioButton    Style="{StaticResource RadioButtonXStyle}"
+                                        Width="160"
+                                        Height="50"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        Command="{Binding ChooseUserCommand}"
+                                        Content="测试样式"
+                                        FontSize="20"
+                           >
+            </RadioButton>-->
+        <Border Grid.Row="1">
+            <ScrollViewer Foreground="{StaticResource ScrollBrush}">
+                <StackPanel>
+                    <Expander
+                        Width="160"
+                        Background="{StaticResource MainHighlightBrush}"
+                        FontSize="16"
+                        FontWeight="Regular"
+                        Header="用户列表">
+                        <ItemsControl
+                            HorizontalAlignment="Center"
+                            ItemTemplate="{StaticResource ProcesstPaletteItemTemplate}"
+                            ItemsSource="{Binding UserCollection}" />
+                    </Expander>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="3*" />
+                <ColumnDefinition Width="4*" />
+                <ColumnDefinition Width="3*" />
+            </Grid.ColumnDefinitions>
+
+            <Button
+                Grid.Column="0"
+                VerticalAlignment="Center"
+                HorizontalContentAlignment="Right"
+                Command="{Binding InsertBtnCommand}"
+                IsEnabled="{Binding InsertBtnIsEnable}">
+                新增
+            </Button>
+            <Button
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                HorizontalContentAlignment="Center"
+                Command="{Binding DeleteBtnCommand}"
+                IsEnabled="{Binding DeleteBtnIsEnable}">
+                删除
+            </Button>
+            <Button
+                Grid.Column="2"
+                VerticalAlignment="Center"
+                HorizontalContentAlignment="Left"
+                Command="{Binding UpdateBtnCommand}"
+                IsEnabled="{Binding UpdateBtnIsEnable}">
+                修改
+            </Button>
+        </Grid>
+
+    </Grid>
+</UserControl>

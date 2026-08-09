@@ -1,0 +1,83 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="Assets\**" />
+    <Compile Remove="Common\**" />
+    <Compile Remove="Views\SubViews\**" />
+    <EmbeddedResource Remove="Assets\**" />
+    <EmbeddedResource Remove="Common\**" />
+    <EmbeddedResource Remove="Views\SubViews\**" />
+    <None Remove="Assets\**" />
+    <None Remove="Common\**" />
+    <None Remove="Views\SubViews\**" />
+    <Page Remove="Assets\**" />
+    <Page Remove="Common\**" />
+    <Page Remove="Views\SubViews\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Remove="Models\InstrumentModel - 复制.cs" />
+    <Compile Remove="ViewModels\InstrumentPaletteViewModel.cs" />
+    <Compile Remove="ViewModels\LayoutViewModel - 复制.cs" />
+    <Compile Remove="ViewModels\LayoutViewModel_single.cs" />
+    <Compile Remove="ViewModels\SubViewModels\InstrumentPaletteViewModel.cs" />
+    <Compile Remove="ViewModels\SubViewModels\LayoutPropertiesViewModel.cs" />
+    <Compile Remove="Views\InstrumentPaletteView.xaml.cs" />
+    <Compile Remove="Views\LayoutView - 复制.xaml.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Page Remove="Views\InstrumentPaletteView.xaml" />
+    <Page Remove="Views\LayoutView - 复制.xaml" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="Views\SubViews\LayoutSurfaceView.xaml.cs" />
+    <Compile Include="Views\SubViews\LayoutPropertiesView.xaml.cs" />
+    <Compile Include="Views\SubViews\InstrumentPaletteView.xaml.cs" />
+    <Compile Include="Views\SubViews\RenameInstrumentWindow.xaml.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Xaml.Behaviors.Wpf" Version="1.1.39" />
+    <PackageReference Include="Prism.Unity" Version="8.1.97" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\.editorconfig" Link=".editorconfig" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Page Include="Views\SubViews\LayoutSurfaceView.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\SubViews\LayoutPropertiesView.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\SubViews\InstrumentPaletteView.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\SubViews\RenameInstrumentWindow.xaml" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\BioFoundry.ApplicationManager\BioFoundry.ApplicationManager.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Folder Include="ViewModels\SubViewModels\" />
+  </ItemGroup>
+
+  <Target Name="PostBuild" AfterTargets="PostBuildEvent">
+    <Exec Command="copy $(TargetPath) $(SolutionDir)BioFoundry.Shell\bin\Debug\net6.0-windows\Modules\$(TargetFileName) /y" />
+  </Target>
+
+</Project>

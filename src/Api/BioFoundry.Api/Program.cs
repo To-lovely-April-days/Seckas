@@ -1,0 +1,186 @@
+using Autofac;
+using Autofac.Extensions.DependencyInjection;
+using BioFoundry.Api.Filter;
+using BioFoundry.Common.GlobalVar;
+using BioFoundry.Common.Helper;
+using BioFoundry.Extensions.ServiceExtensions;
+using Common.LogHelper;
+using Microsoft.AspNetCore.Mvc.Controllers;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Newtonsoft.Json.Converters;
+using Newtonsoft.Json.Serialization;
+using Newtonsoft.Json;
+using System.IdentityModel.Tokens.Jwt;
+using Microsoft.AspNetCore.Mvc;
+using System.Text;
+using BioFoundry.Common.Hubs;
+using BioFoundry.Extensions.Middlewares;
+using Common.Seed;
+using System.Reflection;
+
+var builder = WebApplication.CreateBuilder(args);
+
+//1、配置host与容器
+builder.Host
+.UseServiceProviderFactory(new AutofacServiceProviderFactory())
+.ConfigureContainer<ContainerBuilder>(builder =>
+{
+    builder.RegisterModule(new AutofacModuleRegister());
+    builder.RegisterModule<AutofacPropertityModuleReg>();
+})
+.ConfigureLogging((hostingContext, builder) =>
+{
+    builder.AddFilter("System", LogLevel.Error);
+    builder.AddFilter("Microsoft", LogLevel.Error);
+    builder.SetMinimumLevel(LogLevel.Error);
+    builder.AddLog4Net(Path.Combine(Directory.GetCurrentDirectory(), "Log4net.config"));
+})
+.ConfigureAppConfiguration((hostingContext, config) =>
+{
+    config.Sources.Clear();
+    config.AddJsonFile("appsettings.json", optional: true, reloadOnChange: false);
+    //config.AddConfigurationApollo("appsettings.apollo.json");
+});
+
+
+// 2、配置服务
+builder.Services.AddSingleton(new Appsettings(builder.Configuration));
+builder.Services.AddSingleton(new LogLock(builder.Environment.ContentRootPath));
+
+Permissions.IsUseIds4 = Appsettings.app(new string[] { "Startup", "IdentityServer4", "Enabled" }).ObjToBool();
+RoutePrefix.Name = Appsettings.app(new string[] { "AppSettings", "SvcName" }).ObjToString();
+
+JwtSecurityTokenHandler.DefaultInboundClaimTypeMap.Clear();
+
+builder.Services.AddMemoryCacheSetup();
+builder.Services.AddRedisCacheSetup();
+builder.Services.AddSqlsugarSetup();
+builder.Services.AddDbSetup();
+builder.Services.AddAutoMapperSetup();
+builder.Services.AddCorsSetup();
+builder.Services.AddMiniProfilerSetup();
+
+builder.Services.AddSwaggerSetup();
+//builder.Services.AddSwaggerGen();
+
+builder.Services.AddJobSetup();
+builder.Services.AddHttpContextSetup();
+builder.Services.AddAppTableConfigSetup(builder.Environment);
+builder.Services.AddHttpApi();
+builder.Services.AddRedisInitMqSetup();
+builder.Services.AddRabbitMQSetup();
+builder.Services.AddEventBusSetup();
+
+builder.Services.AddAuthorizationSetup();
+if (Permissions.IsUseIds4)
+{
+    builder.Services.AddAuthentication_Ids4Setup();
+}
+else
+{
+    builder.Services.AddAuthentication_JWTSetup();
+}
+
+builder.Services.AddIpPolicyRateLimitSetup(builder.Configuration);
+builder.Services.AddSignalR().AddNewtonsoftJsonProtocol();
+builder.Services.AddScoped<UseServiceDIAttribute>();
+builder.Services.Configure<KestrelServerOptions>(x => x.AllowSynchronousIO = true)
+        .Configure<IISServerOptions>(x => x.AllowSynchronousIO = true);
+
+builder.Services.AddDistributedMemoryCache();
+builder.Services.AddSession();
+builder.Services.AddControllers(o =>
+{
+    o.Filters.Add(typeof(GlobalExceptionsFilter));
+    //o.Conventions.Insert(0, new GlobalRouteAuthorizeConvention());
+    o.Conventions.Insert(0, new GlobalRoutePrefixFilter(new RouteAttribute(RoutePrefix.Name)));
+})
+.AddNewtonsoftJson(options =>
+{
+    options.SerializerSettings.ReferenceLoopHandling = ReferenceLoopHandling.Ignore;
+    options.SerializerSettings.ContractResolver = new DefaultContractResolver();
+    options.SerializerSettings.DateFormatString = "yyyy-MM-dd HH:mm:ss";
+    //options.SerializerSettings.NullValueHandling = NullValueHandling.Ignore;
+    options.SerializerSettings.DateTimeZoneHandling = DateTimeZoneHandling.Local;
+    options.SerializerSettings.Converters.Add(new StringEnumConverter());
+});
+
+builder.Services.AddEndpointsApiExplorer();
+
+builder.Services.Replace(ServiceDescriptor.Transient<IControllerActivator, ServiceBasedControllerActivator>());
+Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+
+
+// 3、配置中间件
+var app = builder.Build();
+
+if (app.Environment.IsDevelopment())
+{
+    app.UseDeveloperExceptionPage();
+}
+else
+{
+    app.UseExceptionHandler("/Error");
+    //app.UseHsts();
+}
+app.UseSwagger();
+app.UseSwaggerUI();
+
+//app.UseIpLimitMiddle();
+app.UseRequestResponseLogMiddle();
+app.UseRecordAccessLogsMiddle();
+app.UseSignalRSendMiddle();
+app.UseIpLogMiddle();
+app.UseAllServicesMiddle(builder.Services);
+
+app.UseSession();
+app.UseSwaggerAuthorized();
+
+//app.UseSwaggerMiddle(() => Assembly.GetExecutingAssembly().GetManifestResourceStream("BioFoundry.Api.index.html"));
+
+
+//app.UseSwaggerMiddle();
+
+app.UseCors(Appsettings.app(new string[] { "Startup", "Cors", "PolicyName" }));
+DefaultFilesOptions defaultFilesOptions = new DefaultFilesOptions();
+defaultFilesOptions.DefaultFileNames.Clear();
+defaultFilesOptions.DefaultFileNames.Add("index.html");
+app.UseDefaultFiles(defaultFilesOptions);
+app.UseStaticFiles();
+app.UseCookiePolicy();
+app.UseStatusCodePages();
+app.UseRouting();
+
+if (builder.Configuration.GetValue<bool>("AppSettings:UseLoadTest"))
+{
+    app.UseMiddleware<ByPassAuthMiddleware>();
+}
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseMiniProfilerMiddleware();
+//app.UseExceptionHandlerMidd();
+
+app.UseEndpoints(endpoints =>
+{
+    endpoints.MapControllerRoute(
+        name: "default",
+        pattern: "{controller=WeatherForecast}/{action=Get}/{id?}");
+
+    endpoints.MapHub<ChatHub>("/api2/chatHub");
+});
+
+
+var scope = app.Services.GetRequiredService<IServiceScopeFactory>().CreateScope();
+var myContext = scope.ServiceProvider.GetRequiredService<MyContext>();
+//var tasksQzServices = scope.ServiceProvider.GetRequiredService<ITasksQzServices>();
+//var schedulerCenter = scope.ServiceProvider.GetRequiredService<ISchedulerCenter>();
+var lifetime = scope.ServiceProvider.GetRequiredService<IHostApplicationLifetime>();
+//app.UseSeedDataMiddle(myContext, builder.Environment.WebRootPath);
+//app.UseQuartzJobMiddleware(tasksQzServices, schedulerCenter);
+//app.UseConsulMiddle(builder.Configuration, lifetime);
+//app.ConfigureEventBus();
+
+// 4、运行
+app.Run();
+

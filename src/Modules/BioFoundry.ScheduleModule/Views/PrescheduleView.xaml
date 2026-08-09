@@ -1,0 +1,356 @@
+﻿<UserControl
+    x:Class="BioFoundry.ScheduleModule.Views.PrescheduleView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:baseConvert="clr-namespace:BioFoundry.Controls.Common;assembly=BioFoundry.Controls"
+    xmlns:controls="clr-namespace:BioFoundry.ApplicationManager.Views;assembly=BioFoundry.ApplicationManager"
+    xmlns:converts="clr-namespace:BioFoundry.ApplicationManager.Converts;assembly=BioFoundry.ApplicationManager"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:hc="https://handyorg.github.io/handycontrol"
+    xmlns:local="clr-namespace:BioFoundry.ScheduleModule.Views"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:prism="http://prismlibrary.com/"
+    xmlns:lang="clr-namespace:BioFoundry.Controls.Languages;assembly=BioFoundry.Controls"
+    prism:ViewModelLocator.AutoWireViewModel="True"
+    mc:Ignorable="d">
+    <FrameworkElement.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/BioFoundry.Controls;component/Styles/BaseResources.xaml" />
+                <ResourceDictionary>
+                    <baseConvert:InverseBooleanToVisibilityConverter x:Key="InverseBooleanToVisibilityConverter" />
+                    <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+
+                    <Style x:Key="GridViewRowTextblockStyle" TargetType="TextBlock">
+                        <Setter Property="FontSize" Value="14" />
+                        <Setter Property="Foreground" Value="{StaticResource ForeTextBlackTitleBrush}" />
+                        <Setter Property="FontWeight" Value="Regular" />
+                    </Style>
+
+                </ResourceDictionary>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </FrameworkElement.Resources>
+
+    <Grid Margin="5,5,5,10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="300" />
+        </Grid.ColumnDefinitions>
+
+        <TabControl
+            Grid.RowSpan="2"
+            HorizontalAlignment="Stretch"
+            VerticalAlignment="Stretch"
+            ItemsSource="{Binding TabItems, Mode=TwoWay}"
+            SelectedIndex="{Binding SelectedTabIndex}"
+            TabStripPlacement="Top">
+            <TabControl.Resources>
+                <Style TargetType="TabItem">
+                    <Setter Property="Background" Value="Transparent" />
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="TabItem">
+                                <Grid
+                                    Height="30"
+                                    Margin="0,0,0,5"
+                                    Background="{TemplateBinding Background}">
+                                    <Border
+                                        x:Name="boder"
+                                        Margin="0,0,0,-5"
+                                        BorderBrush="{StaticResource MainBrush}"
+                                        BorderThickness="0,0,0,3"
+                                        Visibility="Collapsed" />
+                                    <TextBlock
+                                        x:Name="title"
+                                        Margin="5"
+                                        VerticalAlignment="Center"
+                                        FontSize="22"
+                                        FontWeight="Regular"
+                                        Text="{TemplateBinding Header}" />
+                                </Grid>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Setter TargetName="boder" Property="Visibility" Value="Visible" />
+                                        <Setter TargetName="title" Property="Foreground" Value="{StaticResource MainBrush}" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </TabControl.Resources>
+        </TabControl>
+
+        <Border
+            Grid.Row="2"
+            Grid.Column="0"
+            Height="200"
+            BorderBrush="{StaticResource SolidBorderBrush}"
+            BorderThickness="0.5,0,0.5,0.5"
+            ScrollViewer.VerticalScrollBarVisibility="Visible">
+            <Border.Resources>
+                <Style TargetType="TextBlock">
+                    <Setter Property="HorizontalAlignment" Value="Left" />
+                </Style>
+            </Border.Resources>
+            <ListView
+                ItemsSource="{Binding ProgramManager.AssayProgressLog.Entries}"
+                ScrollViewer.HorizontalScrollBarVisibility="Visible"
+                ScrollViewer.VerticalScrollBarVisibility="Visible"
+                SelectedItem="{Binding ProgramManager.SelectedAssayLog, Mode=OneWayToSource}"
+                SelectionMode="Single">
+                <ListView.View>
+                    <GridView>
+
+                        <GridViewColumn Width="150">
+                            <GridViewColumn.Header>
+                                <TextBlock FontWeight="Regular" Text="Run ID" />
+                            </GridViewColumn.Header>
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock
+                                        Margin="0,3"
+                                        Style="{StaticResource GridViewRowTextblockStyle}"
+                                        Text="{Binding RunId}">
+                                        <UIElement.InputBindings>
+                                            <MouseBinding Command="{Binding Path=DataContext.ProgramManager.DblClickOnAssayLog, RelativeSource={RelativeSource AncestorType=Window, Mode=FindAncestor}}" MouseAction="LeftDoubleClick" />
+                                        </UIElement.InputBindings>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn Width="150">
+                            <GridViewColumn.Header>
+                                <TextBlock FontWeight="Regular" Text="WCP Name" />
+                            </GridViewColumn.Header>
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Style="{StaticResource GridViewRowTextblockStyle}" Text="{Binding WorkcellProcessName}">
+                                        <UIElement.InputBindings>
+                                            <MouseBinding Command="{Binding Path=DataContext.ProgramManager.DblClickOnAssayLog, RelativeSource={RelativeSource AncestorType=Window, Mode=FindAncestor}}" MouseAction="LeftDoubleClick" />
+                                        </UIElement.InputBindings>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn Width="150">
+                            <GridViewColumn.Header>
+                                <TextBlock FontWeight="Regular" Text="Progress Type" />
+                            </GridViewColumn.Header>
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Style="{StaticResource GridViewRowTextblockStyle}" Text="{Binding ProgressType}">
+                                        <UIElement.InputBindings>
+                                            <MouseBinding Command="{Binding Path=DataContext.ProgramManager.DblClickOnAssayLog, RelativeSource={RelativeSource AncestorType=Window, Mode=FindAncestor}}" MouseAction="LeftDoubleClick" />
+                                        </UIElement.InputBindings>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn Width="80">
+                            <GridViewColumn.Header>
+                                <TextBlock FontWeight="Regular" Text="Module" />
+                            </GridViewColumn.Header>
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Style="{StaticResource GridViewRowTextblockStyle}" Text="{Binding SchedulerCategory}">
+                                        <UIElement.InputBindings>
+                                            <MouseBinding Command="{Binding Path=DataContext.ProgramManager.DblClickOnAssayLog, RelativeSource={RelativeSource AncestorType=Window, Mode=FindAncestor}}" MouseAction="LeftDoubleClick" />
+                                        </UIElement.InputBindings>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn Width="80">
+                            <GridViewColumn.Header>
+                                <TextBlock FontWeight="Regular" Text="User" />
+                            </GridViewColumn.Header>
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock
+                                        FontWeight="Bold"
+                                        Style="{StaticResource GridViewRowTextblockStyle}"
+                                        Text="{Binding ScheduledBy}">
+                                        <UIElement.InputBindings>
+                                            <MouseBinding Command="{Binding Path=DataContext.ProgramManager.DblClickOnAssayLog, RelativeSource={RelativeSource AncestorType=Window, Mode=FindAncestor}}" MouseAction="LeftDoubleClick" />
+                                        </UIElement.InputBindings>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn Width="200">
+                            <GridViewColumn.Header>
+                                <TextBlock FontWeight="Regular" Text="Info" />
+                            </GridViewColumn.Header>
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Style="{StaticResource GridViewRowTextblockStyle}" Text="{Binding Info}">
+                                        <UIElement.InputBindings>
+                                            <MouseBinding Command="{Binding Path=DataContext.ProgramManager.DblClickOnAssayLog, RelativeSource={RelativeSource AncestorType=Window, Mode=FindAncestor}}" MouseAction="LeftDoubleClick" />
+                                        </UIElement.InputBindings>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn Width="60">
+                            <GridViewColumn.Header>
+                                <TextBlock FontWeight="Regular" Text="Parent Run Id" />
+                            </GridViewColumn.Header>
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Style="{StaticResource GridViewRowTextblockStyle}" Text="{Binding ParentRunId}">
+                                        <UIElement.InputBindings>
+                                            <MouseBinding Command="{Binding Path=DataContext.ProgramManager.DblClickOnAssayLog, RelativeSource={RelativeSource AncestorType=Window, Mode=FindAncestor}}" MouseAction="LeftDoubleClick" />
+                                        </UIElement.InputBindings>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn Width="180">
+                            <GridViewColumn.Header>
+                                <TextBlock FontWeight="Regular" Text="When" />
+                            </GridViewColumn.Header>
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Style="{StaticResource GridViewRowTextblockStyle}" Text="{Binding Timestamp}">
+                                        <UIElement.InputBindings>
+                                            <MouseBinding Command="{Binding Path=DataContext.ProgramManager.DblClickOnAssayLog, RelativeSource={RelativeSource AncestorType=Window, Mode=FindAncestor}}" MouseAction="LeftDoubleClick" />
+                                        </UIElement.InputBindings>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn Width="200">
+                            <GridViewColumn.Header>
+                                <TextBlock FontWeight="Regular" Text="Exception" />
+                            </GridViewColumn.Header>
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock
+                                        Foreground="{StaticResource ErrorBrush}"
+                                        Style="{StaticResource GridViewRowTextblockStyle}"
+                                        Text="{Binding Exception}">
+                                        <UIElement.InputBindings>
+                                            <MouseBinding Command="{Binding Path=DataContext.ProgramManager.DblClickOnAssayLog, RelativeSource={RelativeSource AncestorType=Window, Mode=FindAncestor}}" MouseAction="LeftDoubleClick" />
+                                        </UIElement.InputBindings>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                    </GridView>
+                </ListView.View>
+            </ListView>
+        </Border>
+
+        <Button
+            Grid.Row="2"
+            Width="18"
+            Height="14"
+            Margin="0,-0,5,5"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Bottom"
+            HorizontalContentAlignment="Center"
+            VerticalContentAlignment="Center"
+            Command="{Binding ProgramManager.ClearAssayLog}"
+            Content=" X "
+            ToolTip="Clear the Assay Progress Log" />
+        <StackPanel
+            Grid.Row="0"
+            Grid.Column="1"
+            Margin="5"
+            HorizontalAlignment="Center"
+            DataContext="{Binding ScheduleJobDataDataContext}"
+            Orientation="Horizontal"
+            Visibility="Collapsed">
+            <TextBlock
+                MinWidth="125"
+                Margin="5"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Center"
+                Text="{Binding ChangeDataTableInfo}" />
+            <Button
+                HorizontalAlignment="Right"
+                VerticalAlignment="Center"
+                Command="{Binding ChangeDataTable}"
+                Content="Change..."
+                Style="{StaticResource NormalButtonStyle}"
+                ToolTip="Change the data table used for scheduled events" />
+        </StackPanel>
+
+        <ScrollViewer
+            Grid.RowSpan="3"
+            Grid.Column="1"
+            Margin="5,0,5,0"
+            VerticalScrollBarVisibility="Auto">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Grid Background="{StaticResource LightBackgroundBrush}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition />
+                        <RowDefinition />
+                    </Grid.RowDefinitions>
+                    <Border
+                        Grid.Row="0"
+                        Height="30"
+                        Background="{StaticResource MainHighlightBrush}">
+                        <TextBlock
+                            Margin="5,0,0,0"
+                            VerticalAlignment="Center"
+                            Foreground="{StaticResource ForeTextBrush}"
+                            Text="{Binding [Createnewtask],Source={x:Static lang:LanguageManager.Instance},Mode=OneWay}" />
+                    </Border>
+                    <Border Grid.Row="1">
+                        <StackPanel Orientation="Vertical">
+                            <UniformGrid Margin="0,5">
+                                <hc:ComboBox
+                                    VerticalContentAlignment="Center"
+                                    IsEnabled="{Binding IsWorkcellAndProcessSelectionEnabled}"
+                                    ItemsSource="{Binding WorkcellProcesses}"
+                                    SelectedValue="{Binding SelectedWorkcellProcess}"
+                                    ToolTip="Select a Workcell Process" />
+                                <Button
+                                    Width="120"
+                                    Command="{Binding StartScheduling}"
+                                    Content="{Binding [Start Scheduling],Source={x:Static lang:LanguageManager.Instance},Mode=OneWay}"
+                                    Style="{StaticResource NormalButtonStyle}"
+                                    ToolTip="Schedule an instance of the selected Workcell Process" />
+                            </UniformGrid>
+                            <Button
+                                Margin="0,10,0,0"
+                                HorizontalAlignment="Center"
+                                Command="{Binding ShowProcessesErrors}"
+                                Content="Show Process Errors"
+                                Style="{StaticResource NormalButtonStyle}"
+                                ToolTip="{Binding ShowProcessesErrorsToolTip}"
+                                Visibility="{Binding ShowProcessesErrorsVisibility}" />
+                            <Grid IsEnabled="{Binding IsSchedulingPanelEnabled}" Visibility="{Binding ScheduleNewJobVisibility, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <controls:ScheduleNewJobControl />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+
+                <Grid
+                    Margin="0,25,0,0"
+                    Background="{StaticResource LightBackgroundBrush}"
+                    Row="1">
+                    <StackPanel Orientation="Vertical">
+                        <controls:CalendarEventPropertiesControl Visibility="{Binding CalendarEventPropertiesVisibility}" />
+                    </StackPanel>
+                </Grid>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
+
+</UserControl>

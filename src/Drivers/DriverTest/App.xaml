@@ -1,0 +1,20 @@
+﻿<Application
+    x:Class="DriverTest.App"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="clr-namespace:DriverTest"
+    StartupUri="MainWindow.xaml">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/DriverTest;component/Assets/Styles/Theme.xaml" />
+                <ResourceDictionary Source="pack://application:,,,/DriverTest;component/Assets/Styles/DataGridStyle.xaml" />
+                <ResourceDictionary Source="pack://application:,,,/DriverTest;component/Assets/Styles/ScrollViewerStyle.xaml" />
+                <ResourceDictionary Source="pack://application:,,,/DriverTest;component/Assets/Styles/ComboBoxStyle.xaml" />
+                <ResourceDictionary>
+                    <FontFamily x:Key="iconFont">pack://application:,,,/DriverTest;component/Assets/Fonts/#iconFont</FontFamily>
+                </ResourceDictionary>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

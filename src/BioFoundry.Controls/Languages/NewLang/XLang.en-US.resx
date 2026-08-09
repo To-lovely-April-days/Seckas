@@ -1,0 +1,1575 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Accont" xml:space="preserve">
+    <value>Accont</value>
+  </data>
+  <data name="Advanced" xml:space="preserve">
+    <value>Advanced</value>
+  </data>
+  <data name="AllViews" xml:space="preserve">
+    <value>AllViews</value>
+  </data>
+  <data name="Attribute" xml:space="preserve">
+    <value>Attribute</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Confirm" xml:space="preserve">
+    <value>Confirm</value>
+  </data>
+  <data name="Delete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="Disable" xml:space="preserve">
+    <value>Disable</value>
+  </data>
+  <data name="Enable" xml:space="preserve">
+    <value>Enable</value>
+  </data>
+  <data name="Createnewtask" xml:space="preserve">
+    <value>Createnewtask</value>
+  </data>
+  <data name="Current Time:" xml:space="preserve">
+    <value>Current Time:</value>
+  </data>
+  <data name="DailyRecord" xml:space="preserve">
+    <value>DailyRecord</value>
+  </data>
+  <data name="EnterMask_PWD" xml:space="preserve">
+    <value>Please enter password</value>
+  </data>
+  <data name="EnterMask_UN" xml:space="preserve">
+    <value>Please enter user name</value>
+  </data>
+  <data name="Expected operating time (min):" xml:space="preserve">
+    <value>Expected operating time (min):</value>
+  </data>
+  <data name="File_About" xml:space="preserve">
+    <value>About</value>
+  </data>
+  <data name="File_CloudDoc" xml:space="preserve">
+    <value>Cloud Doc</value>
+  </data>
+  <data name="File_DocName" xml:space="preserve">
+    <value>DocName</value>
+  </data>
+  <data name="File_Export" xml:space="preserve">
+    <value>Export</value>
+  </data>
+  <data name="File_Help" xml:space="preserve">
+    <value>Help</value>
+  </data>
+  <data name="File_HistoryVersion" xml:space="preserve">
+    <value>History Version</value>
+  </data>
+  <data name="File_Import" xml:space="preserve">
+    <value>Import</value>
+  </data>
+  <data name="File_LocalFiles" xml:space="preserve">
+    <value>Local Files</value>
+  </data>
+  <data name="File_NewCreate" xml:space="preserve">
+    <value>New Create</value>
+  </data>
+  <data name="File_NewCreateDoc" xml:space="preserve">
+    <value>New Create Doc</value>
+  </data>
+  <data name="File_Open" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="File_PleaseLogin" xml:space="preserve">
+    <value>Please Login</value>
+  </data>
+  <data name="File_RecentFiles" xml:space="preserve">
+    <value>Recent Files</value>
+  </data>
+  <data name="File_Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="File_SaveAs" xml:space="preserve">
+    <value>SaveAs</value>
+  </data>
+  <data name="File_SaveLocation" xml:space="preserve">
+    <value>SaveLocation</value>
+  </data>
+  <data name="Gantt" xml:space="preserve">
+    <value>Gantt</value>
+  </data>
+  <data name="Language" xml:space="preserve">
+    <value>Language</value>
+  </data>
+  <data name="Login" xml:space="preserve">
+    <value>Login</value>
+  </data>
+  <data name="Manual" xml:space="preserve">
+    <value>Manual</value>
+  </data>
+  <data name="MoveBottom" xml:space="preserve">
+    <value>MoveBottom</value>
+  </data>
+  <data name="MoveTop" xml:space="preserve">
+    <value>MoveTop</value>
+  </data>
+  <data name="Option" xml:space="preserve">
+    <value>Option</value>
+  </data>
+  <data name="Password" xml:space="preserve">
+    <value>Password</value>
+  </data>
+  <data name="Pause" xml:space="preserve">
+    <value>Pause</value>
+  </data>
+  <data name="Process" xml:space="preserve">
+    <value>Process</value>
+  </data>
+  <data name="ProcessList" xml:space="preserve">
+    <value>Process List</value>
+  </data>
+  <data name="Status" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="View" xml:space="preserve">
+    <value>View</value>
+  </data>
+  <data name="RememberPassword" xml:space="preserve">
+    <value>RememberPassword</value>
+  </data>
+  <data name="Rename" xml:space="preserve">
+    <value>Rename</value>
+  </data>
+  <data name="Run" xml:space="preserve">
+    <value>Run</value>
+  </data>
+  <data name="Run  After:" xml:space="preserve">
+    <value>Run  After:</value>
+  </data>
+  <data name="Run Time:" xml:space="preserve">
+    <value>Run Time:</value>
+  </data>
+  <data name="Schedule" xml:space="preserve">
+    <value>Schedule</value>
+  </data>
+  <data name="SearchWaterMark" xml:space="preserve">
+    <value>Please input seacher text</value>
+  </data>
+  <data name="SelectedInstrument" xml:space="preserve">
+    <value>Selected Instrument</value>
+  </data>
+  <data name="Simulation Run:" xml:space="preserve">
+    <value>Simulation Run:</value>
+  </data>
+  <data name="SimulationModel" xml:space="preserve">
+    <value>Simulation Model</value>
+  </data>
+  <data name="Start Scheduling" xml:space="preserve">
+    <value>Start Scheduling</value>
+  </data>
+  <data name="Start Time:" xml:space="preserve">
+    <value>Start Time:</value>
+  </data>
+  <data name="Stop" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="String1" xml:space="preserve">
+    <value>This is string 1.</value>
+  </data>
+  <data name="String2" xml:space="preserve">
+    <value>This is string 222.</value>
+  </data>
+  <data name="String3" xml:space="preserve">
+    <value>This is string 3.</value>
+  </data>
+  <data name="Tablelayout" xml:space="preserve">
+    <value>Tablelayout</value>
+  </data>
+  <data name="UniversalCommands" xml:space="preserve">
+    <value>Universal Commands</value>
+  </data>
+  <data name="User Label:" xml:space="preserve">
+    <value>User Label:</value>
+  </data>
+  <data name="UserLogin" xml:space="preserve">
+    <value>User Login</value>
+  </data>
+  <data name="WorkArea" xml:space="preserve">
+    <value>Work Area</value>
+  </data>
+  <data name="Build Teach Points" xml:space="preserve">
+    <value>Build Teach Points</value>
+  </data>
+  <data name="Change To All Hotels" xml:space="preserve">
+    <value>Change To All Hotels</value>
+  </data>
+  <data name="Change To All Stacks" xml:space="preserve">
+    <value>Change To All Stacks</value>
+  </data>
+  <data name="Copy Settings To All Hotels" xml:space="preserve">
+    <value>Copy Settings To All Hotels</value>
+  </data>
+  <data name="Storage Configuration" xml:space="preserve">
+    <value>Storage Configuration</value>
+  </data>
+  <data name="Options" xml:space="preserve">
+    <value>Options</value>
+  </data>
+  <data name="RunLog" xml:space="preserve">
+    <value>Run Log</value>
+  </data>
+  <data name="DisplayOptions" xml:space="preserve">
+    <value>Display Options</value>
+  </data>
+  <data name="DisplayTimestamp" xml:space="preserve">
+    <value>Display Times tamp</value>
+  </data>
+  <data name="Error" xml:space="preserve">
+    <value>Error</value>
+  </data>
+  <data name="ErrorTextColor" xml:space="preserve">
+    <value>Error Text Color</value>
+  </data>
+  <data name="FilterByType" xml:space="preserve">
+    <value>Filter By Type</value>
+  </data>
+  <data name="LabwareEdit" xml:space="preserve">
+    <value>Labware Editor</value>
+  </data>
+  <data name="Operation" xml:space="preserve">
+    <value>Operation</value>
+  </data>
+  <data name="OperationTextColor" xml:space="preserve">
+    <value>Operation Text Color</value>
+  </data>
+  <data name="Robot" xml:space="preserve">
+    <value>Robot</value>
+  </data>
+  <data name="ShowErrorIcons" xml:space="preserve">
+    <value>Show Error Icons</value>
+  </data>
+  <data name="Trace" xml:space="preserve">
+    <value>Trace</value>
+  </data>
+  <data name="TraceTextColor" xml:space="preserve">
+    <value>Trace Text Color</value>
+  </data>
+  <data name="FreeMode" xml:space="preserve">
+    <value>Free Mode</value>
+  </data>
+  <data name="GoTo" xml:space="preserve">
+    <value>Go To</value>
+  </data>
+  <data name="Home" xml:space="preserve">
+    <value>Home</value>
+  </data>
+  <data name="Initialize" xml:space="preserve">
+    <value>Initialize</value>
+  </data>
+  <data name="Location" xml:space="preserve">
+    <value>Location</value>
+  </data>
+  <data name="TeachHere" xml:space="preserve">
+    <value>Teach Here</value>
+  </data>
+  <data name="TeachPendant" xml:space="preserve">
+    <value>TeachPendant</value>
+  </data>
+  <data name="Plate Sources" xml:space="preserve">
+    <value>Plate Sources</value>
+  </data>
+  <data name="Source Settings" xml:space="preserve">
+    <value>Source Settings</value>
+  </data>
+  <data name="Teach Points" xml:space="preserve">
+    <value>Teach Points</value>
+  </data>
+  <data name="ChangeName" xml:space="preserve">
+    <value>Change Name</value>
+  </data>
+  <data name="Clone" xml:space="preserve">
+    <value>Clone</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Delay(s)" xml:space="preserve">
+    <value>Delay(s)</value>
+  </data>
+  <data name="Gripper" xml:space="preserve">
+    <value>Gripper</value>
+  </data>
+  <data name="Increment" xml:space="preserve">
+    <value>Increment</value>
+  </data>
+  <data name="Jog" xml:space="preserve">
+    <value>Jog</value>
+  </data>
+  <data name="Labware" xml:space="preserve">
+    <value>Labware</value>
+  </data>
+  <data name="Misc." xml:space="preserve">
+    <value>Misc.</value>
+  </data>
+  <data name="New" xml:space="preserve">
+    <value>New</value>
+  </data>
+  <data name="Open" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="Sequence" xml:space="preserve">
+    <value>Sequence</value>
+  </data>
+  <data name="AddCommand" xml:space="preserve">
+    <value>Add Command</value>
+  </data>
+  <data name="Acceleration" xml:space="preserve">
+    <value>Acceleration</value>
+  </data>
+  <data name="Add" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="BlendMotion" xml:space="preserve">
+    <value>Blend Motion</value>
+  </data>
+  <data name="BottomTeachPoint" xml:space="preserve">
+    <value>Bottom Teach Point</value>
+  </data>
+  <data name="Closed" xml:space="preserve">
+    <value>Closed</value>
+  </data>
+  <data name="Get" xml:space="preserve">
+    <value>Get</value>
+  </data>
+  <data name="GripMode" xml:space="preserve">
+    <value>Grip Mode</value>
+  </data>
+  <data name="HasBeenInitialized" xml:space="preserve">
+    <value>Has Been Initialized</value>
+  </data>
+  <data name="HotelCapacity" xml:space="preserve">
+    <value>Hotel Capacity</value>
+  </data>
+  <data name="Joint" xml:space="preserve">
+    <value>Joint</value>
+  </data>
+  <data name="Landscape" xml:space="preserve">
+    <value>Landscape</value>
+  </data>
+  <data name="LiftHeight" xml:space="preserve">
+    <value>Lift Height</value>
+  </data>
+  <data name="Liftheight(mm)" xml:space="preserve">
+    <value>Lift height (mm)</value>
+  </data>
+  <data name="Locations" xml:space="preserve">
+    <value>Locations</value>
+  </data>
+  <data name="MotionProfiles" xml:space="preserve">
+    <value>Motion Profiles</value>
+  </data>
+  <data name="Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="Opened" xml:space="preserve">
+    <value>Opened</value>
+  </data>
+  <data name="PlateOrientation" xml:space="preserve">
+    <value>Plate Orientation</value>
+  </data>
+  <data name="Portrait" xml:space="preserve">
+    <value>Portrait</value>
+  </data>
+  <data name="Profile" xml:space="preserve">
+    <value>Profile</value>
+  </data>
+  <data name="Put" xml:space="preserve">
+    <value>Put</value>
+  </data>
+  <data name="RetractTeachPoint" xml:space="preserve">
+    <value>Retract Teach Point</value>
+  </data>
+  <data name="SafePoint" xml:space="preserve">
+    <value>Safe Point</value>
+  </data>
+  <data name="SaveOperationalData" xml:space="preserve">
+    <value>Save Operational Data</value>
+  </data>
+  <data name="ScanTeachPoint" xml:space="preserve">
+    <value>Scan Teach Point</value>
+  </data>
+  <data name="SensorOffset" xml:space="preserve">
+    <value>Sensor Offset</value>
+  </data>
+  <data name="Sequences" xml:space="preserve">
+    <value>Sequences</value>
+  </data>
+  <data name="StackHeight" xml:space="preserve">
+    <value>Stack Height</value>
+  </data>
+  <data name="Straight" xml:space="preserve">
+    <value>Straight</value>
+  </data>
+  <data name="TeachPlateGripHeight" xml:space="preserve">
+    <value>Teach Plate Grip Height</value>
+  </data>
+  <data name="TestPosition" xml:space="preserve">
+    <value>Test Position</value>
+  </data>
+  <data name="TopTeachPoint" xml:space="preserve">
+    <value>Top Teach Point</value>
+  </data>
+  <data name="UseSafePoint" xml:space="preserve">
+    <value>Use Safe Point</value>
+  </data>
+  <data name="UseSensor" xml:space="preserve">
+    <value>Use Sensor</value>
+  </data>
+  <data name="UseWarningAlarm" xml:space="preserve">
+    <value>Use Warning Alarm</value>
+  </data>
+  <data name="Velocity" xml:space="preserve">
+    <value>Velocity</value>
+  </data>
+  <data name="WaitForInstrument" xml:space="preserve">
+    <value>Wait For Instrument</value>
+  </data>
+  <data name="XOffset(mm)ForCount" xml:space="preserve">
+    <value>X Offset (mm) For Count</value>
+  </data>
+  <data name="YOffset(mm)ForCount" xml:space="preserve">
+    <value>Y Offset (mm) For Count</value>
+  </data>
+  <data name="Consumable Name" xml:space="preserve">
+    <value>Consumable Name</value>
+  </data>
+  <data name="Export" xml:space="preserve">
+    <value>Export</value>
+  </data>
+  <data name="Grip Offset(mm)" xml:space="preserve">
+    <value>Grip Offset(mm)</value>
+  </data>
+  <data name="Height(mm)" xml:space="preserve">
+    <value>Height(mm)</value>
+  </data>
+  <data name="Import" xml:space="preserve">
+    <value>Import</value>
+  </data>
+  <data name="Lid Grip Offset(mm)" xml:space="preserve">
+    <value>Lid Grip Offset(mm)</value>
+  </data>
+  <data name="Lid Placement Offset(mm)" xml:space="preserve">
+    <value>Lid Placement Offset(mm)</value>
+  </data>
+  <data name="Lidded Stack Hight(mm)" xml:space="preserve">
+    <value>Lidded Stack Hight(mm)</value>
+  </data>
+  <data name="Part Number" xml:space="preserve">
+    <value>Part Number</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="Sealed Hight(mm)" xml:space="preserve">
+    <value>Sealed Hight(mm)</value>
+  </data>
+  <data name="Stack Hight(mm)" xml:space="preserve">
+    <value>Stack Hight(mm)</value>
+  </data>
+  <data name="Well" xml:space="preserve">
+    <value>Well</value>
+  </data>
+  <data name="Barcode_Reading_and_Labeling" xml:space="preserve">
+    <value>Barcode Reading And Labeling</value>
+  </data>
+  <data name="Capping_and_Decapping" xml:space="preserve">
+    <value>Capping And Decapping</value>
+  </data>
+  <data name="Centrifugation" xml:space="preserve">
+    <value>Centrifugation</value>
+  </data>
+  <data name="Centrifuge" xml:space="preserve">
+    <value>Centrifuge</value>
+  </data>
+  <data name="Dispensers_and_Washers" xml:space="preserve">
+    <value>Dispensers And Washers</value>
+  </data>
+  <data name="FilmSealingMachine" xml:space="preserve">
+    <value>FilmSealingMachine</value>
+  </data>
+  <data name="Imagers" xml:space="preserve">
+    <value>Imagers</value>
+  </data>
+  <data name="Liquid_Handling" xml:space="preserve">
+    <value>Liquid_Handling</value>
+  </data>
+  <data name="Miscellaneous" xml:space="preserve">
+    <value>Miscellaneous</value>
+  </data>
+  <data name="NucleicAcidExtractor" xml:space="preserve">
+    <value>NucleicAcidExtractor</value>
+  </data>
+  <data name="Readers" xml:space="preserve">
+    <value>Readers</value>
+  </data>
+  <data name="Robots" xml:space="preserve">
+    <value>Robots</value>
+  </data>
+  <data name="Sealing_and_Desealing" xml:space="preserve">
+    <value>Sealing And Desealing</value>
+  </data>
+  <data name="Shakers_and_Mixers" xml:space="preserve">
+    <value>Shakers And Mixers</value>
+  </data>
+  <data name="Storage" xml:space="preserve">
+    <value>Storage</value>
+  </data>
+  <data name="Thermocyclers" xml:space="preserve">
+    <value>Thermocyclers</value>
+  </data>
+  <data name="Plate Storage" xml:space="preserve">
+    <value>Plate Storage</value>
+  </data>
+  <data name="COM Port" xml:space="preserve">
+    <value>COM Port</value>
+  </data>
+  <data name="IP Address" xml:space="preserve">
+    <value>IP Address</value>
+  </data>
+  <data name="Teach Pendant" xml:space="preserve">
+    <value>Teach Pendant</value>
+  </data>
+  <data name="PlateProcess" xml:space="preserve">
+    <value>Plate Process</value>
+  </data>
+  <data name="ShutdownProcess" xml:space="preserve">
+    <value>Shutdown Process</value>
+  </data>
+  <data name="StartupProcess" xml:space="preserve">
+    <value>Startup Process</value>
+  </data>
+  <data name="Background" xml:space="preserve">
+    <value>Background</value>
+  </data>
+  <data name="Configuration" xml:space="preserve">
+    <value>Configuration</value>
+  </data>
+  <data name="Connect on Demand" xml:space="preserve">
+    <value>Connect on Demand</value>
+  </data>
+  <data name="Delay Shutdown" xml:space="preserve">
+    <value>Delay Shutdown(min)</value>
+  </data>
+  <data name="DisableTraceLogging" xml:space="preserve">
+    <value>DisableTraceLogging</value>
+  </data>
+  <data name="ExecuteCommands" xml:space="preserve">
+    <value>ExecuteCommands</value>
+  </data>
+  <data name="Grip" xml:space="preserve">
+    <value>Grip</value>
+  </data>
+  <data name="Identifier" xml:space="preserve">
+    <value>Identifier</value>
+  </data>
+  <data name="Shutdown Delay" xml:space="preserve">
+    <value>Shutdown Delay</value>
+  </data>
+  <data name="Simulate" xml:space="preserve">
+    <value>Simulate</value>
+  </data>
+  <data name="Station" xml:space="preserve">
+    <value>Station</value>
+  </data>
+  <data name="Labware Editor" xml:space="preserve">
+    <value>Labware Editor</value>
+  </data>
+  <data name="Add To Schedule" xml:space="preserve">
+    <value>Add To Schedule</value>
+  </data>
+  <data name="Run Parameters:" xml:space="preserve">
+    <value>Run Parameters:</value>
+  </data>
+  <data name="RemoteIP" xml:space="preserve">
+    <value>RemoteIP</value>
+  </data>
+  <data name="RemotePort" xml:space="preserve">
+    <value>RemotePort</value>
+  </data>
+  <data name="Creator:" xml:space="preserve">
+    <value>Creator:</value>
+  </data>
+  <data name="Notes:" xml:space="preserve">
+    <value>Notes:</value>
+  </data>
+  <data name="Run ID:" xml:space="preserve">
+    <value>Run ID:</value>
+  </data>
+  <data name="Age_Priority_By" xml:space="preserve">
+    <value>Age Priority By</value>
+  </data>
+  <data name="Enable_Aging" xml:space="preserve">
+    <value>Enable Aging</value>
+  </data>
+  <data name="Enforce_Estimated_Time" xml:space="preserve">
+    <value>Enforce Estimated Time</value>
+  </data>
+  <data name="Est_Duration" xml:space="preserve">
+    <value>Est Duration</value>
+  </data>
+  <data name="Higher" xml:space="preserve">
+    <value>Higher</value>
+  </data>
+  <data name="Lower" xml:space="preserve">
+    <value>Lower</value>
+  </data>
+  <data name="Method_Advanced_Tip1" xml:space="preserve">
+    <value>If this value is not blank, the scheduler will not run it until a trigger with a matching text is run. The trigger cannot be placed immediately before the process in the sequence.</value>
+  </data>
+  <data name="Method_Advanced_Tip2" xml:space="preserve">
+    <value>This script, if selected, executes when the process is under consideration to run, and can be used to set the Ready Evaluation Variable.  The result of the Ready Evaluation Variable can be either ReadyToTakePlate, Busy, ReadyToGivePlate, Error, Locked, ReadyToTakeOrGivePlate.  Alternatively, if the Ready Evaluation Value is supplied it will be matches to the Ready Evaluation Variable.   If they match the process is considered ready to give a plate.  This alternative is only used on storage devices at the beginning of the plate process.</value>
+  </data>
+  <data name="Method_Advanced_Tip3" xml:space="preserve">
+    <value>This script, if selected, executes when the process is under consideration to run, and can be used to set the Skip Evaluation Variable. If the Skip Evaluation Value matches the Skip Evaluation Variable, the process is skipped.</value>
+  </data>
+  <data name="Only_run_once_per_plate" xml:space="preserve">
+    <value>Only run once per plate</value>
+  </data>
+  <data name="Priority" xml:space="preserve">
+    <value>Priority</value>
+  </data>
+  <data name="Ready_Evaluation" xml:space="preserve">
+    <value>Ready Evaluation</value>
+  </data>
+  <data name="Robot_Get_Time" xml:space="preserve">
+    <value>Robot Get Time</value>
+  </data>
+  <data name="Robot_Put_Time" xml:space="preserve">
+    <value>Robot Put Time</value>
+  </data>
+  <data name="Script" xml:space="preserve">
+    <value>Script</value>
+  </data>
+  <data name="sec." xml:space="preserve">
+    <value>sec.</value>
+  </data>
+  <data name="Select_Strategy" xml:space="preserve">
+    <value>Select Strategy</value>
+  </data>
+  <data name="Skip_Evaluation" xml:space="preserve">
+    <value>Skip Evaluation</value>
+  </data>
+  <data name="Skip_Evaluation_is_not_supported_in_an_Instrument_Pool" xml:space="preserve">
+    <value>Skip Evaluation is not supported in an Instrument Pool</value>
+  </data>
+  <data name="Sync_timing_with_Commands" xml:space="preserve">
+    <value>Sync timing with Commands</value>
+  </data>
+  <data name="Trigger" xml:space="preserve">
+    <value>Trigger</value>
+  </data>
+  <data name="Use_Static_Schedule" xml:space="preserve">
+    <value>Use Static Schedule</value>
+  </data>
+  <data name="Value" xml:space="preserve">
+    <value>Value</value>
+  </data>
+  <data name="Variable" xml:space="preserve">
+    <value>Variable</value>
+  </data>
+  <data name="Wait_Until_Next_Process_Ready" xml:space="preserve">
+    <value>Wait Until Next Process Ready</value>
+  </data>
+  <data name="COMMAND PARAMETERS" xml:space="preserve">
+    <value>COMMAND PARAMETERS</value>
+  </data>
+  <data name="COMMANDS" xml:space="preserve">
+    <value>COMMANDS</value>
+  </data>
+  <data name="CommandsExecuteWarn" xml:space="preserve">
+    <value>Warning! Use of this control can leave the instrument in an incorrect or unknown state,and should only be used by advanced users, and only with extreme caution.</value>
+  </data>
+  <data name="Connect" xml:space="preserve">
+    <value>Connect</value>
+  </data>
+  <data name="Disconnect" xml:space="preserve">
+    <value>Disconnect</value>
+  </data>
+  <data name="Drag Process Here" xml:space="preserve">
+    <value>Drag Process Here</value>
+  </data>
+  <data name="Execute" xml:space="preserve">
+    <value>Execute</value>
+  </data>
+  <data name="Executing" xml:space="preserve">
+    <value>Executing</value>
+  </data>
+  <data name="INSTRUMENT PARAMETERS" xml:space="preserve">
+    <value>INSTRUMENT PARAMETERS</value>
+  </data>
+  <data name="Log" xml:space="preserve">
+    <value>Log</value>
+  </data>
+  <data name="Rename_plate_process" xml:space="preserve">
+    <value>Rename plate process</value>
+  </data>
+  <data name="ShutdownProcessTip2" xml:space="preserve">
+    <value>These processes will execute after all plate processes complete.</value>
+  </data>
+  <data name="StartupProcessTip1" xml:space="preserve">
+    <value>These processes will execute before any plate processes start.</value>
+  </data>
+  <data name="Add To Recents List" xml:space="preserve">
+    <value>Add To Recents List</value>
+  </data>
+  <data name="An error occurred while trying to show the error dialog window:" xml:space="preserve">
+    <value>An error occurred while trying to show the error dialog window:</value>
+  </data>
+  <data name="Archive Manager Record Summary" xml:space="preserve">
+    <value>Archive Manager Record Summary</value>
+  </data>
+  <data name="ArchiveCompletedRun in ArchiveDataManager" xml:space="preserve">
+    <value>ArchiveCompletedRun in ArchiveDataManager</value>
+  </data>
+  <data name="Async command error Logging task exception message." xml:space="preserve">
+    <value>Async command error Logging task exception message.</value>
+  </data>
+  <data name="Async currently executing command removal failure." xml:space="preserve">
+    <value>Async currently executing command removal failure.</value>
+  </data>
+  <data name="Attempting to shutdown selectively simulated" xml:space="preserve">
+    <value>Attempting to shutdown selectively simulated</value>
+  </data>
+  <data name="because of the follow error:" xml:space="preserve">
+    <value>because of the follow error:</value>
+  </data>
+  <data name="Bring BioFoundry window to front" xml:space="preserve">
+    <value>Bring BioFoundry window to front</value>
+  </data>
+  <data name="Building driver list file." xml:space="preserve">
+    <value>Building driver list file.</value>
+  </data>
+  <data name="CheckInstrumentLock" xml:space="preserve">
+    <value>CheckInstrumentLock</value>
+  </data>
+  <data name="closing instrument lock window." xml:space="preserve">
+    <value>closing instrument lock window.</value>
+  </data>
+  <data name="Could not open document:" xml:space="preserve">
+    <value>Could not open document:</value>
+  </data>
+  <data name="Could not publish PlateMoveMessage during Record Plate Move Command:" xml:space="preserve">
+    <value>Could not publish PlateMoveMessage during Record Plate Move Command:</value>
+  </data>
+  <data name="Could not read contents of folder" xml:space="preserve">
+    <value>Could not read contents of folder</value>
+  </data>
+  <data name="Could not read file" xml:space="preserve">
+    <value>Could not read file</value>
+  </data>
+  <data name="Error adding current program to list of recent programs." xml:space="preserve">
+    <value>Error adding current program to list of recent programs.</value>
+  </data>
+  <data name="Error attempting to show current command:" xml:space="preserve">
+    <value>Error attempting to show current command:</value>
+  </data>
+  <data name="Error during driver handling of user response to error:" xml:space="preserve">
+    <value>Error during driver handling of user response to error:</value>
+  </data>
+  <data name="Error during pause notification:" xml:space="preserve">
+    <value>Error during pause notification:</value>
+  </data>
+  <data name="Error loading data table" xml:space="preserve">
+    <value>Error loading data table</value>
+  </data>
+  <data name="Error loading/creating labware database:" xml:space="preserve">
+    <value>Error loading/creating labware database:</value>
+  </data>
+  <data name="Error mapping output variable" xml:space="preserve">
+    <value>Error mapping output variable</value>
+  </data>
+  <data name="Error mapping output variable:" xml:space="preserve">
+    <value>Error mapping output variable:</value>
+  </data>
+  <data name="Error updating labware database:" xml:space="preserve">
+    <value>Error updating labware database:</value>
+  </data>
+  <data name="Error while attempting to shutdown selectively simulated" xml:space="preserve">
+    <value>Error while attempting to shutdown selectively simulated</value>
+  </data>
+  <data name="Error while attempting to stop currently executing commands. Error message:" xml:space="preserve">
+    <value>Error while attempting to stop currently executing commands. Error message:</value>
+  </data>
+  <data name="Error while publishing start notification:" xml:space="preserve">
+    <value>Error while publishing start notification:</value>
+  </data>
+  <data name="Error while shutting down instrument" xml:space="preserve">
+    <value>Error while shutting down instrument</value>
+  </data>
+  <data name="Expression is not a valid function. Please use valid JavaScript." xml:space="preserve">
+    <value>Expression is not a valid function. Please use valid JavaScript.</value>
+  </data>
+  <data name="Failed to dequeue command." xml:space="preserve">
+    <value>Failed to dequeue command.</value>
+  </data>
+  <data name="Failed to start assay" xml:space="preserve">
+    <value>Failed to start assay</value>
+  </data>
+  <data name="Get Recent Programs" xml:space="preserve">
+    <value>Get Recent Programs</value>
+  </data>
+  <data name="Getting max RunId from Schedule table." xml:space="preserve">
+    <value>Getting max RunId from Schedule table.</value>
+  </data>
+  <data name="Image Conversion:" xml:space="preserve">
+    <value>Image Conversion:</value>
+  </data>
+  <data name="Initializing Service:" xml:space="preserve">
+    <value>Initializing Service:</value>
+  </data>
+  <data name="Instrument Command Request Stop" xml:space="preserve">
+    <value>Instrument Command Request Stop</value>
+  </data>
+  <data name="is not a variable." xml:space="preserve">
+    <value>is not a variable.</value>
+  </data>
+  <data name="Loading instrument backgrounds." xml:space="preserve">
+    <value>Loading instrument backgrounds.</value>
+  </data>
+  <data name="Logging canceled run in ArchiveDataManager." xml:space="preserve">
+    <value>Logging canceled run in ArchiveDataManager.</value>
+  </data>
+  <data name="Logging instrument utilization" xml:space="preserve">
+    <value>Logging instrument utilization</value>
+  </data>
+  <data name="Operate handled error, potential thread conflict" xml:space="preserve">
+    <value>Operate handled error, potential thread conflict</value>
+  </data>
+  <data name="Parsing row in schedule table." xml:space="preserve">
+    <value>Parsing row in schedule table.</value>
+  </data>
+  <data name="Program Manager Timer" xml:space="preserve">
+    <value>Program Manager Timer</value>
+  </data>
+  <data name="Publishing start nofitication failed." xml:space="preserve">
+    <value>Publishing start nofitication failed.</value>
+  </data>
+  <data name="Script call to instrument ReconfigureHotels" xml:space="preserve">
+    <value>Script call to instrument ReconfigureHotels</value>
+  </data>
+  <data name="Script failed to run:" xml:space="preserve">
+    <value>Script failed to run:</value>
+  </data>
+  <data name="SequentialWorkflow - Operate handled error, potential thread conflict" xml:space="preserve">
+    <value>SequentialWorkflow - Operate handled error, potential thread conflict</value>
+  </data>
+  <data name="Set Variable needs a variable to set." xml:space="preserve">
+    <value>Set Variable needs a variable to set.</value>
+  </data>
+  <data name="Show instrument lock window" xml:space="preserve">
+    <value>Show instrument lock window</value>
+  </data>
+  <data name="Shutting down" xml:space="preserve">
+    <value>Shutting down</value>
+  </data>
+  <data name="Shutting down service:" xml:space="preserve">
+    <value>Shutting down service:</value>
+  </data>
+  <data name="since it was initialized before being simulated.  This is done to prevent" xml:space="preserve">
+    <value>since it was initialized before being simulated.  This is done to prevent</value>
+  </data>
+  <data name="Some scheduled assays failed to start:" xml:space="preserve">
+    <value>Some scheduled assays failed to start:</value>
+  </data>
+  <data name="StopCurrentlyExecutingCommands" xml:space="preserve">
+    <value>StopCurrentlyExecutingCommands</value>
+  </data>
+  <data name="The command failed to execute:" xml:space="preserve">
+    <value>The command failed to execute:</value>
+  </data>
+  <data name="The instrument failed to initialize:" xml:space="preserve">
+    <value>The instrument failed to initialize:</value>
+  </data>
+  <data name="The instrument failed to shut down:" xml:space="preserve">
+    <value>The instrument failed to shut down:</value>
+  </data>
+  <data name="There was an exception in the Program Manager timer operation." xml:space="preserve">
+    <value>There was an exception in the Program Manager timer operation.</value>
+  </data>
+  <data name="Workflow engine - FindCurrentWorkflow" xml:space="preserve">
+    <value>Workflow engine - FindCurrentWorkflow</value>
+  </data>
+  <data name=". Integration paused, please verify state before proceeding:" xml:space="preserve">
+    <value>. Integration paused, please verify state before proceeding:</value>
+  </data>
+  <data name=". Write access is required for BioFoundry to run. Please configure the security settings on this folder or run BioFoundry as Administrator." xml:space="preserve">
+    <value>. Write access is required for BioFoundry to run. Please configure the security settings on this folder or run BioFoundry as Administrator.</value>
+  </data>
+  <data name="A set of inner exceptions happened." xml:space="preserve">
+    <value>A set of inner exceptions happened.</value>
+  </data>
+  <data name="An attempt to run a script on an error has failed, possibly due to an exception in the script itself. Script name:" xml:space="preserve">
+    <value>An attempt to run a script on an error has failed, possibly due to an exception in the script itself. Script name:</value>
+  </data>
+  <data name="An attempt to run a script on an error has failed. Please check for errors in the designated script." xml:space="preserve">
+    <value>An attempt to run a script on an error has failed. Please check for errors in the designated script.</value>
+  </data>
+  <data name="An error occurred while creating a new program.  Please check to make sure the specified name and location are valid. Error:" xml:space="preserve">
+    <value>An error occurred while creating a new program.  Please check to make sure the specified name and location are valid. Error:</value>
+  </data>
+  <data name="Can not create log file folders:" xml:space="preserve">
+    <value>Can not create log file folders:</value>
+  </data>
+  <data name="Can not load settings file. File may be corrupt. Restore default settings? Error message:" xml:space="preserve">
+    <value>Can not load settings file. File may be corrupt. Restore default settings? Error message:</value>
+  </data>
+  <data name="could not be determined. Reason:" xml:space="preserve">
+    <value>could not be determined. Reason:</value>
+  </data>
+  <data name="Could not build view:" xml:space="preserve">
+    <value>Could not build view:</value>
+  </data>
+  <data name="Could not calculate run time:" xml:space="preserve">
+    <value>Could not calculate run time:</value>
+  </data>
+  <data name="Could not connect to S100 Sealer.  Please check the COM Port." xml:space="preserve">
+    <value>Could not connect to S100 Sealer.  Please check the COM Port.</value>
+  </data>
+  <data name="Could not create Process folder:" xml:space="preserve">
+    <value>Could not create Process folder:</value>
+  </data>
+  <data name="Could not create the program as named. Check to make sure the name and location are valid." xml:space="preserve">
+    <value>Could not create the program as named. Check to make sure the name and location are valid.</value>
+  </data>
+  <data name="Could not delete record:" xml:space="preserve">
+    <value>Could not delete record:</value>
+  </data>
+  <data name="Could not do drag and drop. Error:" xml:space="preserve">
+    <value>Could not do drag and drop. Error:</value>
+  </data>
+  <data name="Could not export" xml:space="preserve">
+    <value>Could not export</value>
+  </data>
+  <data name="Could not export data table:" xml:space="preserve">
+    <value>Could not export data table:</value>
+  </data>
+  <data name="Could not get from hotel:" xml:space="preserve">
+    <value>Could not get from hotel:</value>
+  </data>
+  <data name="Could not get from stack:" xml:space="preserve">
+    <value>Could not get from stack:</value>
+  </data>
+  <data name="Could not import" xml:space="preserve">
+    <value>Could not import</value>
+  </data>
+  <data name="Could not import data table:" xml:space="preserve">
+    <value>Could not import data table:</value>
+  </data>
+  <data name="Could not initialize remote port for" xml:space="preserve">
+    <value>Could not initialize remote port for</value>
+  </data>
+  <data name="Could not load default script text from file" xml:space="preserve">
+    <value>Could not load default script text from file</value>
+  </data>
+  <data name="Could not load or process bioFoundry.ignore file:" xml:space="preserve">
+    <value>Could not load or process bioFoundry.ignore file:</value>
+  </data>
+  <data name="Could not load procedure" xml:space="preserve">
+    <value>Could not load procedure</value>
+  </data>
+  <data name="Could not load script" xml:space="preserve">
+    <value>Could not load script</value>
+  </data>
+  <data name="Could not put in hotel:" xml:space="preserve">
+    <value>Could not put in hotel:</value>
+  </data>
+  <data name="Could not put in stack:" xml:space="preserve">
+    <value>Could not put in stack:</value>
+  </data>
+  <data name="Could not save file" xml:space="preserve">
+    <value>Could not save file</value>
+  </data>
+  <data name="Could not save locations file:" xml:space="preserve">
+    <value>Could not save locations file:</value>
+  </data>
+  <data name="Could not save sequence file:" xml:space="preserve">
+    <value>Could not save sequence file:</value>
+  </data>
+  <data name="Could not save workcell process:" xml:space="preserve">
+    <value>Could not save workcell process:</value>
+  </data>
+  <data name="Could not sync estimated times with instrument commands:" xml:space="preserve">
+    <value>Could not sync estimated times with instrument commands:</value>
+  </data>
+  <data name="Current program is running." xml:space="preserve">
+    <value>Current program is running.</value>
+  </data>
+  <data name="deleting data table:" xml:space="preserve">
+    <value>deleting data table:</value>
+  </data>
+  <data name="Edit Content threw an exception. Message:" xml:space="preserve">
+    <value>Edit Content threw an exception. Message:</value>
+  </data>
+  <data name="Error adding location. Error message:" xml:space="preserve">
+    <value>Error adding location. Error message:</value>
+  </data>
+  <data name="Error checking for the presence of a plate in the gripper:" xml:space="preserve">
+    <value>Error checking for the presence of a plate in the gripper:</value>
+  </data>
+  <data name="Error closing the gripper:" xml:space="preserve">
+    <value>Error closing the gripper:</value>
+  </data>
+  <data name="Error compiling shutdown process:" xml:space="preserve">
+    <value>Error compiling shutdown process:</value>
+  </data>
+  <data name="Error compiling startup process:" xml:space="preserve">
+    <value>Error compiling startup process:</value>
+  </data>
+  <data name="Error compiling sub process:" xml:space="preserve">
+    <value>Error compiling sub process:</value>
+  </data>
+  <data name="Error during shutdown" xml:space="preserve">
+    <value>Error during shutdown</value>
+  </data>
+  <data name="Error executing Close Gripper:" xml:space="preserve">
+    <value>Error executing Close Gripper:</value>
+  </data>
+  <data name="Error executing Goto Location:" xml:space="preserve">
+    <value>Error executing Goto Location:</value>
+  </data>
+  <data name="Error executing GotoApproaching Command:" xml:space="preserve">
+    <value>Error executing GotoApproaching Command:</value>
+  </data>
+  <data name="Error executing GotoNoBlend Command:" xml:space="preserve">
+    <value>Error executing GotoNoBlend Command:</value>
+  </data>
+  <data name="Error executing GotoStraight Command:" xml:space="preserve">
+    <value>Error executing GotoStraight Command:</value>
+  </data>
+  <data name="Error executing GotoWithVelocity Command:" xml:space="preserve">
+    <value>Error executing GotoWithVelocity Command:</value>
+  </data>
+  <data name="Error executing Jog:" xml:space="preserve">
+    <value>Error executing Jog:</value>
+  </data>
+  <data name="Error executing Move With Motion Profile Parameters command:" xml:space="preserve">
+    <value>Error executing Move With Motion Profile Parameters command:</value>
+  </data>
+  <data name="Error executing Open Gripper:" xml:space="preserve">
+    <value>Error executing Open Gripper:</value>
+  </data>
+  <data name="Error executing PickPlate Command:" xml:space="preserve">
+    <value>Error executing PickPlate Command:</value>
+  </data>
+  <data name="Error executing PlacePlate Command:" xml:space="preserve">
+    <value>Error executing PlacePlate Command:</value>
+  </data>
+  <data name="Error executing Reteach Location:" xml:space="preserve">
+    <value>Error executing Reteach Location:</value>
+  </data>
+  <data name="Error generating image:" xml:space="preserve">
+    <value>Error generating image:</value>
+  </data>
+  <data name="Error homing JAKA axes:" xml:space="preserve">
+    <value>Error homing JAKA axes:</value>
+  </data>
+  <data name="Error importing storage data file" xml:space="preserve">
+    <value>Error importing storage data file</value>
+  </data>
+  <data name="Error importing storage file. Message:" xml:space="preserve">
+    <value>Error importing storage file. Message:</value>
+  </data>
+  <data name="Error initializing JAKA Robot:" xml:space="preserve">
+    <value>Error initializing JAKA Robot:</value>
+  </data>
+  <data name="Error Initializing:" xml:space="preserve">
+    <value>Error Initializing:</value>
+  </data>
+  <data name="Error loading Content Editor" xml:space="preserve">
+    <value>Error loading Content Editor</value>
+  </data>
+  <data name="Error loading locations file:" xml:space="preserve">
+    <value>Error loading locations file:</value>
+  </data>
+  <data name="Error loading sequence file. File may be corrupt:" xml:space="preserve">
+    <value>Error loading sequence file. File may be corrupt:</value>
+  </data>
+  <data name="Error loading teach pendant.  Please check that the settings are correct and everything is connected properly.  Error message:" xml:space="preserve">
+    <value>Error loading teach pendant.  Please check that the settings are correct and everything is connected properly.  Error message:</value>
+  </data>
+  <data name="Error loading workcell process" xml:space="preserve">
+    <value>Error loading workcell process</value>
+  </data>
+  <data name="Error opening right click menu:" xml:space="preserve">
+    <value>Error opening right click menu:</value>
+  </data>
+  <data name="Error opening the gripper:" xml:space="preserve">
+    <value>Error opening the gripper:</value>
+  </data>
+  <data name="Error overwriting file. Changes to Error Recording and Rules will not persist beyond this session:" xml:space="preserve">
+    <value>Error overwriting file. Changes to Error Recording and Rules will not persist beyond this session:</value>
+  </data>
+  <data name="Error processing file:" xml:space="preserve">
+    <value>Error processing file:</value>
+  </data>
+  <data name="Error recovering RunId" xml:space="preserve">
+    <value>Error recovering RunId</value>
+  </data>
+  <data name="Error saving variable values:" xml:space="preserve">
+    <value>Error saving variable values:</value>
+  </data>
+  <data name="Error Script Failure" xml:space="preserve">
+    <value>Error Script Failure</value>
+  </data>
+  <data name="Error verifying gripper state:" xml:space="preserve">
+    <value>Error verifying gripper state:</value>
+  </data>
+  <data name="Error while compiling process:" xml:space="preserve">
+    <value>Error while compiling process:</value>
+  </data>
+  <data name="Error while initializing instrument" xml:space="preserve">
+    <value>Error while initializing instrument</value>
+  </data>
+  <data name="Error while simulating initialization of instrument" xml:space="preserve">
+    <value>Error while simulating initialization of instrument</value>
+  </data>
+  <data name="Error while simulating shut down of instrument" xml:space="preserve">
+    <value>Error while simulating shut down of instrument</value>
+  </data>
+  <data name="Error writing LIFO storage file:" xml:space="preserve">
+    <value>Error writing LIFO storage file:</value>
+  </data>
+  <data name="Error writing Random Access storage file:" xml:space="preserve">
+    <value>Error writing Random Access storage file:</value>
+  </data>
+  <data name="Error: Could not launch updater:" xml:space="preserve">
+    <value>Error: Could not launch updater:</value>
+  </data>
+  <data name="Exception loading procedure" xml:space="preserve">
+    <value>Exception loading procedure</value>
+  </data>
+  <data name="Execution failed:" xml:space="preserve">
+    <value>Execution failed:</value>
+  </data>
+  <data name="Export Error" xml:space="preserve">
+    <value>Export Error</value>
+  </data>
+  <data name="Failed to parse events for" xml:space="preserve">
+    <value>Failed to parse events for</value>
+  </data>
+  <data name="Import Workcell Timing" xml:space="preserve">
+    <value>Import Workcell Timing</value>
+  </data>
+  <data name="message. Error message:" xml:space="preserve">
+    <value>message. Error message:</value>
+  </data>
+  <data name="No TCP/IP response from" xml:space="preserve">
+    <value>No TCP/IP response from</value>
+  </data>
+  <data name="Please select a location to re-teach." xml:space="preserve">
+    <value>Please select a location to re-teach.</value>
+  </data>
+  <data name="Please turn off Free Mode" xml:space="preserve">
+    <value>Please turn off Free Mode</value>
+  </data>
+  <data name="process timing data table from" xml:space="preserve">
+    <value>process timing data table from</value>
+  </data>
+  <data name="process timing data table to" xml:space="preserve">
+    <value>process timing data table to</value>
+  </data>
+  <data name="Program Shutdown" xml:space="preserve">
+    <value>Program Shutdown</value>
+  </data>
+  <data name="Rebuild Locations File?  All existing data will be lost" xml:space="preserve">
+    <value>Rebuild Locations File?  All existing data will be lost</value>
+  </data>
+  <data name="Rebuild Sequence File?" xml:space="preserve">
+    <value>Rebuild Sequence File?</value>
+  </data>
+  <data name="Rebuild Sequence File?  All existing data will be lost" xml:space="preserve">
+    <value>Rebuild Sequence File?  All existing data will be lost</value>
+  </data>
+  <data name="Restore default settings?" xml:space="preserve">
+    <value>Restore default settings?</value>
+  </data>
+  <data name="Scheduler could not determine if the arm was a 'move' category arm. Exception:" xml:space="preserve">
+    <value>Scheduler could not determine if the arm was a 'move' category arm. Exception:</value>
+  </data>
+  <data name="Scheduler could not determine the arm's 'cleanup procedure name'. Exception:" xml:space="preserve">
+    <value>Scheduler could not determine the arm's 'cleanup procedure name'. Exception:</value>
+  </data>
+  <data name="Scheduler could not determine the arm's 'move procedure name'. Exception:" xml:space="preserve">
+    <value>Scheduler could not determine the arm's 'move procedure name'. Exception:</value>
+  </data>
+  <data name="Script compiled, but error in execution. Message =" xml:space="preserve">
+    <value>Script compiled, but error in execution. Message =</value>
+  </data>
+  <data name="Status for workcell process" xml:space="preserve">
+    <value>Status for workcell process</value>
+  </data>
+  <data name="Test Exception Inner" xml:space="preserve">
+    <value>Test Exception Inner</value>
+  </data>
+  <data name="The command failed to execute. It may be that you have not yet connected to the instrument.  Please press the 'connect' button.  Error =" xml:space="preserve">
+    <value>The command failed to execute. It may be that you have not yet connected to the instrument.  Please press the 'connect' button.  Error =</value>
+  </data>
+  <data name="The current Windows user does not have write access to the following folder:" xml:space="preserve">
+    <value>The current Windows user does not have write access to the following folder:</value>
+  </data>
+  <data name="The file could not be accessed:" xml:space="preserve">
+    <value>The file could not be accessed:</value>
+  </data>
+  <data name="The following errors where encountered while loading scripts:" xml:space="preserve">
+    <value>The following errors where encountered while loading scripts:</value>
+  </data>
+  <data name="Unable to create instrument" xml:space="preserve">
+    <value>Unable to create instrument</value>
+  </data>
+  <data name="Catalog" xml:space="preserve">
+    <value>Catalog</value>
+  </data>
+  <data name="Close Door" xml:space="preserve">
+    <value>Close Door</value>
+  </data>
+  <data name="Command executed successfully" xml:space="preserve">
+    <value>Command executed successfully</value>
+  </data>
+  <data name="FqdName" xml:space="preserve">
+    <value>FqdName</value>
+  </data>
+  <data name="MaxDelay(min)" xml:space="preserve">
+    <value>MaxDelay(min)</value>
+  </data>
+  <data name="Open Door" xml:space="preserve">
+    <value>Open Door</value>
+  </data>
+  <data name="Operation PCR" xml:space="preserve">
+    <value>Operation PCR</value>
+  </data>
+  <data name="Please enter" xml:space="preserve">
+    <value>Please enter</value>
+  </data>
+  <data name="XlsName" xml:space="preserve">
+    <value>XlsName</value>
+  </data>
+  <data name="XmlName" xml:space="preserve">
+    <value>XmlName</value>
+  </data>
+  <data name="Unable to process pattern file.  Please verify that the locations specified in the pattern file exist on the instrument." xml:space="preserve">
+    <value>Unable to process pattern file.  Please verify that the locations specified in the pattern file exist on the instrument.</value>
+  </data>
+  <data name="make sure the door of PCR is opened" xml:space="preserve">
+    <value>make sure the door of PCR is opened</value>
+  </data>
+  <data name="Parameters" xml:space="preserve">
+    <value>Parameters</value>
+  </data>
+  <data name="Added successfully" xml:space="preserve">
+    <value>Added successfully</value>
+  </data>
+  <data name="Please click on the add or modify operation button" xml:space="preserve">
+    <value>Please click on the add or modify operation button</value>
+  </data>
+  <data name="Please enter a required item - username" xml:space="preserve">
+    <value>Please enter a required item - username</value>
+  </data>
+  <data name="Please enter the password correctly" xml:space="preserve">
+    <value>Please enter the password correctly</value>
+  </data>
+  <data name="Please select 1 user" xml:space="preserve">
+    <value>Please select 1 user.</value>
+  </data>
+  <data name="Please select access level" xml:space="preserve">
+    <value>Please select access level</value>
+  </data>
+  <data name="Prohibit deleting super administrator accounts" xml:space="preserve">
+    <value>Prohibit deleting super administrator accounts.</value>
+  </data>
+  <data name="PWDRexeg Alert" xml:space="preserve">
+    <value>The password should have at least 8 characters, at least 1 uppercase letter, 1 lowercase letter, and 1 number, and cannot contain special characters</value>
+  </data>
+  <data name="Successfully deleted" xml:space="preserve">
+    <value>Successfully deleted</value>
+  </data>
+  <data name="Successfully modified" xml:space="preserve">
+    <value>Successfully modified</value>
+  </data>
+  <data name="The username already exists, please re-enter" xml:space="preserve">
+    <value>The username already exists, please re-enter</value>
+  </data>
+  <data name="Two different passwords entered" xml:space="preserve">
+    <value>Two different passwords entered</value>
+  </data>
+  <data name="UserList" xml:space="preserve">
+    <value>User List</value>
+  </data>
+  <data name="UserManager" xml:space="preserve">
+    <value>UserManager</value>
+  </data>
+  <data name="AccessLevel" xml:space="preserve">
+    <value>AccessLevel</value>
+  </data>
+  <data name="AddUser" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="BasicInfo" xml:space="preserve">
+    <value>BasicInfo</value>
+  </data>
+  <data name="ConfirmPassword" xml:space="preserve">
+    <value>ConfirmPassword</value>
+  </data>
+  <data name="DeleteUser" xml:space="preserve">
+    <value>Del</value>
+  </data>
+  <data name="Email" xml:space="preserve">
+    <value>Email</value>
+  </data>
+  <data name="Phone" xml:space="preserve">
+    <value>Phone</value>
+  </data>
+  <data name="RealName" xml:space="preserve">
+    <value>RealName</value>
+  </data>
+  <data name="Remark" xml:space="preserve">
+    <value>Remark</value>
+  </data>
+  <data name="SafeSetting" xml:space="preserve">
+    <value>SafeSetting</value>
+  </data>
+  <data name="Update" xml:space="preserve">
+    <value>Update</value>
+  </data>
+  <data name="UpdateUser" xml:space="preserve">
+    <value>Upd</value>
+  </data>
+  <data name="Username" xml:space="preserve">
+    <value>Username</value>
+  </data>
+  <data name="Search" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="usersafe001" xml:space="preserve">
+    <value>general selection</value>
+  </data>
+  <data name="usersafe002_1" xml:space="preserve">
+    <value>How many machines are idle</value>
+  </data>
+  <data name="usersafe002_2" xml:space="preserve">
+    <value>Automatically exit after minutes</value>
+  </data>
+  <data name="usersafe003_1" xml:space="preserve">
+    <value>If a user fails to log in more than once</value>
+  </data>
+  <data name="usersafe003_2" xml:space="preserve">
+    <value>Times, it is prohibited to log in on this day</value>
+  </data>
+  <data name="usersafe004_1" xml:space="preserve">
+    <value>The user password must be every</value>
+  </data>
+  <data name="usersafe004_2" xml:space="preserve">
+    <value>A few days, modify once</value>
+  </data>
+  <data name="usersafe005" xml:space="preserve">
+    <value>password authentication</value>
+  </data>
+  <data name="usersafe006_1" xml:space="preserve">
+    <value>Before users cannot reuse</value>
+  </data>
+  <data name="usersafe006_2" xml:space="preserve">
+    <value>Passwords</value>
+  </data>
+  <data name="usersafe007" xml:space="preserve">
+    <value>The user password needs to include symbols, letters, and numbers</value>
+  </data>
+  <data name="usersafe008" xml:space="preserve">
+    <value>Password should not be less than 6 digits</value>
+  </data>
+  <data name="usersafe009" xml:space="preserve">
+    <value>Administrator Password</value>
+  </data>
+  <data name="usersafe010_1" xml:space="preserve">
+    <value>The administrator password needs to be updated every</value>
+  </data>
+  <data name="usersafe010_2" xml:space="preserve">
+    <value>Modify once a day</value>
+  </data>
+  <data name="Elbow" xml:space="preserve">
+    <value>Elbow</value>
+  </data>
+  <data name="mm" xml:space="preserve">
+    <value>mm</value>
+  </data>
+  <data name="MotionUnits" xml:space="preserve">
+    <value>MotionUnits</value>
+  </data>
+  <data name="rad" xml:space="preserve">
+    <value>rad</value>
+  </data>
+  <data name="Shoulder" xml:space="preserve">
+    <value>Shoulder</value>
+  </data>
+  <data name="Tool X" xml:space="preserve">
+    <value>Tool X</value>
+  </data>
+  <data name="Tool Y" xml:space="preserve">
+    <value>Tool Y</value>
+  </data>
+  <data name="Tool Z" xml:space="preserve">
+    <value>Tool Z</value>
+  </data>
+  <data name="Wrist" xml:space="preserve">
+    <value>Wrist</value>
+  </data>
+  <data name="OSC" xml:space="preserve">
+    <value>OSC</value>
+  </data>
+  <data name="CreateLink" xml:space="preserve">
+    <value>CreateLink</value>
+  </data>
+  <data name="LockPlate" xml:space="preserve">
+    <value>LockPlate</value>
+  </data>
+  <data name="ReadTemperature" xml:space="preserve">
+    <value>ReadTemperature</value>
+  </data>
+  <data name="SetTemperature" xml:space="preserve">
+    <value>SetTemperature</value>
+  </data>
+  <data name="UnLockPlate" xml:space="preserve">
+    <value>UnLockPlate</value>
+  </data>
+  <data name="ReadSpeed" xml:space="preserve">
+    <value>ReadSpeed</value>
+  </data>
+  <data name="SetSpeed" xml:space="preserve">
+    <value>SetSpeed</value>
+  </data>
+  <data name="speed" xml:space="preserve">
+    <value>speed</value>
+  </data>
+  <data name="time" xml:space="preserve">
+    <value>time</value>
+  </data>
+  <data name="ReadTargetSpeed" xml:space="preserve">
+    <value>ReadTargetSpeed</value>
+  </data>
+  <data name="ReadTargetTemperature" xml:space="preserve">
+    <value>ReadTargetTemperature</value>
+  </data>
+</root>

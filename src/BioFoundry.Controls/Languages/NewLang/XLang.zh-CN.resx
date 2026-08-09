@@ -1,0 +1,1612 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Accont" xml:space="preserve">
+    <value>账号</value>
+  </data>
+  <data name="Advanced" xml:space="preserve">
+    <value>高级</value>
+  </data>
+  <data name="AllViews" xml:space="preserve">
+    <value>所有视图</value>
+  </data>
+  <data name="Attribute" xml:space="preserve">
+    <value>属性</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="Confirm" xml:space="preserve">
+    <value>确定</value>
+  </data>
+  <data name="Delete" xml:space="preserve">
+    <value>删除</value>
+  </data>
+  <data name="Disable" xml:space="preserve">
+    <value>禁用</value>
+  </data>
+  <data name="Enable" xml:space="preserve">
+    <value>启用</value>
+  </data>
+  <data name="Createnewtask" xml:space="preserve">
+    <value>创建新排程任务</value>
+  </data>
+  <data name="Current Time:" xml:space="preserve">
+    <value>当前时间</value>
+  </data>
+  <data name="DailyRecord" xml:space="preserve">
+    <value>日志</value>
+  </data>
+  <data name="EnterMask_PWD" xml:space="preserve">
+    <value>请输入密码</value>
+  </data>
+  <data name="EnterMask_UN" xml:space="preserve">
+    <value>请输入用户名</value>
+  </data>
+  <data name="Expected operating time (min):" xml:space="preserve">
+    <value>预计运行时长(min):</value>
+  </data>
+  <data name="File_About" xml:space="preserve">
+    <value>关于</value>
+  </data>
+  <data name="File_CloudDoc" xml:space="preserve">
+    <value>云文档</value>
+  </data>
+  <data name="File_DocName" xml:space="preserve">
+    <value>文件名称</value>
+  </data>
+  <data name="File_Export" xml:space="preserve">
+    <value>导出</value>
+  </data>
+  <data name="File_Help" xml:space="preserve">
+    <value>帮助</value>
+  </data>
+  <data name="File_HistoryVersion" xml:space="preserve">
+    <value>历史版本</value>
+  </data>
+  <data name="File_Import" xml:space="preserve">
+    <value>导入</value>
+  </data>
+  <data name="File_LocalFiles" xml:space="preserve">
+    <value>本地文件</value>
+  </data>
+  <data name="File_NewCreate" xml:space="preserve">
+    <value>新建</value>
+  </data>
+  <data name="File_NewCreateDoc" xml:space="preserve">
+    <value>新建文档</value>
+  </data>
+  <data name="File_Open" xml:space="preserve">
+    <value>打开</value>
+  </data>
+  <data name="File_PleaseLogin" xml:space="preserve">
+    <value>请输入</value>
+  </data>
+  <data name="File_RecentFiles" xml:space="preserve">
+    <value>最近文件</value>
+  </data>
+  <data name="File_Save" xml:space="preserve">
+    <value>保存</value>
+  </data>
+  <data name="File_SaveAs" xml:space="preserve">
+    <value>另存为</value>
+  </data>
+  <data name="File_SaveLocation" xml:space="preserve">
+    <value>保存位置</value>
+  </data>
+  <data name="Gantt" xml:space="preserve">
+    <value>甘特图</value>
+  </data>
+  <data name="Language" xml:space="preserve">
+    <value>语言</value>
+  </data>
+  <data name="Login" xml:space="preserve">
+    <value>登 录</value>
+  </data>
+  <data name="Manual" xml:space="preserve">
+    <value>手动操作</value>
+  </data>
+  <data name="MoveBottom" xml:space="preserve">
+    <value>移至底层</value>
+  </data>
+  <data name="MoveTop" xml:space="preserve">
+    <value>移至顶层</value>
+  </data>
+  <data name="Option" xml:space="preserve">
+    <value>选型</value>
+  </data>
+  <data name="Password" xml:space="preserve">
+    <value>密码</value>
+  </data>
+  <data name="Pause" xml:space="preserve">
+    <value>暂停</value>
+  </data>
+  <data name="Process" xml:space="preserve">
+    <value>方法</value>
+  </data>
+  <data name="ProcessList" xml:space="preserve">
+    <value>流程列表</value>
+  </data>
+  <data name="Status" xml:space="preserve">
+    <value>流程状态</value>
+  </data>
+  <data name="View" xml:space="preserve">
+    <value>程序视图</value>
+  </data>
+  <data name="RememberPassword" xml:space="preserve">
+    <value>记住用户名和密码</value>
+  </data>
+  <data name="Rename" xml:space="preserve">
+    <value>重命名</value>
+  </data>
+  <data name="Run" xml:space="preserve">
+    <value>运行</value>
+  </data>
+  <data name="Run  After:" xml:space="preserve">
+    <value>运行之后:</value>
+  </data>
+  <data name="Run Time:" xml:space="preserve">
+    <value>运行时长</value>
+  </data>
+  <data name="Schedule" xml:space="preserve">
+    <value>排程</value>
+  </data>
+  <data name="SearchWaterMark" xml:space="preserve">
+    <value>请输入查找关键字</value>
+  </data>
+  <data name="SelectedInstrument" xml:space="preserve">
+    <value>已选仪器</value>
+  </data>
+  <data name="Simulation Run:" xml:space="preserve">
+    <value>仿真运行:</value>
+  </data>
+  <data name="SimulationModel" xml:space="preserve">
+    <value>仿真模式</value>
+  </data>
+  <data name="Start Scheduling" xml:space="preserve">
+    <value>开始排程</value>
+  </data>
+  <data name="Start Time:" xml:space="preserve">
+    <value>开始时间:</value>
+  </data>
+  <data name="Stop" xml:space="preserve">
+    <value>停止</value>
+  </data>
+  <data name="String1" xml:space="preserve">
+    <value>这是字符串 111.</value>
+  </data>
+  <data name="String2" xml:space="preserve">
+    <value>这是字符串 222.</value>
+  </data>
+  <data name="String3" xml:space="preserve">
+    <value>这是字符串 3.</value>
+  </data>
+  <data name="Tablelayout" xml:space="preserve">
+    <value>台面布局</value>
+  </data>
+  <data name="UniversalCommands" xml:space="preserve">
+    <value>通用指令</value>
+  </data>
+  <data name="User Label:" xml:space="preserve">
+    <value>创建者:</value>
+  </data>
+  <data name="UserLogin" xml:space="preserve">
+    <value>用户登录</value>
+  </data>
+  <data name="WorkArea" xml:space="preserve">
+    <value>工作区</value>
+  </data>
+  <data name="Build Teach Points" xml:space="preserve">
+    <value>生成点位</value>
+  </data>
+  <data name="Change To All Hotels" xml:space="preserve">
+    <value>更新所有Hotels</value>
+  </data>
+  <data name="Change To All Stacks" xml:space="preserve">
+    <value>更新所有Stacks</value>
+  </data>
+  <data name="Copy Settings To All Hotels" xml:space="preserve">
+    <value>复制Hotels</value>
+  </data>
+  <data name="Storage Configuration" xml:space="preserve">
+    <value>板架配置</value>
+  </data>
+  <data name="DisplayOptions" xml:space="preserve">
+    <value>显示选项</value>
+  </data>
+  <data name="DisplayTimestamp" xml:space="preserve">
+    <value>显示时间戳</value>
+  </data>
+  <data name="Error" xml:space="preserve">
+    <value>错误</value>
+  </data>
+  <data name="ErrorTextColor" xml:space="preserve">
+    <value>错误日志颜色</value>
+  </data>
+  <data name="FilterByType" xml:space="preserve">
+    <value>根据类型过滤</value>
+  </data>
+  <data name="Operation" xml:space="preserve">
+    <value>操作</value>
+  </data>
+  <data name="OperationTextColor" xml:space="preserve">
+    <value>操作日志颜色</value>
+  </data>
+  <data name="Options" xml:space="preserve">
+    <value>选项</value>
+  </data>
+  <data name="RunLog" xml:space="preserve">
+    <value>运行日志</value>
+  </data>
+  <data name="ShowErrorIcons" xml:space="preserve">
+    <value>显示错误图标</value>
+  </data>
+  <data name="Trace" xml:space="preserve">
+    <value>跟踪</value>
+  </data>
+  <data name="TraceTextColor" xml:space="preserve">
+    <value>追踪日志颜色</value>
+  </data>
+  <data name="LabwareEdit" xml:space="preserve">
+    <value>耗材编辑</value>
+  </data>
+  <data name="Robot" xml:space="preserve">
+    <value>机器人</value>
+  </data>
+  <data name="FreeMode" xml:space="preserve">
+    <value>自由模式</value>
+  </data>
+  <data name="GoTo" xml:space="preserve">
+    <value>移动</value>
+  </data>
+  <data name="Home" xml:space="preserve">
+    <value>原点</value>
+  </data>
+  <data name="Initialize" xml:space="preserve">
+    <value>初始化</value>
+  </data>
+  <data name="Location" xml:space="preserve">
+    <value>定位</value>
+  </data>
+  <data name="TeachHere" xml:space="preserve">
+    <value>示教点</value>
+  </data>
+  <data name="TeachPendant" xml:space="preserve">
+    <value>机器人示教器</value>
+  </data>
+  <data name="Plate Sources" xml:space="preserve">
+    <value>板架来源</value>
+  </data>
+  <data name="Source Settings" xml:space="preserve">
+    <value>源设置</value>
+  </data>
+  <data name="Teach Points" xml:space="preserve">
+    <value>示教点</value>
+  </data>
+  <data name="ChangeName" xml:space="preserve">
+    <value>更改名称</value>
+  </data>
+  <data name="Clone" xml:space="preserve">
+    <value>复制</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>关</value>
+  </data>
+  <data name="Delay(s)" xml:space="preserve">
+    <value>延迟（秒）</value>
+  </data>
+  <data name="Gripper" xml:space="preserve">
+    <value>夹爪</value>
+  </data>
+  <data name="Increment" xml:space="preserve">
+    <value>增量</value>
+  </data>
+  <data name="Jog" xml:space="preserve">
+    <value>点动</value>
+  </data>
+  <data name="Labware" xml:space="preserve">
+    <value>耗材</value>
+  </data>
+  <data name="Misc." xml:space="preserve">
+    <value>杂项</value>
+  </data>
+  <data name="New" xml:space="preserve">
+    <value>新增</value>
+  </data>
+  <data name="Open" xml:space="preserve">
+    <value>开</value>
+  </data>
+  <data name="Sequence" xml:space="preserve">
+    <value>序列</value>
+  </data>
+  <data name="AddCommand" xml:space="preserve">
+    <value>增加命令</value>
+  </data>
+  <data name="Acceleration" xml:space="preserve">
+    <value>关节速度</value>
+  </data>
+  <data name="Add" xml:space="preserve">
+    <value>增加</value>
+  </data>
+  <data name="BlendMotion" xml:space="preserve">
+    <value>混合运动</value>
+  </data>
+  <data name="BottomTeachPoint" xml:space="preserve">
+    <value>最低示教点</value>
+  </data>
+  <data name="Closed" xml:space="preserve">
+    <value>关闭的</value>
+  </data>
+  <data name="Get" xml:space="preserve">
+    <value>取</value>
+  </data>
+  <data name="GripMode" xml:space="preserve">
+    <value>夹爪模式</value>
+  </data>
+  <data name="HasBeenInitialized" xml:space="preserve">
+    <value>已初始化</value>
+  </data>
+  <data name="HotelCapacity" xml:space="preserve">
+    <value>Hotel容量</value>
+  </data>
+  <data name="Joint" xml:space="preserve">
+    <value>关节</value>
+  </data>
+  <data name="Landscape" xml:space="preserve">
+    <value>横向</value>
+  </data>
+  <data name="LiftHeight" xml:space="preserve">
+    <value>提升高度</value>
+  </data>
+  <data name="Liftheight(mm)" xml:space="preserve">
+    <value>提升高度（mm）</value>
+  </data>
+  <data name="MotionProfiles" xml:space="preserve">
+    <value>运动速度</value>
+  </data>
+  <data name="Name" xml:space="preserve">
+    <value>名称</value>
+  </data>
+  <data name="Opened" xml:space="preserve">
+    <value>打开的</value>
+  </data>
+  <data name="PlateOrientation" xml:space="preserve">
+    <value>板材方向</value>
+  </data>
+  <data name="Portrait" xml:space="preserve">
+    <value>纵向</value>
+  </data>
+  <data name="Profile" xml:space="preserve">
+    <value>速度参数</value>
+  </data>
+  <data name="Put" xml:space="preserve">
+    <value>放</value>
+  </data>
+  <data name="RetractTeachPoint" xml:space="preserve">
+    <value>收缩示教点</value>
+  </data>
+  <data name="SafePoint" xml:space="preserve">
+    <value>安全点</value>
+  </data>
+  <data name="SaveOperationalData" xml:space="preserve">
+    <value>保存操作数据</value>
+  </data>
+  <data name="ScanTeachPoint" xml:space="preserve">
+    <value>扫描示教点</value>
+  </data>
+  <data name="SensorOffset" xml:space="preserve">
+    <value>传感器偏移</value>
+  </data>
+  <data name="StackHeight" xml:space="preserve">
+    <value>Stack高度</value>
+  </data>
+  <data name="Straight" xml:space="preserve">
+    <value>直线运动</value>
+  </data>
+  <data name="TeachPlateGripHeight" xml:space="preserve">
+    <value>示教板夹持高度</value>
+  </data>
+  <data name="TestPosition" xml:space="preserve">
+    <value>测试位置</value>
+  </data>
+  <data name="TopTeachPoint" xml:space="preserve">
+    <value>最高示教点</value>
+  </data>
+  <data name="UseSafePoint" xml:space="preserve">
+    <value>使用安全点</value>
+  </data>
+  <data name="UseSensor" xml:space="preserve">
+    <value>使用传感器</value>
+  </data>
+  <data name="UseWarningAlarm" xml:space="preserve">
+    <value>警告警报</value>
+  </data>
+  <data name="Velocity" xml:space="preserve">
+    <value>直线速度</value>
+  </data>
+  <data name="WaitForInstrument" xml:space="preserve">
+    <value>等待仪器</value>
+  </data>
+  <data name="XOffset(mm)ForCount" xml:space="preserve">
+    <value>X偏移量</value>
+  </data>
+  <data name="YOffset(mm)ForCount" xml:space="preserve">
+    <value>Y偏移量</value>
+  </data>
+  <data name="Locations" xml:space="preserve">
+    <value>定位</value>
+  </data>
+  <data name="Sequences" xml:space="preserve">
+    <value>序列</value>
+  </data>
+  <data name="Consumable Name" xml:space="preserve">
+    <value>耗材名称</value>
+  </data>
+  <data name="Export" xml:space="preserve">
+    <value>导出</value>
+  </data>
+  <data name="Grip Offset(mm)" xml:space="preserve">
+    <value>偏移(mm)</value>
+  </data>
+  <data name="Height(mm)" xml:space="preserve">
+    <value>高度(mm)</value>
+  </data>
+  <data name="Import" xml:space="preserve">
+    <value>导入</value>
+  </data>
+  <data name="Lid Grip Offset(mm)" xml:space="preserve">
+    <value>加盖偏移(mm)</value>
+  </data>
+  <data name="Lid Placement Offset(mm)" xml:space="preserve">
+    <value>加盖放置偏移(mm)</value>
+  </data>
+  <data name="Lidded Stack Hight(mm)" xml:space="preserve">
+    <value>加盖高度(mm)</value>
+  </data>
+  <data name="Part Number" xml:space="preserve">
+    <value>耗材编号</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>保存</value>
+  </data>
+  <data name="Sealed Hight(mm)" xml:space="preserve">
+    <value>封膜高度(mm)</value>
+  </data>
+  <data name="Stack Hight(mm)" xml:space="preserve">
+    <value>Stack高度(mm)</value>
+  </data>
+  <data name="Well" xml:space="preserve">
+    <value>通道</value>
+  </data>
+  <data name="Barcode_Reading_and_Labeling" xml:space="preserve">
+    <value>读码器和标签</value>
+  </data>
+  <data name="Capping_and_Decapping" xml:space="preserve">
+    <value />
+  </data>
+  <data name="Centrifugation" xml:space="preserve">
+    <value>离心机</value>
+  </data>
+  <data name="Centrifuge" xml:space="preserve">
+    <value>离心机</value>
+  </data>
+  <data name="Dispensers_and_Washers" xml:space="preserve">
+    <value>清洗机</value>
+  </data>
+  <data name="FilmSealingMachine" xml:space="preserve">
+    <value>封膜机</value>
+  </data>
+  <data name="Imagers" xml:space="preserve">
+    <value>相机</value>
+  </data>
+  <data name="Liquid_Handling" xml:space="preserve">
+    <value>液体工作站</value>
+  </data>
+  <data name="Miscellaneous" xml:space="preserve">
+    <value>其他</value>
+  </data>
+  <data name="NucleicAcidExtractor" xml:space="preserve">
+    <value>核酸提取仪</value>
+  </data>
+  <data name="Readers" xml:space="preserve">
+    <value>读取器</value>
+  </data>
+  <data name="Robots" xml:space="preserve">
+    <value>机器人</value>
+  </data>
+  <data name="Sealing_and_Desealing" xml:space="preserve">
+    <value>封膜撕膜机</value>
+  </data>
+  <data name="ELIASA" xml:space="preserve">
+    <value>酶标仪</value>
+  </data>
+	<data name="Shakers_and_Mixers" xml:space="preserve">
+    <value />
+  </data>
+  <data name="Storage" xml:space="preserve">
+    <value>储板站</value>
+  </data>
+  <data name="Thermocyclers" xml:space="preserve">
+    <value>PCR</value>
+  </data>
+  <data name="Plate Storage" xml:space="preserve">
+    <value>储板栈</value>
+  </data>
+  <data name="COM Port" xml:space="preserve">
+    <value>串口号</value>
+  </data>
+  <data name="IP Address" xml:space="preserve">
+    <value>IP Address</value>
+  </data>
+  <data name="Teach Pendant" xml:space="preserve">
+    <value>示教器</value>
+  </data>
+  <data name="PlateProcess" xml:space="preserve">
+    <value>正常流程</value>
+  </data>
+  <data name="ShutdownProcess" xml:space="preserve">
+    <value>关闭流程</value>
+  </data>
+  <data name="StartupProcess" xml:space="preserve">
+    <value>启动流程</value>
+  </data>
+  <data name="Background" xml:space="preserve">
+    <value>背景色</value>
+  </data>
+  <data name="Configuration" xml:space="preserve">
+    <value>配置</value>
+  </data>
+  <data name="Connect on Demand" xml:space="preserve">
+    <value>按需连接</value>
+  </data>
+  <data name="Delay Shutdown" xml:space="preserve">
+    <value>延时关闭</value>
+  </data>
+  <data name="DisableTraceLogging" xml:space="preserve">
+    <value>禁用日志</value>
+  </data>
+  <data name="ExecuteCommands" xml:space="preserve">
+    <value>手动调试</value>
+  </data>
+  <data name="Grip" xml:space="preserve">
+    <value>夹爪方向</value>
+  </data>
+  <data name="Identifier" xml:space="preserve">
+    <value>标志符</value>
+  </data>
+  <data name="Shutdown Delay" xml:space="preserve">
+    <value>延时时间(秒)</value>
+  </data>
+  <data name="Simulate" xml:space="preserve">
+    <value>模拟</value>
+  </data>
+  <data name="Station" xml:space="preserve">
+    <value>工位</value>
+  </data>
+  <data name="Labware Editor" xml:space="preserve">
+    <value>耗材编辑器</value>
+  </data>
+  <data name="Add To Schedule" xml:space="preserve">
+    <value>添加排程</value>
+  </data>
+  <data name="Run Parameters:" xml:space="preserve">
+    <value>运行参数:</value>
+  </data>
+  <data name="RemoteIP" xml:space="preserve">
+    <value>IP地址</value>
+  </data>
+  <data name="RemotePort" xml:space="preserve">
+    <value>端口号</value>
+  </data>
+  <data name="Creator:" xml:space="preserve">
+    <value>创建者:</value>
+  </data>
+  <data name="Notes:" xml:space="preserve">
+    <value>备注:</value>
+  </data>
+  <data name="Run ID:" xml:space="preserve">
+    <value>运行 ID:</value>
+  </data>
+  <data name="Age_Priority_By" xml:space="preserve">
+    <value>老化优先级</value>
+  </data>
+  <data name="Enable_Aging" xml:space="preserve">
+    <value>可以老化</value>
+  </data>
+  <data name="Enforce_Estimated_Time" xml:space="preserve">
+    <value>按预估时间执行</value>
+  </data>
+  <data name="Est_Duration" xml:space="preserve">
+    <value>预估时间</value>
+  </data>
+  <data name="Higher" xml:space="preserve">
+    <value>高</value>
+  </data>
+  <data name="Lower" xml:space="preserve">
+    <value>低</value>
+  </data>
+  <data name="Method_Advanced_Tip1" xml:space="preserve">
+    <value>如果该值不为空，则调度程序将在运行具有匹配文本的触发器之前不会运行该值。不能将触发器直接放置在序列中的流程之前。</value>
+  </data>
+  <data name="Method_Advanced_Tip2" xml:space="preserve">
+    <value>此脚本(如果选中)将在考虑运行流程时执行，并可用于设置Ready Evaluation Variable。Ready评估变量的结果可以是ReadyToTakePlate、Busy、ReadyToGivePlate、Error、Locked、ReadyToTakeOrGivePlate。或者，如果提供了Ready Evaluation Value，它将与Ready Evaluation Variable匹配。如果他们匹配的过程被认为是准备给一个盘子。这种替代方法只在制版过程开始时用于存储设备上。</value>
+  </data>
+  <data name="Method_Advanced_Tip3" xml:space="preserve">
+    <value>如果选择此脚本，则在考虑运行流程时执行，并可用于设置Skip Evaluation Variable。如果跳过评估值与跳过评估变量匹配，则跳过该过程。</value>
+  </data>
+  <data name="Only_run_once_per_plate" xml:space="preserve">
+    <value>每个板位只能运行一次</value>
+  </data>
+  <data name="Priority" xml:space="preserve">
+    <value>优先级</value>
+  </data>
+  <data name="Ready_Evaluation" xml:space="preserve">
+    <value>准备评估</value>
+  </data>
+  <data name="Robot_Get_Time" xml:space="preserve">
+    <value>机器人获取时间</value>
+  </data>
+  <data name="Robot_Put_Time" xml:space="preserve">
+    <value>机器人移出时间</value>
+  </data>
+  <data name="Script" xml:space="preserve">
+    <value>脚本</value>
+  </data>
+  <data name="sec." xml:space="preserve">
+    <value>秒</value>
+  </data>
+  <data name="Select_Strategy" xml:space="preserve">
+    <value>选择策略</value>
+  </data>
+  <data name="Skip_Evaluation" xml:space="preserve">
+    <value>跳过评估</value>
+  </data>
+  <data name="Skip_Evaluation_is_not_supported_in_an_Instrument_Pool" xml:space="preserve">
+    <value>仪器池不支持跳过评估</value>
+  </data>
+  <data name="Sync_timing_with_Commands" xml:space="preserve">
+    <value>与命令同步计时</value>
+  </data>
+  <data name="Trigger" xml:space="preserve">
+    <value>触发</value>
+  </data>
+  <data name="Use_Static_Schedule" xml:space="preserve">
+    <value>使用静态计划</value>
+  </data>
+  <data name="Value" xml:space="preserve">
+    <value>值</value>
+  </data>
+  <data name="Variable" xml:space="preserve">
+    <value>变量</value>
+  </data>
+  <data name="Wait_Until_Next_Process_Ready" xml:space="preserve">
+    <value>等待到下一个进程准备好</value>
+  </data>
+  <data name="Drag Process Here" xml:space="preserve">
+    <value>拖拽流程至此</value>
+  </data>
+  <data name="Rename_plate_process" xml:space="preserve">
+    <value>重命名板位流程</value>
+  </data>
+  <data name="ShutdownProcessTip2" xml:space="preserve">
+    <value>这些流程将在所有板位流程结束后执行</value>
+  </data>
+  <data name="StartupProcessTip1" xml:space="preserve">
+    <value>这些流程将在任何板位流程之前启动</value>
+  </data>
+  <data name="COMMAND PARAMETERS" xml:space="preserve">
+    <value>命令参数</value>
+  </data>
+  <data name="COMMANDS" xml:space="preserve">
+    <value>命令</value>
+  </data>
+  <data name="CommandsExecuteWarn" xml:space="preserve">
+    <value>警告！使用此控制可使仪器处于不正确或未知状态，只能由高级用户使用，并且必须格外小心。</value>
+  </data>
+  <data name="Connect" xml:space="preserve">
+    <value>连接</value>
+  </data>
+  <data name="Disconnect" xml:space="preserve">
+    <value>断开</value>
+  </data>
+  <data name="Execute" xml:space="preserve">
+    <value>执行</value>
+  </data>
+  <data name="Executing" xml:space="preserve">
+    <value>正在执行</value>
+  </data>
+  <data name="INSTRUMENT PARAMETERS" xml:space="preserve">
+    <value>仪表参数</value>
+  </data>
+  <data name="Log" xml:space="preserve">
+    <value>日志</value>
+  </data>
+  <data name="Add To Recents List" xml:space="preserve">
+    <value>添加到最近事件列表</value>
+  </data>
+  <data name="An error occurred while trying to show the error dialog window:" xml:space="preserve">
+    <value>尝试显示错误对话框窗口时出错：</value>
+  </data>
+  <data name="Archive Manager Record Summary" xml:space="preserve">
+    <value>Archive Manager记录摘要</value>
+  </data>
+  <data name="ArchiveCompletedRun in ArchiveDataManager" xml:space="preserve">
+    <value>ArchiveCompleted在ArchiveDataManager中运行</value>
+  </data>
+  <data name="Async command error Logging task exception message." xml:space="preserve">
+    <value>异步命令错误记录任务异常消息。</value>
+  </data>
+  <data name="Async currently executing command removal failure." xml:space="preserve">
+    <value>异步当前执行的命令删除失败。</value>
+  </data>
+  <data name="Attempting to shutdown selectively simulated" xml:space="preserve">
+    <value>尝试选择性关闭模拟</value>
+  </data>
+  <data name="because of the follow error:" xml:space="preserve">
+    <value>由于以下错误：</value>
+  </data>
+  <data name="Bring BioFoundry window to front" xml:space="preserve">
+    <value>将BioFoundry窗口移到前面</value>
+  </data>
+  <data name="Building driver list file." xml:space="preserve">
+    <value>正在生成驱动程序列表文件。</value>
+  </data>
+  <data name="CheckInstrumentLock" xml:space="preserve">
+    <value>检查仪器锁定</value>
+  </data>
+  <data name="closing instrument lock window." xml:space="preserve">
+    <value>关闭仪表锁窗口。</value>
+  </data>
+  <data name="Could not open document:" xml:space="preserve">
+    <value>无法打开文档：</value>
+  </data>
+  <data name="Could not publish PlateMoveMessage during Record Plate Move Command:" xml:space="preserve">
+    <value>在记录Plate移动命令期间无法发布Plate移动消息</value>
+  </data>
+  <data name="Could not read contents of folder" xml:space="preserve">
+    <value>无法读取文件夹的内容</value>
+  </data>
+  <data name="Could not read file" xml:space="preserve">
+    <value>无法读取文件</value>
+  </data>
+  <data name="Error adding current program to list of recent programs." xml:space="preserve">
+    <value>将当前程序添加到最近的程序列表时出错。</value>
+  </data>
+  <data name="Error attempting to show current command:" xml:space="preserve">
+    <value>尝试显示当前命令时出错：</value>
+  </data>
+  <data name="Error during driver handling of user response to error:" xml:space="preserve">
+    <value>驱动程序处理用户对错误的响应时出错：</value>
+  </data>
+  <data name="Error during pause notification:" xml:space="preserve">
+    <value>暂停通知期间出错：</value>
+  </data>
+  <data name="Error loading data table" xml:space="preserve">
+    <value>加载数据表时出错</value>
+  </data>
+  <data name="Error loading/creating labware database:" xml:space="preserve">
+    <value>加载/创建实验室软件数据库时出错：</value>
+  </data>
+  <data name="Error mapping output variable" xml:space="preserve">
+    <value>映射输出变量时出错</value>
+  </data>
+  <data name="Error mapping output variable:" xml:space="preserve">
+    <value>映射输出变量时出错:</value>
+  </data>
+  <data name="Error updating labware database:" xml:space="preserve">
+    <value>更新实验室软件数据库时出错：</value>
+  </data>
+  <data name="Error while attempting to shutdown selectively simulated" xml:space="preserve">
+    <value>尝试选择性关闭模拟时出错</value>
+  </data>
+  <data name="Error while attempting to stop currently executing commands. Error message:" xml:space="preserve">
+    <value>尝试停止当前执行的命令时出错。错误消息：</value>
+  </data>
+  <data name="Error while publishing start notification:" xml:space="preserve">
+    <value>发布开始通知时出错：</value>
+  </data>
+  <data name="Error while shutting down instrument" xml:space="preserve">
+    <value>关闭仪器时出错</value>
+  </data>
+  <data name="Expression is not a valid function. Please use valid JavaScript." xml:space="preserve">
+    <value>表达式不是有效的函数。请使用有效的JavaScript。</value>
+  </data>
+  <data name="Failed to dequeue command." xml:space="preserve">
+    <value>无法使命令出列。</value>
+  </data>
+  <data name="Failed to start assay" xml:space="preserve">
+    <value>无法启动分析</value>
+  </data>
+  <data name="Get Recent Programs" xml:space="preserve">
+    <value>获取最近的程序</value>
+  </data>
+  <data name="Getting max RunId from Schedule table." xml:space="preserve">
+    <value>正在从计划表中获取最大RunId。</value>
+  </data>
+  <data name="Image Conversion:" xml:space="preserve">
+    <value>图像转换：</value>
+  </data>
+  <data name="Initializing Service:" xml:space="preserve">
+    <value>正在初始化服务：</value>
+  </data>
+  <data name="Instrument Command Request Stop" xml:space="preserve">
+    <value>仪器命令请求停止</value>
+  </data>
+  <data name="is not a variable." xml:space="preserve">
+    <value>不是一个变量。</value>
+  </data>
+  <data name="Loading instrument backgrounds." xml:space="preserve">
+    <value>加载仪器背景。</value>
+  </data>
+  <data name="Logging canceled run in ArchiveDataManager." xml:space="preserve">
+    <value>日志记录已取消在ArchiveDataManager中运行。</value>
+  </data>
+  <data name="Logging instrument utilization" xml:space="preserve">
+    <value>测井仪器利用率</value>
+  </data>
+  <data name="Operate handled error, potential thread conflict" xml:space="preserve">
+    <value>操作处理错误，潜在线程冲突</value>
+  </data>
+  <data name="Parsing row in schedule table." xml:space="preserve">
+    <value>正在分析计划表中的行。</value>
+  </data>
+  <data name="Program Manager Timer" xml:space="preserve">
+    <value>程序管理器计时器</value>
+  </data>
+  <data name="Publishing start nofitication failed." xml:space="preserve">
+    <value>发布开始身份验证失败。</value>
+  </data>
+  <data name="Script call to instrument ReconfigureHotels" xml:space="preserve">
+    <value>脚本调用仪器ReconfigureHotels</value>
+  </data>
+  <data name="Script failed to run:" xml:space="preserve">
+    <value>脚本无法运行：</value>
+  </data>
+  <data name="SequentialWorkflow - Operate handled error, potential thread conflict" xml:space="preserve">
+    <value>SequentialWorkflow-操作处理的错误，潜在的线程冲突</value>
+  </data>
+  <data name="Set Variable needs a variable to set." xml:space="preserve">
+    <value>Set Variable需要设置一个变量。</value>
+  </data>
+  <data name="Show instrument lock window" xml:space="preserve">
+    <value>显示仪表锁窗口</value>
+  </data>
+  <data name="Shutting down" xml:space="preserve">
+    <value>正在关闭</value>
+  </data>
+  <data name="Shutting down service:" xml:space="preserve">
+    <value>正在关闭服务：</value>
+  </data>
+  <data name="since it was initialized before being simulated.  This is done to prevent" xml:space="preserve">
+    <value>因为它是在被模拟之前被初始化的。这样做是为了防止</value>
+  </data>
+  <data name="Some scheduled assays failed to start:" xml:space="preserve">
+    <value>某些计划的分析无法启动：</value>
+  </data>
+  <data name="StopCurrentlyExecutingCommands" xml:space="preserve">
+    <value>停止当前执行命令</value>
+  </data>
+  <data name="The command failed to execute:" xml:space="preserve">
+    <value>命令无法执行：</value>
+  </data>
+  <data name="The instrument failed to initialize:" xml:space="preserve">
+    <value>仪器未能初始化：</value>
+  </data>
+  <data name="The instrument failed to shut down:" xml:space="preserve">
+    <value>仪器未能关闭：</value>
+  </data>
+  <data name="There was an exception in the Program Manager timer operation." xml:space="preserve">
+    <value>程序管理器计时器操作出现异常。</value>
+  </data>
+  <data name="Workflow engine - FindCurrentWorkflow" xml:space="preserve">
+    <value>来自FindCurrentWorkflow的工作流引擎</value>
+  </data>
+  <data name=". Integration paused, please verify state before proceeding:" xml:space="preserve">
+    <value>。集成已暂停，请在继续之前验证状态：</value>
+  </data>
+  <data name=". Write access is required for BioFoundry to run. Please configure the security settings on this folder or run BioFoundry as Administrator." xml:space="preserve">
+    <value>。运行BioFoundry需要写访问权限。请配置此文件夹的安全设置，或以管理员身份运行BioFoundry。</value>
+  </data>
+  <data name="A set of inner exceptions happened." xml:space="preserve">
+    <value>发生了一组内部异常。</value>
+  </data>
+  <data name="An attempt to run a script on an error has failed, possibly due to an exception in the script itself. Script name:" xml:space="preserve">
+    <value>尝试在出现错误时运行脚本失败，可能是由于脚本本身出现异常。脚本名称：</value>
+  </data>
+  <data name="An attempt to run a script on an error has failed. Please check for errors in the designated script." xml:space="preserve">
+    <value>尝试在出现错误时运行脚本失败。请检查指定脚本中的错误。</value>
+  </data>
+  <data name="An error occurred while creating a new program.  Please check to make sure the specified name and location are valid. Error:" xml:space="preserve">
+    <value>创建新程序时出错。请检查以确保指定的名称和位置有效。错误：</value>
+  </data>
+  <data name="Can not create log file folders:" xml:space="preserve">
+    <value>无法创建日志文件文件夹：</value>
+  </data>
+  <data name="Can not load settings file. File may be corrupt. Restore default settings? Error message:" xml:space="preserve">
+    <value>无法加载设置文件。文件可能已损坏。恢复默认设置？错误消息：</value>
+  </data>
+  <data name="could not be determined. Reason:" xml:space="preserve">
+    <value>无法确定。原因：</value>
+  </data>
+  <data name="Could not build view:" xml:space="preserve">
+    <value>无法生成视图：</value>
+  </data>
+  <data name="Could not calculate run time:" xml:space="preserve">
+    <value>无法计算运行时间：</value>
+  </data>
+  <data name="Could not connect to S100 Sealer.  Please check the COM Port." xml:space="preserve">
+    <value>无法连接到S100 Sealer。请检查COM端口。</value>
+  </data>
+  <data name="Could not create Process folder:" xml:space="preserve">
+    <value>无法创建进程文件夹：</value>
+  </data>
+  <data name="Could not create the program as named. Check to make sure the name and location are valid." xml:space="preserve">
+    <value>无法按名称创建程序。检查以确保名称和位置有效。</value>
+  </data>
+  <data name="Could not delete record:" xml:space="preserve">
+    <value>无法删除记录：</value>
+  </data>
+  <data name="Could not do drag and drop. Error:" xml:space="preserve">
+    <value>无法进行拖放操作。错误：</value>
+  </data>
+  <data name="Could not export" xml:space="preserve">
+    <value>无法导出</value>
+  </data>
+  <data name="Could not export data table:" xml:space="preserve">
+    <value>无法导出数据表：</value>
+  </data>
+  <data name="Could not get from hotel:" xml:space="preserve">
+    <value>无法从hotel获取：</value>
+  </data>
+  <data name="Could not get from stack:" xml:space="preserve">
+    <value>无法从stack中获取：</value>
+  </data>
+  <data name="Could not import" xml:space="preserve">
+    <value>无法导入</value>
+  </data>
+  <data name="Could not import data table:" xml:space="preserve">
+    <value>无法导入数据表：</value>
+  </data>
+  <data name="Could not initialize remote port for" xml:space="preserve">
+    <value>无法初始化的远程端口</value>
+  </data>
+  <data name="Could not load default script text from file" xml:space="preserve">
+    <value>无法从文件加载默认脚本文本</value>
+  </data>
+  <data name="Could not load or process bioFoundry.ignore file:" xml:space="preserve">
+    <value>无法加载或处理bioFoundry.ignore文件：</value>
+  </data>
+  <data name="Could not load procedure" xml:space="preserve">
+    <value>无法加载过程</value>
+  </data>
+  <data name="Could not load script" xml:space="preserve">
+    <value>无法加载脚本</value>
+  </data>
+  <data name="Could not put in hotel:" xml:space="preserve">
+    <value>无法放入hotel：</value>
+  </data>
+  <data name="Could not put in stack:" xml:space="preserve">
+    <value>无法放入stack：</value>
+  </data>
+  <data name="Could not save file" xml:space="preserve">
+    <value>无法保存文件</value>
+  </data>
+  <data name="Could not save locations file:" xml:space="preserve">
+    <value>无法保存locations文件：</value>
+  </data>
+  <data name="Could not save sequence file:" xml:space="preserve">
+    <value>无法保存sequence文件：</value>
+  </data>
+  <data name="Could not save workcell process:" xml:space="preserve">
+    <value>无法保存工作单元进程：</value>
+  </data>
+  <data name="Could not sync estimated times with instrument commands:" xml:space="preserve">
+    <value>无法将估计的时间与仪器命令同步：</value>
+  </data>
+  <data name="Current program is running." xml:space="preserve">
+    <value>当前程序正在运行。</value>
+  </data>
+  <data name="deleting data table:" xml:space="preserve">
+    <value>删除数据表：</value>
+  </data>
+  <data name="Edit Content threw an exception. Message:" xml:space="preserve">
+    <value>编辑内容引发异常。消息：</value>
+  </data>
+  <data name="Error adding location. Error message:" xml:space="preserve">
+    <value>添加location时出错。错误消息：</value>
+  </data>
+  <data name="Error checking for the presence of a plate in the gripper:" xml:space="preserve">
+    <value>错误检查夹具中是否存在板：</value>
+  </data>
+  <data name="Error closing the gripper:" xml:space="preserve">
+    <value>关闭夹持器时出错：</value>
+  </data>
+  <data name="Error compiling shutdown process:" xml:space="preserve">
+    <value>编译关闭进程时出错：</value>
+  </data>
+  <data name="Error compiling startup process:" xml:space="preserve">
+    <value>编译启动进程时出错：</value>
+  </data>
+  <data name="Error compiling sub process:" xml:space="preserve">
+    <value>编译子进程时出错：</value>
+  </data>
+  <data name="Error during shutdown" xml:space="preserve">
+    <value>关机时出错</value>
+  </data>
+  <data name="Error executing Close Gripper:" xml:space="preserve">
+    <value>执行闭合夹持器时出错：</value>
+  </data>
+  <data name="Error executing Goto Location:" xml:space="preserve">
+    <value>执行转到位置时出错：</value>
+  </data>
+  <data name="Error executing GotoApproaching Command:" xml:space="preserve">
+    <value>执行GotoApproaching命令时出错：</value>
+  </data>
+  <data name="Error executing GotoNoBlend Command:" xml:space="preserve">
+    <value>执行GotoNoBlend命令时出错：</value>
+  </data>
+  <data name="Error executing GotoStraight Command:" xml:space="preserve">
+    <value>执行GotoStraight命令时出错：</value>
+  </data>
+  <data name="Error executing GotoWithVelocity Command:" xml:space="preserve">
+    <value>执行“随运动轮廓参数移动”命令时出错：</value>
+  </data>
+  <data name="Error executing Jog:" xml:space="preserve">
+    <value>执行点动时出错：</value>
+  </data>
+  <data name="Error executing Move With Motion Profile Parameters command:" xml:space="preserve">
+    <value>执行“随运动轮廓参数移动”命令时出错：</value>
+  </data>
+  <data name="Error executing Open Gripper:" xml:space="preserve">
+    <value>执行打开夹持器时出错：</value>
+  </data>
+  <data name="Error executing PickPlate Command:" xml:space="preserve">
+    <value>执行PickPlate命令时出错：</value>
+  </data>
+  <data name="Error executing PlacePlate Command:" xml:space="preserve">
+    <value>执行PlacePlate命令时出错：</value>
+  </data>
+  <data name="Error executing Reteach Location:" xml:space="preserve">
+    <value>执行重新测试位置时出错：</value>
+  </data>
+  <data name="Error generating image:" xml:space="preserve">
+    <value>生成图像时出错：</value>
+  </data>
+  <data name="Error homing JAKA axes:" xml:space="preserve">
+    <value>JAKA轴归位错误：</value>
+  </data>
+  <data name="Error importing storage data file" xml:space="preserve">
+    <value>导入存储数据文件时出错</value>
+  </data>
+  <data name="Error importing storage file. Message:" xml:space="preserve">
+    <value>导入存储文件时出错。消息：</value>
+  </data>
+  <data name="Error initializing JAKA Robot:" xml:space="preserve">
+    <value>初始化JAKA机器人时出错：</value>
+  </data>
+  <data name="Error Initializing:" xml:space="preserve">
+    <value>初始化时出错：</value>
+  </data>
+  <data name="Error loading Content Editor" xml:space="preserve">
+    <value>加载内容编辑器时出错</value>
+  </data>
+  <data name="Error loading locations file:" xml:space="preserve">
+    <value>加载locations文件时出错：</value>
+  </data>
+  <data name="Error loading sequence file. File may be corrupt:" xml:space="preserve">
+    <value>加载sequence文件时出错。文件可能已损坏：</value>
+  </data>
+  <data name="Error loading teach pendant.  Please check that the settings are correct and everything is connected properly.  Error message:" xml:space="preserve">
+    <value>加载示教器时出错。请检查设置是否正确，并且所有设备都已正确连接。错误消息：</value>
+  </data>
+  <data name="Error loading workcell process" xml:space="preserve">
+    <value>加载工作单元进程时出错</value>
+  </data>
+  <data name="Error opening right click menu:" xml:space="preserve">
+    <value>打开右键单击菜单时出错：</value>
+  </data>
+  <data name="Error opening the gripper:" xml:space="preserve">
+    <value>打开夹持器时出错：</value>
+  </data>
+  <data name="Error overwriting file. Changes to Error Recording and Rules will not persist beyond this session:" xml:space="preserve">
+    <value>覆盖文件时出错。在此会话之后，对错误记录和规则的更改将不会持续：</value>
+  </data>
+  <data name="Error processing file:" xml:space="preserve">
+    <value>处理文件时出错：</value>
+  </data>
+  <data name="Error recovering RunId" xml:space="preserve">
+    <value>恢复RunId时出错</value>
+  </data>
+  <data name="Error saving variable values:" xml:space="preserve">
+    <value>保存变量值时出错：</value>
+  </data>
+  <data name="Error Script Failure" xml:space="preserve">
+    <value>错误脚本失败</value>
+  </data>
+  <data name="Error verifying gripper state:" xml:space="preserve">
+    <value>验证夹持器状态时出错：</value>
+  </data>
+  <data name="Error while compiling process:" xml:space="preserve">
+    <value>编译进程时出错：</value>
+  </data>
+  <data name="Error while initializing instrument" xml:space="preserve">
+    <value>初始化仪器时出错</value>
+  </data>
+  <data name="Error while simulating initialization of instrument" xml:space="preserve">
+    <value>模拟仪器初始化时出错</value>
+  </data>
+  <data name="Error while simulating shut down of instrument" xml:space="preserve">
+    <value>模拟仪表关闭时出错</value>
+  </data>
+  <data name="Error writing LIFO storage file:" xml:space="preserve">
+    <value>写入后进先出法存储文件时出错：</value>
+  </data>
+  <data name="Error writing Random Access storage file:" xml:space="preserve">
+    <value>写入随机存取存储文件时出错：</value>
+  </data>
+  <data name="Error: Could not launch updater:" xml:space="preserve">
+    <value>错误：无法启动更新程序：</value>
+  </data>
+  <data name="Exception loading procedure" xml:space="preserve">
+    <value>异常加载程序</value>
+  </data>
+  <data name="Execution failed:" xml:space="preserve">
+    <value>执行失败：</value>
+  </data>
+  <data name="Export Error" xml:space="preserve">
+    <value>导出错误</value>
+  </data>
+  <data name="Failed to parse events for" xml:space="preserve">
+    <value>无法分析的事件</value>
+  </data>
+  <data name="Import Workcell Timing" xml:space="preserve">
+    <value>导入工作单元计时</value>
+  </data>
+  <data name="message. Error message:" xml:space="preserve">
+    <value>消息错误消息：</value>
+  </data>
+  <data name="No TCP/IP response from" xml:space="preserve">
+    <value>没有来自的TCP/IP响应</value>
+  </data>
+  <data name="Please select a location to re-teach." xml:space="preserve">
+    <value>请选择重新示教的位置。</value>
+  </data>
+  <data name="Please turn off Free Mode" xml:space="preserve">
+    <value>请关闭免费模式</value>
+  </data>
+  <data name="process timing data table from" xml:space="preserve">
+    <value>处理来自的定时数据表</value>
+  </data>
+  <data name="process timing data table to" xml:space="preserve">
+    <value>处理时序数据表到</value>
+  </data>
+  <data name="Program Shutdown" xml:space="preserve">
+    <value>程序关闭</value>
+  </data>
+  <data name="Rebuild Locations File?  All existing data will be lost" xml:space="preserve">
+    <value>重建Locations文件？所有现有数据都将丢失</value>
+  </data>
+  <data name="Rebuild Sequence File?" xml:space="preserve">
+    <value>重建Sequence文件？</value>
+  </data>
+  <data name="Rebuild Sequence File?  All existing data will be lost" xml:space="preserve">
+    <value>重建Sequence文件？所有现有数据都将丢失</value>
+  </data>
+  <data name="Restore default settings?" xml:space="preserve">
+    <value>恢复默认设置？</value>
+  </data>
+  <data name="Scheduler could not determine if the arm was a 'move' category arm. Exception:" xml:space="preserve">
+    <value>计划程序无法确定手臂是否为“移动”类别手臂。例外情况：</value>
+  </data>
+  <data name="Scheduler could not determine the arm's 'cleanup procedure name'. Exception:" xml:space="preserve">
+    <value>计划程序无法确定arm的“清理过程名称”。例外情况：</value>
+  </data>
+  <data name="Scheduler could not determine the arm's 'move procedure name'. Exception:" xml:space="preserve">
+    <value>计划程序无法确定arm的“移动过程名称”。例外情况：</value>
+  </data>
+  <data name="Script compiled, but error in execution. Message =" xml:space="preserve">
+    <value>脚本已编译，但执行中出错。消息=</value>
+  </data>
+  <data name="Status for workcell process" xml:space="preserve">
+    <value>工作单元进程的状态</value>
+  </data>
+  <data name="Test Exception Inner" xml:space="preserve">
+    <value>内部测试异常</value>
+  </data>
+  <data name="The command failed to execute. It may be that you have not yet connected to the instrument.  Please press the 'connect' button.  Error =" xml:space="preserve">
+    <value>命令无法执行。可能是您尚未连接到仪器。请按“连接”按钮。错误=</value>
+  </data>
+  <data name="The current Windows user does not have write access to the following folder:" xml:space="preserve">
+    <value>当前Windows用户没有对以下文件夹的写访问权限：</value>
+  </data>
+  <data name="The file could not be accessed:" xml:space="preserve">
+    <value>无法访问该文件：</value>
+  </data>
+  <data name="The following errors where encountered while loading scripts:" xml:space="preserve">
+    <value>加载脚本时遇到以下错误：</value>
+  </data>
+  <data name="Unable to create instrument" xml:space="preserve">
+    <value>无法创建仪器</value>
+  </data>
+  <data name="Catalog" xml:space="preserve">
+    <value>目录</value>
+  </data>
+  <data name="Close Door" xml:space="preserve">
+    <value>关门</value>
+  </data>
+  <data name="Command executed successfully" xml:space="preserve">
+    <value>命令执行成功</value>
+  </data>
+  <data name="FqdName" xml:space="preserve">
+    <value>fqd文件名</value>
+  </data>
+  <data name="MaxDelay(min)" xml:space="preserve">
+    <value>预估最长时间（分钟）</value>
+  </data>
+  <data name="Open Door" xml:space="preserve">
+    <value>开门</value>
+  </data>
+  <data name="Operation PCR" xml:space="preserve">
+    <value>运行PCR</value>
+  </data>
+  <data name="Please enter" xml:space="preserve">
+    <value>请输入</value>
+  </data>
+  <data name="XlsName" xml:space="preserve">
+    <value>xls文件名</value>
+  </data>
+  <data name="XmlName" xml:space="preserve">
+    <value>xml文件名</value>
+  </data>
+  <data name="Unable to process pattern file.  Please verify that the locations specified in the pattern file exist on the instrument." xml:space="preserve">
+    <value>无法处理模式文件。请验证图案文件中指定的位置是否存在于仪器上。</value>
+  </data>
+  <data name="make sure the door of PCR is opened" xml:space="preserve">
+    <value>确保PCR的门是打开的</value>
+  </data>
+  <data name="Parameters" xml:space="preserve">
+    <value>参数</value>
+  </data>
+  <data name="AccessLevel" xml:space="preserve">
+    <value>访问级别</value>
+  </data>
+  <data name="Added successfully" xml:space="preserve">
+    <value>添加成功</value>
+  </data>
+  <data name="AddUser" xml:space="preserve">
+    <value>新增</value>
+  </data>
+  <data name="BasicInfo" xml:space="preserve">
+    <value>基本信息</value>
+  </data>
+  <data name="ConfirmPassword" xml:space="preserve">
+    <value>确认密码</value>
+  </data>
+  <data name="DeleteUser" xml:space="preserve">
+    <value>删除</value>
+  </data>
+  <data name="Email" xml:space="preserve">
+    <value>邮箱</value>
+  </data>
+  <data name="Phone" xml:space="preserve">
+    <value>手机</value>
+  </data>
+  <data name="Please click on the add or modify operation button" xml:space="preserve">
+    <value>请点击新增或修改操作按钮！</value>
+  </data>
+  <data name="Please enter a required item - username" xml:space="preserve">
+    <value>请输入必填项--用户名</value>
+  </data>
+  <data name="Please enter the password correctly" xml:space="preserve">
+    <value>请正确输入密码</value>
+  </data>
+  <data name="Please select 1 user" xml:space="preserve">
+    <value>请选中1个用户!</value>
+  </data>
+  <data name="Please select access level" xml:space="preserve">
+    <value>请选择访问级别</value>
+  </data>
+  <data name="Prohibit deleting super administrator accounts" xml:space="preserve">
+    <value>禁止删除超级管理员账户！</value>
+  </data>
+  <data name="PWDRexeg Alert" xml:space="preserve">
+    <value>密码至少8个字符，至少1个大写字母，1个小写字母和1个数字,不能包含特殊字符</value>
+  </data>
+  <data name="RealName" xml:space="preserve">
+    <value>姓名</value>
+  </data>
+  <data name="Remark" xml:space="preserve">
+    <value>备注</value>
+  </data>
+  <data name="SafeSetting" xml:space="preserve">
+    <value>安全设置</value>
+  </data>
+  <data name="Successfully deleted" xml:space="preserve">
+    <value>删除成功</value>
+  </data>
+  <data name="Successfully modified" xml:space="preserve">
+    <value>修改成功</value>
+  </data>
+  <data name="The username already exists, please re-enter" xml:space="preserve">
+    <value>用户名已存在，请重新输入</value>
+  </data>
+  <data name="Two different passwords entered" xml:space="preserve">
+    <value>两次输入密码不相同</value>
+  </data>
+  <data name="Update" xml:space="preserve">
+    <value>更新</value>
+  </data>
+  <data name="UpdateUser" xml:space="preserve">
+    <value>修改</value>
+  </data>
+  <data name="UserList" xml:space="preserve">
+    <value>用户列表</value>
+  </data>
+  <data name="UserManager" xml:space="preserve">
+    <value>用户管理</value>
+  </data>
+  <data name="Username" xml:space="preserve">
+    <value>用户名</value>
+  </data>
+  <data name="Search" xml:space="preserve">
+    <value>查询</value>
+  </data>
+  <data name="usersafe001" xml:space="preserve">
+    <value>一般选择</value>
+  </data>
+  <data name="usersafe002_1" xml:space="preserve">
+    <value>机器空闲多少</value>
+  </data>
+  <data name="usersafe002_2" xml:space="preserve">
+    <value>分钟后，自动退出</value>
+  </data>
+  <data name="usersafe003_1" xml:space="preserve">
+    <value>如果一个用户登录失败次数超过</value>
+  </data>
+  <data name="usersafe003_2" xml:space="preserve">
+    <value>次，则禁止该用户当天登录</value>
+  </data>
+  <data name="usersafe004_1" xml:space="preserve">
+    <value>用户密码必须每</value>
+  </data>
+  <data name="usersafe004_2" xml:space="preserve">
+    <value>几天，修改一次</value>
+  </data>
+  <data name="usersafe005" xml:space="preserve">
+    <value>密码验证</value>
+  </data>
+  <data name="usersafe006_1" xml:space="preserve">
+    <value>用户不能重复使用前</value>
+  </data>
+  <data name="usersafe006_2" xml:space="preserve">
+    <value>个密码</value>
+  </data>
+  <data name="usersafe007" xml:space="preserve">
+    <value>用户密码需要包括符号、字母、数字</value>
+  </data>
+  <data name="usersafe008" xml:space="preserve">
+    <value>密码不少于6位数</value>
+  </data>
+  <data name="usersafe009" xml:space="preserve">
+    <value>管理员密码</value>
+  </data>
+  <data name="usersafe010_1" xml:space="preserve">
+    <value>管理员密码需要每隔</value>
+  </data>
+  <data name="usersafe010_2" xml:space="preserve">
+    <value>天修改一次</value>
+  </data>
+  <data name="Elbow" xml:space="preserve">
+    <value>Y</value>
+  </data>
+  <data name="mm" xml:space="preserve">
+    <value>毫米</value>
+  </data>
+  <data name="MotionUnits" xml:space="preserve">
+    <value>运动单位</value>
+  </data>
+  <data name="rad" xml:space="preserve">
+    <value>弧度</value>
+  </data>
+  <data name="Shoulder" xml:space="preserve">
+    <value>X</value>
+  </data>
+  <data name="Tool X" xml:space="preserve">
+    <value>X旋转</value>
+  </data>
+  <data name="Tool Y" xml:space="preserve">
+    <value>Y旋转</value>
+  </data>
+  <data name="Tool Z" xml:space="preserve">
+    <value>Z旋转</value>
+  </data>
+  <data name="Wrist" xml:space="preserve">
+    <value>Z</value>
+  </data>
+  <data name="OSC" xml:space="preserve">
+    <value>振荡器</value>
+  </data>
+  <data name="CreateLink" xml:space="preserve">
+    <value>通讯查询</value>
+  </data>
+  <data name="LockPlate" xml:space="preserve">
+    <value>锁板</value>
+  </data>
+  <data name="ReadTemperature" xml:space="preserve">
+    <value>读取温度</value>
+  </data>
+  <data name="SetTemperature" xml:space="preserve">
+    <value>设置温度</value>
+  </data>
+  <data name="UnLockPlate" xml:space="preserve">
+    <value>解锁板</value>
+  </data>
+  <data name="ReadSpeed" xml:space="preserve">
+    <value>读取速度</value>
+  </data>
+  <data name="SetSpeed" xml:space="preserve">
+    <value>设置速度</value>
+  </data>
+  <data name="speed" xml:space="preserve">
+    <value>速度</value>
+  </data>
+  <data name="time" xml:space="preserve">
+    <value>时间</value>
+  </data>
+  <data name="ReadTargetTemperature" xml:space="preserve">
+    <value>读取目标温度</value>
+  </data>
+  <data name="ReadTargetSpeed" xml:space="preserve">
+    <value>读取目标速度</value>
+  </data>
+  <data name="ReadRotateSpeed" xml:space="preserve">
+    <value>读取转速</value>
+  </data>
+  <data name="RotateSpeed" xml:space="preserve">
+    <value>转速</value>
+  </data>
+  <data name="SetRotateSpeed" xml:space="preserve">
+    <value>设置转速</value>
+  </data>
+  <data name="sw" xml:space="preserve">
+    <value>温度控制</value>
+  </data>
+  <data name="targetTemperature" xml:space="preserve">
+    <value>目标温度</value>
+  </data>
+  <data name="FilePath" xml:space="preserve">
+    <value>文件地址</value>
+  </data>
+  <data name="Stop Running" xml:space="preserve">
+    <value>停止运行</value>
+  </data>
+  <data name="Open HotCover" xml:space="preserve">
+    <value>打开热盖</value>
+  </data>
+  <data name="Close HotCover" xml:space="preserve">
+    <value>关闭热盖</value>
+  </data>
+  <data name="Instrument Inspection" xml:space="preserve">
+        <value>仪器自检</value>
+  </data>
+  <data name="Instrument Details" xml:space="preserve">
+    <value>仪器详情</value>
+  </data>
+
+</root>

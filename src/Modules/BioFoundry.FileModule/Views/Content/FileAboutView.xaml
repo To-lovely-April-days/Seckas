@@ -1,0 +1,128 @@
+﻿<UserControl
+    x:Class="BioFoundry.FileModule.Views.Content.FileAboutView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:lang="clr-namespace:BioFoundry.Controls.Languages;assembly=BioFoundry.Controls"
+    xmlns:local="clr-namespace:BioFoundry.FileModule.Views.Content"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    d:DesignHeight="1042"
+    d:DesignWidth="716"
+    mc:Ignorable="d">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/BioFoundry.Controls;component/Styles/BaseResources.xaml" />
+                <ResourceDictionary Source="pack://application:,,,/HandyControl;component/Themes/Theme.xaml" />
+                <ResourceDictionary>
+                    <SolidColorBrush x:Key="GrayBorderBrush" Color="#999999" />
+                </ResourceDictionary>
+
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <Grid Background="{StaticResource ForeTextBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="100" />
+            <RowDefinition Height="70" />
+            <RowDefinition Height="60" />
+            <RowDefinition Height="120" />
+            <RowDefinition Height="60" />
+            <RowDefinition Height="60" />
+            <RowDefinition Height="130" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="80" />
+        </Grid.RowDefinitions>
+
+        <TextBlock
+            Grid.Row="0"
+            Margin="50,10"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Center"
+            FontSize="36"
+            FontWeight="Bold"
+            Text="关于" />
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="300" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Image
+                Grid.Column="0"
+                Margin="-150,0"
+                Source="pack://application:,,,/BioFoundry.FileModule;component/BioHandlerLogo.png" />
+            <TextBlock
+                Grid.Column="1"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Center"
+                Text="BioHandler 汉赞迪" />
+
+        </Grid>
+        <TextBlock
+            Grid.Row="2"
+            Margin="50,20"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Center"
+            Text="版本：22.1.V1       发布时间：2022.1.30" />
+
+
+        <TextBlock
+            Grid.Row="3"
+            Width="800"
+            Margin="50,0"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Center"
+            LineHeight="40"
+            Text="上海汉赞迪生命科技有限公司（BioHandler）是中国领先的智能医疗诊断自动化设备及控制系统解决方案提供商。作为生命科学全流程智能化引领者，汉赞迪业务涵盖研发、生产、销售和服务全生命周期，努力推动行业数智化转型升级。         "
+            TextWrapping="Wrap" />
+
+        <TextBlock
+            Grid.Row="4"
+            Margin="50,0"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Center"
+            Text="要了解更多信息,请访问:" />
+        <TextBlock
+            Grid.Row="5"
+            Margin="50,0"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Center"
+            Foreground="Red"
+            Text="公司官网：www.biohandler.com" />
+
+        <Grid Grid.Row="6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="170" />
+                <ColumnDefinition Width="6*" />
+            </Grid.ColumnDefinitions>
+            <Grid
+                Grid.Column="0"
+                Width="115px"
+                Height="116px"
+                Margin="40,0,0,0"
+                HorizontalAlignment="Left">
+                <Image Grid.Column="0" Source="pack://application:,,,/BioFoundry.FileModule;component/公众号二维码.jpg" />
+
+            </Grid>
+            <Grid
+                Grid.Column="1"
+                Width="105px"
+                Height="106px"
+                Margin="50,0,0,0"
+                HorizontalAlignment="Left">
+                <Image Source="pack://application:,,,/BioFoundry.FileModule;component/微信视频号二维码.png" />
+            </Grid>
+        </Grid>
+
+        <Grid Grid.Row="7" />
+
+
+        <TextBlock
+            Grid.Row="8"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Text="© 2022上海汉赞迪生命科技有限公司 版权所有" />
+
+    </Grid>
+</UserControl>
