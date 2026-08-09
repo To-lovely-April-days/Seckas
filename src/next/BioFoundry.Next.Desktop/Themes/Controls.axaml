@@ -1214,22 +1214,27 @@
                 Width="9" Height="5"
                 HorizontalAlignment="Center" VerticalAlignment="Center" />
 
+          <!-- 宽度下限写在弹层里的 Border 上，不是写在 Popup 上。
+               Popup 本身不参与常规布局，它的 MinWidth 传不到 PopupRoot——
+               写在那儿等于没写，弹层就只有内容那么宽。 -->
           <Popup Name="PART_Popup"
                  IsOpen="{TemplateBinding IsDropDownOpen, Mode=TwoWay}"
-                 MinWidth="{Binding Bounds.Width,
-                            RelativeSource={RelativeSource TemplatedParent}}"
                  MaxHeight="{TemplateBinding MaxDropDownHeight}"
                  Placement="BottomEdgeAlignedLeft"
                  IsLightDismissEnabled="True">
             <Border Name="PopupShell"
+                    MinWidth="{Binding Bounds.Width,
+                               RelativeSource={RelativeSource TemplatedParent}}"
                     Background="{StaticResource Popup.Background}"
                     BorderBrush="{StaticResource Popup.Border}"
-                    BorderThickness="1" CornerRadius="2" Padding="0,3">
+                    BorderThickness="1" CornerRadius="2" Padding="0,3"
+                    HorizontalAlignment="Stretch">
               <ScrollViewer HorizontalScrollBarVisibility="Disabled"
                             VerticalScrollBarVisibility="Auto"
                             AllowAutoHide="False">
                 <ItemsPresenter Name="PART_ItemsPresenter"
-                                ItemsPanel="{TemplateBinding ItemsPanel}" />
+                                ItemsPanel="{TemplateBinding ItemsPanel}"
+                                HorizontalAlignment="Stretch" />
               </ScrollViewer>
             </Border>
           </Popup>
@@ -1279,14 +1284,21 @@
     <Setter Property="FontSize" Value="11.5" />
     <Setter Property="Foreground" Value="{StaticResource Input.Foreground}" />
     <Setter Property="Cursor" Value="Hand" />
+    <!-- 整行染色靠这两条：条目自己撑满弹层宽度，里面的文字仍然靠左。
+         不写死的话条目只有文字那么宽，选中的底色就成了一块贴着文字的色块，
+         看着像是给文字加了高亮，而不是"这一行是选中的" -->
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
     <Setter Property="Template">
       <ControlTemplate>
         <Border Name="ItemShell" Background="Transparent"
-                Padding="{TemplateBinding Padding}">
+                Padding="{TemplateBinding Padding}"
+                HorizontalAlignment="Stretch">
           <ContentPresenter Content="{TemplateBinding Content}"
                             ContentTemplate="{TemplateBinding ContentTemplate}"
                             Foreground="{TemplateBinding Foreground}"
                             FontSize="{TemplateBinding FontSize}"
+                            HorizontalAlignment="Left"
                             VerticalAlignment="Center" />
         </Border>
       </ControlTemplate>
