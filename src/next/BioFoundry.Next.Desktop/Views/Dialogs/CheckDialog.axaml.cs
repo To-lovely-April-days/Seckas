@@ -47,7 +47,9 @@ public partial class CheckDialog : Window
         // 和这里重复触发一次 Close。
         KeyDown += OnKeyDown;
 
-        Opened += OnOpened;
+        // 布局跑完才有得量。Opened 太早——那会儿 ScrollViewer 的
+        // Extent / Viewport 还是 0，上一版就是这么白算了一场。
+        LayoutUpdated += OnLayoutUpdated;
     }
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
@@ -82,36 +84,76 @@ public partial class CheckDialog : Window
                 : "没有查出问题";
     }
 
+    /// <summary>列表最多这么高，再多就滚。</summary>
+    private const double MaxListHeight = 420;
+
+    private bool _pinned;
+    private int _grows;
+
+    private void OnLayoutUpdated(object? sender, EventArgs e) => FitHeight();
+
     /// <summary>
-    /// 开窗之后把被藏起来的那部分补回去。
+    /// 按量出来的数定高。分两步，闭环。
     /// </summary>
     /// <remarks>
-    /// <b>不猜亏空有多少，问 ScrollViewer 要。</b>
+    /// <b>之前三次都没修好，共同点是每次都在为"客户区为什么矮一截"编一个说法</b>
+    /// （星号行量不准 / 垫 34 像素 / 问 ScrollViewer 藏了多少），然后照那个说法改。
+    /// 差额几像素取决于窗口装饰、DPI、系统主题，推不出来也不该推。
     ///
-    /// 这个窗体开了 ExtendClientAreaToDecorationsHint，SizeToContent 算出来的
-    /// 客户区比内容要的矮一截；而布局里唯一能被压缩的正是 ScrollViewer，
-    /// 它安静地吃掉差额，页脚照样对齐，只有中间被切掉半条。
-    /// 差额几像素取决于装饰、DPI、字体，猜不准——我已经按"是星号行"
-    /// 和"垫 34 像素"各猜错过一次。
+    /// 这一版一个都不推：
     ///
-    /// 而 <c>Extent − Viewport</c> 正是"有多少没显示出来"，这个数
-    /// ScrollViewer 一直知道。照它长高，多少都对。
+    /// 第一步，<b>把 ScrollViewer 钉死</b>（给它一个明确的 Height）。
+    /// 它原本是布局里唯一能被压缩的东西，客户区少给多少它就安静吃掉多少，
+    /// 页脚照样对齐，只有最后一行被切——正因为它不吭声，前三次才找错了地方。
+    /// 钉死之后没有东西能被压缩，根容器要多高就是真的要多高。
     ///
-    /// 长到 MaxHeight 就停：那时候是内容真的多，本来就该滚。
+    /// 第二步，<b>比"想要"和"拿到"</b>：<c>root.DesiredSize.Height</c> 是想要的，
+    /// <c>ClientSize.Height</c> 是拿到的，差多少就往 Height 上加多少。
+    /// 不管这个差是装饰、边框还是别的什么带来的，加上去就对。
+    /// 一轮不够就再来一轮（最多四轮），加到不差为止。
     /// </remarks>
-    private void OnOpened(object? sender, EventArgs e)
+    private void FitHeight()
     {
         var scroll = Require<ScrollViewer>("IssueScroll");
-        var hidden = scroll.Extent.Height - scroll.Viewport.Height;
 
-        if (hidden <= 0.5)
+        if (!_pinned)
+        {
+            var content = Require<ItemsControl>("IssueList").DesiredSize.Height;
+
+            // 还没量出来就等下一轮。布局会跑很多遍，不差这一次。
+            // Opened 里做不了这件事，那会儿这些数还都是 0——上一版就栽在这儿。
+            if (content <= 0)
+            {
+                return;
+            }
+
+            _pinned = true;
+
+            scroll.Height = Math.Min(
+                MaxListHeight, content + scroll.Padding.Top + scroll.Padding.Bottom);
+
+            // 脱开 SizeToContent，否则下一轮又按那套算法把高度覆盖回去。
+            SizeToContent = SizeToContent.Manual;
+
+            return;
+        }
+
+        if (_grows >= 4 || Content is not Control root)
         {
             return;
         }
 
-        // 先脱开 SizeToContent，否则下一轮布局又把高度按那套算法覆盖回去。
-        SizeToContent = SizeToContent.Manual;
-        Height = Math.Min(MaxHeight, Height + hidden);
+        var missing = root.DesiredSize.Height - ClientSize.Height;
+
+        if (missing <= 0.5)
+        {
+            // 不差了就别再插手，免得跟用户拉窗口打架。
+            _grows = 4;
+            return;
+        }
+
+        _grows++;
+        Height += missing;
     }
 
     private void OnTitleBarPressed(object? sender, PointerPressedEventArgs e)

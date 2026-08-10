@@ -21,24 +21,24 @@
 
   <Border BorderBrush="{StaticResource Dialog.Border}" BorderThickness="1">
     <!--
-      高度跟着条数走。SizeToContent 只是<b>头一版猜测</b>，真正定高在
-      code-behind 的 OnOpened：开窗之后问 ScrollViewer 自己藏了多少
-      （Extent − Viewport），照这个数把窗口长高。
+      <b>高度在 code-behind 里算，XAML 这边一个高度都不写死。</b>见 FitHeight。
 
-      为什么非要问它：这个窗体开了 ExtendClientAreaToDecorationsHint，
-      SizeToContent 算出来的客户区比内容要的矮一截。三行里唯一能被压缩的
-      正是 ScrollViewer——它<b>安静地</b>吃掉这个差额，于是 Grid 那边看起来
-      一切正常：页脚整整齐齐，中间被切掉半条。ScrollViewer 本来就是干这个的，
-      所以它不报错，也看不出是谁少给了高度。
+      来由：这个窗体开了 ExtendClientAreaToDecorationsHint，
+      SizeToContent 算出来的客户区比内容要的矮一截，而布局里
+      唯一能被压缩的正是 ScrollViewer——它安静地吃掉差额，
+      于是 Grid 看起来一切正常：页脚整整齐齐，中间被切掉最后一行。
 
-      这个亏空到底几像素，取决于装饰、DPI、字体，猜不准也不该猜——
-      我已经按"是星号行"和"垫 34 像素"各猜错过一次。
-      而被藏起来的那部分，ScrollViewer 自己一直是知道的。
+      这个差额几像素取决于装饰、DPI、系统主题。我按"星号行量不准"改过一次、
+      "垫 34 像素"改过一次、"问 ScrollViewer 藏了多少"改过一次，三次都没修好。
+      问题不在哪一次猜错，在于<b>它压根不该靠推理得出</b>。
+      现在的做法是先把 ScrollViewer 钉死（没有东西能被压缩了），
+      再比"根容器想要多高"和"实际拿到多高"，差多少补多少——
+      不管这个差是谁带来的。
     -->
     <Grid RowDefinitions="Auto,Auto,Auto">
 
       <!-- 标题栏 -->
-      <Border Grid.Row="0" Height="30"
+      <Border Grid.Row="0" x:Name="TitleBar" Height="30"
               Background="{StaticResource Dialog.TitleBackground}"
               PointerPressed="OnTitleBarPressed">
         <Grid ColumnDefinitions="*,Auto">
@@ -103,7 +103,7 @@
       </ScrollViewer>
 
       <!-- 页脚 -->
-      <Border Grid.Row="2"
+      <Border Grid.Row="2" x:Name="Footer"
               BorderBrush="{StaticResource Dialog.FootDivider}" BorderThickness="0,1,0,0"
               Padding="20,12,20,14">
         <Grid ColumnDefinitions="*,Auto">
