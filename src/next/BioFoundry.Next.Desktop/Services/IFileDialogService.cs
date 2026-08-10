@@ -25,4 +25,14 @@ public interface IFileDialogService
     /// 拼进 message 里就和其余文字一样平，用户扫一眼抓不到重点。
     /// </remarks>
     Task<bool> ConfirmAsync(string title, string emphasis, string message);
+
+    /// <summary>
+    /// 列一串校核结果。
+    /// </summary>
+    /// <remarks>
+    /// 放在这个接口上，是因为"怎么拿到顶层窗口"这件事只该有一处实现。
+    /// 名字里的 File 已经名不副实（ShowMessageAsync / ConfirmAsync 也不是文件操作），
+    /// 但改名要动每一个调用点，换来的只是名字好看一点。
+    /// </remarks>
+    Task ShowIssuesAsync(string title, IReadOnlyList<DialogIssue> issues);
 }

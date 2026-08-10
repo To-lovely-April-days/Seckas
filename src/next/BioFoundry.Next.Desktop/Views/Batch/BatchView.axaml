@@ -69,8 +69,8 @@
             这两个还没接。<b>禁用并说清楚在等什么</b>，不是画一个点了没反应的钮：
             点了没反应的钮会被当成坏了，而坏了的软件不会有人再去点第二次。
           -->
-          <Button Classes="std" Content="校核" IsEnabled="False"
-                  ToolTip.Tip="把 BatchExpander 展开时的问题铺出来。还没接，见 ROADMAP" />
+          <Button Classes="std" Content="校核" Command="{Binding CheckCommand}"
+                  ToolTip.Tip="配方本身、这批展不展得开、台面跑不跑得了——三样一起查" />
           <Button Classes="std primary" Content="排入日程" MinWidth="104" IsEnabled="False"
                   ToolTip.Tip="要等排程页。见 ROADMAP" />
         </StackPanel>

@@ -123,6 +123,9 @@
   <!-- 列表项左侧的等级图标 (16×16) -->
   <StreamGeometry x:Key="Icon.IssueWarn.Stroke">M8,1.8 L14.6,13.8 H1.4 Z M8,6.2 V9.6</StreamGeometry>
   <StreamGeometry x:Key="Icon.IssueWarn.Dot">M7.1,11.6 A0.9,0.9 0 1 1 8.9,11.6 A0.9,0.9 0 1 1 7.1,11.6 Z</StreamGeometry>
+  <!-- 原型 I.okCir：圆圈 + 对勾。校核弹窗里"查过了没问题"那一条用 -->
+  <StreamGeometry x:Key="Icon.IssueOk.Stroke">M1.6,8 A6.4,6.4 0 1 1 14.4,8 A6.4,6.4 0 1 1 1.6,8 Z M5,8.2 L7.2,10.4 L11.2,6</StreamGeometry>
+
   <StreamGeometry x:Key="Icon.IssueError.Stroke">M1.6,8 A6.4,6.4 0 1 1 14.4,8 A6.4,6.4 0 1 1 1.6,8 Z M5.8,5.8 L10.2,10.2 M10.2,5.8 L5.8,10.2</StreamGeometry>
 
 

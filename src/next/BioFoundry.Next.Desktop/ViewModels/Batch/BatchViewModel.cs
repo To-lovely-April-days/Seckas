@@ -1,9 +1,14 @@
 using System.Collections.ObjectModel;
 using BioFoundry.Next.Core.Batches;
+using BioFoundry.Next.Core.Capabilities;
+using BioFoundry.Next.Core.Diagnostics;
+using BioFoundry.Next.Core.Processes;
 using BioFoundry.Next.Core.Programs;
+using BioFoundry.Next.Core.Recipes;
 using BioFoundry.Next.Core.Session;
 using BioFoundry.Next.Core.Workcell;
 using BioFoundry.Next.Desktop.Mvvm;
+using BioFoundry.Next.Desktop.Services;
 using CoreBatch = BioFoundry.Next.Core.Batches.Batch;
 using CoreRecipe = BioFoundry.Next.Core.Recipes.Recipe;
 
@@ -31,6 +36,8 @@ public sealed class BatchViewModel : ObservableObject
 {
     private readonly IWorkcellSession _session;
     private readonly IInstrumentCatalog _instruments;
+    private readonly IProcessOperationCatalog _operations;
+    private readonly IFileDialogService _dialogs;
 
     /// <summary>
     /// 跳到配方页并把那一份选中。
@@ -61,11 +68,19 @@ public sealed class BatchViewModel : ObservableObject
     private BatchRowViewModel? _selectedRow;
 
     public BatchViewModel(
-        IWorkcellSession session, IInstrumentCatalog instruments, Action<Guid> openRecipe)
+        IWorkcellSession session,
+        IInstrumentCatalog instruments,
+        IProcessOperationCatalog operations,
+        IFileDialogService dialogs,
+        Action<Guid> openRecipe)
     {
         _session = session;
         _instruments = instruments;
+        _operations = operations;
+        _dialogs = dialogs;
         _openRecipe = openRecipe;
+
+        CheckCommand = new AsyncRelayCommand(CheckAsync, () => _batch is not null);
 
         NewBatchCommand = new RelayCommand(NewBatch, () => Recipes().Any());
         CloneBatchCommand = new RelayCommand(CloneBatch, () => _batch is not null);
@@ -143,6 +158,9 @@ public sealed class BatchViewModel : ObservableObject
     public RelayCommand DeleteBatchCommand { get; }
 
     public RelayCommand GoToRecipeCommand { get; }
+
+    /// <summary>校核。三个校验器一起跑，结果列在一个弹窗里。</summary>
+    public AsyncRelayCommand CheckCommand { get; }
 
     // ── 左栏：目标位 + 展开 / 执行 ────────────────────────────────
 
@@ -681,6 +699,126 @@ public sealed class BatchViewModel : ObservableObject
         RaisePropertyChanged(nameof(ExecutionHint));
     }
 
+    // ── 校核 ──────────────────────────────────────────────────────
+
+    /// <summary>
+    /// 把三个校验器的结果凑成一张单子。
+    /// </summary>
+    /// <remarks>
+    /// <b>三个一起跑，不是挑一个跑。</b>它们回答的是三个不同的问题：
+    /// 配方本身写对没有（RecipeValidator）、这批展不展得开
+    /// （BatchMaterializer，含 BatchExpander）、展开出来的活这个台面
+    /// 跑不跑得了（ReadinessValidator）。
+    ///
+    /// 只跑其中一个的话，用户改完再点一次又蹦出另一类问题，来回三趟——
+    /// 而每一趟他都以为自己已经改完了。
+    ///
+    /// 顺序是有讲究的：配方错了就没必要细看批次，所以配方那一类排在最前。
+    /// 台面那一类只有在物化成功时才有得查——物化失败时 Process 是 null，
+    /// 没有活可以拿去比对。
+    /// </remarks>
+    private async Task CheckAsync()
+    {
+        if (_batch is not { } batch)
+        {
+            return;
+        }
+
+        var found = new List<DialogIssue>();
+
+        if (FindRecipe() is not { } recipe)
+        {
+            found.Add(new DialogIssue(
+                DialogIssueLevel.Error,
+                $"找不到这个批次引用的配方（{batch.RecipeName} v{batch.RecipeVersion}）",
+                "批次钉的是配方的某一个版本。那一版可能被删掉了——"
+                    + "要么把它找回来，要么按新版本另建一个批次"));
+
+            await _dialogs.ShowIssuesAsync($"批次校核 — {batch.Name}", found).ConfigureAwait(true);
+            return;
+        }
+
+        foreach (var issue in RecipeValidator.Validate(recipe, _operations))
+        {
+            found.Add(Map(issue.Severity, issue.Message, issue.Remedy));
+        }
+
+        var materialized = BatchMaterializer.Materialize(batch, recipe, _operations, Guid.NewGuid());
+
+        foreach (var issue in materialized.Issues)
+        {
+            found.Add(Map(issue.Severity, issue.Message, issue.Remedy));
+        }
+
+        if (materialized.Process is { } process && _session.Program is { } program)
+        {
+            var index = new DeckCapabilityIndex(program.Deck, _definitions.Values.ToList());
+
+            foreach (var issue in ReadinessValidator.Validate(process, index, _operations))
+            {
+                found.Add(Map(issue.Severity, issue.Message, issue.Remedy));
+            }
+        }
+
+        var issues = Condense(found);
+
+        if (issues.All(i => i.Level != DialogIssueLevel.Error))
+        {
+            var capabilities = recipe.AllSteps
+                .Select(s => _operations.Find(s.OperationId)?.RequiredCapability)
+                .Where(c => c is not null)
+                .Distinct(StringComparer.Ordinal)
+                .Count();
+
+            issues.Insert(0, new DialogIssue(
+                DialogIssueLevel.Ok,
+                "配方与台面匹配",
+                $"配方所需的 {capabilities} 项能力，台面上都有设备提供；"
+                    + $"这一批展开成 {materialized.Plan.Rows.Count} 行活"));
+        }
+
+        await _dialogs.ShowIssuesAsync($"批次校核 — {batch.Name}", issues).ConfigureAwait(true);
+    }
+
+    private static DialogIssue Map(IssueSeverity severity, string message, string remedy)
+        => new(
+            severity == IssueSeverity.Error ? DialogIssueLevel.Error : DialogIssueLevel.Warning,
+            message,
+            remedy);
+
+    /// <summary>
+    /// 重复的合成一条，后面缀上处数。
+    /// </summary>
+    /// <remarks>
+    /// <b>一份八个位的批次，同一个毛病会被报八遍。</b>台面校验是逐工序逐步走的，
+    /// 八行活就是八条一模一样的提示——而人对重复提示只有一种反应：
+    /// 学会不看这个弹窗，连同里面唯一那条真正致命的一起。
+    ///
+    /// 缀上处数而不是直接丢掉重复的：一处和八处是不同的事，
+    /// "八个位全中"和"只有一个位有问题"该让人一眼看出来。
+    /// </remarks>
+    private static List<DialogIssue> Condense(List<DialogIssue> issues)
+    {
+        var order = new List<DialogIssue>();
+        var counts = new Dictionary<DialogIssue, int>();
+
+        foreach (var issue in issues)
+        {
+            if (counts.TryGetValue(issue, out var seen))
+            {
+                counts[issue] = seen + 1;
+                continue;
+            }
+
+            counts[issue] = 1;
+            order.Add(issue);
+        }
+
+        return order
+            .Select(i => counts[i] > 1 ? i with { Title = $"{i.Title}（{counts[i]} 处）" } : i)
+            .ToList();
+    }
+
     // ── 小工具 ────────────────────────────────────────────────────
 
     private CoreRecipe? FindRecipe()
@@ -754,5 +892,6 @@ public sealed class BatchViewModel : ObservableObject
         DuplicateRowCommand.RaiseCanExecuteChanged();
         ResetRowCommand.RaiseCanExecuteChanged();
         GoToRecipeCommand.RaiseCanExecuteChanged();
+        CheckCommand.RaiseCanExecuteChanged();
     }
 }

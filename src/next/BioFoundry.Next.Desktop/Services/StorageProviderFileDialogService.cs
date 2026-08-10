@@ -93,6 +93,24 @@ public sealed class StorageProviderFileDialogService : IFileDialogService
             IsDestructive = true
         });
 
+    public async Task ShowIssuesAsync(string title, IReadOnlyList<DialogIssue> issues)
+    {
+        if (_windowAccessor() is not { } owner)
+        {
+            // 没有窗口时不能把内容丢掉——校核结果正是"必须让人知道"的那一类。
+            AppLog.Warn($"没有可用的顶层窗口，校核结果改为记录日志：{title}");
+
+            foreach (var issue in issues)
+            {
+                AppLog.Warn($"  [{issue.Level}] {issue.Title} — {issue.Detail}");
+            }
+
+            return;
+        }
+
+        await CheckDialog.ShowAsync(owner, title, issues).ConfigureAwait(true);
+    }
+
     private async Task<bool> ShowAsync(MessageDialogOptions options)
     {
         if (_windowAccessor() is not { } owner)

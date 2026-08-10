@@ -1461,6 +1461,23 @@
     <Setter Property="BorderBrush" Value="{StaticResource Radio.Fill}" />
   </Style>
 
+  <!-- 校核弹窗里的一条。对应原型 .cri -->
+  <Style Selector="Border.checkRow">
+    <Setter Property="Padding" Value="0,9" />
+    <Setter Property="BorderBrush" Value="{StaticResource Issue.RowDivider}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+  </Style>
+
+  <!--
+    最后一条不画线。不画的话它会和页脚那条上边线并排成双线。
+    选择器从 ContentPresenter 起，不写 ItemsControl >：
+    ItemsControl 和条目之间还隔着一层面板，写死父子关系会匹配不上，
+    而匹配不上在 Avalonia 里是静默的——线照画，没有任何报错。
+  -->
+  <Style Selector="ContentPresenter:nth-last-child(1) > Border.checkRow">
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+
   <!-- ═══════════ 批次页 ═══════════ -->
   <!--
     尺寸和颜色逐条对着原型 orrery.html 的 CSS 抄，不凭感觉调：
