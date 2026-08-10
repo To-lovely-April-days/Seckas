@@ -25,4 +25,16 @@
     <ProjectReference Include="..\BioFoundry.Next.Core\BioFoundry.Next.Core.csproj" />
   </ItemGroup>
 
+  <!--
+    设备照片。文件名就是驱动 id：pump-1.png 是缩略图，pump-1@2x.png 是大图。
+    放进项目的 assets\devices\ 就会跟着编译拷到运行目录，
+    程序按 AppContext.BaseDirectory\assets\devices 去找。
+
+    PreserveNewest 而不是 Always：十九台设备两份图，每次编译都重拷一遍没必要。
+    没有图也编得过——缺图会回落到内置矢量图标，界面不裂。
+  -->
+  <ItemGroup>
+    <Content Include="assets\devices\**\*.png" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

@@ -1,5 +1,4 @@
 using Avalonia.Media.Imaging;
-using BioFoundry.Next.Core;
 using BioFoundry.Next.Desktop.Mvvm;
 
 namespace BioFoundry.Next.Desktop.Services;
@@ -31,14 +30,35 @@ public sealed class DeviceImageStore
     private readonly Dictionary<string, Bitmap?> _cache = new(StringComparer.Ordinal);
 
     /// <summary>
-    /// 图片目录。<b>第一次用就建出来</b>，用户才知道该往哪儿放。
+    /// 图片目录：<b>程序运行目录下的 assets\devices</b>。
     /// </summary>
     /// <remarks>
-    /// 建一个空目录看着没用，但"目录不存在"和"目录空着"对用户是两件事：
-    /// 前者他会怀疑自己找错地方，后者他知道是自己还没放。
+    /// 跟着程序走，不放 AppData：图是产品的一部分（换台机器、换个用户，
+    /// 设备照片不该跟着没）。这也和原型里 <c>assets/devices/{id}.png</c>
+    /// 那个相对路径对得上。
+    ///
+    /// 建目录失败不抛：装在 Program Files 下时运行目录是只读的，
+    /// 而那种情况下图本来就该由安装包带进来，不需要运行时建。
+    /// 建不出来就照常往下走——找不到图会回落到矢量图标，界面不裂。
     /// </remarks>
-    public string Folder { get; } =
-        AppPaths.EnsureDirectory(Path.Combine(AppPaths.AppData, "assets", "devices"));
+    public string Folder { get; } = Resolve();
+
+    private static string Resolve()
+    {
+        var folder = Path.Combine(AppContext.BaseDirectory, "assets", "devices");
+
+        try
+        {
+            Directory.CreateDirectory(folder);
+        }
+        catch (Exception ex)
+        {
+            // 只读安装目录。图应当由安装包带进来，这里不该拦住启动。
+            AppLog.Warn($"设备图片目录建不出来（多半是只读的安装目录）：{folder}", ex);
+        }
+
+        return folder;
+    }
 
     /// <summary>列表和台面上用的小图。</summary>
     public Bitmap? Thumbnail(string? id) => Load(id, string.Empty);
