@@ -1,5 +1,7 @@
 using BioFoundry.Next.Core.Audit;
+using Avalonia.Media.Imaging;
 using BioFoundry.Next.Core.Workcell;
+using BioFoundry.Next.Desktop.Services;
 using BioFoundry.Next.Desktop.Mvvm;
 
 namespace BioFoundry.Next.Desktop.ViewModels.Layout;
@@ -67,8 +69,13 @@ public sealed class PlacedInstrumentViewModel : ObservableObject
     /// <summary>类别键，界面拼成 <c>Category.{0}</c> 取色条颜色。</summary>
     public string CategoryKey => Definition.Category.ToString();
 
-    /// <summary>矢量图形键，界面拼成 <c>Shape.{0}</c>。</summary>
+    /// <summary>矢量图形键，界面拼成 <c>Shape.{0}</c>。照片缺失时回落到它。</summary>
     public string ShapeKey => Definition.ShapeKey;
+
+    /// <summary>设备照片。null 表示还没放图。</summary>
+    public Bitmap? Photo { get; init; }
+
+    public bool HasPhoto => Photo is not null;
 
     /// <summary>占地尺寸未经厂商规格核实。界面要把这件事说出来。</summary>
     public bool DimensionsUnverified => !Definition.DimensionsVerified;

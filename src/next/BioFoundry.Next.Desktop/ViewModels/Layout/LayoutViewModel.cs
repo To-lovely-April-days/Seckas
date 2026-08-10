@@ -3,6 +3,7 @@ using BioFoundry.Next.Core.Audit;
 using BioFoundry.Next.Core.Session;
 using BioFoundry.Next.Core.Workcell;
 using BioFoundry.Next.Desktop.Mvvm;
+using BioFoundry.Next.Desktop.Services;
 
 namespace BioFoundry.Next.Desktop.ViewModels.Layout;
 
@@ -55,6 +56,9 @@ public sealed class LayoutViewModel : ObservableObject
     public const double CoarseStepInMillimeters = 10;
 
     private readonly IInstrumentCatalog _catalog;
+
+    private readonly DeviceImageStore _images;
+    private readonly IFileDialogService _dialogs;
     private readonly IWorkcellSession _session;
     private readonly Dictionary<string, InstrumentDefinition> _definitionsById = new(StringComparer.Ordinal);
 
@@ -73,10 +77,18 @@ public sealed class LayoutViewModel : ObservableObject
     private PlacedInstrumentViewModel? _selected;
     private bool _catalogLoaded;
 
-    public LayoutViewModel(IInstrumentCatalog catalog, IWorkcellSession session)
+    public LayoutViewModel(
+        IInstrumentCatalog catalog,
+        IWorkcellSession session,
+        DeviceImageStore images,
+        IFileDialogService dialogs)
     {
         _catalog = catalog;
         _session = session;
+        _images = images;
+        _dialogs = dialogs;
+
+        CheckImagesCommand = new AsyncRelayCommand(CheckImagesAsync);
 
         DeleteSelectedCommand = new RelayCommand(DeleteSelected, () => Selected is not null);
         ZoomInCommand = new RelayCommand(() => Zoom *= 1.25);
@@ -187,6 +199,9 @@ public sealed class LayoutViewModel : ObservableObject
 
         RaisePropertyChanged(nameof(GridTip));
     }
+
+    /// <summary>设备图片自检：每台的两份图在不在、多大。</summary>
+    public AsyncRelayCommand CheckImagesCommand { get; }
 
     public RelayCommand DeleteSelectedCommand { get; }
 
@@ -431,7 +446,8 @@ public sealed class LayoutViewModel : ObservableObject
                     _definitionsById[captured.Id] = captured;
                     items.Add(new InstrumentLibraryItemViewModel(
                         captured,
-                        new RelayCommand(() => Place(captured))));
+                        new RelayCommand(() => Place(captured)),
+                        _images));
                 }
 
                 foreach (var group in InstrumentLibraryGroups.Build(items))
@@ -489,7 +505,10 @@ public sealed class LayoutViewModel : ObservableObject
             {
                 if (_definitionsById.TryGetValue(model.DefinitionId, out var definition))
                 {
-                    PlacedInstruments.Add(new PlacedInstrumentViewModel(model, definition, Scale));
+                    PlacedInstruments.Add(new PlacedInstrumentViewModel(model, definition, Scale)
+                    {
+                        Photo = _images.Thumbnail(definition.Id)
+                    });
                 }
                 else
                 {
@@ -644,7 +663,10 @@ public sealed class LayoutViewModel : ObservableObject
 
         deck.Instruments.Add(model);
 
-        var viewModel = new PlacedInstrumentViewModel(model, definition, Scale);
+        var viewModel = new PlacedInstrumentViewModel(model, definition, Scale)
+        {
+            Photo = _images.Thumbnail(definition.Id)
+        };
         PlacedInstruments.Add(viewModel);
         Selected = viewModel;
 
@@ -918,4 +940,69 @@ public sealed class LayoutViewModel : ObservableObject
 
         RaisePropertyChanged(nameof(IsEmpty));
     }
+
+    /// <summary>
+    /// 逐台报设备图片在不在。
+    /// </summary>
+    /// <remarks>
+    /// <b>缺图不会让界面裂</b>——回落到矢量图标照样能摆能拖。正因为不裂，
+    /// 用户看着一堆通用图标时分不出是"我文件名写错了"还是"这台本来就没图"。
+    /// 逐台报出来，连尺寸一起：把 @2x 放成 64×64 这种事，光看界面看不出来。
+    ///
+    /// 复用校核那个弹窗，不另做一个：一个列一串结果的窗子，
+    /// 做两个迟早会长成两个样子。
+    /// </remarks>
+    private async Task CheckImagesAsync()
+    {
+        var definitions = Library.SelectMany(g => g.Items).Select(i => i.Definition).ToList();
+
+        if (definitions.Count == 0)
+        {
+            await _dialogs.ShowIssuesAsync("设备图片自检", [new DialogIssue(
+                DialogIssueLevel.Warning, "仪器目录还没加载完", "稍等一下再试")])
+                .ConfigureAwait(true);
+
+            return;
+        }
+
+        var audit = _images.Audit(definitions.Select(d => d.Id));
+        var byId = definitions.ToDictionary(d => d.Id, d => d.DisplayName, StringComparer.Ordinal);
+
+        var issues = new List<DialogIssue>
+        {
+            new(DialogIssueLevel.Ok,
+                $"图片放在 {_images.Folder}",
+                "文件名就是驱动 id：pump-1.png 是列表和台面上的缩略图，"
+                    + "pump-1@2x.png 是属性面板那张大图")
+        };
+
+        foreach (var item in audit.Where(a => a.Thumbnail is null || a.Large is null))
+        {
+            var name = byId.TryGetValue(item.Id, out var display) ? display : item.Id;
+
+            issues.Add(new DialogIssue(
+                DialogIssueLevel.Warning,
+                $"{name}（{item.Id}）缺图：{Missing(item)}",
+                $"放一张 {item.Id}.png 进去就行。缺着也能用，只是回落成通用矢量图标，"
+                    + "认得出大类但认不出具体型号"));
+        }
+
+        if (issues.Count == 1)
+        {
+            issues.Add(new DialogIssue(
+                DialogIssueLevel.Ok,
+                $"{audit.Count} 台设备的两份图都在",
+                string.Join("、", audit.Take(3).Select(a => $"{a.Id} {a.Thumbnail} / {a.Large}"))
+                    + (audit.Count > 3 ? " …" : string.Empty)));
+        }
+
+        await _dialogs.ShowIssuesAsync("设备图片自检", issues).ConfigureAwait(true);
+    }
+
+    private static string Missing(DeviceImageAudit item) => (item.Thumbnail, item.Large) switch
+    {
+        (null, null) => "缩略图和大图都没有",
+        (null, _) => $"缺缩略图（大图 {item.Large} 在）",
+        _ => $"缺大图（缩略图 {item.Thumbnail} 在）"
+    };
 }
