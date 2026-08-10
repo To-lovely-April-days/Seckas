@@ -312,15 +312,13 @@
                                          IsVisible="{Binding IsFreeText}"
                                          Text="{Binding Value}"
                                          Watermark="值，或 {变量}" />
-                                <TextBlock Grid.Column="1" Classes="note" VerticalAlignment="Center"
-                                           IsVisible="{Binding IsCondition}"
-                                           Text="在下面按量和比较方式填" />
+
 
                                 <TextBlock Grid.Column="2" Text="{Binding Unit}" Classes="unit"
                                            IsVisible="{Binding HasUnit}" />
 
                                 <Button Grid.Column="3" Classes="std small" Content="变量 ▾" Margin="9,0,0,0"
-                                        IsVisible="{Binding HasVariableOptions}"
+                                        IsVisible="{Binding !IsCondition}"
                                         ToolTip.Tip="用一个配方变量代替固定值。想让批次能安全地改这一项，唯一的办法就是把它提成变量">
                                   <Button.Flyout>
                                     <Flyout Placement="Bottom">
@@ -349,40 +347,82 @@
                                 下拉是空的，却没有任何报错。
                                 这一条在变量胶囊和 MenuFlyout 上已经各踩过一次。
                               -->
-                              <StackPanel Margin="85,2,0,0" Spacing="4"
+                              <!--
+                                判据块<b>占满分区宽度，不跟着参数值那一列缩进</b>。
+                                原来缩 85、值框写死 82，一行五个格子挤在右半边，
+                                左边空一大片——而这一列本来就是整个分区里最宽的。
+                                MinWidth 让分区跟着判据长，而不是把判据塞进分区。
+                              -->
+                              <StackPanel Margin="0,4,0,2" Spacing="5" MinWidth="430"
                                           IsVisible="{Binding IsCondition}"
                                           DataContext="{Binding Condition}">
 
                                 <StackPanel Spacing="3" IsVisible="{Binding IsRaw}">
-                                  <TextBox Classes="formInput" Width="330" Text="{Binding RawText}" />
-                                  <TextBlock Classes="note" TextWrapping="Wrap" MaxWidth="330"
-                                             Text="这条判据本机看不懂，原样留着交给驱动。想改成结构化的，点下面「加一项」" />
+                                  <TextBox Classes="formInput" HorizontalAlignment="Stretch"
+                                           Text="{Binding RawText}" />
+                                  <TextBlock Classes="note" TextWrapping="Wrap"
+                                             Text="这条判据本机看不懂，原样留着交给驱动。点下面「加一项」会改成结构化的，上面这句话会被替换掉（可以撤销）" />
                                 </StackPanel>
 
                                 <ItemsControl ItemsSource="{Binding Terms}">
                                   <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                       <StackPanel Spacing="2" Margin="0,0,0,3">
-                                        <StackPanel Orientation="Horizontal" Spacing="6">
-                                          <ComboBox Classes="pick" Width="118"
+                                        <!--
+                                          值和上限用星号列吃掉剩余宽度：判据里最需要
+                                          写得开的就是值（可能是一个 {变量名}），
+                                          而量和比较方式的字数是固定的。
+                                        -->
+                                        <Grid ColumnDefinitions="122,Auto,96,Auto,*,Auto,*,Auto,Auto,Auto"
+                                              VerticalAlignment="Center">
+                                          <ComboBox Grid.Column="0" Classes="pick"
+                                                    HorizontalAlignment="Stretch"
                                                     ItemsSource="{Binding QuantityOptions}"
                                                     SelectedItem="{Binding QuantityName}" />
-                                          <ComboBox Classes="pick" Width="88"
+                                          <ComboBox Grid.Column="2" Classes="pick"
+                                                    HorizontalAlignment="Stretch"
                                                     ItemsSource="{Binding ComparisonOptions}"
                                                     SelectedItem="{Binding Comparison}" />
-                                          <TextBox Classes="formInput" Width="82"
+                                          <TextBox Grid.Column="4" Classes="formInput" MinWidth="76"
                                                    Text="{Binding Value}" Watermark="值 / {变量}" />
-                                          <TextBlock Text="~" Classes="unit"
+                                          <TextBlock Grid.Column="5" Text="~" Classes="unit" Margin="6,0"
                                                      IsVisible="{Binding HasSecondValue}" />
-                                          <TextBox Classes="formInput" Width="82"
+                                          <TextBox Grid.Column="6" Classes="formInput" MinWidth="76"
                                                    IsVisible="{Binding HasSecondValue}"
                                                    Text="{Binding SecondValue}" Watermark="上限" />
-                                          <TextBlock Text="{Binding Unit}" Classes="unit"
+                                          <TextBlock Grid.Column="7" Text="{Binding Unit}" Classes="unit"
+                                                     Margin="7,0,0,0"
                                                      IsVisible="{Binding HasUnit}" />
-                                          <Button Classes="std small" Content="×"
+                                          <!--
+                                            每一项自己的「变量▾」。<b>这个入口不能少</b>：
+                                            想让批次能安全地改一条判据的阈值，唯一的办法
+                                            就是把它提成变量再引用——入口必须就在填值的地方。
+                                            菜单项自带命令，不靠祖先查找（弹出层是独立视觉树）。
+                                          -->
+                                          <Button Grid.Column="8" Classes="std small" Content="变量 ▾"
+                                                  Margin="7,0,0,0"
+                                                  IsVisible="{Binding HasVariableOptions}"
+                                                  ToolTip.Tip="用一个配方变量代替固定值">
+                                            <Button.Flyout>
+                                              <Flyout Placement="Bottom">
+                                                <ItemsControl ItemsSource="{Binding VariableOptions}" MaxHeight="260">
+                                                  <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                      <Button Classes="std small" HorizontalAlignment="Stretch"
+                                                              Margin="0,0,0,3"
+                                                              Content="{Binding Token}"
+                                                              Command="{Binding Command}" />
+                                                    </DataTemplate>
+                                                  </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                              </Flyout>
+                                            </Button.Flyout>
+                                          </Button>
+                                          <Button Grid.Column="9" Classes="std small" Content="×"
+                                                  Margin="7,0,0,0"
                                                   Command="{Binding RemoveCommand}"
                                                   ToolTip.Tip="删掉这一项" />
-                                        </StackPanel>
+                                        </Grid>
                                         <TextBlock Classes="note" Text="{Binding SourceHint}"
                                                    IsVisible="{Binding HasSourceHint}" />
                                         <TextBlock Classes="note error" IsVisible="{Binding IsUnknownQuantity}"

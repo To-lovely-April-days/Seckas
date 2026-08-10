@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using Avalonia;
 using BioFoundry.Next.Core.Audit;
+using BioFoundry.Next.Core.Conditions;
 using BioFoundry.Next.Core.Processes;
 using BioFoundry.Next.Core.Recipes;
 using BioFoundry.Next.Desktop.Mvvm;
@@ -282,6 +283,18 @@ public sealed class RecipeStepViewModel : ObservableObject
 
             Segments.Add(TemplateSegmentViewModel.Literal($"{Separator(ref first)}{parameter.DisplayName} "));
 
+            // 判据拆开显示：量、比较方式、值、单位各自成块。
+            // 整句话印出来的话，「内温 ≤ {上限} 且 压力 ≤ 1.2」里的变量
+            // 就只是一串字符，和字面值长得一样——而"这一项能不能被批次改"
+            // 恰恰是读方法时最想一眼看出来的事。
+            if (parameter.Kind == ValueKind.Condition
+                && ConditionText.TryParse(raw, out var condition)
+                && !condition.IsEmpty)
+            {
+                AddConditionSegments(condition, lookup, values);
+                continue;
+            }
+
             foreach (var segment in TemplateSegmentViewModel.Split(raw, lookup, values))
             {
                 Segments.Add(segment);
@@ -310,6 +323,56 @@ public sealed class RecipeStepViewModel : ObservableObject
         }
 
         RaiseAll();
+    }
+
+    private static readonly IQuantityCatalog Quantities = new BuiltInQuantityCatalog();
+
+    /// <summary>把一条判据摊成可着色的小块。</summary>
+    /// <remarks>
+    /// 单位从<b>量目录</b>取，不从判据文本里取——判据里本来就不存单位，
+    /// 存了就会和目录对不上，而对不上的那一份还会被当成真的印出来。
+    /// </remarks>
+    private void AddConditionSegments(
+        Condition condition,
+        Func<string, RecipeVariable?> lookup,
+        IReadOnlyDictionary<string, string>? values)
+    {
+        var join = condition.Join == ConditionJoin.All ? " 且 " : " 或 ";
+
+        for (var i = 0; i < condition.Terms.Count; i++)
+        {
+            if (i > 0)
+            {
+                Segments.Add(TemplateSegmentViewModel.Literal(join));
+            }
+
+            var term = condition.Terms[i];
+            var quantity = Quantities.FindByName(term.QuantityName);
+
+            Segments.Add(TemplateSegmentViewModel.Literal(
+                $"{term.QuantityName} {ConditionText.Symbol(term.Comparison)} "));
+
+            foreach (var segment in TemplateSegmentViewModel.Split(term.Value, lookup, values))
+            {
+                Segments.Add(segment);
+            }
+
+            if (term.NeedsSecondValue)
+            {
+                Segments.Add(TemplateSegmentViewModel.Literal(" ~ "));
+
+                foreach (var segment in TemplateSegmentViewModel.Split(
+                             term.SecondValue ?? string.Empty, lookup, values))
+                {
+                    Segments.Add(segment);
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(quantity?.Unit))
+            {
+                Segments.Add(TemplateSegmentViewModel.Literal(" " + quantity!.Unit));
+            }
+        }
     }
 
     /// <summary>解除订阅。模型比视图模型活得久。</summary>

@@ -28,17 +28,29 @@ public static class ConditionText
 {
     private const string AllJoin = " 且 ";
     private const string AnyJoin = " 或 ";
-    private const string RangeSeparator = " ~ ";
-    private const string BetweenWord = " 在 ";
-    private const string OutsideWord = " 不在 ";
+    private const string RangeSeparator = "~";
+    private const string BetweenWord = "在";
+    private const string OutsideWord = "不在";
 
-    /// <summary>比较符。<b>长的排在前面</b>，否则 ≥ 会先被 = 匹配掉半个。</summary>
+    /// <summary>
+    /// 比较符。<b>写出去带空格，读回来只认符号本身。</b>
+    /// </summary>
+    /// <remarks>
+    /// 带空格去匹配的话，「内温 ≥ 」这种"选完量还没填值"的中间态
+    /// 会先被 Trim 掉尾空格，于是匹配不上、整条判据塌回纯文本框——
+    /// 用户刚挑完量，几行结构就没了。
+    /// 只认符号本身，顺带还能读懂手打的「内温≥25」。
+    ///
+    /// 「不在」必须排在「在」前面：反过来的话，「浊度 不在 10 ~ 50」
+    /// 会在「不」后面切开，量名变成「浊度 不」。
+    /// 四个比较符互不为前缀，它们之间的顺序无所谓。
+    /// </remarks>
     private static readonly (string Text, ConditionComparison Comparison)[] Comparisons =
     [
-        (" ≥ ", ConditionComparison.AtLeast),
-        (" ≤ ", ConditionComparison.AtMost),
-        (" ≠ ", ConditionComparison.NotEqualTo),
-        (" = ", ConditionComparison.EqualTo)
+        ("≥", ConditionComparison.AtLeast),
+        ("≤", ConditionComparison.AtMost),
+        ("≠", ConditionComparison.NotEqualTo),
+        ("=", ConditionComparison.EqualTo)
     ];
 
     public static string Symbol(ConditionComparison comparison) => comparison switch
@@ -81,14 +93,16 @@ public static class ConditionText
         if (term.NeedsSecondValue)
         {
             var word = term.Comparison == ConditionComparison.Between ? BetweenWord : OutsideWord;
-            return term.QuantityName + word + term.Value + RangeSeparator + (term.SecondValue ?? string.Empty);
+
+            return term.QuantityName + " " + word + " " + term.Value
+                + " " + RangeSeparator + " " + (term.SecondValue ?? string.Empty);
         }
 
         foreach (var (text, comparison) in Comparisons)
         {
             if (comparison == term.Comparison)
             {
-                return term.QuantityName + text + term.Value;
+                return term.QuantityName + " " + text + " " + term.Value;
             }
         }
 
@@ -98,6 +112,13 @@ public static class ConditionText
     /// <summary>
     /// 把那句话读回判据。读不出来返回 false，调用方应当把原文当自由文本留着。
     /// </summary>
+    /// <remarks>
+    /// <b>值可以是空的。</b>「内温 ≥ 」是选完量还没填值的中间态，
+    /// 那是编辑过程里最正常不过的一刻——要是把它判成"看不懂"，
+    /// 用户刚挑完量，结构化的几行就会当场塌回一个纯文本框。
+    /// 值没填是<b>校验器</b>的事（必填未填），不是解析器的事：
+    /// 解析只回答"这句话是不是我们的格式"，不回答"填全了没有"。
+    /// </remarks>
     public static bool TryParse(string? text, out Condition condition)
     {
         condition = Condition.Empty;
@@ -162,7 +183,7 @@ public static class ConditionText
                 rest[..split].Trim(),
                 rest[(split + RangeSeparator.Length)..].Trim());
 
-            return term.QuantityName.Length > 0 && term.Value.Length > 0 && term.SecondValue?.Length > 0;
+            return term.QuantityName.Length > 0;
         }
 
         foreach (var (symbol, comparison) in Comparisons)
@@ -178,7 +199,7 @@ public static class ConditionText
                 comparison,
                 text[(at + symbol.Length)..].Trim());
 
-            return term.QuantityName.Length > 0 && term.Value.Length > 0;
+            return term.QuantityName.Length > 0;
         }
 
         return false;
