@@ -687,7 +687,7 @@ public sealed class BatchViewModel : ObservableObject
     private string LabelOf(string capabilityId)
     {
         var names = _operations.All
-            .Where(o => string.Equals(o.RequiredCapability, capabilityId, StringComparison.Ordinal))
+            .Where(o => o.RequiredCapabilities.Contains(capabilityId, StringComparer.Ordinal))
             .Select(o => o.DisplayName)
             .Distinct(StringComparer.Ordinal)
             .Take(2)
@@ -971,8 +971,8 @@ public sealed class BatchViewModel : ObservableObject
         if (issues.All(i => i.Level != DialogIssueLevel.Error))
         {
             var capabilities = recipe.AllSteps
-                .Select(s => _operations.Find(s.OperationId)?.RequiredCapability)
-                .Where(c => c is not null)
+                .SelectMany(s => _operations.Find(s.OperationId)?.RequiredCapabilities
+                    ?? Array.Empty<string>())
                 .Distinct(StringComparer.Ordinal)
                 .Count();
 

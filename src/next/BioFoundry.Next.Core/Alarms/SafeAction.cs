@@ -118,12 +118,14 @@ public sealed record SafeAction(
 
         if (KeepInert != SafeActionLevel.Off)
         {
-            yield return (CapabilityIds.InertAtmosphere, KeepInert, "保持惰气");
+            yield return (CapabilityIds.AtmosphereInert, KeepInert, "保持惰气");
         }
 
         if (!string.IsNullOrWhiteSpace(CoolTo))
         {
-            yield return (CapabilityIds.ThermalControl, SafeActionLevel.Required, $"降温至 {CoolTo}");
+            // 主动降温要的是 ramp（按速率走到设定值），不是 hold——
+            // 只会保持在当前值的设备降不下来。
+            yield return (CapabilityIds.ThermalRamp, SafeActionLevel.Required, $"降温至 {CoolTo}");
         }
     }
 

@@ -186,7 +186,7 @@ public static class ReadinessValidator
         // 整个方法里唯一明确写着"出事了怎么办"的两处，一次都不会被检查。
         CheckSafeState(sequence, step, operation, index, issues, bestEffortGaps);
 
-        if (operation.RequiredCapability is null)
+        if (operation.IsWorkflow)
         {
             // 不绑定硬件的流程控制步骤，没有可派的设备，也就无所谓派不派得出去。
             return;
@@ -481,7 +481,7 @@ public static class ReadinessValidator
             return specific.Reason + "。" + specific.Remedy;
         }
 
-        return $"台面上没有一台设备声明了 {operation.RequiredCapability} 能力。"
+        return $"台面上没有一台设备同时具备 {operation.DescribeCapabilities()}。"
                + "去台面页加一台能做这件事的设备";
     }
 }

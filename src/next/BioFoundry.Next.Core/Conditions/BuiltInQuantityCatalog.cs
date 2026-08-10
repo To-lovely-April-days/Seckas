@@ -33,51 +33,51 @@ public sealed class BuiltInQuantityCatalog : IQuantityCatalog
     [
         // ==================== 传感器：随时可读 ====================
         new("reactor.temperature", "内温", "°C", ValueKind.Number,
-            QuantitySource.Sensor, CapabilityIds.ThermalControl,
+            QuantitySource.Sensor, CapabilityIds.ThermalRead,
             "反应液本身的温度。和夹套温度差得可能很远，放热反应尤其"),
 
         new("reactor.jacket-temperature", "夹套温度", "°C", ValueKind.Number,
-            QuantitySource.Sensor, CapabilityIds.ThermalControl),
+            QuantitySource.Sensor, CapabilityIds.ThermalRead),
 
         new("reactor.pressure", "压力", "bar", ValueKind.Number,
             QuantitySource.Sensor, CapabilityIds.BackPressure,
             "带压体系的安全判据。常压反应用不上"),
 
         new("reactor.stir-speed", "搅拌转速", "rpm", ValueKind.Number,
-            QuantitySource.Sensor, CapabilityIds.Stir),
+            QuantitySource.Sensor, CapabilityIds.AgitationSetSpeed),
 
         new("reactor.torque", "搅拌扭矩", "N·cm", ValueKind.Number,
-            QuantitySource.Sensor, CapabilityIds.Stir,
+            QuantitySource.Sensor, CapabilityIds.AgitationSetSpeed,
             "黏度的间接指示。析晶、结块会让它先涨起来"),
 
         new("reactor.ph", "pH", null, ValueKind.Number,
-            QuantitySource.Sensor, CapabilityIds.Analyze,
+            QuantitySource.Sensor, CapabilityIds.AnalysisMeasure,
             "洗到中性、调 pH 这类判据用它"),
 
         new("reactor.level", "液位", "mm", ValueKind.Number,
-            QuantitySource.Sensor, CapabilityIds.DoseLiquid),
+            QuantitySource.Sensor, CapabilityIds.LiquidTransfer),
 
         new("reactor.turbidity", "浊度", "NTU", ValueKind.Number,
-            QuantitySource.Sensor, CapabilityIds.Analyze,
+            QuantitySource.Sensor, CapabilityIds.AnalysisMeasure,
             "看有没有析出、有没有溶清"),
 
         new("balance.weight", "重量", "g", ValueKind.Number,
-            QuantitySource.Sensor, CapabilityIds.Weigh),
+            QuantitySource.Sensor, CapabilityIds.SolidWeigh),
 
         // ==================== 分析：要先跑一步分析 ====================
         new("analysis.conversion", "转化率", "%", ValueKind.Number,
-            QuantitySource.Analysis, CapabilityIds.Analyze,
+            QuantitySource.Analysis, CapabilityIds.AnalysisMeasure,
             "要先有一步「在线分析」或「分液取样」。没跑过分析，这个量没有值"),
 
         new("analysis.purity", "纯度", "%", ValueKind.Number,
-            QuantitySource.Analysis, CapabilityIds.Analyze),
+            QuantitySource.Analysis, CapabilityIds.AnalysisMeasure),
 
         new("analysis.water", "含水量", "ppm", ValueKind.Number,
-            QuantitySource.Analysis, CapabilityIds.Analyze,
+            QuantitySource.Analysis, CapabilityIds.AnalysisMeasure,
             "无水操作的放行判据。卡氏水分仪一类"),
 
         new("analysis.assay", "含量", "%", ValueKind.Number,
-            QuantitySource.Analysis, CapabilityIds.Analyze),
+            QuantitySource.Analysis, CapabilityIds.AnalysisMeasure),
 
         // ==================== 累计：调度器自己知道，不占设备 ====================
         new("tally.elapsed", "已用时长", "min", ValueKind.Duration,

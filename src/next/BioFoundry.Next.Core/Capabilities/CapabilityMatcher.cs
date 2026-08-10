@@ -80,37 +80,49 @@ public static class CapabilityMatcher
     {
         var mismatches = new List<CapabilityMismatch>();
 
-        if (operation.RequiredCapability is not { } required)
+        if (operation.IsWorkflow)
         {
             // 不绑定硬件的流程控制步骤。任何设备都"能"做，因为它根本不需要设备。
             return mismatches;
         }
 
-        var grant = definition.Capabilities.FirstOrDefault(
-            c => string.Equals(c.CapabilityId, required, StringComparison.Ordinal));
+        var grants = operation.RequiredCapabilities
+            .Select(required => (
+                Required: required,
+                Grant: definition.Capabilities.FirstOrDefault(
+                    c => string.Equals(c.CapabilityId, required, StringComparison.Ordinal))))
+            .ToList();
 
-        if (grant is null)
+        // <b>缺的一次全说出来，不是报第一条就走。</b>差两项能力的设备，
+        // 逐条报会让人换一台补上第一项、再回来发现还差第二项。
+        if (grants.Where(g => g.Grant is null).Select(g => g.Required).ToList() is { Count: > 0 } missing)
         {
             mismatches.Add(new CapabilityMismatch(
                 MismatchKind.MissingCapability,
                 IssueSeverity.Error,
-                $"「{definition.DisplayName}」不具备「{operation.DisplayName}」需要的能力（{required}）",
-                $"换一台声明了 {required} 的设备，或者让驱动补上这项能力声明"));
+                $"「{definition.DisplayName}」不具备「{operation.DisplayName}」需要的能力"
+                    + $"（缺 {string.Join("、", missing)}；这一步要 {operation.DescribeCapabilities()}）",
+                $"换一台声明了 {string.Join("、", missing)} 的设备，或者让驱动补上这些能力声明"));
 
             return mismatches;
         }
 
-        foreach (var parameter in operation.Parameters)
+        // 限值逐项查。同一项参数可能被好几项能力各自设限——
+        // 都要过，取最严的那个不是我们的事，是"每一条都不能违反"。
+        foreach (var (_, grant) in grants)
         {
-            if (grant.Find(parameter.Key) is not { } limit)
+            foreach (var parameter in operation.Parameters)
             {
-                // 设备没对这一项设限，就是不设限。不报——
-                // 把"没声明"当成"不支持"会让绝大多数设备匹配不上。
-                continue;
-            }
+                if (grant!.Find(parameter.Key) is not { } limit)
+                {
+                    // 设备没对这一项设限，就是不设限。不报——
+                    // 把"没声明"当成"不支持"会让绝大多数设备匹配不上。
+                    continue;
+                }
 
-            CheckUnit(parameter, limit, definition, mismatches);
-            CheckValue(parameter, limit, arguments, definition, mismatches);
+                CheckUnit(parameter, limit, definition, mismatches);
+                CheckValue(parameter, limit, arguments, definition, mismatches);
+            }
         }
 
         return mismatches;

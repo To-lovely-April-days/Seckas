@@ -63,7 +63,7 @@ public sealed class RecipeViewModel : ObservableObject
 
         // 按"要不要设备"分成两组。SOP 动词回答"对物料做什么"，
         // 逻辑指令回答"接下来做什么"——混在一个库里很难找。
-        // 判据用现成的 IsWorkflow（RequiredCapability 为空），不另设标志位。
+        // 判据用现成的 IsWorkflow（RequiredCapabilities 为空），不另设标志位。
         foreach (var operation in _operations.All)
         {
             var captured = operation;
@@ -436,7 +436,7 @@ public sealed class RecipeViewModel : ObservableObject
     }
 
     /// <summary>这一步需要什么能力。<b>写能力，不写设备型号</b>——写死型号，换一台设备方法就得重写。</summary>
-    public string SelectedCapability => _selectedStep?.Operation?.RequiredCapability ?? "不绑定硬件";
+    public string SelectedCapability => _selectedStep?.Operation?.DescribeCapabilities() ?? "不绑定硬件";
 
     public IReadOnlyList<string> ToleranceOptions { get; } = ["可随调度器安排", "有上下限，超了报警", "硬约束，排不进就不许开跑"];
 

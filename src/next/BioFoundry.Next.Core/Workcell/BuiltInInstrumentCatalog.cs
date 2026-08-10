@@ -34,13 +34,18 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             ZoneGroups = [ZoneGroup.Linear("positions", "反应位", 8)],
             Capabilities =
             [
-                new(CapabilityIds.Stir, [new("转速", 100, 1200, "rpm", 10)],
+                new(CapabilityIds.AgitationStart, [new("转速", 100, 1200, "rpm", 10)],
                     ZoneGroupId: "positions"),
-                new(CapabilityIds.ThermalControl,
+                new(CapabilityIds.AgitationStop, ZoneGroupId: "positions"),
+                new(CapabilityIds.AgitationSetSpeed, ZoneGroupId: "positions"),
+                new(CapabilityIds.ThermalRamp,
                     [new("目标温度", -20, 180, "°C", 0.5), new("温度", -20, 180, "°C", 0.5)],
                     ZoneGroupId: "positions",
                     Note: "整块共用一路温控，八个位子只能同温"),
-                new(CapabilityIds.InertAtmosphere, ZoneGroupId: "positions")
+                new(CapabilityIds.ThermalHold, ZoneGroupId: "positions"),
+                new(CapabilityIds.ThermalRead, ZoneGroupId: "positions"),
+                new(CapabilityIds.ThermalOff, ZoneGroupId: "positions"),
+                new(CapabilityIds.AtmosphereInert, ZoneGroupId: "positions")
             ]
         },
         new()
@@ -55,13 +60,19 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             ZoneGroups = [ZoneGroup.Linear("positions", "反应位", 1)],
             Capabilities =
             [
-                new(CapabilityIds.Stir, [new("转速", 30, 800, "rpm", 5)], ZoneGroupId: "positions"),
-                new(CapabilityIds.ThermalControl,
+                new(CapabilityIds.AgitationStart, [new("转速", 30, 800, "rpm", 5)], ZoneGroupId: "positions"),
+                new(CapabilityIds.AgitationStop, ZoneGroupId: "positions"),
+                new(CapabilityIds.AgitationSetSpeed, ZoneGroupId: "positions"),
+                new(CapabilityIds.ThermalRamp,
                     [new("目标温度", -40, 200, "°C", 0.1), new("温度", -40, 200, "°C", 0.1)],
                     ZoneGroupId: "positions"),
-                new(CapabilityIds.InertAtmosphere, ZoneGroupId: "positions"),
-                new(CapabilityIds.Reflux, [new("冷凝温度", -20, 20, "°C", 1)],
-                    ZoneGroupId: "positions")
+                new(CapabilityIds.ThermalHold, ZoneGroupId: "positions"),
+                new(CapabilityIds.ThermalRead, ZoneGroupId: "positions"),
+                new(CapabilityIds.ThermalOff, ZoneGroupId: "positions"),
+                new(CapabilityIds.AtmosphereInert, ZoneGroupId: "positions"),
+                new(CapabilityIds.ThermalHold, [new("冷凝温度", -20, 20, "°C", 1)],
+                    ZoneGroupId: "positions"),
+                new(CapabilityIds.ThermalRead, ZoneGroupId: "positions")
             ]
         },
         new()
@@ -75,9 +86,12 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             ShapeKey = "Thermal",
             Capabilities =
             [
-                new(CapabilityIds.ThermalControl,
+                new(CapabilityIds.ThermalRamp,
                     [new("目标温度", -40, 200, "°C", 0.1), new("温度", -40, 200, "°C", 0.1)],
-                    Note: "低于 −25 °C 需要外接冷阱，制冷功率会明显下降")
+                    Note: "低于 −25 °C 需要外接冷阱，制冷功率会明显下降"),
+                new(CapabilityIds.ThermalHold),
+                new(CapabilityIds.ThermalRead),
+                new(CapabilityIds.ThermalOff)
             ]
         },
         new()
@@ -91,10 +105,13 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             ShapeKey = "Pump",
             Capabilities =
             [
-                new(CapabilityIds.DoseLiquid, [new("加入量", 0.01, 50, "mL", 0.001)]),
-                new(CapabilityIds.DoseLiquidRate,
+                new(CapabilityIds.LiquidTransfer, [new("加入量", 0.01, 50, "mL", 0.001)]),
+                new(CapabilityIds.LiquidAspirate),
+                new(CapabilityIds.LiquidDispense),
+                new(CapabilityIds.LiquidDispense,
                     [new("加入量", 0.01, 50, "mL", 0.001), new("速率", 0.001, 10, "mL/min", 0.001)],
-                    Note: "低于 0.01 mL/min 时脉动明显，放热滴加要留意")
+                    Note: "低于 0.01 mL/min 时脉动明显，放热滴加要留意"),
+                new(CapabilityIds.FlowSetRate)
             ]
         },
         new()
@@ -110,7 +127,7 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             // 匹配器发现单位对不上会直接判不通过，不会拿 5 g 去和 5 mL 比大小。
             Capabilities =
             [
-                new(CapabilityIds.DoseSolid, [new("加入量", 0.001, 5, "g", 0.0005)])
+                new(CapabilityIds.SolidDispense, [new("加入量", 0.001, 5, "g", 0.0005)])
             ]
         },
         new()
@@ -125,7 +142,7 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             ZoneGroups = [ZoneGroup.Linear("pan", "称量位", 1)],
             Capabilities =
             [
-                new(CapabilityIds.Weigh, [new("目标重量", 0.0001, 220, "g", 0.0001)],
+                new(CapabilityIds.SolidWeigh, [new("目标重量", 0.0001, 220, "g", 0.0001)],
                     ZoneGroupId: "pan")
             ]
         },
@@ -147,7 +164,7 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             ],
             Capabilities =
             [
-                new(CapabilityIds.Filter, [new("每次用量", 1, 500, "mL")],
+                new(CapabilityIds.VacuumApply, [new("每次用量", 1, 500, "mL")],
                     ZoneGroupId: "feed")
             ]
         },
@@ -163,9 +180,10 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             ZoneGroups = [ZoneGroup.Linear("flasks", "蒸馏瓶位", 4)],
             Capabilities =
             [
-                new(CapabilityIds.Evaporate,
+                new(CapabilityIds.EvaporationConcentrate,
                     [new("水浴温度", 20, 95, "°C", 1), new("真空度", 1, 1013, "mbar", 1)],
-                    ZoneGroupId: "flasks")
+                    ZoneGroupId: "flasks"),
+                new(CapabilityIds.VacuumApply, ZoneGroupId: "flasks")
             ]
         },
 
@@ -181,7 +199,7 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             ShapeKey = "Pump",
             Capabilities =
             [
-                new(CapabilityIds.FlowPump,
+                new(CapabilityIds.FlowSetRate,
                     [new("流量", 0.01, 25, "mL/min", 0.01), new("起始流量", 0.01, 25, "mL/min", 0.01)])
             ]
         },
@@ -196,7 +214,7 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             ShapeKey = "Coil",
             Capabilities =
             [
-                new(CapabilityIds.FlowReside,
+                new(CapabilityIds.ThermalHold,
                     [new("温度", -10, 250, "°C", 1)],
                     Note: "停留时间由盘管体积与总流量决定，不能单独设定")
             ]
@@ -227,7 +245,7 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             ZoneGroups = [ZoneGroup.Linear("channels", "通道", 6, prefix: "CH")],
             Capabilities =
             [
-                new(CapabilityIds.FlowSwitch, ZoneGroupId: "channels")
+                new(CapabilityIds.ValveSwitch, ZoneGroupId: "channels")
             ]
         },
 
@@ -244,7 +262,9 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             ZoneGroups = [ZoneGroup.Grid("vials", "瓶位", 4, 6)],
             Capabilities =
             [
-                new(CapabilityIds.Store, ZoneGroupId: "vials")
+                new(CapabilityIds.StoragePut, ZoneGroupId: "vials"),
+                new(CapabilityIds.StorageGet, ZoneGroupId: "vials"),
+                new(CapabilityIds.StorageInventory, ZoneGroupId: "vials")
             ]
         },
         new()
@@ -258,7 +278,8 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             ShapeKey = "Analytical",
             Capabilities =
             [
-                new(CapabilityIds.Analyze, [new("取样体积", 1, 100, "µL", 0.5)])
+                new(CapabilityIds.AnalysisInject, [new("取样体积", 1, 100, "µL", 0.5)]),
+                new(CapabilityIds.AnalysisMeasure)
             ]
         },
         new()
@@ -275,7 +296,9 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             // 声明在这里，是为了让调度器知道这个工作站有没有搬运手段。
             Capabilities =
             [
-                new(CapabilityIds.Transport)
+                new(CapabilityIds.TransportMove),
+                new(CapabilityIds.TransportPick),
+                new(CapabilityIds.TransportPlace)
             ]
         },
         new()
@@ -290,9 +313,11 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             ZoneGroups = [ZoneGroup.Grid("targets", "目标位", 2, 6)],
             Capabilities =
             [
-                new(CapabilityIds.TransferLiquid,
+                new(CapabilityIds.LiquidTransfer,
                     [new("体积", 0.005, 25, "mL", 0.001), new("稀释倍数", 1, 1000)],
-                    ZoneGroupId: "targets")
+                    ZoneGroupId: "targets"),
+                new(CapabilityIds.LiquidAspirate, ZoneGroupId: "targets"),
+                new(CapabilityIds.LiquidDispense, ZoneGroupId: "targets")
             ]
         }
     ];

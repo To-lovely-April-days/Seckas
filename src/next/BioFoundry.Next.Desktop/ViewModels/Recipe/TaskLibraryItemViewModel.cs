@@ -34,14 +34,11 @@ public sealed class TaskLibraryItemViewModel
         {
             var lines = new List<string> { Operation.Description };
 
-            if (Operation.RequiredCapability is { } capability)
-            {
-                lines.Add($"需要能力：{capability}");
-            }
-            else
-            {
-                lines.Add("不绑定硬件");
-            }
+            // 一步往往要好几项能力，全列出来。只报第一项的话，
+            // 用户换了台设备补上那一项，回来发现还是派不出去。
+            lines.Add(Operation.IsWorkflow
+                ? "不绑定硬件"
+                : $"需要能力：{Operation.DescribeCapabilities()}");
 
             if (Operation.IsFlowOnly)
             {

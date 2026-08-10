@@ -148,7 +148,7 @@ public sealed class DeckCapabilityIndex
             .ToHashSet(StringComparer.Ordinal);
 
         return operations
-            .Where(o => o.RequiredCapability is { } required && granted.Contains(required))
+            .Where(o => !o.IsWorkflow && o.RequiredCapabilities.All(granted.Contains))
             .ToList();
     }
 }

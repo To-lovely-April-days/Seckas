@@ -1,7 +1,7 @@
 namespace BioFoundry.Next.Core.Capabilities;
 
 /// <summary>
-/// 内置动词与内置设备之间约定的能力标识。
+/// 内置动词与内置驱动之间约定的能力标识。
 /// </summary>
 /// <remarks>
 /// <b>能力是开放字符串，不是枚举。</b>这是"任何设备都能以驱动插件接入"
@@ -13,95 +13,143 @@ namespace BioFoundry.Next.Core.Capabilities;
 /// 2136 行调度逻辑的每一处特例都建立在那六个值上。接入一台不属于这六类的设备，
 /// 意味着改调度器。那不是插件架构。
 ///
+/// <b>粒度按驱动实际暴露的指令切，不按"一个动词一项能力"切。</b>
+/// 一台搅拌器暴露的是 start / stop / setSpeed 三件事，而不是一件叫"搅拌"的事；
+/// 一台循环器暴露的是 ramp / hold / read / off。所以一个动词往往要好几项能力
+/// （见 <c>ProcessOperation.RequiredCapabilities</c>）。
+///
+/// 这么切的理由是<b>将来接真驱动时中间不用再翻译一层</b>：SiLA 2 的
+/// Feature、flowchem 的端点、Modbus 的功能码，映射过来就是这个粒度。
+/// 压成粗粒度的话，"这台设备能不能只读温度不控温"这类问题就答不了，
+/// 而那正是排程要问的。
+///
+/// 常量不是白名单：<see cref="CapabilityGrant.CapabilityId"/> 接受任何字符串。
 /// 这里的常量只是<b>内置那一套</b>的约定名，为的是让内置动词和内置设备
 /// 不至于因为打错一个字而对不上——那种错是安静的，跑起来才发现"没有设备能做这一步"。
-/// 常量不是白名单：<see cref="CapabilityGrant.CapabilityId"/> 接受任何字符串。
 ///
-/// 命名沿用动词 Id 的风格：小写、点分、从粗到细。
-/// <c>dose.liquid.rate</c> 比 <c>dose.liquid</c> 更细——能控速的泵一定也能一次性加，
-/// 但反过来不成立。<b>粒度要按"设备之间的真实差别"切</b>，
-/// 不按"听起来该分开"切：切细了匹配不上，切粗了匹配上了跑不了。
+/// 命名：小写、点分、<c>对象.动作</c>。
 /// </remarks>
 public static class CapabilityIds
 {
-    // ==================== 反应位 ====================
+    // ==================== 液体处理 ====================
 
-    /// <summary>搅拌。</summary>
-    public const string Stir = "stir";
+    /// <summary>取液。注射泵、移液针。</summary>
+    public const string LiquidAspirate = "liquid.aspirate";
 
-    /// <summary>建立并维持惰性气氛。</summary>
-    public const string InertAtmosphere = "atmosphere.inert";
+    /// <summary>排液。</summary>
+    public const string LiquidDispense = "liquid.dispense";
 
-    /// <summary>回流。需要冷凝端，不是所有带温控的位子都有。</summary>
-    public const string Reflux = "reflux";
+    /// <summary>整份转移（取 + 排一体）。多数移液设备直接提供这一项。</summary>
+    public const string LiquidTransfer = "liquid.transfer";
 
-    // ==================== 温控 ====================
+    /// <summary>针头清洗。跨样品时防交叉污染。</summary>
+    public const string LiquidWash = "liquid.wash";
 
-    /// <summary>控温。升降温与保温都靠它，限值给出可达温区。</summary>
-    public const string ThermalControl = "thermal.control";
+    // ==================== 固体处理 ====================
 
-    // ==================== 加料 ====================
+    /// <summary>称重并读数。</summary>
+    public const string SolidWeigh = "solid.weigh";
 
-    /// <summary>一次性加液。</summary>
-    public const string DoseLiquid = "dose.liquid";
+    /// <summary>按重量加固体粉末。</summary>
+    public const string SolidDispense = "solid.dispense";
+
+    // ==================== 温控与搅拌 ====================
+
+    /// <summary>按速率升降温到设定值。</summary>
+    public const string ThermalRamp = "thermal.ramp";
+
+    /// <summary>保持在设定温度上。</summary>
+    public const string ThermalHold = "thermal.hold";
 
     /// <summary>
-    /// 控速加液。滴加与淬灭要求它。
+    /// 读温度。
     /// </summary>
     /// <remarks>
-    /// 和 <see cref="DoseLiquid"/> 分开，是因为这是设备之间的真实差别：
-    /// 一个能"倒进去"的泵未必能"以 0.2 mL/min 稳定滴 30 分钟"。
-    /// 合成一个能力的话，调度器会把放热滴加派给一台做不到的泵，
-    /// 而这件事要到真跑起来才暴露——黑灯场景下那已经太晚了。
+    /// <b>单独列出来是有用的。</b>一支插在反应液里的热电偶能读内温却控不了温；
+    /// 而「保温」这一步既要控也要读——读不到内温的保温等于开环加热。
+    /// 压成一项 <c>thermal.control</c> 的话，这个区别就没了。
     /// </remarks>
-    public const string DoseLiquidRate = "dose.liquid.rate";
+    public const string ThermalRead = "thermal.read";
 
-    /// <summary>加固体。和加液是两套机构，限值的单位也不同（g 而不是 mL）。</summary>
-    public const string DoseSolid = "dose.solid";
+    /// <summary>切断热源。安全动作要用。</summary>
+    public const string ThermalOff = "thermal.off";
 
-    // ==================== 后处理与计量 ====================
+    /// <summary>开始搅拌。</summary>
+    public const string AgitationStart = "agitation.start";
 
-    /// <summary>称量。</summary>
-    public const string Weigh = "weigh";
+    /// <summary>停止搅拌。</summary>
+    public const string AgitationStop = "agitation.stop";
 
-    /// <summary>过滤。</summary>
-    public const string Filter = "filter";
+    /// <summary>调转速。</summary>
+    public const string AgitationSetSpeed = "agitation.setSpeed";
 
-    /// <summary>蒸发浓缩。</summary>
-    public const string Evaporate = "evaporate";
+    // ==================== 气氛与压力 ====================
 
-    // ==================== 流动 ====================
+    /// <summary>
+    /// 惰性气氛：抽换、维持正压。
+    /// </summary>
+    /// <remarks>
+    /// 原型那 15 台里没有惰气歧管，所以现在没有设备提供它——
+    /// 而「置换惰性气氛」这个动词仍然要它。<b>这是对的</b>：
+    /// 词表是动词和驱动的约定，不是"当前台面上有什么"的清单。
+    /// 台面检查会如实报"没有设备提供惰气"，那正是它该说的话。
+    /// </remarks>
+    public const string AtmosphereInert = "atmosphere.inert";
 
-    /// <summary>按流量输送物料。</summary>
-    public const string FlowPump = "flow.pump";
+    /// <summary>抽真空。</summary>
+    public const string VacuumApply = "vacuum.apply";
 
-    /// <summary>提供受控温度的停留体积。</summary>
-    public const string FlowReside = "flow.reside";
-
-    /// <summary>维持流路背压。</summary>
+    /// <summary>设定背压。带压流动体系要用。同样暂时没有设备提供。</summary>
     public const string BackPressure = "flow.backpressure";
 
-    /// <summary>切换流路通道。</summary>
-    public const string FlowSwitch = "flow.switch";
+    // ==================== 流路 ====================
 
-    // ==================== 共用 ====================
+    /// <summary>设定流量。蠕动泵、注射泵、流动化学的输送。</summary>
+    public const string FlowSetRate = "flow.setRate";
 
-    /// <summary>存放容器与试剂。</summary>
-    public const string Store = "store";
+    /// <summary>切换阀位。</summary>
+    public const string ValveSwitch = "valve.switch";
 
-    /// <summary>按体积转移液体。</summary>
-    public const string TransferLiquid = "transfer.liquid";
+    // ==================== 后处理 ====================
 
-    /// <summary>分析。</summary>
-    public const string Analyze = "analyze";
+    /// <summary>旋蒸浓缩。</summary>
+    public const string EvaporationConcentrate = "evaporation.concentrate";
 
-    /// <summary>
-    /// 在工位之间搬运。
-    /// </summary>
-    /// <remarks>
-    /// 目前没有任何 SOP 动词要求它——搬运是调度器为了满足别的步骤而自己插进去的，
-    /// 不是化学家会写在 SOP 里的一句话。声明在设备上是为了让调度器
-    /// （第五刀之后）知道这个工作站有没有搬运手段。
-    /// </remarks>
-    public const string Transport = "transport";
+    // ==================== 分析 ====================
+
+    /// <summary>进样。</summary>
+    public const string AnalysisInject = "analysis.inject";
+
+    /// <summary>测量并出谱 / 出数。</summary>
+    public const string AnalysisMeasure = "analysis.measure";
+
+    // ==================== 搬运 ====================
+
+    /// <summary>移动到某个位置。</summary>
+    public const string TransportMove = "transport.move";
+
+    /// <summary>抓取。</summary>
+    public const string TransportPick = "transport.pick";
+
+    /// <summary>放置。</summary>
+    public const string TransportPlace = "transport.place";
+
+    // ==================== 器皿工具 ====================
+
+    /// <summary>压盖。</summary>
+    public const string VesselCap = "vessel.cap";
+
+    /// <summary>开盖。</summary>
+    public const string VesselDecap = "vessel.decap";
+
+    // ==================== 存储 ====================
+
+    /// <summary>存入货位。</summary>
+    public const string StoragePut = "storage.put";
+
+    /// <summary>从货位取出。</summary>
+    public const string StorageGet = "storage.get";
+
+    /// <summary>盘点货位。</summary>
+    public const string StorageInventory = "storage.inventory";
 }

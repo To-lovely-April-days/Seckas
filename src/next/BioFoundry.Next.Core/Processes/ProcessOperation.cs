@@ -129,7 +129,7 @@ public sealed record ProcessOperation
     /// </summary>
     /// <remarks>
     /// <b>不许拿它做任何调度或匹配判断。</b>"谁能做这件事"由
-    /// <see cref="RequiredCapability"/> 回答，那是唯一的依据。
+    /// <see cref="RequiredCapabilities"/> 回答，那是唯一的依据。
     ///
     /// 老代码把整个调度世界压进 <c>ProcessCategory</c> 的六个值，
     /// 2136 行调度逻辑的每一处特例都建立在那六个值上。
@@ -138,14 +138,24 @@ public sealed record ProcessOperation
     public required InstrumentCategory Category { get; init; }
 
     /// <summary>
-    /// 承担这个动词需要的能力。<c>null</c> 表示不绑定硬件的流程控制步骤。
+    /// 承担这个动词需要的能力。空表示不绑定硬件的流程控制步骤。
     /// </summary>
     /// <remarks>
+    /// <b>是一组，不是一项。</b>能力按驱动实际暴露的指令切
+    /// （见 <see cref="CapabilityIds"/>），所以一个动词往往要好几项：
+    /// 「搅拌」要 <c>agitation.start</c> + <c>agitation.setSpeed</c>，
+    /// 「保温」要 <c>thermal.hold</c> + <c>thermal.read</c>——
+    /// 读不到内温的保温是开环加热，那不是保温。
+    ///
+    /// <b>一台设备要把这一组<i>全部</i>提供齐才算能做这一步。</b>
+    /// 差一项就派不出去：能加热却读不到温度的设备去跑保温，
+    /// 白天有人守着还能看着办，夜里没人时它会一直加下去。
+    ///
     /// 标成 <c>required</c> 而不是给一个缺省值：<b>每个动词都必须表态</b>。
     /// 忘了填就默认成"不需要设备"的话，一个真正要设备的动词会被
     /// 静默当成流程控制步骤——排程时不占用任何资源，运行时才发现没人执行它。
     /// </remarks>
-    public required string? RequiredCapability { get; init; }
+    public required IReadOnlyList<string> RequiredCapabilities { get; init; }
 
     /// <summary>一句话说明它干什么。</summary>
     public required string Description { get; init; }
@@ -224,7 +234,11 @@ public sealed record ProcessOperation
     public bool IsFlowOnly { get; init; }
 
     /// <summary>不绑定硬件的流程控制步骤。</summary>
-    public bool IsWorkflow => RequiredCapability is null;
+    public bool IsWorkflow => RequiredCapabilities.Count == 0;
+
+    /// <summary>要哪几项能力，写成一行给人看。</summary>
+    public string DescribeCapabilities()
+        => RequiredCapabilities.Count == 0 ? "不绑定硬件" : string.Join(" + ", RequiredCapabilities);
 
     /// <summary>
     /// 这一步失败时预先备好的安全动作。<c>null</c> 表示停下来等人就行。

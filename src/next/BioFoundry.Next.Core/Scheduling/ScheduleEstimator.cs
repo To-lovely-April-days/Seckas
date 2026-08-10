@@ -65,16 +65,24 @@ public static class ScheduleEstimator
                 span += duration;
                 used = true;
 
-                if (catalog.Find(step.OperationId)?.RequiredCapability is not { } capability)
+                var operation = catalog.Find(step.OperationId);
+
+                if (operation is null || operation.IsWorkflow)
                 {
                     // 不绑定硬件的流程控制步骤。它占时间，但不占任何一台设备，
                     // 所以进总时长、不进能力负载。
                     continue;
                 }
 
-                busy[capability] = (busy.TryGetValue(capability, out var had) ? had : TimeSpan.Zero)
-                    + duration;
-                counts[capability] = (counts.TryGetValue(capability, out var n) ? n : 0) + 1;
+                // <b>这一步要的每一项能力都记满这段时长，不平摊。</b>
+                // 保温期间那台循环器的 hold 和 read 是同时占着的，
+                // 平摊会让每一项看起来只占一半，而它实际上一刻没闲。
+                foreach (var capability in operation.RequiredCapabilities)
+                {
+                    busy[capability] =
+                        (busy.TryGetValue(capability, out var had) ? had : TimeSpan.Zero) + duration;
+                    counts[capability] = (counts.TryGetValue(capability, out var n) ? n : 0) + 1;
+                }
             }
 
             serial += span;
