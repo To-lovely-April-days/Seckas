@@ -90,6 +90,25 @@ public sealed class PlacedInstrumentDocument
     public double TopInMillimeters { get; set; }
 
     public double RotationInDegrees { get; set; }
+
+    /// <summary>
+    /// 这一台的连接参数：IP、串口号、从站号这些。
+    /// </summary>
+    /// <remarks>
+    /// <b>跟着方法存，不放全局设置里。</b>台面属于方法，连接参数属于台面上的那一台——
+    /// 把一份方法拷到备用机上，它描述的仍然是同一套硬件接线。
+    ///
+    /// 只存<b>按台填的那些</b>：模板里已经有值的（波特率、TLS）不重复存一遍，
+    /// 存了的话驱动升级换了默认值，老方法会把旧默认值当成用户的选择带回来。
+    /// </remarks>
+    public Dictionary<string, string> Connection { get; set; } = new();
+
+    /// <summary>这一台走仿真。</summary>
+    /// <remarks>
+    /// 必须存盘。一份"跑通了"的记录，如果其中一台是仿真的，那句"跑通了"的含义完全不同，
+    /// 而这件事只有存下来才追得回去。
+    /// </remarks>
+    public bool IsSimulated { get; set; }
 }
 
 public sealed class WorkcellProcessDocument

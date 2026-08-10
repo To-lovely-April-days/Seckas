@@ -1,5 +1,8 @@
 using System.Collections.ObjectModel;
 using BioFoundry.Next.Core.Audit;
+using BioFoundry.Next.Core.Capabilities;
+using BioFoundry.Next.Core.Diagnostics;
+using BioFoundry.Next.Core.Processes;
 using BioFoundry.Next.Core.Session;
 using BioFoundry.Next.Core.Workcell;
 using BioFoundry.Next.Desktop.Mvvm;
@@ -57,6 +60,7 @@ public sealed class LayoutViewModel : ObservableObject
 
     private readonly IInstrumentCatalog _catalog;
 
+    private readonly IProcessOperationCatalog _operations;
     private readonly DeviceImageStore _images;
     private readonly IFileDialogService _dialogs;
     private readonly IWorkcellSession _session;
@@ -80,15 +84,18 @@ public sealed class LayoutViewModel : ObservableObject
     public LayoutViewModel(
         IInstrumentCatalog catalog,
         IWorkcellSession session,
+        IProcessOperationCatalog operations,
         DeviceImageStore images,
         IFileDialogService dialogs)
     {
         _catalog = catalog;
         _session = session;
+        _operations = operations;
         _images = images;
         _dialogs = dialogs;
 
         CheckImagesCommand = new AsyncRelayCommand(CheckImagesAsync);
+        CheckDeckCommand = new AsyncRelayCommand(CheckDeckAsync);
 
         DeleteSelectedCommand = new RelayCommand(DeleteSelected, () => Selected is not null);
         ZoomInCommand = new RelayCommand(() => Zoom *= 1.25);
@@ -202,6 +209,9 @@ public sealed class LayoutViewModel : ObservableObject
 
     /// <summary>设备图片自检：每台的两份图在不在、多大。</summary>
     public AsyncRelayCommand CheckImagesCommand { get; }
+
+    /// <summary>台面检查：这个台面接好了没有、能做哪些动词。</summary>
+    public AsyncRelayCommand CheckDeckCommand { get; }
 
     public RelayCommand DeleteSelectedCommand { get; }
 
@@ -507,7 +517,8 @@ public sealed class LayoutViewModel : ObservableObject
                 {
                     PlacedInstruments.Add(new PlacedInstrumentViewModel(model, definition, Scale)
                     {
-                        Photo = _images.Thumbnail(definition.Id)
+                        Photo = _images.Thumbnail(definition.Id),
+                        LargePhoto = _images.Large(definition.Id)
                     });
                 }
                 else
@@ -665,7 +676,8 @@ public sealed class LayoutViewModel : ObservableObject
 
         var viewModel = new PlacedInstrumentViewModel(model, definition, Scale)
         {
-            Photo = _images.Thumbnail(definition.Id)
+            Photo = _images.Thumbnail(definition.Id),
+            LargePhoto = _images.Large(definition.Id)
         };
         PlacedInstruments.Add(viewModel);
         Selected = viewModel;
@@ -997,6 +1009,91 @@ public sealed class LayoutViewModel : ObservableObject
         }
 
         await _dialogs.ShowIssuesAsync("设备图片自检", issues).ConfigureAwait(true);
+    }
+
+    /// <summary>
+    /// 台面检查。
+    /// </summary>
+    /// <remarks>
+    /// <b>不需要配方就能问。</b>装机那天顺序就是这样：先摆设备、填 IP、
+    /// 确认驱动认得它们，然后才开始写方法。要是只有"配着方法才能检查"这一条路，
+    /// 那天没有任何东西能告诉工程师"你还差什么"。
+    ///
+    /// 结果分两截：先说问题（型号不在目录里、连接参数没填），
+    /// 再说这个台面能做什么、做不了什么。<b>做不了的那截是 Ok 级</b>——
+    /// 一个只做流动化学的台面做不了旋蒸，那是事实不是故障，
+    /// 标成警告只会让人学会跳过整个弹窗。
+    /// </remarks>
+    private async Task CheckDeckAsync()
+    {
+        if (Deck is not { } deck)
+        {
+            await _dialogs.ShowIssuesAsync("台面检查", [new DialogIssue(
+                DialogIssueLevel.Warning, "还没有打开方法", "台面属于方法。先在起始页新建或打开一份")])
+                .ConfigureAwait(true);
+
+            return;
+        }
+
+        var definitions = _definitionsById.Values.ToList();
+        if (definitions.Count == 0)
+        {
+            await _dialogs.ShowIssuesAsync("台面检查", [new DialogIssue(
+                DialogIssueLevel.Warning, "仪器目录还没加载完", "稍等一下再试")])
+                .ConfigureAwait(true);
+
+            return;
+        }
+
+        var result = DeckReadiness.Check(deck, definitions, _operations.All);
+        var issues = new List<DialogIssue>();
+
+        foreach (var finding in result.Findings)
+        {
+            issues.Add(new DialogIssue(
+                finding.Severity == IssueSeverity.Error ? DialogIssueLevel.Error : DialogIssueLevel.Warning,
+                finding.Message,
+                finding.Remedy));
+        }
+
+        issues.Add(new DialogIssue(
+            DialogIssueLevel.Ok,
+            $"台面上 {result.DeviceCount} 台设备"
+                + (result.WareCount > 0 ? $" + {result.WareCount} 件器皿" : string.Empty)
+                + $"，一共覆盖 {result.Capabilities.Count} 项能力",
+            result.Capabilities.Count == 0
+                ? "一项能力都没有，任何一步都派不出去"
+                : string.Join("、", result.Capabilities)));
+
+        var total = result.Runnable.Count + result.Blocked.Count;
+        issues.Add(new DialogIssue(
+            DialogIssueLevel.Ok,
+            $"{total} 个硬件动词里做得了 {result.Runnable.Count} 个",
+            result.Runnable.Count == 0
+                ? "一个都做不了。先确认设备的驱动有没有报出能力"
+                : string.Join("、", result.Runnable.Select(o => o.DisplayName))));
+
+        if (result.Blocked.Count > 0)
+        {
+            // 这里刻意用 Ok 级而不是警告：台面只要覆盖你要跑的方法就够了，
+            // 不必覆盖全部动词。列出来是为了让人知道"想做这件事还缺什么"，
+            // 不是为了判它不合格。
+            issues.Add(new DialogIssue(
+                DialogIssueLevel.Ok,
+                $"做不了的有 {result.Blocked.Count} 个",
+                string.Join("；", result.Blocked.Select(
+                    b => $"{b.Operation.DisplayName} 缺 {string.Join(" + ", b.MissingCapabilities)}"))));
+        }
+
+        if (result.Simulated.Count > 0)
+        {
+            issues.Add(new DialogIssue(
+                DialogIssueLevel.Ok,
+                $"{result.Simulated.Count} 台走仿真：{string.Join("、", result.Simulated)}",
+                "仿真的设备不接真硬件。一份「跑通了」的记录里如果有仿真设备，那句话的含义完全不同"));
+        }
+
+        await _dialogs.ShowIssuesAsync("台面检查", issues).ConfigureAwait(true);
     }
 
     private static string Missing(DeviceImageAudit item) => (item.Thumbnail, item.Large) switch

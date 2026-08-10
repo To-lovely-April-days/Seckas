@@ -24,6 +24,12 @@ public sealed class PlacedInstrumentViewModel : ObservableObject
         Definition = definition;
         _scale = scale;
 
+        DriverText = InstrumentDetails.DescribeDriver(definition);
+        Connections = InstrumentDetails.Connections(model, definition);
+        Capabilities = InstrumentDetails.Capabilities(definition);
+        Specifications = InstrumentDetails.Specifications(definition);
+        Telemetry = InstrumentDetails.Telemetry(definition);
+
         _model.Changed += OnModelChanged;
     }
 
@@ -43,6 +49,20 @@ public sealed class PlacedInstrumentViewModel : ObservableObject
         if (e.Change.Property == nameof(PlacedInstrument.InstanceName))
         {
             RaisePropertyChanged(nameof(InstanceName));
+            return;
+        }
+
+        if (e.Change.Property == nameof(PlacedInstrument.IsSimulated))
+        {
+            RaisePropertyChanged(nameof(IsSimulated));
+            return;
+        }
+
+        // 连接参数由 ConnectionFieldViewModel 自己通知，这里没有要刷的。
+        // 但必须拦下来：在 IP 框里敲一个字符就是一次 Changed，
+        // 掉进下面的几何刷新等于每敲一下重排一次台面。
+        if (e.Change.Property == nameof(PlacedInstrument.Connection))
+        {
             return;
         }
 
@@ -76,6 +96,77 @@ public sealed class PlacedInstrumentViewModel : ObservableObject
     public Bitmap? Photo { get; init; }
 
     public bool HasPhoto => Photo is not null;
+
+    /// <summary>属性面板上那张大图（<c>{驱动id}@2x.png</c>）。</summary>
+    /// <remarks>
+    /// 台面上那张是几十像素见方的缩略图，放大到属性面板会糊。
+    /// 缺大图时<b>退回用缩略图</b>而不是留白：糊一点也比一块空白强，
+    /// 空白会让人以为这台设备没配好。缺哪张图由「图片自检」如实报。
+    /// </remarks>
+    public Bitmap? LargePhoto { get; init; }
+
+    /// <summary>属性面板上显示哪一张：优先大图，其次缩略图，都没有就不显示。</summary>
+    public Bitmap? PanelPhoto => LargePhoto ?? Photo;
+
+    public bool HasPanelPhoto => PanelPhoto is not null;
+
+    // ==================== 接入 ====================
+
+    /// <summary>器皿：只占台面位置，没有驱动也没有能力。</summary>
+    public bool IsWare => Definition.IsWare;
+
+    public bool HasDriver => !Definition.IsWare;
+
+    /// <summary>形如「SiLA 2 · 1.4.2」，器皿则是「器皿，不带驱动」。</summary>
+    public string DriverText { get; }
+
+    /// <summary>
+    /// 这一台走仿真，不接真硬件。
+    /// </summary>
+    /// <remarks>
+    /// 按台记，不按整个工作站记：调一份新方法时常常是十几台真的、一台还没到货。
+    /// 只有全局开关的话，那一台没到货就得整台面仿真，而那样验出来的东西
+    /// 说明不了任何问题。
+    /// </remarks>
+    public bool IsSimulated
+    {
+        get => _model.IsSimulated;
+        set
+        {
+            _model.IsSimulated = value;
+            RaisePropertyChanged();
+        }
+    }
+
+    /// <summary>连接参数的几格。模板里的键在前，实例上多出来的补在后面。</summary>
+    public IReadOnlyList<ConnectionFieldViewModel> Connections { get; }
+
+    public bool HasConnections => Connections.Count > 0;
+
+    /// <summary>这台设备声明的能力，逐项带限值和规格。</summary>
+    public IReadOnlyList<CapabilityRowViewModel> Capabilities { get; }
+
+    public bool HasCapabilities => Capabilities.Count > 0;
+
+    /// <summary>
+    /// 带驱动却一项能力都没声明。
+    /// </summary>
+    /// <remarks>
+    /// 器皿没有能力是正常的，所以这一条只对带驱动的设备成立。
+    /// 不区分的话，每一件反应块的属性面板上都会挂一条"没有声明能力"的警告，
+    /// 而那正是让人学会无视警告的做法。
+    /// </remarks>
+    public bool ShowNoCapabilityNote => HasDriver && Capabilities.Count == 0;
+
+    /// <summary>型号自己的规格。只给人看，不参与判断。</summary>
+    public IReadOnlyList<DetailRowViewModel> Specifications { get; }
+
+    public bool HasSpecifications => Specifications.Count > 0;
+
+    /// <summary>这台设备持续报上来的几路数。</summary>
+    public IReadOnlyList<DetailRowViewModel> Telemetry { get; }
+
+    public bool HasTelemetry => Telemetry.Count > 0;
 
     /// <summary>占地尺寸未经厂商规格核实。界面要把这件事说出来。</summary>
     public bool DimensionsUnverified => !Definition.DimensionsVerified;

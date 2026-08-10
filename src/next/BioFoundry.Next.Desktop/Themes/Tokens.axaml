@@ -232,7 +232,11 @@
   <SolidColorBrush x:Key="Stage.Background" Color="{StaticResource Palette.White}" />
   <SolidColorBrush x:Key="Deck.Background" Color="{StaticResource Palette.White}" />
   <SolidColorBrush x:Key="Deck.Border" Color="#e0e4e6" />
-  <SolidColorBrush x:Key="DeckItem.Background" Color="{StaticResource Palette.White}" />
+  <!--
+    DeckItem.Background 已经删掉：台面上的仪器不再有底色（见 Controls.axaml 里
+    Button.deckItem 的说明）。留一个值为白色的色值在这儿，等于把"仪器该有白底"
+    这件事继续写在主题里。
+  -->
   <SolidColorBrush x:Key="DeckItem.Border" Color="#b5b5b5" />
 
   <!-- 旋转手柄。颜色取自图标自身（#3c2d63），与标题栏同色系 -->

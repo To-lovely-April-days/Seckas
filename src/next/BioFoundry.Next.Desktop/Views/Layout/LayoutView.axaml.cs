@@ -5,7 +5,6 @@ using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.VisualTree;
-using BioFoundry.Next.Core.Workcell;
 using BioFoundry.Next.Desktop.Mvvm;
 using BioFoundry.Next.Desktop.ViewModels.Layout;
 
@@ -23,9 +22,14 @@ public partial class LayoutView : UserControl
     private double _dragOriginTopInMillimeters;
     private bool _dragExceededThreshold;
 
-    // 从仪器库拖出
-    private InstrumentDefinition? _libraryDragCandidate;
-    private InstrumentDefinition? _libraryDragging;
+    // 从仪器库拖出。
+    //
+    // 记的是<b>库里那一条的视图模型</b>而不是 InstrumentDefinition：
+    // 拖动缩略图要用设备照片，而照片是视图模型上的（型号定义属于 Core，
+    // 里面不该有位图）。只记 Definition 的话，这里就得再去问一次图片仓库，
+    // 等于在拖动的热路径上重复一次已经做完的事。
+    private InstrumentLibraryItemViewModel? _libraryDragCandidate;
+    private InstrumentLibraryItemViewModel? _libraryDragging;
     private Point _libraryPressPoint;
 
     // 旋转手柄
@@ -88,7 +92,7 @@ public partial class LayoutView : UserControl
             return;
         }
 
-        _libraryDragCandidate = FindDataContext<InstrumentLibraryItemViewModel>(e.Source as Visual)?.Definition;
+        _libraryDragCandidate = FindDataContext<InstrumentLibraryItemViewModel>(e.Source as Visual);
         _libraryPressPoint = e.GetPosition(this);
 
         // 不置 Handled：按钮的点击要照常工作（点一下直接放到台面中心）。
@@ -110,7 +114,7 @@ public partial class LayoutView : UserControl
             return;
         }
 
-        if (_libraryDragCandidate is not { } definition)
+        if (_libraryDragCandidate is not { } item)
         {
             return;
         }
@@ -129,9 +133,9 @@ public partial class LayoutView : UserControl
 
         // 越过阈值，正式开始拖动。
         _libraryDragCandidate = null;
-        _libraryDragging = definition;
+        _libraryDragging = item;
 
-        ShowGhost(definition, model.Scale);
+        ShowGhost(item, model.Scale);
         MoveGhostTo(position);
 
         // 捕获指针，否则移出仪器库之后就收不到移动和抬起事件了。
@@ -142,11 +146,12 @@ public partial class LayoutView : UserControl
     {
         _libraryDragCandidate = null;
 
-        if (_libraryDragging is not { } definition)
+        if (_libraryDragging is not { } item)
         {
             return;
         }
 
+        var definition = item.Definition;
         _libraryDragging = null;
         HideGhost();
         e.Pointer.Capture(null);
@@ -175,9 +180,22 @@ public partial class LayoutView : UserControl
 
     // ==================== 拖动缩略图 ====================
 
-    private void ShowGhost(InstrumentDefinition definition, double scale)
+    /// <summary>
+    /// 显示跟随指针的缩略图。
+    /// </summary>
+    /// <remarks>
+    /// <b>用设备照片，缺图才回落到矢量图形。</b>库里那一格显示的是照片，
+    /// 拖出来变成一个通用矢量轮廓的话，中途会有一瞬间让人以为拖错了东西——
+    /// 尤其是同一类里好几台设备共用一个矢量形状的时候。
+    ///
+    /// 外面那个淡绿底的框保留：它是"还没落下"的标记。台面上的仪器
+    /// 现在是没有底色的，两者要能一眼分开，否则松手前后看不出区别。
+    /// </remarks>
+    private void ShowGhost(InstrumentLibraryItemViewModel item, double scale)
     {
-        _dragGhostImage.Source = FindShape(definition.ShapeKey);
+        var definition = item.Definition;
+
+        _dragGhostImage.Source = (IImage?)item.Photo ?? FindShape(definition.ShapeKey);
 
         // 按台面当前缩放给出真实占地大小。太小时给个下限，否则看不清是什么。
         _dragGhost.Width = Math.Max(48, definition.WidthInMillimeters * scale);

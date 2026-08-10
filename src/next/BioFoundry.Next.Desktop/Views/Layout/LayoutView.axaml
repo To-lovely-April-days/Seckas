@@ -329,6 +329,17 @@
             </Viewbox>
           </Button>
 
+          <!--
+            台面检查。<b>不需要配方就能问</b>——装机那天的顺序就是
+            先摆设备、填 IP、确认驱动认得它们，然后才写方法。
+            只有"配着方法才能检查"的话，那天没有任何东西能说清还差什么。
+          -->
+          <Border Classes="seg">
+            <Button Classes="seg" Command="{Binding CheckDeckCommand}" Content="台面检查"
+                    BorderThickness="0"
+                    ToolTip.Tip="这个台面接好了没有、能做哪些动词。不用先有配方" />
+          </Border>
+
           <TextBlock Text="{Binding DeckSizeText}" Classes="micro" VerticalAlignment="Center"
                      Margin="2,0,4,0" />
         </StackPanel>
@@ -488,7 +499,15 @@
               <TextBlock Classes="section" Text="{Binding InstanceName}"
                          HorizontalAlignment="Center" Margin="0,0,0,2" />
               <TextBlock Classes="note" TextAlignment="Center"
-                         Text="{Binding Definition.DisplayName}" Margin="0,0,0,14" />
+                         Text="{Binding Definition.DisplayName}" Margin="0,0,0,10" />
+
+              <!--
+                大图（assets\devices\{驱动id}@2x.png）。缺 @2x 时退回缩略图，
+                两张都没有就整块不显示——留一个空框比不留更糟，
+                空框会被读成"这台设备没配好"。
+              -->
+              <Image Classes="propPhoto" IsVisible="{Binding HasPanelPhoto}"
+                     Source="{Binding PanelPhoto}" />
 
               <Border Height="1" Background="{StaticResource Divider}" Margin="0,0,0,14" />
 
@@ -532,6 +551,144 @@
                 <TextBlock Classes="note" Foreground="{StaticResource Warning.Foreground}"
                            Text="占地尺寸是估算值，未按厂商规格核实。核实前不要据此判断能否摆得下。" />
               </Border>
+
+              <!-- ════════ 接入 ════════ -->
+              <TextBlock Classes="propGroup" Text="接入" />
+
+              <Grid Classes="formRow" ColumnDefinitions="118,*">
+                <TextBlock Grid.Column="0" Classes="formLabel" Text="驱动" />
+                <TextBlock Grid.Column="1" Classes="body" Text="{Binding DriverText}"
+                           TextWrapping="Wrap" VerticalAlignment="Center" />
+              </Grid>
+
+              <!--
+                仿真按台记，不按整个工作站记：调新方法时常常是十几台真的、
+                一台还没到货。只有全局开关的话，那一台没到货就得整台面仿真，
+                而那样验出来的东西说明不了任何问题。
+              -->
+              <CheckBox IsVisible="{Binding HasDriver}" IsChecked="{Binding IsSimulated}"
+                        Content="这一台走仿真，不接真硬件" Margin="0,4,0,0" />
+
+              <TextBlock Classes="note" Margin="0,2,0,0" IsVisible="{Binding IsSimulated}"
+                         Foreground="{StaticResource Warning.Foreground}"
+                         Text="运行记录里会标出来。一份「跑通了」的记录，如果其中一台是仿真的，那句话的含义完全不同。" />
+
+              <!-- ════════ 连接 ════════ -->
+              <TextBlock Classes="propGroup" Text="连接" IsVisible="{Binding HasConnections}" />
+
+              <ItemsControl ItemsSource="{Binding Connections}" IsVisible="{Binding HasConnections}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Grid Classes="formRow" ColumnDefinitions="118,*">
+                      <StackPanel Grid.Column="0" Orientation="Horizontal">
+                        <TextBlock Classes="formLabel" Text="{Binding Key}" />
+                        <TextBlock Classes="req" Text="必填" IsVisible="{Binding IsRequired}" />
+                      </StackPanel>
+                      <TextBox Grid.Column="1" Classes="formInput"
+                               Text="{Binding Value}" Watermark="{Binding Watermark}" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+
+              <TextBlock Classes="note" Margin="0,4,0,0" IsVisible="{Binding HasConnections}"
+                         Text="留空表示按型号模板走，水印里就是模板值。标「必填」的那几项没有通用答案（IP、串口号、端点），必须按这一台填。" />
+
+              <!-- ════════ 能力 ════════ -->
+              <TextBlock Classes="propGroup" Text="能力" IsVisible="{Binding HasCapabilities}" />
+
+              <ItemsControl ItemsSource="{Binding Capabilities}" IsVisible="{Binding HasCapabilities}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border Classes="capRow">
+                      <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                          <TextBlock Classes="capName" Text="{Binding DisplayName}" />
+                          <TextBlock Classes="capId" Text="{Binding Id}"
+                                     IsVisible="{Binding ShowId}" />
+                          <Border Classes="pill" Margin="6,0,0,0"
+                                  IsVisible="{Binding HasConcurrency}">
+                            <TextBlock Text="{Binding ConcurrencyText}" />
+                          </Border>
+                        </StackPanel>
+
+                        <!-- 能比大小的数 -->
+                        <ItemsControl ItemsSource="{Binding Limits}" IsVisible="{Binding HasLimits}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                              <TextBlock Classes="capLine" Text="{Binding}" />
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <!--
+                          「不设限」是个很强的声明，多数时候的真相是"还没写"。
+                          两者对用户是两回事：前者意味着随便填什么都能派给它，
+                          后者意味着这台设备的匹配根本没在检查。
+                        -->
+                        <TextBlock Classes="capLine" IsVisible="{Binding NoLimits}"
+                                   Foreground="{StaticResource Warning.Foreground}"
+                                   Text="没有声明限值——派活时不会检查这一项的取值范围" />
+
+                        <!-- 只有人读得懂的话。和限值分栏显示，不混成一句 -->
+                        <ItemsControl ItemsSource="{Binding Specifications}"
+                                      IsVisible="{Binding HasSpecifications}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                              <TextBlock Classes="capLine"
+                                         Foreground="{StaticResource Text.Secondary}"
+                                         Text="{Binding}" />
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock Classes="capLine" Text="{Binding Note}"
+                                   IsVisible="{Binding HasNote}"
+                                   Foreground="{StaticResource Text.Secondary}" />
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+
+              <TextBlock Classes="note" Margin="0,6,0,0"
+                         IsVisible="{Binding ShowNoCapabilityNote}"
+                         Foreground="{StaticResource Warning.Foreground}"
+                         Text="这台设备带驱动，却一项能力都没声明——调度不会把任何一步派给它。多半是驱动没报出来，不是它真的什么都不会。" />
+
+              <!-- ════════ 规格 ════════ -->
+              <TextBlock Classes="propGroup" Text="规格" IsVisible="{Binding HasSpecifications}" />
+
+              <ItemsControl ItemsSource="{Binding Specifications}"
+                            IsVisible="{Binding HasSpecifications}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Grid Classes="formRow" ColumnDefinitions="118,*">
+                      <TextBlock Grid.Column="0" Classes="formLabel" Text="{Binding Label}" />
+                      <TextBlock Grid.Column="1" Classes="body" Text="{Binding Value}"
+                                 TextWrapping="Wrap" VerticalAlignment="Center" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+
+              <!-- ════════ 遥测 ════════ -->
+              <TextBlock Classes="propGroup" Text="遥测" IsVisible="{Binding HasTelemetry}" />
+
+              <ItemsControl ItemsSource="{Binding Telemetry}" IsVisible="{Binding HasTelemetry}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Grid Classes="formRow" ColumnDefinitions="118,*">
+                      <TextBlock Grid.Column="0" Classes="formLabel" Text="{Binding Label}" />
+                      <TextBlock Grid.Column="1" Classes="body" Text="{Binding Value}"
+                                 TextWrapping="Wrap" VerticalAlignment="Center" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+
+              <TextBlock Classes="note" Margin="0,4,0,12" IsVisible="{Binding HasTelemetry}"
+                         Text="遥测回答「它现在什么样」，能力回答「能不能让它做这件事」。运行页的曲线和判据里读的内温都从这几路来。" />
 
             </StackPanel>
             </Panel>

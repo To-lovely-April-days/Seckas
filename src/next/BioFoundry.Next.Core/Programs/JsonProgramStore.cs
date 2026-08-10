@@ -121,7 +121,9 @@ public sealed class JsonProgramStore : IProgramStore
                 InstanceName = item.InstanceName,
                 LeftInMillimeters = item.LeftInMillimeters,
                 TopInMillimeters = item.TopInMillimeters,
-                RotationInDegrees = item.RotationInDegrees
+                RotationInDegrees = item.RotationInDegrees,
+                Connection = item.Connection,
+                IsSimulated = item.IsSimulated
             });
         }
 
@@ -327,7 +329,9 @@ public sealed class JsonProgramStore : IProgramStore
                 InstanceName = i.InstanceName,
                 LeftInMillimeters = i.LeftInMillimeters,
                 TopInMillimeters = i.TopInMillimeters,
-                RotationInDegrees = i.RotationInDegrees
+                RotationInDegrees = i.RotationInDegrees,
+                Connection = i.Connection.ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal),
+                IsSimulated = i.IsSimulated
             }).ToList()
         },
         Journal = (program.Journal?.Entries ?? []).Select(e => new ChangeEntryDocument

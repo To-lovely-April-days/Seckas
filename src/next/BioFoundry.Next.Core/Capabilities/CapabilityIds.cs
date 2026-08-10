@@ -152,4 +152,54 @@ public static class CapabilityIds
 
     /// <summary>盘点货位。</summary>
     public const string StorageInventory = "storage.inventory";
+
+    /// <summary>
+    /// 给人看的说法。
+    /// </summary>
+    /// <remarks>
+    /// <b>认不出来的原样返回，不返回「未知能力」。</b>能力是开放字符串，
+    /// 驱动报上来的 <c>acme.sonication</c> 显示成「未知能力」会让人以为驱动接错了；
+    /// 原样显示 <c>acme.sonication</c> 才是实情，而且照着这个名字能去问厂商。
+    ///
+    /// <b>标识本身也要显示，不能只显示中文。</b>属性面板是接驱动的人看的，
+    /// 他要拿这一栏去和 SiLA 的 Feature 名、flowchem 的端点对照。
+    /// 只给中文名等于把这份对照关系藏起来。
+    ///
+    /// 和 <see cref="Drivers.DriverSources.DisplayName"/> 同一个写法：
+    /// 一张表 + 原样兜底。表漏了一项的代价只是少一个中文名，不是显示成空白。
+    /// </remarks>
+    public static string DisplayName(string? capabilityId) => capabilityId switch
+    {
+        LiquidAspirate => "取液",
+        LiquidDispense => "排液",
+        LiquidTransfer => "转移",
+        LiquidWash => "洗针",
+        SolidWeigh => "称重",
+        SolidDispense => "加固体",
+        ThermalRamp => "升降温",
+        ThermalHold => "保温",
+        ThermalRead => "读温度",
+        ThermalOff => "切断热源",
+        AgitationStart => "开始搅拌",
+        AgitationStop => "停止搅拌",
+        AgitationSetSpeed => "调转速",
+        AtmosphereInert => "惰性气氛",
+        VacuumApply => "抽真空",
+        BackPressure => "设定背压",
+        FlowSetRate => "设定流量",
+        ValveSwitch => "切换阀位",
+        EvaporationConcentrate => "旋蒸浓缩",
+        AnalysisInject => "进样",
+        AnalysisMeasure => "测量",
+        TransportMove => "移动",
+        TransportPick => "抓取",
+        TransportPlace => "放置",
+        VesselCap => "压盖",
+        VesselDecap => "开盖",
+        StoragePut => "存入",
+        StorageGet => "取出",
+        StorageInventory => "盘点",
+        null or "" => "（未命名能力）",
+        _ => capabilityId
+    };
 }

@@ -37,7 +37,7 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
         _identity = identity;
 
         Start = new StartViewModel(library, session, store, clock, identity, this, fileDialog, requestExit);
-        Layout = new LayoutViewModel(catalog, session, new DeviceImageStore(), fileDialog);
+        Layout = new LayoutViewModel(catalog, session, operations, new DeviceImageStore(), fileDialog);
         Recipe = new RecipeViewModel(session, operations);
         Batch = new BatchViewModel(session, catalog, operations, fileDialog, id => _ = OpenRecipeAsync(id));
 
