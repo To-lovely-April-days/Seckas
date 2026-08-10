@@ -255,6 +255,18 @@ public sealed class RecipeStepDocument
     public Guid? InstrumentId { get; set; }
 
     public string Note { get; set; } = string.Empty;
+
+    /// <summary>
+    /// 块里面的步骤。只有「重复」这类容器动词才会有。
+    /// </summary>
+    /// <remarks>
+    /// <b>存盘必须带上它。</b>漏掉的话，建好一个重复块、存盘、再打开，
+    /// 块里的步骤全没了——而界面上那个块还在，看起来只是"空块"，
+    /// 谁也不会想到是存盘丢的。这类丢数据的错没有任何补救余地。
+    ///
+    /// 老文件里没有这个字段，反序列化出来是空表，正好等于"平铺的一步"。
+    /// </remarks>
+    public List<RecipeStepDocument> Children { get; set; } = new();
 }
 
 public sealed class SignatureDocument

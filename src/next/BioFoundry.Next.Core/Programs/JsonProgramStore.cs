@@ -240,19 +240,7 @@ public sealed class JsonProgramStore : IProgramStore
 
         foreach (var s in document.Steps)
         {
-            recipe.Steps.Add(new RecipeStep(
-                s.Id == Guid.Empty ? Guid.NewGuid() : s.Id,
-                s.OperationId)
-            {
-                DisplayName = s.DisplayName,
-                Arguments = s.Arguments,
-                Duration = s.Duration,
-                MinimumDuration = s.MinimumDuration,
-                MaximumDuration = s.MaximumDuration,
-                Tolerance = DocumentText.ToTolerance(s.Tolerance),
-                InstrumentId = s.InstrumentId,
-                Note = s.Note
-            });
+            recipe.Steps.Add(ReadStep(s));
         }
 
         // 状态与签名最后恢复，而且走的是专门的恢复入口，不是 Approve()。
@@ -399,19 +387,7 @@ public sealed class JsonProgramStore : IProgramStore
             IsRequired = v.IsRequired,
             Note = v.Note
         }).ToList(),
-        Steps = recipe.Steps.Select(s => new RecipeStepDocument
-        {
-            Id = s.Id,
-            OperationId = s.OperationId,
-            DisplayName = s.DisplayName,
-            Arguments = Map(s.Arguments),
-            Duration = s.Duration,
-            MinimumDuration = s.MinimumDuration,
-            MaximumDuration = s.MaximumDuration,
-            Tolerance = DocumentText.From(s.Tolerance),
-            InstrumentId = s.InstrumentId,
-            Note = s.Note
-        }).ToList(),
+        Steps = recipe.Steps.Select(WriteStep).ToList(),
         Signatures = recipe.Signatures.Select(s => new SignatureDocument
         {
             ActorId = s.ActorId,
@@ -452,6 +428,52 @@ public sealed class JsonProgramStore : IProgramStore
     };
 
     /// <summary>只读表转成可序列化的字典。键的顺序按名字排——不排的话每次存盘 diff 都是乱的。</summary>
+    /// <summary>
+    /// 读一步，连同块里的子步骤。
+    /// </summary>
+    /// <remarks>
+    /// 读写两边都必须递归，而且必须成对改。只改一边的后果是单向丢数据——
+    /// 存得进读不出，或者读得出存不回，两种都要等到用户重开一次文件才发现。
+    /// </remarks>
+    private static RecipeStep ReadStep(RecipeStepDocument s)
+    {
+        var step = new RecipeStep(
+            s.Id == Guid.Empty ? Guid.NewGuid() : s.Id,
+            s.OperationId)
+        {
+            DisplayName = s.DisplayName,
+            Arguments = s.Arguments,
+            Duration = s.Duration,
+            MinimumDuration = s.MinimumDuration,
+            MaximumDuration = s.MaximumDuration,
+            Tolerance = DocumentText.ToTolerance(s.Tolerance),
+            InstrumentId = s.InstrumentId,
+            Note = s.Note
+        };
+
+        foreach (var child in s.Children)
+        {
+            step.Children.Add(ReadStep(child));
+        }
+
+        return step;
+    }
+
+    private static RecipeStepDocument WriteStep(RecipeStep s) => new()
+    {
+        Id = s.Id,
+        OperationId = s.OperationId,
+        DisplayName = s.DisplayName,
+        Arguments = Map(s.Arguments),
+        Duration = s.Duration,
+        MinimumDuration = s.MinimumDuration,
+        MaximumDuration = s.MaximumDuration,
+        Tolerance = DocumentText.From(s.Tolerance),
+        InstrumentId = s.InstrumentId,
+        Note = s.Note,
+        Children = s.Children.Select(WriteStep).ToList()
+    };
+
     private static Dictionary<string, string> Map(IReadOnlyDictionary<string, string> map)
         => map.OrderBy(p => p.Key, StringComparer.Ordinal)
             .ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);

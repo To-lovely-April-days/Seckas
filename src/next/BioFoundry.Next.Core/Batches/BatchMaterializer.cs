@@ -1,3 +1,4 @@
+using System.Globalization;
 using BioFoundry.Next.Core.Diagnostics;
 using BioFoundry.Next.Core.Processes;
 using BioFoundry.Next.Core.Recipes;
@@ -27,6 +28,9 @@ public sealed record MaterializedBatch(
 /// </remarks>
 public static class BatchMaterializer
 {
+    /// <summary>一个循环最多展开多少轮。理由同 BatchExpander.MaxRows：超了报错，不截断。</summary>
+    private const int MaximumRounds = 200;
+
     public static MaterializedBatch Materialize(
         Batch batch, Recipe recipe, IProcessOperationCatalog catalog, Guid processId)
     {
@@ -55,13 +59,101 @@ public static class BatchMaterializer
 
             foreach (var template in recipe.Steps)
             {
-                sequence.Steps.Add(BuildStep(template, catalog, row, issues));
+                AddSteps(template, sequence, catalog, row, issues);
             }
 
             process.Sequences.Add(sequence);
         }
 
         return new MaterializedBatch(process, plan, issues);
+    }
+
+    /// <summary>
+    /// 把一步（连同它是块的话，块里的内容）摊进序列。
+    /// </summary>
+    /// <remarks>
+    /// <b>固定次数的循环在这里就展开成 N 遍。</b>和整个物化层的原则一致：
+    /// "要看情况"的东西越早消掉越好，排程和运行两层不该知道循环的存在，
+    /// 它们拿到的就该是一串确定的活。
+    ///
+    /// 按条件走的循环展不开——条件要到运行时才知道——所以<b>报错，不放行</b>。
+    /// 绝不能只把块本身当一步加进去而丢掉块里的内容：那样批次会安静地
+    /// 少做一整段工序，而生成出来的流程看起来一切正常。这种错在黑灯运行里
+    /// 要到第二天看结果时才会暴露，而那时料已经废了。
+    /// </remarks>
+    private static void AddSteps(
+        RecipeStep template,
+        ProcessSequence sequence,
+        IProcessOperationCatalog catalog,
+        BatchRow row,
+        List<BatchIssue> issues)
+    {
+        var operation = catalog.Find(template.OperationId);
+
+        if (operation?.IsContainer != true)
+        {
+            sequence.Steps.Add(BuildStep(template, catalog, row, issues));
+            return;
+        }
+
+        var label = string.IsNullOrWhiteSpace(template.DisplayName)
+            ? operation.DisplayName
+            : template.DisplayName;
+
+        template.Arguments.TryGetValue(RepeatModes.Keys.Mode, out var mode);
+
+        if (!string.Equals(mode, RepeatModes.FixedCount, StringComparison.Ordinal))
+        {
+            issues.Add(new BatchIssue(
+                IssueSeverity.Error,
+                $"「{label}」是按「{(string.IsNullOrWhiteSpace(mode) ? "未选" : mode)}」走的循环，展不成批次",
+                "轮数要到运行时才知道，运行层还没接进来。"
+                    + "先改成「固定次数」，或者把这一段单独做成一份配方",
+                row.Index));
+            return;
+        }
+
+        template.Arguments.TryGetValue(RepeatModes.Keys.Count, out var raw);
+        var text = Resolve(raw ?? string.Empty, row, issues, $"「{label}」的次数");
+
+        if (!int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var rounds))
+        {
+            issues.Add(new BatchIssue(
+                IssueSeverity.Error,
+                $"「{label}」的次数「{text}」不是整数",
+                "填一个整数，或者引用一个批次可覆盖的数值变量",
+                row.Index));
+            return;
+        }
+
+        if (rounds < 1 || rounds > MaximumRounds)
+        {
+            issues.Add(new BatchIssue(
+                IssueSeverity.Error,
+                $"「{label}」要重复 {rounds} 轮",
+                $"轮数得在 1 到 {MaximumRounds} 之间。展开出来的步骤要一条条排进日程，"
+                    + "太多的话这条工序会长时间占住台面",
+                row.Index));
+            return;
+        }
+
+        if (template.Children.Count == 0)
+        {
+            issues.Add(new BatchIssue(
+                IssueSeverity.Warning,
+                $"「{label}」是个空块，重复 {rounds} 轮也什么都不做",
+                "把要重复的步骤放进去，或者删掉这个块",
+                row.Index));
+            return;
+        }
+
+        for (var round = 0; round < rounds; round++)
+        {
+            foreach (var child in template.Children)
+            {
+                AddSteps(child, sequence, catalog, row, issues);
+            }
+        }
     }
 
     private static ProcessStep BuildStep(
