@@ -99,6 +99,17 @@ public static class BatchMaterializer
     {
         var operation = catalog.Find(template.OperationId);
 
+        // 「否则」只是分支块里的一条分隔线，本身不是一件活，不摊进流程。
+        //
+        // 正常情况下走不到这里——分支块展不开，会在下面直接报错返回，
+        // 根本不会递归到它的孩子。但物化器<b>不能假设校验器跑过</b>：
+        // 现在这个方法还没有调用方，将来接进运行层时谁先谁后不由它决定。
+        // 漏掉这一句的话，一条落单的「否则」会变成流程里一件谁也不认识的活。
+        if (string.Equals(template.OperationId, BlockOperations.Otherwise, StringComparison.Ordinal))
+        {
+            return;
+        }
+
         // 动词认不出来（配方来自装了别的驱动的机器）时，如果它还带着子步骤，
         // 那就是一个我们不认识的块——直接当普通一步加进去会把块里的内容
         // 全部丢掉，而这正是本方法注释里说"绝不能"发生的事。
