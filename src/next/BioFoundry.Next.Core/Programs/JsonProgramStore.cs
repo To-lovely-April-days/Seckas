@@ -271,6 +271,7 @@ public sealed class JsonProgramStore : IProgramStore
         {
             Note = document.Note,
             Expansion = DocumentText.ToExpansion(document.Expansion),
+            Execution = DocumentText.ToExecution(document.Execution),
             Overrides = document.Overrides,
             Worklist = document.Worklist.Select(r => (IReadOnlyDictionary<string, string>)r).ToList()
         };
@@ -289,6 +290,22 @@ public sealed class JsonProgramStore : IProgramStore
         {
             batch.Factors.Add(new BatchFactor(f.VariableKey, f.Levels));
         }
+
+        // 每行取值要在目标位读完之后再挂，而且只认真实存在的目标位。
+        // 认不出的键是它对应的位子已经不在了——留着不但没有归属，
+        // 还会在展开时以"某个位单独填了值"的名义参与校验。
+        var known = batch.Targets.Select(t => t.Id).ToHashSet();
+        var rows = new Dictionary<Guid, IReadOnlyDictionary<string, string>>();
+
+        foreach (var pair in document.RowOverrides)
+        {
+            if (Guid.TryParse(pair.Key, out var id) && known.Contains(id))
+            {
+                rows[id] = pair.Value;
+            }
+        }
+
+        batch.RowOverrides = rows;
 
         batch.RestoreStatus(DocumentText.ToBatchStatus(document.Status));
         return batch;
@@ -408,6 +425,7 @@ public sealed class JsonProgramStore : IProgramStore
         RecipeName = batch.RecipeName,
         RecipeVersion = batch.RecipeVersion,
         Expansion = DocumentText.From(batch.Expansion),
+        Execution = DocumentText.From(batch.Execution),
         Status = DocumentText.From(batch.Status),
         Note = batch.Note,
         Targets = batch.Targets.Select(t => new BatchTargetDocument
@@ -424,7 +442,10 @@ public sealed class JsonProgramStore : IProgramStore
             Levels = f.Levels.ToList()
         }).ToList(),
         Overrides = Map(batch.Overrides),
-        Worklist = batch.Worklist.Select(row => Map(row)).ToList()
+        Worklist = batch.Worklist.Select(row => Map(row)).ToList(),
+        RowOverrides = batch.RowOverrides
+            .OrderBy(p => p.Key)
+            .ToDictionary(p => p.Key.ToString(), p => Map(p.Value))
     };
 
     /// <summary>只读表转成可序列化的字典。键的顺序按名字排——不排的话每次存盘 diff 都是乱的。</summary>

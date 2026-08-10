@@ -305,6 +305,9 @@ public sealed class BatchDocument
     /// <summary>逐位映射 / 全因子 / 工作单导入。</summary>
     public string Expansion { get; set; } = "Positional";
 
+    /// <summary>并行 / 串行。缺省并行——老文件里没有这一项。</summary>
+    public string Execution { get; set; } = "Parallel";
+
     /// <summary>在编 / 已发布。</summary>
     public string Status { get; set; } = "Draft";
 
@@ -319,6 +322,19 @@ public sealed class BatchDocument
 
     /// <summary>工作单。一项一行，键是变量名。</summary>
     public List<Dictionary<string, string>> Worklist { get; set; } = new();
+
+    /// <summary>
+    /// 单独某几个位上的取值。键是目标位的 Id。
+    /// </summary>
+    /// <remarks>
+    /// 按目标位 Id 存而不是按行号，理由见 <c>Batch.RowOverrides</c>：
+    /// 按行号的话，删掉一个目标位会让后面所有行的值集体串位，
+    /// 而串位之后每一行看起来都还是合法的。
+    ///
+    /// Guid 不能直接当 JSON 的键，所以落成字符串；读回来认不出的键就丢掉——
+    /// 那是它对应的目标位已经不在了，留着也没有归属。
+    /// </remarks>
+    public Dictionary<string, Dictionary<string, string>> RowOverrides { get; set; } = new();
 }
 
 public sealed class BatchTargetDocument

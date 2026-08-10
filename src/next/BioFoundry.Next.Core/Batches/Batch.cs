@@ -37,6 +37,24 @@ public enum BatchExpansion
     Worklist
 }
 
+/// <summary>这一批的各行怎么跑。</summary>
+/// <remarks>
+/// <b>不是显示选项，是排程的输入。</b>并行下多行同时占用共享设备
+/// （移液、称量、控温都是全台面共享的），排程要按争抢来排；
+/// 串行下一次只有一行在跑，共享设备不会撞车，但总时长是各行之和。
+///
+/// 放在批次上而不是配方上：同一份配方，八个位赶工期时并行、
+/// 复现关键实验时串行，配方本身没有变。
+/// </remarks>
+public enum BatchExecution
+{
+    /// <summary>并行。保温、静置这类等待期间共享设备让给别的行。</summary>
+    Parallel,
+
+    /// <summary>串行。一位跑完再跑下一位，互不抢占。</summary>
+    Serial
+}
+
 /// <summary>批次的状态。</summary>
 public enum BatchStatus
 {
@@ -94,8 +112,11 @@ public sealed class Batch
     private string _name;
     private string _note = string.Empty;
     private BatchExpansion _expansion = BatchExpansion.Positional;
+    private BatchExecution _execution = BatchExecution.Parallel;
     private BatchStatus _status = BatchStatus.Draft;
     private IReadOnlyDictionary<string, string> _overrides = ArgumentMap.Empty;
+    private IReadOnlyDictionary<Guid, IReadOnlyDictionary<string, string>> _rowOverrides
+        = new Dictionary<Guid, IReadOnlyDictionary<string, string>>();
     private IReadOnlyList<IReadOnlyDictionary<string, string>> _worklist
         = Array.Empty<IReadOnlyDictionary<string, string>>();
 
@@ -140,6 +161,13 @@ public sealed class Batch
         set => Set(ref _expansion, value);
     }
 
+    /// <summary>各行并行还是串行。排程的输入，不是显示选项。</summary>
+    public BatchExecution Execution
+    {
+        get => _execution;
+        set => Set(ref _execution, value);
+    }
+
     public BatchStatus Status
     {
         get => _status;
@@ -182,6 +210,109 @@ public sealed class Batch
     /// <summary>改一项覆盖值。</summary>
     public void SetOverride(string key, string? value)
         => Overrides = ArgumentMap.With(_overrides, key, value);
+
+    /// <summary>
+    /// 单独某一个目标位上的取值。<b>按目标位的 Id 存，不按行号。</b>
+    /// </summary>
+    /// <remarks>
+    /// 逐位映射的原意是"每行参数都一样，只为了量"，但平行筛选恰恰要
+    /// 八个位跑八种硼酸——那是这个界面最常见的用法，不是例外。
+    ///
+    /// 按下标存会在删除目标位时把后面所有行的值集体串位，
+    /// 而<b>串位之后每一行看起来都还是合法的</b>：位号对、值也对，
+    /// 只是对错了位。这种错在跑完之前发现不了，跑完也未必发现得了。
+    ///
+    /// 删掉的目标位留下的那一条会成为孤儿，无害——展开时按目标位查，
+    /// 查不到就用不上；而把目标位加回来时，原来填的值还在。
+    /// </remarks>
+    public IReadOnlyDictionary<Guid, IReadOnlyDictionary<string, string>> RowOverrides
+    {
+        get => _rowOverrides;
+        set
+        {
+            var next = (value ?? new Dictionary<Guid, IReadOnlyDictionary<string, string>>())
+                .ToDictionary(p => p.Key, p => ArgumentMap.Copy(p.Value));
+
+            if (SameRows(_rowOverrides, next))
+            {
+                return;
+            }
+
+            var old = _rowOverrides;
+            _rowOverrides = next;
+
+            Raise(new ModelChange(AuditKind, Id, _name, nameof(RowOverrides),
+                $"{old.Count} 个位有单独取值", $"{next.Count} 个位有单独取值"));
+        }
+    }
+
+    /// <summary>读某一个位上这一项的值。没单独填过返回 null。</summary>
+    public string? RowOverride(Guid targetId, string key)
+        => _rowOverrides.TryGetValue(targetId, out var row) && row.TryGetValue(key, out var value)
+            ? value
+            : null;
+
+    /// <summary>
+    /// 改某一个位上的一项。
+    /// </summary>
+    /// <remarks>
+    /// 值为空就把这一项删掉，而不是存一个空串：留着空串的话，
+    /// 展开时它会盖掉配方缺省值，于是"我把它清空了"变成"这一位没有值"。
+    /// 清空的本意是"回到全批统一的那个值"。
+    /// </remarks>
+    public void SetRowOverride(Guid targetId, string key, string? value)
+    {
+        var row = _rowOverrides.TryGetValue(targetId, out var found) ? found : ArgumentMap.Empty;
+        var next = ArgumentMap.With(row, key, value);
+
+        var all = new Dictionary<Guid, IReadOnlyDictionary<string, string>>(_rowOverrides);
+
+        if (next.Count == 0)
+        {
+            all.Remove(targetId);
+        }
+        else
+        {
+            all[targetId] = next;
+        }
+
+        RowOverrides = all;
+    }
+
+    /// <summary>把某一个位恢复成全批统一的取值。</summary>
+    public void ClearRowOverrides(Guid targetId)
+    {
+        if (!_rowOverrides.ContainsKey(targetId))
+        {
+            return;
+        }
+
+        var all = new Dictionary<Guid, IReadOnlyDictionary<string, string>>(_rowOverrides);
+        all.Remove(targetId);
+
+        RowOverrides = all;
+    }
+
+    private static bool SameRows(
+        IReadOnlyDictionary<Guid, IReadOnlyDictionary<string, string>> left,
+        IReadOnlyDictionary<Guid, IReadOnlyDictionary<string, string>> right)
+    {
+        if (left.Count != right.Count)
+        {
+            return false;
+        }
+
+        foreach (var pair in left)
+        {
+            if (!right.TryGetValue(pair.Key, out var other)
+                || !ArgumentMap.SameContent(pair.Value, other))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     /// <summary>
     /// 工作单。只在 <see cref="BatchExpansion.Worklist"/> 下用。一项一行，键是变量名。

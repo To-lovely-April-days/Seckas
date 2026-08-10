@@ -150,6 +150,12 @@ internal static class DocumentText
 
     // ---------------- 批次 ----------------
 
+    public static string From(BatchExecution value)
+        => value == BatchExecution.Serial ? "Serial" : "Parallel";
+
+    public static BatchExecution ToExecution(string? text)
+        => text == "Serial" ? BatchExecution.Serial : BatchExecution.Parallel;
+
     public static string From(BatchExpansion value) => value switch
     {
         BatchExpansion.Positional => "Positional",

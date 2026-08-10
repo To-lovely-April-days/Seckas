@@ -7,6 +7,7 @@ using BioFoundry.Next.Core.Time;
 using BioFoundry.Next.Core.Workcell;
 using BioFoundry.Next.Desktop.Mvvm;
 using BioFoundry.Next.Desktop.Navigation;
+using BioFoundry.Next.Desktop.ViewModels.Batch;
 using BioFoundry.Next.Desktop.Services;
 using BioFoundry.Next.Desktop.ViewModels.Layout;
 using BioFoundry.Next.Desktop.ViewModels.Recipe;
@@ -37,6 +38,7 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
         Start = new StartViewModel(library, session, store, clock, identity, this, fileDialog, requestExit);
         Layout = new LayoutViewModel(catalog, session);
         Recipe = new RecipeViewModel(session, operations);
+        Batch = new BatchViewModel(session, catalog, id => _ = OpenRecipeAsync(id));
 
         NavigateCommand = new RelayCommand(
             parameter =>
@@ -87,6 +89,8 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
 
     public RecipeViewModel Recipe { get; }
 
+    public BatchViewModel Batch { get; }
+
     public RelayCommand NavigateCommand { get; }
 
     // 快捷键要绑到这里。转发给 Start 页而不是复制一份实现——
@@ -126,7 +130,7 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
     public bool IsEngineering => Current == AppView.Engineering;
 
     /// <summary>还没实现的页面走统一的占位视图。已实现的页面加进上面的判断后，从这里去掉。</summary>
-    public bool IsPlaceholderView => !IsStart && !IsLayout && !IsRecipe;
+    public bool IsPlaceholderView => !IsStart && !IsLayout && !IsRecipe && !IsBatch;
 
     public string WindowTitle
     {
@@ -190,6 +194,31 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
         else if (view == AppView.Recipe)
         {
             _ = Recipe.LoadAsync();
+        }
+        else if (view == AppView.Batch)
+        {
+            _ = Batch.LoadAsync();
+        }
+    }
+
+    /// <summary>
+    /// 跳到配方页并把指定的那一份选中。
+    /// </summary>
+    /// <remarks>
+    /// <b>必须等加载完再选。</b>导航只是把 LoadAsync 甩出去，
+    /// 那之后配方列表才填好——立刻去设 SelectedRecipe 的话，
+    /// 加载完成时会把它重置成第一份，而用户看到的是"点了没反应，
+    /// 还跳到了别人的配方上"。
+    /// </remarks>
+    private async Task OpenRecipeAsync(Guid recipeId)
+    {
+        NavigateTo(AppView.Recipe);
+
+        await Recipe.LoadAsync().ConfigureAwait(true);
+
+        if (Recipe.Recipes.FirstOrDefault(r => r.Model.Id == recipeId) is { } summary)
+        {
+            Recipe.SelectedRecipe = summary;
         }
     }
 

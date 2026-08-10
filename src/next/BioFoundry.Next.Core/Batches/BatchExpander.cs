@@ -176,9 +176,7 @@ public static class BatchExpander
     private static IReadOnlyList<IReadOnlyDictionary<string, string>>? BuildPerRowValues(
         Batch batch, Recipe recipe, List<BatchIssue> issues) => batch.Expansion switch
     {
-        BatchExpansion.Positional => Enumerable
-            .Repeat(ArgumentMap.Empty, batch.Targets.Count)
-            .ToList(),
+        BatchExpansion.Positional => BuildPositional(batch, recipe, issues),
 
         BatchExpansion.FullFactorial => BuildFactorial(batch, recipe, issues),
 
@@ -292,6 +290,36 @@ public static class BatchExpander
         return rows;
     }
 
+    /// <summary>
+    /// 逐位映射：缺省每行一样，单独给某一位填过的按填的来。
+    /// </summary>
+    /// <remarks>
+    /// 「参数都一样，只为了量」是这个模式的<b>缺省</b>，不是它的全部。
+    /// 八个位跑八种硼酸——平行筛选——是这个界面最常见的用法。
+    ///
+    /// 按目标位的 Id 取，不按行号。行号会因为删掉一个位而让后面
+    /// 整体串位，<b>而串位之后每一行看起来都还是合法的</b>：位号对、
+    /// 值也对，只是对错了位。这种错跑完之前发现不了。
+    /// </remarks>
+    private static IReadOnlyList<IReadOnlyDictionary<string, string>>? BuildPositional(
+        Batch batch, Recipe recipe, List<BatchIssue> issues)
+    {
+        var keys = batch.Targets
+            .Where(t => batch.RowOverrides.ContainsKey(t.Id))
+            .SelectMany(t => batch.RowOverrides[t.Id].Keys);
+
+        if (!CheckColumns(keys, recipe, "某个反应位上单独填的值", "项", issues))
+        {
+            return null;
+        }
+
+        return batch.Targets
+            .Select(t => batch.RowOverrides.TryGetValue(t.Id, out var row)
+                ? Normalize(row, recipe)
+                : ArgumentMap.Empty)
+            .ToList();
+    }
+
     private static IReadOnlyList<IReadOnlyDictionary<string, string>>? BuildWorklist(
         Batch batch, Recipe recipe, List<BatchIssue> issues)
     {
@@ -305,11 +333,37 @@ public static class BatchExpander
             return null;
         }
 
-        var rejected = false;
+        var keys = batch.Worklist.SelectMany(r => r.Keys);
 
-        // 列名只查一遍。一张 200 行的表如果列名写错，
-        // 逐行报错会刷出 200 条一模一样的提示，用户什么也看不出来。
-        foreach (var key in batch.Worklist.SelectMany(r => r.Keys).Distinct(StringComparer.Ordinal))
+        if (!CheckColumns(keys, recipe, "工作单", "列", issues))
+        {
+            return null;
+        }
+
+        return batch.Worklist.Select(row => Normalize(row, recipe)).ToList();
+    }
+
+    /// <summary>
+    /// 这些变量名过不过得了安全区这道闸。
+    /// </summary>
+    /// <remarks>
+    /// <b>只查一遍名字，不逐行查。</b>一张 200 行的表如果列名写错，
+    /// 逐行报错会刷出 200 条一模一样的提示，用户什么也看不出来。
+    ///
+    /// 这是安全区在运行前的最后一道闸：界面上没有入口去改配方没开放的变量，
+    /// 但方法文件是可以手改的，接口也可能被别的程序调。所以逐位映射的
+    /// 每行取值也要过这一关——它和工作单是同一种东西，只是入口不同。
+    /// </remarks>
+    private static bool CheckColumns(
+        IEnumerable<string> keys,
+        Recipe recipe,
+        string source,
+        string unit,
+        List<BatchIssue> issues)
+    {
+        var ok = true;
+
+        foreach (var key in keys.Distinct(StringComparer.Ordinal))
         {
             var variable = recipe.FindVariable(key);
 
@@ -317,10 +371,11 @@ public static class BatchExpander
             {
                 issues.Add(new BatchIssue(
                     IssueSeverity.Error,
-                    $"工作单里有一列叫「{key}」，配方 {recipe.Name} v{recipe.Version} 里没有这个变量",
-                    "把列名改成配方里的变量名，或者删掉这一列",
+                    $"{source}里有一{unit}叫「{key}」，配方 {recipe.Name} v{recipe.Version} 里没有这个变量",
+                    $"把它改成配方里的变量名，或者删掉这一{unit}",
                     null, key));
-                rejected = true;
+
+                ok = false;
                 continue;
             }
 
@@ -328,25 +383,23 @@ public static class BatchExpander
             {
                 issues.Add(new BatchIssue(
                     IssueSeverity.Error,
-                    $"工作单想改「{variable.DisplayName}」，但配方没有把它开放给批次",
-                    "删掉这一列。确实需要每批不同的话，请方法工程师把它标成「批次可改」",
+                    $"{source}想改「{variable.DisplayName}」，但配方没有把它开放给批次",
+                    $"删掉这一{unit}。确实需要每批不同的话，请方法工程师把它标成「批次可改」",
                     null, key));
-                rejected = true;
+
+                ok = false;
             }
         }
 
-        if (rejected)
-        {
-            return null;
-        }
-
-        return batch.Worklist
-            .Select(row => (IReadOnlyDictionary<string, string>)row.ToDictionary(
-                p => p.Key,
-                p => ValueCheck.Normalize(recipe.FindVariable(p.Key)!, p.Value),
-                StringComparer.Ordinal))
-            .ToList();
+        return ok;
     }
+
+    private static IReadOnlyDictionary<string, string> Normalize(
+        IReadOnlyDictionary<string, string> row, Recipe recipe)
+        => row.ToDictionary(
+            p => p.Key,
+            p => ValueCheck.Normalize(recipe.FindVariable(p.Key)!, p.Value),
+            StringComparer.Ordinal);
 
     private static void CheckTargetCount(Batch batch, int rowCount, List<BatchIssue> issues)
     {

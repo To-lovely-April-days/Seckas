@@ -1,0 +1,730 @@
+using System.Collections.ObjectModel;
+using BioFoundry.Next.Core.Batches;
+using BioFoundry.Next.Core.Programs;
+using BioFoundry.Next.Core.Session;
+using BioFoundry.Next.Core.Workcell;
+using BioFoundry.Next.Desktop.Mvvm;
+using CoreBatch = BioFoundry.Next.Core.Batches.Batch;
+using CoreRecipe = BioFoundry.Next.Core.Recipes.Recipe;
+
+namespace BioFoundry.Next.Desktop.ViewModels.Batch;
+
+/// <summary>
+/// 批次页——把配方铺到具体的位置和具体的值上。
+/// </summary>
+/// <remarks>
+/// 三栏，照原型：
+///   左  目标反应位（按设备的区组分列）+ 展开方式 + 执行方式
+///   中  变量矩阵：一行一个反应位，一列一个变量
+///   右  排程预估 / 共享设备占用 / 物料总需求（还没接，见 ROADMAP）
+///
+/// <b>这一页是两层模型在界面上的兑现。</b>矩阵的列不是写死的表头，
+/// 是配方里勾了「批次可覆盖」的那些变量——方法工程师在配方页勾掉一个，
+/// 这里的列立刻少一列。操作员改不了别的，不是因为界面禁用了，
+/// 是因为压根没有那一列。
+///
+/// 目标位来自<b>台面</b>，不是随便填的字符串：台面上摆了哪台设备、
+/// 那台设备有哪几组位、每组有哪些位号，逐级列出来。台面上没有的位子
+/// 在这里根本选不到，也就不会等到运行时机械臂扑空。
+/// </remarks>
+public sealed class BatchViewModel : ObservableObject
+{
+    private readonly IWorkcellSession _session;
+    private readonly IInstrumentCatalog _instruments;
+
+    /// <summary>
+    /// 跳到配方页并把那一份选中。
+    /// </summary>
+    /// <remarks>
+    /// 传一个回调，而不是往 <c>INavigator</c> 上加方法：只有这一处需要
+    /// "跳过去并且选中某一份"，为它把导航接口撑大，往后每个页面都会往上加一条。
+    /// 也不直接引用 RecipeViewModel——两个页面互相持有，谁先构造都成问题。
+    /// </remarks>
+    private readonly Action<Guid> _openRecipe;
+
+    private readonly Dictionary<string, InstrumentDefinition> _definitions = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// 勾掉的位子留下的目标位记录。
+    /// </summary>
+    /// <remarks>
+    /// <b>连 Id 一起留着，不是留一份副本。</b>每行单独填的值按目标位的 Id 存，
+    /// 重新勾上时若换了个新 Id，用户刚才填的一行值就凭空没了——
+    /// 而他做的动作只是"手滑取消了一下又勾回来"。
+    /// </remarks>
+    private readonly Dictionary<string, BatchTarget> _retired = new(StringComparer.Ordinal);
+
+    private bool _loaded;
+    private bool _syncing;
+
+    private CoreBatch? _batch;
+    private BatchRowViewModel? _selectedRow;
+
+    public BatchViewModel(
+        IWorkcellSession session, IInstrumentCatalog instruments, Action<Guid> openRecipe)
+    {
+        _session = session;
+        _instruments = instruments;
+        _openRecipe = openRecipe;
+
+        NewBatchCommand = new RelayCommand(NewBatch, () => Recipes().Any());
+        CloneBatchCommand = new RelayCommand(CloneBatch, () => _batch is not null);
+        DeleteBatchCommand = new RelayCommand(DeleteBatch, () => _batch is not null);
+
+        AddRowCommand = new RelayCommand(AddRow, () => IsEditable && FirstFreeZone() is not null);
+        DuplicateRowCommand = new RelayCommand(DuplicateRow, () => IsEditable && _selectedRow is not null);
+        ResetRowCommand = new RelayCommand(ResetRow, () => IsEditable && _selectedRow is not null);
+
+        GoToRecipeCommand = new RelayCommand(
+            () => _openRecipe(_batch!.RecipeId), () => _batch is not null);
+
+        _session.ProgramChanged += (_, _) =>
+        {
+            _loaded = false;
+            _batch = null;
+            _ = LoadAsync();
+        };
+    }
+
+    // ── 顶部工具条 ────────────────────────────────────────────────
+
+    public ObservableCollection<BatchPickViewModel> Batches { get; } = new();
+
+    private BatchPickViewModel? _selectedBatch;
+
+    public BatchPickViewModel? SelectedBatch
+    {
+        get => _selectedBatch;
+        set
+        {
+            if (!Set(ref _selectedBatch, value) || _syncing)
+            {
+                return;
+            }
+
+            _batch = value is null ? null : _session.Program?.Batches.FirstOrDefault(b => b.Id == value.Id);
+            Rebuild();
+        }
+    }
+
+    /// <summary>配方名 + 版本。这里显示的是<b>快照</b>——配方后来改名了也不改这里。</summary>
+    public string RecipeTitle => _batch is null
+        ? "尚未选择批次"
+        : $"{_batch.RecipeName} v{_batch.RecipeVersion}";
+
+    /// <summary>规模：几个位、几步、一共多少个任务。</summary>
+    public string ScaleText
+    {
+        get
+        {
+            if (_batch is null)
+            {
+                return string.Empty;
+            }
+
+            var positions = _batch.Targets.Count;
+            var steps = FindRecipe()?.AllSteps.Count() ?? 0;
+
+            return $"{positions} 个反应位 · {steps} 步 × {positions} = {steps * positions} 个任务";
+        }
+    }
+
+    public string StatusText => _batch?.Status == BatchStatus.Released ? "已发布" : "草稿";
+
+    /// <summary>已发布的批次参数就此冻结。禁用只是提前告知，真正的拒绝在模型里。</summary>
+    public bool IsEditable => _batch is { Status: BatchStatus.Draft };
+
+    public bool HasBatch => _batch is not null;
+
+    public RelayCommand NewBatchCommand { get; }
+
+    public RelayCommand CloneBatchCommand { get; }
+
+    public RelayCommand DeleteBatchCommand { get; }
+
+    public RelayCommand GoToRecipeCommand { get; }
+
+    // ── 左栏：目标位 + 展开 / 执行 ────────────────────────────────
+
+    public ObservableCollection<ZoneGroupViewModel> ZoneGroups { get; } = new();
+
+    public string ZoneCountText
+    {
+        get
+        {
+            var all = ZoneGroups.Sum(g => g.Zones.Count);
+            var on = ZoneGroups.Sum(g => g.Zones.Count(z => z.IsChosen));
+
+            return $"{on} / {all}";
+        }
+    }
+
+    public bool HasZones => ZoneGroups.Count > 0;
+
+    /// <summary>
+    /// 展开方式的中文说法。顺序必须和 <see cref="BatchExpansion"/> 一一对应，转换靠下标。
+    /// </summary>
+    /// <remarks>
+    /// 数组而不是 IReadOnlyList：后者没有 IndexOf。
+    /// 也不要拿 <c>is string[]</c> 去反查——集合表达式生成什么类型是实现细节，
+    /// 哪天它不再是数组，模式匹配会安静地失败，下拉从此选不动。
+    /// </remarks>
+    private static readonly string[] ExpansionNames =
+        ["逐位映射（一位一行）", "全因子 DOE 展开", "从工作单导入"];
+
+    public IReadOnlyList<string> ExpansionOptions => ExpansionNames;
+
+    public string Expansion
+    {
+        get => ExpansionNames[(int)(_batch?.Expansion ?? BatchExpansion.Positional)];
+        set
+        {
+            var index = Array.IndexOf(ExpansionNames, value ?? string.Empty);
+
+            // 认不出来就什么都不做。找不到返回 −1，拿它去转枚举会落到
+            // 第一个值——把「从工作单导入」悄悄变成「逐位映射」，
+            // 而绑定在中间态传一次空值就够触发这件事。
+            if (index < 0 || _batch is null || _batch.Expansion == (BatchExpansion)index)
+            {
+                return;
+            }
+
+            _batch.Expansion = (BatchExpansion)index;
+
+            RaisePropertyChanged();
+            RaisePropertyChanged(nameof(ExpansionHint));
+            RaisePropertyChanged(nameof(IsPositional));
+            Rebuild();
+        }
+    }
+
+    public string ExpansionHint => _batch?.Expansion switch
+    {
+        BatchExpansion.FullFactorial => "挑几个变量各给一串取值，做笛卡尔积。还没接上，见 ROADMAP",
+        BatchExpansion.Worklist => "从 LIMS 或 Excel 贴一张表进来。还没接上，见 ROADMAP",
+        _ => "选中的每个位跑一行。矩阵里单独填过的位按填的来"
+    };
+
+    /// <summary>只有逐位映射能在矩阵里逐格改。另外两种的行是算出来的。</summary>
+    public bool IsPositional => _batch?.Expansion is null or BatchExpansion.Positional;
+
+    /// <summary>
+    /// 并行 / 串行。<b>只认 true</b>——单选钮互斥时会往另一个写一次 false，
+    /// 照着 false 也去改的话，刚选好的那个会被推回去。
+    /// </summary>
+    public bool IsParallel
+    {
+        get => _batch?.Execution is null or BatchExecution.Parallel;
+        set
+        {
+            if (value)
+            {
+                SetExecution(BatchExecution.Parallel);
+            }
+        }
+    }
+
+    public bool IsSerial
+    {
+        get => _batch?.Execution == BatchExecution.Serial;
+        set
+        {
+            if (value)
+            {
+                SetExecution(BatchExecution.Serial);
+            }
+        }
+    }
+
+    public string ExecutionHint => _batch?.Execution == BatchExecution.Serial
+        ? "一位跑完再跑下一位，互不抢占"
+        : "保温、静置期间共享设备让给别的位";
+
+    // ── 中栏：变量矩阵 ────────────────────────────────────────────
+
+    public ObservableCollection<BatchColumnViewModel> Columns { get; } = new();
+
+    public ObservableCollection<BatchRowViewModel> Rows { get; } = new();
+
+    public BatchRowViewModel? SelectedRow
+    {
+        get => _selectedRow;
+        set
+        {
+            if (Set(ref _selectedRow, value))
+            {
+                foreach (var row in Rows)
+                {
+                    row.IsSelected = ReferenceEquals(row, value);
+                }
+
+                RaiseCommandStates();
+            }
+        }
+    }
+
+    public string ColumnsFromText => Columns.Count == 0
+        ? "配方里还没有勾「批次可覆盖」的变量"
+        : $"{Columns.Count} 列来自配方变量";
+
+    public bool HasColumns => Columns.Count > 0;
+
+    public bool HasRows => Rows.Count > 0;
+
+    public RelayCommand AddRowCommand { get; }
+
+    public RelayCommand DuplicateRowCommand { get; }
+
+    public RelayCommand ResetRowCommand { get; }
+
+    // ── 加载 ──────────────────────────────────────────────────────
+
+    /// <summary>按需加载。自己做幂等，重复导航不会重复加载。</summary>
+    public async Task LoadAsync()
+    {
+        if (_loaded)
+        {
+            Rebuild();
+            return;
+        }
+
+        if (_definitions.Count == 0)
+        {
+            try
+            {
+                foreach (var definition in await _instruments.GetAllAsync().ConfigureAwait(true))
+                {
+                    _definitions[definition.Id] = definition;
+                }
+            }
+            catch (Exception ex)
+            {
+                // 目录读不出来不该让整页白掉：批次本身还在，只是选不了新位子。
+                AppLog.Warn("仪器目录加载失败，目标位列表将为空", ex);
+            }
+        }
+
+        _loaded = true;
+        Rebuild();
+    }
+
+    // ── 重建 ──────────────────────────────────────────────────────
+
+    private void Rebuild()
+    {
+        _syncing = true;
+
+        RebuildBatchList();
+        RebuildZones();
+        RebuildColumns();
+        RebuildRows();
+
+        _syncing = false;
+
+        RaisePropertyChanged(nameof(RecipeTitle));
+        RaisePropertyChanged(nameof(ScaleText));
+        RaisePropertyChanged(nameof(StatusText));
+        RaisePropertyChanged(nameof(IsEditable));
+        RaisePropertyChanged(nameof(HasBatch));
+        RaisePropertyChanged(nameof(ZoneCountText));
+        RaisePropertyChanged(nameof(HasZones));
+        RaisePropertyChanged(nameof(Expansion));
+        RaisePropertyChanged(nameof(ExpansionHint));
+        RaisePropertyChanged(nameof(IsPositional));
+        RaisePropertyChanged(nameof(IsParallel));
+        RaisePropertyChanged(nameof(IsSerial));
+        RaisePropertyChanged(nameof(ExecutionHint));
+        RaisePropertyChanged(nameof(ColumnsFromText));
+        RaisePropertyChanged(nameof(HasColumns));
+        RaisePropertyChanged(nameof(HasRows));
+
+        RaiseCommandStates();
+    }
+
+    private void RebuildBatchList()
+    {
+        Batches.Clear();
+
+        foreach (var batch in _session.Program?.Batches ?? Enumerable.Empty<CoreBatch>())
+        {
+            Batches.Add(new BatchPickViewModel(batch.Id, batch.Name));
+        }
+
+        // 当前批次没了（删了、或者换了方法），退回第一个。
+        _batch ??= _session.Program?.Batches.FirstOrDefault();
+
+        if (_batch is not null && !Batches.Any(b => b.Id == _batch.Id))
+        {
+            _batch = _session.Program?.Batches.FirstOrDefault();
+        }
+
+        _selectedBatch = _batch is null ? null : Batches.FirstOrDefault(b => b.Id == _batch.Id);
+        RaisePropertyChanged(nameof(SelectedBatch));
+    }
+
+    /// <summary>
+    /// 目标位树：台面上每台设备的每一组位。
+    /// </summary>
+    /// <remarks>
+    /// 顺序跟着台面上的摆放走，不排序——用户在台面页从左到右摆的那个顺序，
+    /// 就是他脑子里的顺序。按字母重排会让"左起第三台"对不上。
+    /// </remarks>
+    private void RebuildZones()
+    {
+        ZoneGroups.Clear();
+
+        if (_session.Program is not { } program)
+        {
+            return;
+        }
+
+        var chosen = _batch is null
+            ? new HashSet<string>(StringComparer.Ordinal)
+            : _batch.Targets.Select(Key).ToHashSet(StringComparer.Ordinal);
+
+        foreach (var placed in program.Deck.Instruments)
+        {
+            if (!_definitions.TryGetValue(placed.DefinitionId, out var definition))
+            {
+                continue;
+            }
+
+            foreach (var group in definition.ZoneGroups)
+            {
+                var title = definition.ZoneGroups.Count > 1
+                    ? $"{placed.InstanceName} · {group.DisplayName}"
+                    : placed.InstanceName;
+
+                var view = new ZoneGroupViewModel(title, group.Zones.Count);
+
+                foreach (var zone in group.Zones)
+                {
+                    var key = Key(placed.Id, group.Id, zone.Address);
+
+                    view.Zones.Add(new ZoneItemViewModel(
+                        placed.Id,
+                        group.Id,
+                        zone.Address,
+                        zone.Label,
+                        chosen.Contains(key),
+                        on => ToggleZone(placed.Id, group.Id, zone.Address, placed.InstanceName, on)));
+                }
+
+                ZoneGroups.Add(view);
+            }
+        }
+    }
+
+    /// <summary>
+    /// 矩阵的列 = 配方里勾了「批次可覆盖」的变量。
+    /// </summary>
+    /// <remarks>
+    /// <b>这是整个两层模型在界面上的落点。</b>不是一张写死的表头：
+    /// 方法工程师在配方页取消一个变量的「批次可覆盖」，这里立刻少一列，
+    /// 操作员就再也改不到它——不是被禁用，是根本没有那个格子。
+    /// </remarks>
+    private void RebuildColumns()
+    {
+        Columns.Clear();
+
+        if (FindRecipe() is not { } recipe)
+        {
+            return;
+        }
+
+        foreach (var variable in recipe.Variables.Where(v => v.IsBatchEditable))
+        {
+            Columns.Add(new BatchColumnViewModel(
+                variable.Key,
+                variable.DisplayName,
+                variable.Unit,
+                variable.Choices));
+        }
+    }
+
+    private void RebuildRows()
+    {
+        Rows.Clear();
+        _selectedRow = null;
+
+        if (_batch is null || FindRecipe() is not { } recipe)
+        {
+            return;
+        }
+
+        var index = 1;
+
+        foreach (var target in _batch.Targets)
+        {
+            var row = new BatchRowViewModel(index++, target.Id, target.Address, target.Label);
+
+            foreach (var column in Columns)
+            {
+                var variable = recipe.FindVariable(column.Key);
+                var captured = target.Id;
+                var key = column.Key;
+
+                row.Cells.Add(new BatchCellViewModel(
+                    column,
+                    // 全批统一的那个值当占位符显示。格子空着不是"没有值"，
+                    // 是"跟着全批走"——写成占位符，用户一眼看得出差别。
+                    Shared(recipe, key),
+                    () => _batch.RowOverride(captured, key) ?? string.Empty,
+                    value => _batch.SetRowOverride(captured, key, value),
+                    () => IsEditable && IsPositional));
+            }
+
+            Rows.Add(row);
+        }
+
+        RaisePropertyChanged(nameof(SelectedRow));
+    }
+
+    // ── 动作 ──────────────────────────────────────────────────────
+
+    private void ToggleZone(Guid instrumentId, string groupId, string address, string label, bool on)
+    {
+        if (_batch is null || !IsEditable)
+        {
+            return;
+        }
+
+        var key = Key(instrumentId, groupId, address);
+        var existing = _batch.Targets.FirstOrDefault(t => string.Equals(Key(t), key, StringComparison.Ordinal));
+
+        if (on)
+        {
+            if (existing is not null)
+            {
+                return;
+            }
+
+            // 之前勾掉过的，把原来那条原样放回去——连 Id 一起。
+            // 换个新 Id 的话，那一行单独填过的值会凭空消失。
+            var target = _retired.TryGetValue(key, out var retired)
+                ? retired
+                : new BatchTarget(Guid.NewGuid(), instrumentId, groupId, address, label);
+
+            _retired.Remove(key);
+            _batch.Targets.Add(target);
+        }
+        else
+        {
+            if (existing is null)
+            {
+                return;
+            }
+
+            _retired[key] = existing;
+            _batch.Targets.Remove(existing);
+        }
+
+        Rebuild();
+    }
+
+    private void AddRow()
+    {
+        if (FirstFreeZone() is not { } zone)
+        {
+            return;
+        }
+
+        zone.IsChosen = true;
+    }
+
+    /// <summary>
+    /// 把选中行的值复制到下一个空闲位。
+    /// </summary>
+    /// <remarks>
+    /// 复制的是<b>单独填过的那几项</b>，不是解析后的整行：
+    /// 复制整行会把跟着全批走的那些值就地钉死，之后改全批统一值时
+    /// 这一行不再跟着变——而用户以为自己只是复制了一行。
+    /// </remarks>
+    private void DuplicateRow()
+    {
+        if (_batch is null || _selectedRow is null || FirstFreeZone() is not { } zone)
+        {
+            return;
+        }
+
+        var source = _selectedRow.TargetId;
+        zone.IsChosen = true;
+
+        var added = _batch.Targets.LastOrDefault();
+
+        if (added is null || !_batch.RowOverrides.TryGetValue(source, out var values))
+        {
+            return;
+        }
+
+        foreach (var pair in values)
+        {
+            _batch.SetRowOverride(added.Id, pair.Key, pair.Value);
+        }
+
+        Rebuild();
+    }
+
+    private void ResetRow()
+    {
+        if (_batch is null || _selectedRow is null)
+        {
+            return;
+        }
+
+        _batch.ClearRowOverrides(_selectedRow.TargetId);
+        Rebuild();
+    }
+
+    private void NewBatch()
+    {
+        if (_session.Program is not { } program || Recipes().FirstOrDefault() is not { } recipe)
+        {
+            return;
+        }
+
+        var batch = new CoreBatch(
+            Guid.NewGuid(),
+            NextBatchName(program),
+            recipe.Id,
+            recipe.Name,
+            recipe.Version);
+
+        program.Batches.Add(batch);
+        _batch = batch;
+
+        Rebuild();
+    }
+
+    private void CloneBatch()
+    {
+        if (_session.Program is not { } program || _batch is not { } source)
+        {
+            return;
+        }
+
+        var copy = new CoreBatch(
+            Guid.NewGuid(),
+            NextBatchName(program),
+            source.RecipeId,
+            source.RecipeName,
+            source.RecipeVersion)
+        {
+            Expansion = source.Expansion,
+            Execution = source.Execution,
+            Note = source.Note,
+            Overrides = source.Overrides
+        };
+
+        // 目标位换一批新 Id：两个批次共用同一个目标位记录的话，
+        // 改其中一个的每行取值会改到另一个身上——它们按 Id 索引。
+        var remap = new Dictionary<Guid, Guid>();
+
+        foreach (var target in source.Targets)
+        {
+            var fresh = target with { Id = Guid.NewGuid() };
+            remap[target.Id] = fresh.Id;
+            copy.Targets.Add(fresh);
+        }
+
+        foreach (var pair in source.RowOverrides)
+        {
+            if (!remap.TryGetValue(pair.Key, out var id))
+            {
+                continue;
+            }
+
+            foreach (var value in pair.Value)
+            {
+                copy.SetRowOverride(id, value.Key, value.Value);
+            }
+        }
+
+        program.Batches.Add(copy);
+        _batch = copy;
+
+        Rebuild();
+    }
+
+    private void DeleteBatch()
+    {
+        if (_session.Program is not { } program || _batch is not { } batch)
+        {
+            return;
+        }
+
+        program.Batches.Remove(batch);
+        _batch = null;
+        _retired.Clear();
+
+        Rebuild();
+    }
+
+    private void SetExecution(BatchExecution execution)
+    {
+        if (_batch is null || _batch.Execution == execution)
+        {
+            return;
+        }
+
+        _batch.Execution = execution;
+
+        RaisePropertyChanged(nameof(IsParallel));
+        RaisePropertyChanged(nameof(IsSerial));
+        RaisePropertyChanged(nameof(ExecutionHint));
+    }
+
+    // ── 小工具 ────────────────────────────────────────────────────
+
+    private CoreRecipe? FindRecipe()
+        => _batch is null ? null : _session.Program?.FindRecipe(_batch.RecipeId);
+
+    private IEnumerable<CoreRecipe> Recipes()
+        => _session.Program?.Recipes ?? Enumerable.Empty<CoreRecipe>();
+
+    private ZoneItemViewModel? FirstFreeZone()
+        => ZoneGroups.SelectMany(g => g.Zones).FirstOrDefault(z => !z.IsChosen);
+
+    /// <summary>
+    /// 起一个不重名的批次号。
+    /// </summary>
+    /// <remarks>
+    /// 重名的批次在排程和运行页上分不开，而那两个页面正是出事时要翻的地方。
+    /// 不用时间戳：同一秒里连点两下「新建」就撞号了，而那种撞号只在
+    /// 手快的时候出现，测的时候基本碰不上。
+    /// </remarks>
+    private static string NextBatchName(WorkcellProgram program)
+    {
+        var used = program.Batches.Select(b => b.Name).ToHashSet(StringComparer.Ordinal);
+
+        for (var i = program.Batches.Count + 1; ; i++)
+        {
+            var name = $"批次 {i:D3}";
+
+            if (used.Add(name))
+            {
+                return name;
+            }
+        }
+    }
+
+    private static string Shared(CoreRecipe recipe, string key)
+        => recipe.FindVariable(key)?.DefaultValue ?? string.Empty;
+
+    private static string Key(BatchTarget target)
+        => Key(target.InstrumentId ?? Guid.Empty, target.GroupId, target.Address);
+
+    private static string Key(Guid instrumentId, string groupId, string address)
+        => $"{instrumentId:N}/{groupId}/{address}";
+
+    private void RaiseCommandStates()
+    {
+        NewBatchCommand.RaiseCanExecuteChanged();
+        CloneBatchCommand.RaiseCanExecuteChanged();
+        DeleteBatchCommand.RaiseCanExecuteChanged();
+        AddRowCommand.RaiseCanExecuteChanged();
+        DuplicateRowCommand.RaiseCanExecuteChanged();
+        ResetRowCommand.RaiseCanExecuteChanged();
+        GoToRecipeCommand.RaiseCanExecuteChanged();
+    }
+}

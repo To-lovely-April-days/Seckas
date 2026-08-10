@@ -1461,6 +1461,82 @@
     <Setter Property="BorderBrush" Value="{StaticResource Radio.Fill}" />
   </Style>
 
+  <!-- ═══════════ 批次页 ═══════════ -->
+
+  <!-- 顶部工具条，52 高。对应原型 .bhead -->
+  <Style Selector="Border.bhead">
+    <Setter Property="Height" Value="52" />
+    <Setter Property="Padding" Value="16,0" />
+    <Setter Property="Background" Value="{StaticResource Panel.Background}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Panel.Border}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+  </Style>
+
+  <!-- 左栏的分段标题。对应原型 .bh -->
+  <Style Selector="Border.bsec">
+    <Setter Property="Padding" Value="13,8" />
+    <Setter Property="Background" Value="{StaticResource Table.HeaderBackground}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Panel.Border}" />
+    <Setter Property="BorderThickness" Value="0,1,0,1" />
+  </Style>
+
+  <Style Selector="Border.bsec TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
+    <Setter Property="Foreground" Value="{StaticResource Text.Primary}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!-- 目标位一行。26 高，和原型 .zi 一致 -->
+  <Style Selector="Border.zoneRow">
+    <Setter Property="Height" Value="26" />
+    <Setter Property="Padding" Value="13,0" />
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+
+  <Style Selector="Border.zoneRow:pointerover">
+    <Setter Property="Background" Value="{StaticResource Table.RowHover}" />
+  </Style>
+
+  <Style Selector="Border.zoneRow TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
+  </Style>
+
+  <!-- 矩阵上方的工具条。对应原型 .btl -->
+  <Style Selector="Border.btl">
+    <Setter Property="Height" Value="42" />
+    <Setter Property="Padding" Value="14,0" />
+    <Setter Property="Background" Value="{StaticResource Panel.Background}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Panel.Border}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+  </Style>
+
+  <!-- 矩阵表头。对应原型 .bgh -->
+  <Style Selector="Border.mhead">
+    <Setter Property="Background" Value="{StaticResource Table.HeaderBackground}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Panel.Border}" />
+    <Setter Property="BorderThickness" Value="1,1,1,1" />
+    <Setter Property="Padding" Value="0,6,0,0" />
+  </Style>
+
+  <!--
+    矩阵的一行。选中整行染色，不只是某个格子——
+    一行对应一个反应位，而人找的是"那个位子"，不是"那一格"。
+  -->
+  <Style Selector="Border.mrow">
+    <Setter Property="Padding" Value="0,3" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{StaticResource Panel.Border}" />
+    <Setter Property="BorderThickness" Value="1,0,1,1" />
+  </Style>
+
+  <Style Selector="Border.mrow:pointerover">
+    <Setter Property="Background" Value="{StaticResource Table.RowHover}" />
+  </Style>
+
+  <Style Selector="Border.mrow.on">
+    <Setter Property="Background" Value="{StaticResource Table.RowSelected}" />
+  </Style>
+
   <!-- 小号按钮 -->
   <Style Selector="Button.std.small">
     <Setter Property="Height" Value="23" />

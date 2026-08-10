@@ -4,6 +4,7 @@
         xmlns:start="clr-namespace:BioFoundry.Next.Desktop.Views.Start"
         xmlns:layout="clr-namespace:BioFoundry.Next.Desktop.Views.Layout"
         xmlns:recipe="clr-namespace:BioFoundry.Next.Desktop.Views.Recipe"
+        xmlns:batch="clr-namespace:BioFoundry.Next.Desktop.Views.Batch"
         x:Class="BioFoundry.Next.Desktop.Views.MainWindow"
         Title="{Binding WindowTitle}"
         Width="1440" Height="900"
@@ -71,6 +72,10 @@
 
       <Panel IsVisible="{Binding IsRecipe}">
         <recipe:RecipeView DataContext="{Binding Recipe}" />
+      </Panel>
+
+      <Panel IsVisible="{Binding IsBatch}">
+        <batch:BatchView DataContext="{Binding Batch}" />
       </Panel>
 
       <ContentControl IsVisible="{Binding IsPlaceholderView}">

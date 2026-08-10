@@ -1,0 +1,228 @@
+using System.Collections.ObjectModel;
+using BioFoundry.Next.Desktop.Mvvm;
+
+namespace BioFoundry.Next.Desktop.ViewModels.Batch;
+
+/// <summary>批次下拉里的一项。</summary>
+public sealed class BatchPickViewModel
+{
+    public BatchPickViewModel(Guid id, string name)
+    {
+        Id = id;
+        DisplayName = name;
+    }
+
+    public Guid Id { get; }
+
+    public string DisplayName { get; }
+}
+
+/// <summary>目标位树里的一组——通常是一台设备上的一组位。</summary>
+public sealed class ZoneGroupViewModel
+{
+    public ZoneGroupViewModel(string title, int count)
+    {
+        Title = title;
+        Count = count;
+    }
+
+    public string Title { get; }
+
+    public int Count { get; }
+
+    public ObservableCollection<ZoneItemViewModel> Zones { get; } = new();
+}
+
+/// <summary>
+/// 目标位树里的一个位子。
+/// </summary>
+/// <remarks>
+/// 勾选直接写回批次的目标位表，不另存一份"界面上勾了哪些"。
+/// 两份状态就有两处可能不一致，而不一致的那一刻界面显示的是勾上的，
+/// 真正跑的是另一份——这种错跑起来才看得出来。
+/// </remarks>
+public sealed class ZoneItemViewModel : ObservableObject
+{
+    private readonly Action<bool> _toggle;
+
+    private bool _chosen;
+
+    public ZoneItemViewModel(
+        Guid instrumentId,
+        string groupId,
+        string address,
+        string label,
+        bool chosen,
+        Action<bool> toggle)
+    {
+        InstrumentId = instrumentId;
+        GroupId = groupId;
+        Address = address;
+        Label = label;
+
+        _chosen = chosen;
+        _toggle = toggle;
+    }
+
+    public Guid InstrumentId { get; }
+
+    public string GroupId { get; }
+
+    public string Address { get; }
+
+    /// <summary>位子自己的说法。多数时候就是位号。</summary>
+    public string Label { get; }
+
+    public bool IsChosen
+    {
+        get => _chosen;
+        set
+        {
+            if (Set(ref _chosen, value))
+            {
+                _toggle(value);
+            }
+        }
+    }
+}
+
+/// <summary>
+/// 矩阵的一列 = 配方里一个「批次可覆盖」的变量。
+/// </summary>
+/// <remarks>
+/// 列宽按有没有候选值分两档：选项类要放得下下拉的箭头，
+/// 纯数值窄一点，一屏能多看几列。判据那种长文本不会出现在这里——
+/// 变量是值，不是判据。
+/// </remarks>
+public sealed class BatchColumnViewModel
+{
+    public BatchColumnViewModel(string key, string title, string? unit, IReadOnlyList<string> choices)
+    {
+        Key = key;
+        Title = title;
+        Unit = unit;
+        Choices = choices;
+    }
+
+    public string Key { get; }
+
+    public string Title { get; }
+
+    public string? Unit { get; }
+
+    public bool HasUnit => !string.IsNullOrWhiteSpace(Unit);
+
+    public IReadOnlyList<string> Choices { get; }
+
+    public bool IsChoice => Choices.Count > 0;
+
+    public double Width => IsChoice ? 150 : 104;
+}
+
+/// <summary>矩阵的一行 = 一个目标反应位。</summary>
+public sealed class BatchRowViewModel : ObservableObject
+{
+    private bool _selected;
+
+    public BatchRowViewModel(int index, Guid targetId, string address, string label)
+    {
+        Index = index;
+        TargetId = targetId;
+        Address = address;
+        Label = label;
+    }
+
+    public int Index { get; }
+
+    /// <summary>对应的目标位。每行单独填的值按它索引，不按行号。</summary>
+    public Guid TargetId { get; }
+
+    public string Address { get; }
+
+    /// <summary>设备实例名。同一个位号在两台设备上都有，只显示位号会指错地方。</summary>
+    public string Label { get; }
+
+    public string Position => string.IsNullOrWhiteSpace(Label) ? Address : $"{Label} {Address}";
+
+    public bool IsSelected
+    {
+        get => _selected;
+        set => Set(ref _selected, value);
+    }
+
+    public ObservableCollection<BatchCellViewModel> Cells { get; } = new();
+}
+
+/// <summary>
+/// 矩阵里的一格。
+/// </summary>
+/// <remarks>
+/// <b>空着不等于没有值，等于"跟着全批走"。</b>所以空格上显示的是全批统一的
+/// 那个值（作为水印），而不是一片空白：一片空白会让人以为这一位漏填了，
+/// 于是照着旁边的值挨个补一遍——补完之后这些位就再也不跟着全批变了，
+/// 而他并不知道自己做了这件事。
+///
+/// 清空则是"退回跟着全批走"，模型那边会把这一项删掉而不是存一个空串。
+/// </remarks>
+public sealed class BatchCellViewModel : ObservableObject
+{
+    private readonly Func<string> _read;
+    private readonly Action<string> _write;
+    private readonly Func<bool> _canEdit;
+
+    public BatchCellViewModel(
+        BatchColumnViewModel column,
+        string sharedValue,
+        Func<string> read,
+        Action<string> write,
+        Func<bool> canEdit)
+    {
+        Column = column;
+        SharedValue = sharedValue;
+
+        _read = read;
+        _write = write;
+        _canEdit = canEdit;
+    }
+
+    public BatchColumnViewModel Column { get; }
+
+    /// <summary>全批统一的那个值。空格子上当水印显示。</summary>
+    public string SharedValue { get; }
+
+    public bool IsChoice => Column.IsChoice;
+
+    public bool IsFreeText => !Column.IsChoice;
+
+    public IReadOnlyList<string> Choices => Column.Choices;
+
+    public bool IsEditable => _canEdit();
+
+    /// <summary>这一位单独填过。界面上标一下——否则看不出哪些是跟着全批走的。</summary>
+    public bool IsOverridden => !string.IsNullOrEmpty(_read());
+
+    public string Value
+    {
+        get => _read();
+        set
+        {
+            if (string.Equals(_read(), value, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _write(value ?? string.Empty);
+
+            RaisePropertyChanged();
+            RaisePropertyChanged(nameof(IsOverridden));
+        }
+    }
+
+    /// <summary>模型那边被别的路径改了，重新读一遍。</summary>
+    public void Reload()
+    {
+        RaisePropertyChanged(nameof(Value));
+        RaisePropertyChanged(nameof(IsOverridden));
+        RaisePropertyChanged(nameof(IsEditable));
+    }
+}
