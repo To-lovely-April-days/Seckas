@@ -827,19 +827,30 @@ public sealed class RecipeViewModel : ObservableObject
         RaisePropertyChanged(nameof(HasErrors));
     }
 
-    /// <summary>把某一步外面折着的块全部展开。展开过就返回 true。</summary>
+    /// <summary>
+    /// 把挡着某一步的折叠全部展开。展开过就返回 true。
+    /// </summary>
+    /// <remarks>
+    /// 不能只顺着父链找：挡住它的可能是同层前面那条折起来的「否则」，
+    /// 而那条线根本不是它的祖先。改成问"谁藏着它"，两种情况一起覆盖。
+    /// </remarks>
     private bool RevealAncestorsOf(Guid stepId)
     {
-        if (_recipe is not { } recipe || _collapsed.Count == 0)
+        if (_recipe is not { } recipe
+            || _collapsed.Count == 0
+            || recipe.FindStep(stepId) is not { } target)
         {
             return false;
         }
 
         var opened = false;
 
-        for (var node = recipe.FindStep(stepId); node is not null; node = recipe.FindParent(node))
+        foreach (var id in _collapsed.ToList())
         {
-            opened |= _collapsed.Remove(node.Id);
+            if (recipe.FindStep(id) is { } holder && HiddenBy(holder).Contains(target))
+            {
+                opened |= _collapsed.Remove(id);
+            }
         }
 
         return opened;
@@ -1038,9 +1049,13 @@ public sealed class RecipeViewModel : ObservableObject
         //   没选中     -> 顶层末尾
         var (list, at) = InsertTarget(recipe);
 
-        // 插进一个折着的块就把它展开。不展开的话新步骤没有行对象，
+        // 插进折着的地方就把它展开。不展开的话新步骤没有行对象，
         // 既看不见也选不上，用户只会觉得"点了没反应"。
-        if (_selectedStep is { } target && ReferenceEquals(list, target.Model.Children))
+        // 两种情况：插进折着的块里，或者插在折起来的「否则」下面。
+        if (_selectedStep is { } target
+            && (ReferenceEquals(list, target.Model.Children)
+                || string.Equals(target.Model.OperationId, BlockOperations.Otherwise,
+                    StringComparison.Ordinal)))
         {
             _collapsed.Remove(target.Model.Id);
         }
@@ -1136,28 +1151,41 @@ public sealed class RecipeViewModel : ObservableObject
     /// 折叠是可选的，且默认展开——树控件的默认姿势是折起来，
     /// 那等于把方法里最容易读错的那一半先藏了。
     /// </remarks>
-    private void AddStepRows(IEnumerable<CoreRecipeStep> steps, string prefix, int depth)
+    private void AddStepRows(IList<CoreRecipeStep> steps, string prefix, int depth)
     {
         var number = 1;
 
-        foreach (var step in steps)
+        for (var i = 0; i < steps.Count; i++)
         {
-            var label = prefix.Length == 0 ? number.ToString() : $"{prefix}.{number}";
-            number++;
+            var step = steps[i];
+            var isDivider = string.Equals(
+                step.OperationId, BlockOperations.Otherwise, StringComparison.Ordinal);
 
-            // 空块不给折叠钮（CanCollapse 要求 Children 非空），所以一个
-            // 在折叠状态下被清空的块会永远展不开，往里插的步骤连行都不生成。
-            // 在这里顺手摘掉，是唯一一处必然会走到的地方。
-            if (step.Children.Count == 0)
+            // 谁能折：块要装着东西；<b>「否则」要后面还有步骤</b>——
+            // 它是"否则那一支"的标题行，收起来收的是它下面这一段。
+            var foldable = isDivider ? i < steps.Count - 1 : step.Children.Count > 0;
+
+            // 条件不再成立就顺手把 id 摘掉。留着的话，一个折叠状态下被清空的块
+            // （或者最后一步被删光的分支）永远展不开——没有折叠钮，就没人能展开它，
+            // 而往里插的步骤连行对象都不会生成。这里是唯一必然走到的地方。
+            if (!foldable)
             {
                 _collapsed.Remove(step.Id);
             }
 
             var collapsed = _collapsed.Contains(step.Id);
+            var label = prefix.Length == 0 ? number.ToString() : $"{prefix}.{number}";
+            number++;
 
             Steps.Add(new RecipeStepViewModel(
                 step, _operations.Find(step.OperationId), label, depth,
-                collapsed, new RelayCommand(() => ToggleCollapse(step))));
+                foldable, collapsed, new RelayCommand(() => ToggleCollapse(step))));
+
+            // 「否则」折起来 = 本层剩下的都不显示。那一段正好就是它这一支。
+            if (isDivider && collapsed)
+            {
+                break;
+            }
 
             if (step.Children.Count > 0 && !collapsed)
             {
@@ -1429,15 +1457,54 @@ public sealed class RecipeViewModel : ObservableObject
 
         var keep = _selectedStep?.Model;
 
-        if (nowCollapsed
-            && keep is not null
-            && step.Children.SelectMany(c => c.SelfAndDescendants()).Contains(keep))
+        if (nowCollapsed && keep is not null && HiddenBy(step).Contains(keep))
         {
             keep = step;
         }
 
         RenumberSteps();
         SelectedStep = keep is null ? null : Steps.FirstOrDefault(s => s.Model == keep);
+    }
+
+    /// <summary>
+    /// 折起这一行会藏掉哪些步骤。
+    /// </summary>
+    /// <remarks>
+    /// 两种折叠头藏的东西不一样：块藏的是自己的孩子，
+    /// 「否则」藏的是<b>它后面的同层步骤</b>——那一段就是它这一支。
+    /// 收在一处，是因为下游有三个：折叠时要不要挪选中项、
+    /// 「定位」要展开谁、以及往里插步骤时要展开谁。
+    /// 三处各写一份判断，迟早有一处只认得其中一种。
+    /// </remarks>
+    private IEnumerable<CoreRecipeStep> HiddenBy(CoreRecipeStep step)
+    {
+        if (_recipe is not { } recipe)
+        {
+            yield break;
+        }
+
+        if (string.Equals(step.OperationId, BlockOperations.Otherwise, StringComparison.Ordinal))
+        {
+            var siblings = recipe.SiblingsOf(step);
+
+            for (var i = siblings.IndexOf(step) + 1; i < siblings.Count; i++)
+            {
+                foreach (var node in siblings[i].SelfAndDescendants())
+                {
+                    yield return node;
+                }
+            }
+
+            yield break;
+        }
+
+        foreach (var child in step.Children)
+        {
+            foreach (var node in child.SelfAndDescendants())
+            {
+                yield return node;
+            }
+        }
     }
 
     /// <summary>

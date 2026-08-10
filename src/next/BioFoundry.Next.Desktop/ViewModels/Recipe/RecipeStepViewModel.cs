@@ -23,12 +23,13 @@ public sealed class RecipeStepViewModel : ObservableObject
 
     public RecipeStepViewModel(
         RecipeStep model, ProcessOperation? operation, string number, int depth,
-        bool isCollapsed, RelayCommand toggleCollapse)
+        bool canCollapse, bool isCollapsed, RelayCommand toggleCollapse)
     {
         _model = model;
         _operation = operation;
         Number = number;
         Depth = depth;
+        CanCollapse = canCollapse;
         IsCollapsed = isCollapsed;
         ToggleCollapseCommand = toggleCollapse;
 
@@ -69,11 +70,26 @@ public sealed class RecipeStepViewModel : ObservableObject
     /// <summary>这一步能装子步骤。</summary>
     public bool IsContainer => _operation?.IsContainer == true;
 
-    /// <summary>装着东西的块才给折叠钮。空块折起来没有意义，还会让人以为里面有东西。</summary>
-    public bool CanCollapse => IsContainer && _model.Children.Count > 0;
+    /// <summary>
+    /// 给不给折叠钮。
+    /// </summary>
+    /// <remarks>
+    /// <b>由外面算好传进来，这里不自己判断。</b>「否则」能不能折，
+    /// 取决于它后面还有没有同层步骤——那是兄弟关系，行对象看不到；
+    /// 而步骤树上没有父指针（那是有意的），从这里回头找一遍既绕又慢。
+    /// 摊平那一趟本来就在按顺序走列表，顺手就知道了。
+    /// </remarks>
+    public bool CanCollapse { get; }
+
+    /// <summary>「否则」是分支块里那条分隔线，它自己就是"否则那一支"的标题行。</summary>
+    public bool IsArmDivider
+        => string.Equals(_model.OperationId, BlockOperations.Otherwise, StringComparison.Ordinal);
 
     /// <summary>折起来了。</summary>
     public bool IsCollapsed { get; }
+
+    /// <summary>块头那一行有没有第二行说明。分隔线折起来时也要有。</summary>
+    public bool HasBlockSummary => IsContainer || (IsArmDivider && IsCollapsed);
 
     public RelayCommand ToggleCollapseCommand { get; }
 
@@ -89,6 +105,11 @@ public sealed class RecipeStepViewModel : ObservableObject
     {
         get
         {
+            if (IsArmDivider)
+            {
+                return IsCollapsed ? "这一支已折叠" : string.Empty;
+            }
+
             if (!IsContainer)
             {
                 return string.Empty;

@@ -510,7 +510,7 @@
                       <!-- 走法写在块头上。「重复」两个字看不出是做三次、
                            还是做到条件满足为止、还是至少做一次再判断 -->
                       <TextBlock Text="{Binding BlockSummary}" Classes="blockSummary"
-                                 IsVisible="{Binding IsContainer}" />
+                                 IsVisible="{Binding HasBlockSummary}" />
                     </StackPanel>
 
                     <ItemsControl Grid.Column="2" ItemsSource="{Binding Segments}" Margin="11,4">
