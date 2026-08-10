@@ -84,76 +84,64 @@ public partial class CheckDialog : Window
                 : "没有查出问题";
     }
 
-    /// <summary>列表最多这么高，再多就滚。</summary>
-    private const double MaxListHeight = 420;
+    /// <summary>最多补几轮。补不完就让它滚，反正页脚不会被切。</summary>
+    private const int MaxGrows = 4;
 
-    private bool _pinned;
     private int _grows;
 
     private void OnLayoutUpdated(object? sender, EventArgs e) => FitHeight();
 
     /// <summary>
-    /// 按量出来的数定高。分两步，闭环。
+    /// 按 ScrollViewer 实际藏起来的量把窗口长高。
     /// </summary>
     /// <remarks>
-    /// <b>之前三次都没修好，共同点是每次都在为"客户区为什么矮一截"编一个说法</b>
-    /// （星号行量不准 / 垫 34 像素 / 问 ScrollViewer 藏了多少），然后照那个说法改。
-    /// 差额几像素取决于窗口装饰、DPI、系统主题，推不出来也不该推。
+    /// <b>这一处我改了五刀，前四刀都在为"客户区为什么矮一截"编说法</b>
+    /// （星号行在无限高里量不准 / 垫 34 像素 / 问 ScrollViewer 藏了多少 /
+    /// 把 ScrollViewer 钉死再补差额），然后照那个说法改。
+    /// 差额取决于窗口装饰、DPI、系统主题，推不出来也不该推。
     ///
-    /// 这一版一个都不推：
+    /// 现在结构和数值分开管：
     ///
-    /// 第一步，<b>把 ScrollViewer 钉死</b>（给它一个明确的 Height）。
-    /// 它原本是布局里唯一能被压缩的东西，客户区少给多少它就安静吃掉多少，
-    /// 页脚照样对齐，只有最后一行被切——正因为它不吭声，前三次才找错了地方。
-    /// 钉死之后没有东西能被压缩，根容器要多高就是真的要多高。
+    /// 结构上，列表占星号行，客户区少给多少由它吸收——吸收的结果是
+    /// 列表滚一点，<b>页脚永远不会被切</b>。上一刀把 ScrollViewer 钉死，
+    /// 亏空就只能落到页脚上，于是按钮下沿被削掉一截；
+    /// 这是同一个亏空换了个地方出现，不是新问题。
     ///
-    /// 第二步，<b>比"想要"和"拿到"</b>：<c>root.DesiredSize.Height</c> 是想要的，
-    /// <c>ClientSize.Height</c> 是拿到的，差多少就往 Height 上加多少。
-    /// 不管这个差是装饰、边框还是别的什么带来的，加上去就对。
-    /// 一轮不够就再来一轮（最多四轮），加到不差为止。
+    /// 数值上，<c>Extent − Viewport</c> 就是"有多少没显示出来"，
+    /// 照它长高即可。多少都对，不管这个差是谁带来的。
+    ///
+    /// 必须在 LayoutUpdated 里读，不能在 Opened 里：那会儿布局还没跑完，
+    /// 两个数都是 0，等于白算一场——第三刀就栽在这儿。
     /// </remarks>
     private void FitHeight()
     {
+        if (_grows >= MaxGrows)
+        {
+            return;
+        }
+
         var scroll = Require<ScrollViewer>("IssueScroll");
 
-        if (!_pinned)
-        {
-            var content = Require<ItemsControl>("IssueList").DesiredSize.Height;
-
-            // 还没量出来就等下一轮。布局会跑很多遍，不差这一次。
-            // Opened 里做不了这件事，那会儿这些数还都是 0——上一版就栽在这儿。
-            if (content <= 0)
-            {
-                return;
-            }
-
-            _pinned = true;
-
-            scroll.Height = Math.Min(
-                MaxListHeight, content + scroll.Padding.Top + scroll.Padding.Bottom);
-
-            // 脱开 SizeToContent，否则下一轮又按那套算法把高度覆盖回去。
-            SizeToContent = SizeToContent.Manual;
-
-            return;
-        }
-
-        if (_grows >= 4 || Content is not Control root)
+        // 还没量出来就等下一轮。布局会跑很多遍，不差这一次。
+        if (scroll.Viewport.Height <= 0)
         {
             return;
         }
 
-        var missing = root.DesiredSize.Height - ClientSize.Height;
+        // 正数 = 藏起来了要长高，负数 = 空出一截要收回来。
+        // 只处理"藏"的话，一条内容的弹窗会停在初始高度上空一大片；
+        // 只处理"空"的话就是原来那个被切的毛病。两边都要。
+        var delta = scroll.Extent.Height - scroll.Viewport.Height;
 
-        if (missing <= 0.5)
+        if (Math.Abs(delta) <= 0.5)
         {
-            // 不差了就别再插手，免得跟用户拉窗口打架。
-            _grows = 4;
+            // 正好，撒手。再插手就是跟用户拉窗口打架。
+            _grows = MaxGrows;
             return;
         }
 
         _grows++;
-        Height += missing;
+        Height = Math.Clamp(Height + delta, MinHeight, MaxHeight);
     }
 
     private void OnTitleBarPressed(object? sender, PointerPressedEventArgs e)

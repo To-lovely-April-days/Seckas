@@ -1,7 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="BioFoundry.Next.Desktop.Views.Dialogs.CheckDialog"
-        Width="520" SizeToContent="Height" MinWidth="420" MaxHeight="620" CanResize="True"
+        Width="520" Height="240" MinWidth="420" MinHeight="150" MaxHeight="620" CanResize="True"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         FontFamily="{StaticResource Font.Ui}"
         FontSize="{StaticResource Font.Size.Base}"
@@ -28,14 +28,21 @@
       唯一能被压缩的正是 ScrollViewer——它安静地吃掉差额，
       于是 Grid 看起来一切正常：页脚整整齐齐，中间被切掉最后一行。
 
-      这个差额几像素取决于装饰、DPI、系统主题。我按"星号行量不准"改过一次、
-      "垫 34 像素"改过一次、"问 ScrollViewer 藏了多少"改过一次，三次都没修好。
-      问题不在哪一次猜错，在于<b>它压根不该靠推理得出</b>。
-      现在的做法是先把 ScrollViewer 钉死（没有东西能被压缩了），
-      再比"根容器想要多高"和"实际拿到多高"，差多少补多少——
-      不管这个差是谁带来的。
+      现在的做法分两层，各管一件事：
+
+      <b>结构上</b>：列表占星号行。客户区少给多少，都由这一行吸收——
+      吸收的结果是列表滚一点，<b>页脚永远不会被切</b>。
+      这一点是实测过的：写死高度那一版列表和页脚都完整，只是空一大片。
+
+      <b>数值上</b>：开窗后按 ScrollViewer 实际藏起来的量（Extent − Viewport）
+      把窗口长高，直到不藏为止。所以既不空，也不切。
+
+      不用 SizeToContent：它在扩展客户区下算出来的客户区比内容要的矮一截，
+      而那一截会落在某个能被压缩的东西上。我按"星号行量不准""垫 34 像素"
+      "钉死 ScrollViewer"各改过一次，三次都没修好——
+      它压根不该靠推理得出，而 Extent − Viewport 是量得到的。
     -->
-    <Grid RowDefinitions="Auto,Auto,Auto">
+    <Grid RowDefinitions="Auto,*,Auto">
 
       <!-- 标题栏 -->
       <Border Grid.Row="0" x:Name="TitleBar" Height="30"
