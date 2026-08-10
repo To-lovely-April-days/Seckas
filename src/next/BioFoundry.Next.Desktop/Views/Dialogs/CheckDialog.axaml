@@ -1,7 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="BioFoundry.Next.Desktop.Views.Dialogs.CheckDialog"
-        Width="520" Height="440" MinWidth="420" MinHeight="240" CanResize="True"
+        Width="520" SizeToContent="Height" MinWidth="420" MaxHeight="620" CanResize="True"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         FontFamily="{StaticResource Font.Ui}"
         FontSize="{StaticResource Font.Size.Base}"
@@ -21,22 +21,22 @@
 
   <Border BorderBrush="{StaticResource Dialog.Border}" BorderThickness="1">
     <!--
-      <b>固定高度 + 星号行，不用 SizeToContent。</b>
+      高度跟着条数走（SizeToContent），但列表底下垫一块空白。
 
-      被切的机制是这样的：这个窗体开了 ExtendClientAreaToDecorationsHint，
-      SizeToContent 算出来的客户区比内容要的矮一截（那圈装饰的高度）。
-      三行里唯一能被压缩的正是 ScrollViewer——它<b>安静地</b>吃掉这个差额，
-      于是 Grid 那边看起来一切正常：页脚整整齐齐，中间被切掉半条。
+      垫子是有用途的，不只是好看：这个窗体开了
+      ExtendClientAreaToDecorationsHint，SizeToContent 算出来的客户区
+      比内容要的<b>矮一截</b>（那圈装饰的高度）。三行里唯一能被压缩的
+      正是 ScrollViewer——它<b>安静地</b>吃掉这个差额，于是 Grid 那边
+      看起来一切正常：页脚整整齐齐，中间被切掉半条。
       ScrollViewer 本来就是干这个的，所以它不报错，也看不出是谁少给了高度。
 
-      第一次我以为是星号行在无限高里量不准，把星号改成了 Auto——没用，
-      因为亏空在客户区那一层，改行的定义解决不了。
-      索性不跟这个测量绕：高度写死，星号行吃掉剩余，谁也不用猜。
+      垫在列表下面之后，被吃掉的是垫子而不是字。剩下的垫子就是底部那点空。
+      写死高度也能躲开这件事，但那样一条内容的弹窗要占大半屏。
 
-      条目少时下面会空一片，认了：<b>看得全比贴得紧要紧</b>。
-      条目多时窗口可以拉大（CanResize），这是万一还有别的测量坑时的活口。
+      条数多到超过 MaxHeight 时，同一个 ScrollViewer 接着干它本行的活——
+      在框里滚。窗口还能拉大（CanResize），万一还有别的测量坑，那是活口。
     -->
-    <Grid RowDefinitions="Auto,*,Auto">
+    <Grid RowDefinitions="Auto,Auto,Auto">
 
       <!-- 标题栏 -->
       <Border Grid.Row="0" Height="30"
@@ -61,9 +61,10 @@
         </Grid>
       </Border>
 
-      <!-- 结果列表。条数不定，占星号行，多了在框里滚 -->
+      <!-- 结果列表。条数不定，多了在框里滚 -->
       <ScrollViewer Grid.Row="1" AllowAutoHide="False" Padding="22,14,22,6">
-        <ItemsControl x:Name="IssueList">
+        <!-- 下面这 34 是那块垫子。理由见上，不是随手加的间距 -->
+        <ItemsControl x:Name="IssueList" Margin="0,0,0,34">
           <ItemsControl.ItemTemplate>
             <DataTemplate>
               <Border Classes="checkRow">
