@@ -322,16 +322,22 @@
                                         ToolTip.Tip="用一个配方变量代替固定值。想让批次能安全地改这一项，唯一的办法就是把它提成变量">
                                   <Button.Flyout>
                                     <Flyout Placement="Bottom">
-                                      <ItemsControl ItemsSource="{Binding VariableOptions}" MaxHeight="260">
-                                        <ItemsControl.ItemTemplate>
-                                          <DataTemplate>
-                                            <Button Classes="std small" HorizontalAlignment="Stretch"
-                                                    Margin="0,0,0,3"
-                                                    Content="{Binding Token}"
-                                                    Command="{Binding Command}" />
-                                          </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                      </ItemsControl>
+                                      <!-- 一个变量都没有时弹出来是一片空白，看着像坏了。 -->
+                                      <StackPanel MinWidth="140" MaxWidth="230">
+                                        <TextBlock Classes="note" TextWrapping="Wrap"
+                                                   IsVisible="{Binding !HasVariableOptions}"
+                                                   Text="这个配方还没有变量。先在右边「新增变量」建一个，再回来把这一项指过去" />
+                                        <ItemsControl ItemsSource="{Binding VariableOptions}" MaxHeight="260">
+                                          <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                              <Button Classes="std small" HorizontalAlignment="Stretch"
+                                                      Margin="0,0,0,3"
+                                                      Content="{Binding Token}"
+                                                      Command="{Binding Command}" />
+                                            </DataTemplate>
+                                          </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                      </StackPanel>
                                     </Flyout>
                                   </Button.Flyout>
                                 </Button>
@@ -398,23 +404,33 @@
                                             想让批次能安全地改一条判据的阈值，唯一的办法
                                             就是把它提成变量再引用——入口必须就在填值的地方。
                                             菜单项自带命令，不靠祖先查找（弹出层是独立视觉树）。
+
+                                            <b>没有变量时也照样摆出来</b>。原来按
+                                            HasVariableOptions 隐藏，结果是：配方里还一个变量
+                                            都没有的时候，判据这一行连"能用变量"这件事都看不见，
+                                            而旁边普通参数的同一个钮却在——同一个功能，两种行为。
+                                            空的时候在弹层里说清楚下一步该去哪，比让钮消失有用。
                                           -->
                                           <Button Grid.Column="8" Classes="std small" Content="变量 ▾"
                                                   Margin="7,0,0,0"
-                                                  IsVisible="{Binding HasVariableOptions}"
                                                   ToolTip.Tip="用一个配方变量代替固定值">
                                             <Button.Flyout>
                                               <Flyout Placement="Bottom">
-                                                <ItemsControl ItemsSource="{Binding VariableOptions}" MaxHeight="260">
-                                                  <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                      <Button Classes="std small" HorizontalAlignment="Stretch"
-                                                              Margin="0,0,0,3"
-                                                              Content="{Binding Token}"
-                                                              Command="{Binding Command}" />
-                                                    </DataTemplate>
-                                                  </ItemsControl.ItemTemplate>
-                                                </ItemsControl>
+                                                <StackPanel MinWidth="140" MaxWidth="230">
+                                                  <TextBlock Classes="note" TextWrapping="Wrap"
+                                                             IsVisible="{Binding !HasVariableOptions}"
+                                                             Text="这个配方还没有变量。先在右边「新增变量」建一个，再回来把这一项的阈值指过去" />
+                                                  <ItemsControl ItemsSource="{Binding VariableOptions}" MaxHeight="260">
+                                                    <ItemsControl.ItemTemplate>
+                                                      <DataTemplate>
+                                                        <Button Classes="std small" HorizontalAlignment="Stretch"
+                                                                Margin="0,0,0,3"
+                                                                Content="{Binding Token}"
+                                                                Command="{Binding Command}" />
+                                                      </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                  </ItemsControl>
+                                                </StackPanel>
                                               </Flyout>
                                             </Button.Flyout>
                                           </Button>
@@ -436,14 +452,28 @@
                                   <Button Classes="std small" Content="＋ 加一项"
                                           Command="{Binding AddTermCommand}" />
                                   <Border Classes="vdiv" IsVisible="{Binding HasJoin}" />
-                                  <Button Classes="seg" Content="全部满足"
-                                          Classes.on="{Binding IsAll}"
-                                          IsVisible="{Binding HasJoin}"
-                                          Command="{Binding UseAllCommand}" />
-                                  <Button Classes="seg" Content="任一满足"
-                                          Classes.on="{Binding IsAny}"
-                                          IsVisible="{Binding HasJoin}"
-                                          Command="{Binding UseAnyCommand}" />
+
+                                  <!--
+                                    「且 / 或」是二选一，所以是单选钮，不是两个按钮。
+                                    按钮的语义是"做一件事"，单选钮的语义是"当前是哪一个"；
+                                    用按钮的话，从别的路径（撤销、换步骤）改了连接词，
+                                    高亮不会自己跟着走。
+
+                                    两个钮必须是同一个面板的直接子级：不给 GroupName 时
+                                    Avalonia 靠"同一个父级"来互斥。GroupName 的作用域是
+                                    整个窗口根——一步上有两个判据参数时，同名的组会互相
+                                    掀掉对方的选中，而那种串台从界面上看不出任何原因。
+                                  -->
+                                  <StackPanel Orientation="Horizontal" Spacing="14"
+                                              VerticalAlignment="Center"
+                                              IsVisible="{Binding HasJoin}">
+                                    <RadioButton Classes="std" Content="全部满足"
+                                                 IsChecked="{Binding IsAll}"
+                                                 ToolTip.Tip="每一项都成立，这条判据才算成立" />
+                                    <RadioButton Classes="std" Content="任一满足"
+                                                 IsChecked="{Binding IsAny}"
+                                                 ToolTip.Tip="任意一项成立，这条判据就算成立" />
+                                  </StackPanel>
                                 </StackPanel>
                               </StackPanel>
 
@@ -470,19 +500,24 @@
                                 <TextBox Grid.Column="1" Classes="formInput" Width="150" Text="{Binding Value}"
                                          Watermark="30 min / 2 h / {变量}" />
                                 <Button Grid.Column="2" Classes="std small" Content="变量 ▾" Margin="9,0,0,0"
-                                        IsVisible="{Binding HasVariableOptions}">
+                                        ToolTip.Tip="用一个配方变量代替固定值">
                                   <Button.Flyout>
                                     <Flyout Placement="Bottom">
-                                      <ItemsControl ItemsSource="{Binding VariableOptions}" MaxHeight="260">
-                                        <ItemsControl.ItemTemplate>
-                                          <DataTemplate>
-                                            <Button Classes="std small" HorizontalAlignment="Stretch"
-                                                    Margin="0,0,0,3"
-                                                    Content="{Binding Token}"
-                                                    Command="{Binding Command}" />
-                                          </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                      </ItemsControl>
+                                      <StackPanel MinWidth="140" MaxWidth="230">
+                                        <TextBlock Classes="note" TextWrapping="Wrap"
+                                                   IsVisible="{Binding !HasVariableOptions}"
+                                                   Text="这个配方还没有变量。先在右边「新增变量」建一个，再回来把这一项指过去" />
+                                        <ItemsControl ItemsSource="{Binding VariableOptions}" MaxHeight="260">
+                                          <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                              <Button Classes="std small" HorizontalAlignment="Stretch"
+                                                      Margin="0,0,0,3"
+                                                      Content="{Binding Token}"
+                                                      Command="{Binding Command}" />
+                                            </DataTemplate>
+                                          </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                      </StackPanel>
                                     </Flyout>
                                   </Button.Flyout>
                                 </Button>

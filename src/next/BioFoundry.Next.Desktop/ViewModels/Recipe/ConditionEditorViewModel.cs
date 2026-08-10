@@ -46,8 +46,6 @@ public sealed class ConditionEditorViewModel : ObservableObject
         QuantityNames = quantities.All.Select(q => q.DisplayName).ToList();
 
         AddTermCommand = new RelayCommand(AddTerm);
-        UseAllCommand = new RelayCommand(() => Join = ConditionJoin.All);
-        UseAnyCommand = new RelayCommand(() => Join = ConditionJoin.Any);
 
         Load();
     }
@@ -61,10 +59,6 @@ public sealed class ConditionEditorViewModel : ObservableObject
     public ObservableCollection<ConditionTermViewModel> Terms { get; } = new();
 
     public RelayCommand AddTermCommand { get; }
-
-    public RelayCommand UseAllCommand { get; }
-
-    public RelayCommand UseAnyCommand { get; }
 
     private ConditionJoin _join = ConditionJoin.All;
 
@@ -82,9 +76,43 @@ public sealed class ConditionEditorViewModel : ObservableObject
         }
     }
 
-    public bool IsAll => _join == ConditionJoin.All;
+    /// <summary>
+    /// 「全部满足 / 任一满足」两个单选钮各绑一个。
+    /// </summary>
+    /// <remarks>
+    /// <b>只认 true，false 一律不理。</b>单选钮是两两互斥的：点中「任一满足」时，
+    /// Avalonia 会顺手把同一个面板里的另一个钮置成未选中，也就是往这里写一次
+    /// <c>IsAll = false</c>。要是照着 false 也去改 <see cref="Join"/>，
+    /// 那一次写入会把刚选好的 Any 又推回 All——两次写入的先后还不由我们决定。
+    /// 未选中的那个钮不表达任何意思，它的 false 就该被丢掉。
+    ///
+    /// 用属性而不是命令，是因为单选钮的语义在 <c>IsChecked</c> 上：
+    /// 挂命令的话，键盘方向键切换、以及模型那边（撤销、换步骤）反过来改 Join，
+    /// 都不会让圆点跟着动。
+    /// </remarks>
+    public bool IsAll
+    {
+        get => _join == ConditionJoin.All;
+        set
+        {
+            if (value)
+            {
+                Join = ConditionJoin.All;
+            }
+        }
+    }
 
-    public bool IsAny => _join == ConditionJoin.Any;
+    public bool IsAny
+    {
+        get => _join == ConditionJoin.Any;
+        set
+        {
+            if (value)
+            {
+                Join = ConditionJoin.Any;
+            }
+        }
+    }
 
     /// <summary>只有一项时不用给「且 / 或」——一项谈不上怎么连。</summary>
     public bool HasJoin => Terms.Count > 1;

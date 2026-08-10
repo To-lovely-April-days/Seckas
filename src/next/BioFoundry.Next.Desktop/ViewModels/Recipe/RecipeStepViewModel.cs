@@ -4,6 +4,7 @@ using BioFoundry.Next.Core.Audit;
 using BioFoundry.Next.Core.Conditions;
 using BioFoundry.Next.Core.Processes;
 using BioFoundry.Next.Core.Recipes;
+using BioFoundry.Next.Core.Values;
 using BioFoundry.Next.Desktop.Mvvm;
 
 namespace BioFoundry.Next.Desktop.ViewModels.Recipe;
