@@ -208,14 +208,14 @@
 
               <Border Classes="vdiv" Margin="3,0" />
 
-              <Button Classes="tbtn" IsEnabled="False"
-                      ToolTip.Tip="导入 CSV。WorklistText 已经写好，还没接线，见 ROADMAP">
+              <Button Classes="tbtn" Command="{Binding ImportCsvCommand}"
+                      ToolTip.Tip="从 CSV 导入。按「位置」那一列认行，表里没提到的位子保持原样">
                 <Path Data="{StaticResource Icon.ImportWorkcell.Stroke}"
                       Stroke="{StaticResource Text.Primary}"
                       StrokeThickness="1.3" StrokeJoin="Round" Width="13" Height="13" Stretch="Uniform" />
               </Button>
-              <Button Classes="tbtn" IsEnabled="False"
-                      ToolTip.Tip="导出 CSV。见 ROADMAP">
+              <Button Classes="tbtn" Command="{Binding ExportCsvCommand}"
+                      ToolTip.Tip="导出成 CSV，拿去 Excel 里改，改完再导回来">
                 <Path Data="{StaticResource Icon.ExportWorkcell.Stroke}"
                       Stroke="{StaticResource Text.Primary}"
                       StrokeThickness="1.3" StrokeJoin="Round" Width="13" Height="13" Stretch="Uniform" />

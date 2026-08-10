@@ -38,6 +38,48 @@ public sealed class StorageProviderFileDialogService : IFileDialogService
         return files.Count > 0 ? files[0].Path.LocalPath : null;
     }
 
+    private static FilePickerFileType CsvFileType => new("CSV 表格")
+    {
+        Patterns = ["*.csv"]
+    };
+
+    public async Task<string?> PickCsvAsync(string title)
+    {
+        if (_windowAccessor() is not { } window)
+        {
+            AppLog.Warn("没有可用的顶层窗口，无法打开文件对话框");
+            return null;
+        }
+
+        var files = await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = title,
+            AllowMultiple = false,
+            FileTypeFilter = [CsvFileType, FilePickerFileTypes.All]
+        }).ConfigureAwait(true);
+
+        return files.Count > 0 ? files[0].Path.LocalPath : null;
+    }
+
+    public async Task<string?> PickSaveCsvAsync(string title, string suggestedName)
+    {
+        if (_windowAccessor() is not { } window)
+        {
+            AppLog.Warn("没有可用的顶层窗口，无法打开保存对话框");
+            return null;
+        }
+
+        var file = await window.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = title,
+            SuggestedFileName = suggestedName,
+            DefaultExtension = "csv",
+            FileTypeChoices = [CsvFileType]
+        }).ConfigureAwait(true);
+
+        return file?.Path.LocalPath;
+    }
+
     public async Task<string?> PickSaveProgramAsync(string suggestedName)
     {
         if (_windowAccessor() is not { } window)

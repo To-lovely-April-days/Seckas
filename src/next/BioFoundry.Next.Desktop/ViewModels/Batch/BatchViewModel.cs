@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Text;
 using BioFoundry.Next.Core.Batches;
 using BioFoundry.Next.Core.Capabilities;
 using BioFoundry.Next.Core.Diagnostics;
@@ -81,6 +82,8 @@ public sealed class BatchViewModel : ObservableObject
         _openRecipe = openRecipe;
 
         CheckCommand = new AsyncRelayCommand(CheckAsync, () => _batch is not null);
+        ExportCsvCommand = new AsyncRelayCommand(ExportAsync, () => Rows.Count > 0);
+        ImportCsvCommand = new AsyncRelayCommand(ImportAsync, () => IsEditable && Rows.Count > 0);
 
         NewBatchCommand = new RelayCommand(NewBatch, () => Recipes().Any());
         CloneBatchCommand = new RelayCommand(CloneBatch, () => _batch is not null);
@@ -161,6 +164,10 @@ public sealed class BatchViewModel : ObservableObject
 
     /// <summary>校核。三个校验器一起跑，结果列在一个弹窗里。</summary>
     public AsyncRelayCommand CheckCommand { get; }
+
+    public AsyncRelayCommand ExportCsvCommand { get; }
+
+    public AsyncRelayCommand ImportCsvCommand { get; }
 
     // ── 左栏：目标位 + 展开 / 执行 ────────────────────────────────
 
@@ -819,6 +826,236 @@ public sealed class BatchViewModel : ObservableObject
             .ToList();
     }
 
+    // ── 导入 / 导出 ───────────────────────────────────────────────
+
+    /// <summary>位置那一列的列名。导出写它，导入按它认行。</summary>
+    private const string PositionColumn = "位置";
+
+    /// <summary>
+    /// 把矩阵导成 CSV。
+    /// </summary>
+    /// <remarks>
+    /// <b>写的是解析之后的值，不是单独填过的那几项。</b>
+    /// 只写单独填过的，导出来是一张千疮百孔的表，拿到 Excel 里没法用——
+    /// 而这张表存在的理由正是"拿去 Excel 里改"。
+    ///
+    /// 代价是往返时要小心：导回来时凡是和全批统一值相同的格子一律不记成
+    /// 单独取值（见 <see cref="ImportAsync"/>）。不这么做的话，
+    /// 导出再导入一次，整张表的每一格都从"跟着全批走"变成"就地钉死"，
+    /// 而用户做的动作只是"我导出看了一眼又导回来"。
+    ///
+    /// 带 BOM 的 UTF-8：不带的话 Excel 按本地代码页读，中文全是乱码。
+    /// 这一条对 Notepad 之类无所谓，但这张表就是给 Excel 用的。
+    /// </remarks>
+    private async Task ExportAsync()
+    {
+        if (_batch is not { } batch || FindRecipe() is not { } recipe)
+        {
+            return;
+        }
+
+        var columns = new List<string> { PositionColumn };
+        columns.AddRange(Columns.Select(c => c.Key));
+
+        var rows = _batch.Targets.Select(t =>
+        {
+            var row = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                [PositionColumn] = t.Describe()
+            };
+
+            foreach (var column in Columns)
+            {
+                row[column.Key] = batch.RowOverride(t.Id, column.Key)
+                    ?? Shared(recipe, column.Key);
+            }
+
+            return (IReadOnlyDictionary<string, string>)row;
+        }).ToList();
+
+        var path = await _dialogs
+            .PickSaveCsvAsync("导出变量矩阵", $"{batch.Name} 变量矩阵.csv")
+            .ConfigureAwait(true);
+
+        if (path is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await File.WriteAllTextAsync(
+                path, WorklistText.Format(columns, rows), new UTF8Encoding(true))
+                .ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn($"导出变量矩阵失败：{path}", ex);
+
+            await _dialogs.ShowIssuesAsync("导出变量矩阵", [new DialogIssue(
+                DialogIssueLevel.Error, "写不出这个文件", $"{path}：{ex.Message}")])
+                .ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>
+    /// 从 CSV 读回矩阵。
+    /// </summary>
+    /// <remarks>
+    /// 按<b>位置</b>认行，不按行号。行号会因为表里换了顺序、少了一行而整体串位，
+    /// 而串位之后每一行看起来都还是合法的——这是这一页从头到尾的同一条规矩。
+    ///
+    /// 表里没提到的位子保持原样，不清空：一张只改了两行的表，
+    /// 不该把其余六行的值一并抹掉。
+    ///
+    /// 读不懂的列、认不出的位置逐条报出来，不是"导入失败"了事——
+    /// 一张二十列的表说一句"格式不对"，用户只能一列一列试。
+    /// </remarks>
+    private async Task ImportAsync()
+    {
+        if (_batch is not { } batch || FindRecipe() is not { } recipe)
+        {
+            return;
+        }
+
+        var path = await _dialogs.PickCsvAsync("导入变量矩阵").ConfigureAwait(true);
+
+        if (path is null)
+        {
+            return;
+        }
+
+        string text;
+
+        try
+        {
+            text = await File.ReadAllTextAsync(path).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn($"读取变量矩阵失败：{path}", ex);
+
+            await _dialogs.ShowIssuesAsync("导入变量矩阵", [new DialogIssue(
+                DialogIssueLevel.Error, "读不了这个文件", $"{path}：{ex.Message}")])
+                .ConfigureAwait(true);
+
+            return;
+        }
+
+        var parsed = WorklistText.Parse(text);
+        var found = parsed.Issues
+            .Select(i => Map(i.Severity, i.Message, i.Remedy))
+            .ToList();
+
+        // 不是 UTF-8 的文件，.NET 会把认不出的字节换成 U+FFFD 就继续往下走——
+        // <b>于是中文列名全成了问号，而报出来的是"配方里没有这个变量"</b>，
+        // 用户对着一个明明写着「硼酸」的表找不出哪里错了。
+        // 中文版 Excel 另存 CSV 默认走本地代码页，这条路很常走。
+        if (text.Contains('�'))
+        {
+            found.Insert(0, new DialogIssue(
+                DialogIssueLevel.Error,
+                "这个文件不是 UTF-8，中文已经读成乱码了",
+                "在 Excel 里「另存为」时选「CSV UTF-8（逗号分隔）」再导一次。"
+                    + "下面报的列名对不上，多半都是这一条引起的"));
+        }
+
+        if (parsed.Rows.Count == 0)
+        {
+            await _dialogs.ShowIssuesAsync("导入变量矩阵", Condense(found)).ConfigureAwait(true);
+            return;
+        }
+
+        // 列名先查一遍，不逐行查：一张两百行的表列名写错，
+        // 逐行报会刷出两百条一模一样的提示。
+        var known = Columns.Select(c => c.Key).ToHashSet(StringComparer.Ordinal);
+        var usable = new List<string>();
+
+        foreach (var column in parsed.Columns.Where(c => !string.IsNullOrWhiteSpace(c)))
+        {
+            if (string.Equals(column, PositionColumn, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (known.Contains(column))
+            {
+                usable.Add(column);
+                continue;
+            }
+
+            found.Add(new DialogIssue(
+                DialogIssueLevel.Warning,
+                $"表里有一列叫「{column}」，这一批改不了它",
+                recipe.FindVariable(column) is null
+                    ? $"配方 {recipe.Name} v{recipe.Version} 里没有这个变量。这一列被跳过了"
+                    : "这个变量没有勾「批次可覆盖」，只能由方法工程师在配方里改。这一列被跳过了"));
+        }
+
+        if (!parsed.Columns.Any(c => string.Equals(c, PositionColumn, StringComparison.Ordinal)))
+        {
+            found.Add(new DialogIssue(
+                DialogIssueLevel.Error,
+                $"表里没有「{PositionColumn}」这一列",
+                $"按位置认行，没有这一列就不知道哪一行对应哪个反应位。"
+                    + $"先导出一份看看格式"));
+
+            await _dialogs.ShowIssuesAsync("导入变量矩阵", Condense(found)).ConfigureAwait(true);
+            return;
+        }
+
+        var byPosition = _batch.Targets.ToDictionary(t => t.Describe(), t => t, StringComparer.Ordinal);
+        var changed = 0;
+
+        foreach (var row in parsed.Rows)
+        {
+            if (!row.TryGetValue(PositionColumn, out var position)
+                || !byPosition.TryGetValue(position, out var target))
+            {
+                found.Add(new DialogIssue(
+                    DialogIssueLevel.Warning,
+                    $"表里的「{(row.TryGetValue(PositionColumn, out var p) ? p : "（空）")}」"
+                        + "不在这个批次的目标位里",
+                    "这一行被跳过了。在左边勾上那个位子，或者把这一行删掉再导一次"));
+
+                continue;
+            }
+
+            foreach (var column in usable)
+            {
+                var value = row.TryGetValue(column, out var v) ? v : string.Empty;
+
+                // <b>和全批统一值相同的格子不记成单独取值。</b>
+                // 记下来的话，导出再导入一次就把整张表就地钉死了——
+                // 之后改全批统一值，这些位一个都不跟着变。
+                var next = string.Equals(value, Shared(recipe, column), StringComparison.Ordinal)
+                    ? null
+                    : value;
+
+                if (string.Equals(batch.RowOverride(target.Id, column) ?? string.Empty,
+                        next ?? string.Empty, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                batch.SetRowOverride(target.Id, column, next);
+                changed++;
+            }
+        }
+
+        found.Insert(0, new DialogIssue(
+            changed > 0 ? DialogIssueLevel.Ok : DialogIssueLevel.Warning,
+            changed > 0 ? $"导入完成，改了 {changed} 个格子" : "导入完成，没有一个格子需要改",
+            changed > 0
+                ? "和全批统一取值相同的格子不记成单独取值——那样导出再导入一次，"
+                    + "整张表就会从「跟着全批走」变成「就地钉死」"
+                : "表里的值和现在的完全一致。表里没提到的位子保持原样，没有被清空"));
+
+        Rebuild();
+
+        await _dialogs.ShowIssuesAsync("导入变量矩阵", Condense(found)).ConfigureAwait(true);
+    }
+
     // ── 小工具 ────────────────────────────────────────────────────
 
     private CoreRecipe? FindRecipe()
@@ -893,5 +1130,7 @@ public sealed class BatchViewModel : ObservableObject
         ResetRowCommand.RaiseCanExecuteChanged();
         GoToRecipeCommand.RaiseCanExecuteChanged();
         CheckCommand.RaiseCanExecuteChanged();
+        ExportCsvCommand.RaiseCanExecuteChanged();
+        ImportCsvCommand.RaiseCanExecuteChanged();
     }
 }

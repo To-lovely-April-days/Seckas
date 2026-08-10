@@ -11,6 +11,12 @@ public interface IFileDialogService
     /// <summary>选一个保存位置。取消时返回 null。</summary>
     Task<string?> PickSaveProgramAsync(string suggestedName);
 
+    /// <summary>选一个 CSV 读进来。取消时返回 null。</summary>
+    Task<string?> PickCsvAsync(string title);
+
+    /// <summary>选一个 CSV 存出去。取消时返回 null。</summary>
+    Task<string?> PickSaveCsvAsync(string title, string suggestedName);
+
     /// <summary>给用户一条提示。用于报告打开/保存失败这类必须让人知道的事。</summary>
     Task ShowMessageAsync(string title, string message);
 

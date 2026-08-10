@@ -21,6 +21,48 @@ public sealed record WorklistParseResult(
 /// </remarks>
 public static class WorklistText
 {
+    /// <summary>
+    /// 把一张表写成 CSV。
+    /// </summary>
+    /// <remarks>
+    /// 和 <see cref="Parse"/> 成对：导出去在 Excel 里改，改完再导回来。
+    /// <b>一律用逗号</b>——制表符那种只在剪贴板里活着，落成文件就该是 CSV。
+    ///
+    /// 引号规则按 RFC 4180：值里出现逗号、引号、换行，或者首尾带空格时加引号，
+    /// 值里的引号翻倍。<b>首尾空格也要引</b>：「 4-溴苯甲醚」和「4-溴苯甲醚」
+    /// 在配方里是两个不同的字符串，而 Excel 读 CSV 时默认把前导空格吃掉——
+    /// 吃掉之后两边对不上，报出来的却是"配方里没有这个变量"这种指不到点上的话。
+    /// </remarks>
+    public static string Format(
+        IReadOnlyList<string> columns, IEnumerable<IReadOnlyDictionary<string, string>> rows)
+    {
+        var builder = new System.Text.StringBuilder();
+
+        builder.AppendLine(string.Join(",", columns.Select(Escape)));
+
+        foreach (var row in rows)
+        {
+            builder.AppendLine(string.Join(",", columns.Select(
+                c => Escape(row.TryGetValue(c, out var value) ? value : string.Empty))));
+        }
+
+        return builder.ToString();
+    }
+
+    private static string Escape(string? value)
+    {
+        var text = value ?? string.Empty;
+
+        var needsQuotes = text.Length > 0
+            && (text.IndexOfAny([',', '"', '\r', '\n']) >= 0
+                || char.IsWhiteSpace(text[0])
+                || char.IsWhiteSpace(text[^1]));
+
+        // 两头写成字符串字面量而不是字符：char + string 走的是装箱那条重载，
+        // 结果对，但读的人得先确认它没走成 int + string。省掉这一步确认。
+        return needsQuotes ? "\"" + text.Replace("\"", "\"\"") + "\"" : text;
+    }
+
     public static WorklistParseResult Parse(string? text)
     {
         var issues = new List<BatchIssue>();
