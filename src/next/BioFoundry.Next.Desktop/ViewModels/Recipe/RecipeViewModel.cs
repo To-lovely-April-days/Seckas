@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using BioFoundry.Next.Core.Conditions;
 using BioFoundry.Next.Core.Processes;
 using BioFoundry.Next.Core.Recipes;
 using BioFoundry.Next.Core.Session;
@@ -31,6 +32,7 @@ public sealed class RecipeViewModel : ObservableObject
 {
     private readonly IWorkcellSession _session;
     private readonly IProcessOperationCatalog _operations;
+    private readonly IQuantityCatalog _quantities = new BuiltInQuantityCatalog();
 
     private CoreRecipe? _recipe;
     private RecipeStepViewModel? _selectedStep;
@@ -692,6 +694,13 @@ public sealed class RecipeViewModel : ObservableObject
                         RebuildParameters();
                     }
                 }));
+
+            // 判据类的参数换成行编辑器。挂在这里而不是构造函数里，
+            // 是因为编辑器要拿这一行的读写通道，那两个委托到这一步才凑齐。
+            if (parameter.Kind == ValueKind.Condition)
+            {
+                Parameters[^1].AttachCondition(_quantities);
+            }
         }
 
         Timings.Add(Duration("目标时长", () => step.Duration, v => step.Duration = v, options,

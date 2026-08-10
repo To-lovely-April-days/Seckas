@@ -312,6 +312,9 @@
                                          IsVisible="{Binding IsFreeText}"
                                          Text="{Binding Value}"
                                          Watermark="值，或 {变量}" />
+                                <TextBlock Grid.Column="1" Classes="note" VerticalAlignment="Center"
+                                           IsVisible="{Binding IsCondition}"
+                                           Text="在下面按量和比较方式填" />
 
                                 <TextBlock Grid.Column="2" Text="{Binding Unit}" Classes="unit"
                                            IsVisible="{Binding HasUnit}" />
@@ -336,8 +339,76 @@
                                 </Button>
                               </Grid>
 
+                              <!--
+                                判据编辑器。<b>整块另起一行，不挤在参数行里</b>——
+                                一条判据可能有两三项、每项四五个格子，
+                                塞回那一行会把值挤成十几个像素宽。
+
+                                量的下拉绑的是每一项自己的 QuantityOptions，不去问祖先：
+                                $parent 跨不过模板边界，而跨不过去时绑定<b>静默失败</b>——
+                                下拉是空的，却没有任何报错。
+                                这一条在变量胶囊和 MenuFlyout 上已经各踩过一次。
+                              -->
+                              <StackPanel Margin="85,2,0,0" Spacing="4"
+                                          IsVisible="{Binding IsCondition}"
+                                          DataContext="{Binding Condition}">
+
+                                <StackPanel Spacing="3" IsVisible="{Binding IsRaw}">
+                                  <TextBox Classes="formInput" Width="330" Text="{Binding RawText}" />
+                                  <TextBlock Classes="note" TextWrapping="Wrap" MaxWidth="330"
+                                             Text="这条判据本机看不懂，原样留着交给驱动。想改成结构化的，点下面「加一项」" />
+                                </StackPanel>
+
+                                <ItemsControl ItemsSource="{Binding Terms}">
+                                  <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                      <StackPanel Spacing="2" Margin="0,0,0,3">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                          <ComboBox Classes="pick" Width="118"
+                                                    ItemsSource="{Binding QuantityOptions}"
+                                                    SelectedItem="{Binding QuantityName}" />
+                                          <ComboBox Classes="pick" Width="88"
+                                                    ItemsSource="{Binding ComparisonOptions}"
+                                                    SelectedItem="{Binding Comparison}" />
+                                          <TextBox Classes="formInput" Width="82"
+                                                   Text="{Binding Value}" Watermark="值 / {变量}" />
+                                          <TextBlock Text="~" Classes="unit"
+                                                     IsVisible="{Binding HasSecondValue}" />
+                                          <TextBox Classes="formInput" Width="82"
+                                                   IsVisible="{Binding HasSecondValue}"
+                                                   Text="{Binding SecondValue}" Watermark="上限" />
+                                          <TextBlock Text="{Binding Unit}" Classes="unit"
+                                                     IsVisible="{Binding HasUnit}" />
+                                          <Button Classes="std small" Content="×"
+                                                  Command="{Binding RemoveCommand}"
+                                                  ToolTip.Tip="删掉这一项" />
+                                        </StackPanel>
+                                        <TextBlock Classes="note" Text="{Binding SourceHint}"
+                                                   IsVisible="{Binding HasSourceHint}" />
+                                        <TextBlock Classes="note error" IsVisible="{Binding IsUnknownQuantity}"
+                                                   Text="本机的量目录里没有这个量。要等对应驱动接进来才报得出" />
+                                      </StackPanel>
+                                    </DataTemplate>
+                                  </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                  <Button Classes="std small" Content="＋ 加一项"
+                                          Command="{Binding AddTermCommand}" />
+                                  <Border Classes="vdiv" IsVisible="{Binding HasJoin}" />
+                                  <Button Classes="seg" Content="全部满足"
+                                          Classes.on="{Binding IsAll}"
+                                          IsVisible="{Binding HasJoin}"
+                                          Command="{Binding UseAllCommand}" />
+                                  <Button Classes="seg" Content="任一满足"
+                                          Classes.on="{Binding IsAny}"
+                                          IsVisible="{Binding HasJoin}"
+                                          Command="{Binding UseAnyCommand}" />
+                                </StackPanel>
+                              </StackPanel>
+
                               <TextBlock Text="{Binding Note}" Classes="note" TextWrapping="Wrap"
-                                         MaxWidth="290" Margin="76,0,0,0"
+                                         MaxWidth="290" Margin="85,0,0,0"
                                          IsVisible="{Binding HasNote}" />
                             </StackPanel>
                           </DataTemplate>

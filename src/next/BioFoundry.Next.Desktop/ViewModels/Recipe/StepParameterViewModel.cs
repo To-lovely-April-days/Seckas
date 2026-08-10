@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using BioFoundry.Next.Core.Conditions;
 using BioFoundry.Next.Core.Values;
 using BioFoundry.Next.Desktop.Mvvm;
 
@@ -79,10 +80,27 @@ public sealed class StepParameterViewModel : ObservableObject
 
     public bool HasVariableOptions => VariableOptions.Count > 0;
 
-    /// <summary>用下拉选值（候选是死的），还是用输入框（可以写变量）。</summary>
-    public bool IsChoice => Choices.Count > 0;
+    /// <summary>判据类的参数，用专门的行编辑器。</summary>
+    public ConditionEditorViewModel? Condition { get; private set; }
 
-    public bool IsFreeText => !IsChoice;
+    public bool IsCondition => Condition is not null;
+
+    /// <summary>用下拉选值（候选是死的），还是用输入框（可以写变量）。</summary>
+    public bool IsChoice => !IsCondition && Choices.Count > 0;
+
+    public bool IsFreeText => !IsCondition && !IsChoice;
+
+    /// <summary>
+    /// 挂上判据编辑器。
+    /// </summary>
+    /// <remarks>
+    /// 构造之后再挂，是因为编辑器要拿这一行的读写通道，
+    /// 而那两个委托在构造函数里才凑齐。走同一个通道的好处是
+    /// 撤销、合并、审计一行都不用改——判据在模型那边仍然只是一个字符串。
+    /// </remarks>
+    public void AttachCondition(IQuantityCatalog quantities)
+        => Condition = new ConditionEditorViewModel(
+            quantities, VariableOptions.ToList(), _read, v => Value = v);
 
     public string Value
     {
@@ -112,6 +130,11 @@ public sealed class StepParameterViewModel : ObservableObject
         RaisePropertyChanged(nameof(Value));
         RaisePropertyChanged(nameof(IsEmpty));
         RaisePropertyChanged(nameof(IsMissingRequired));
+
+        // 判据编辑器拿的是拆开之后的结构，值被别的路径改了（撤销、换步骤）
+        // 就得整个重读——不重读的话，撤销之后屏幕上还是撤销前那几行，
+        // 而下一次改动会以那几行为准，把刚撤销掉的判据写回去。
+        Condition?.Reload();
     }
 }
 
