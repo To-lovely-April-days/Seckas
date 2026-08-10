@@ -1,0 +1,45 @@
+From 7e420d1fa87fe1f34c9d09347ac9b992375ecdd7 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 9 Aug 2026 06:06:29 +0000
+Subject: [PATCH] =?UTF-8?q?=E9=80=89=E4=B8=AD=E6=8C=87=E7=A4=BA=E6=9D=A1?=
+ =?UTF-8?q?=E5=8A=A0=E7=B2=97=E5=88=B0=204px?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+设计稿 .snav{border-left:3px}，但那是按英文排的视觉重量。
+中文界面下 3px 的指示条不够醒目，加到 4px。
+
+未选中项的透明边框同步改成 4px，否则选中时文字会左移 1px——
+那种跳动比指示条不够粗更难受。左内边距 19 → 18 补偿，
+保证图标起点仍在设计稿规定的 22px 处。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml | 8 ++++++--
+ 1 file changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+index 9525d93..fa14af9 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+@@ -135,9 +135,13 @@
+   <!-- ============ 左侧命令导航 (.snav) ============ -->
+   <Style Selector="Button.snav">
+     <Setter Property="Background" Value="Transparent" />
+-    <Setter Property="BorderThickness" Value="3,0,0,0" />
++    <!-- 设计稿是 3px，中文界面下视觉重量不够，加到 4px。
++         未选中项也保持 4px 透明边框，否则选中时文字会左移 1px——
++         那种跳动比指示条不够粗更难受。
++         左内边距相应从 19 减到 18，保证图标起点仍在 22px 处。 -->
++    <Setter Property="BorderThickness" Value="4,0,0,0" />
+     <Setter Property="BorderBrush" Value="Transparent" />
+-    <Setter Property="Padding" Value="19,9" />
++    <Setter Property="Padding" Value="18,9" />
+     <Setter Property="Cursor" Value="Hand" />
+     <Setter Property="FontSize" Value="{StaticResource Font.Size.Nav}" />
+     <!-- 设计稿是 font-weight:300，但那是英文。中文笔画密，16px 下 Light 会细到发灰，
+-- 
+2.43.0
+

@@ -1,0 +1,502 @@
+From 04870aad69c6dfea8857bb24a8cbaffcb452cab6 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 10 Aug 2026 07:35:48 +0000
+Subject: [PATCH] =?UTF-8?q?=E7=9F=A9=E9=98=B5=E5=8F=AF=E4=BB=A5=E5=AF=BC?=
+ =?UTF-8?q?=E5=87=BA=E6=88=90=20CSV=EF=BC=8C=E6=94=B9=E5=AE=8C=E5=86=8D?=
+ =?UTF-8?q?=E5=AF=BC=E5=9B=9E=E6=9D=A5?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+WorklistText 原来只有读进来那个方向，补上写出去的。一律用逗号——
+制表符那种只在剪贴板里活着，落成文件就该是 CSV。引号按 RFC 4180，
+另外首尾带空格的也引：「 苯硼酸」和「苯硼酸」在配方里是两个字符串，
+而 Excel 读 CSV 默认把前导空格吃掉，吃掉之后对不上，
+报出来的却是"配方里没有这个变量"这种指不到点上的话。
+
+往返这件事有个很容易写反的地方，先用 Python 算过一遍才写的：
+
+导出写的是**解析之后**的值，不是单独填过的那几项。只写单独填过的，
+导出来是一张千疮百孔的表，拿到 Excel 里没法用——而这张表存在的
+理由正是"拿去 Excel 里改"。
+
+代价是导回来时必须小心：凡是和全批统一值相同的格子一律**不**记成
+单独取值。不这么做的话，导出再导入一次，整张表的每一格都从
+"跟着全批走"变成"就地钉死"，之后改全批统一值一个位都不跟着变——
+而用户做的动作只是"我导出看了一眼又导回来"。
+
+sim-csv.py 验了四条：往返零改动、改一格只记一格、把某格改回统一值
+会退回"跟着全批走"（不留一条空记录）、表里没提到的位子保持原样。
+
+按位置认行，不按行号。行号会因为表里换了顺序、少了一行而整体串位，
+而串位之后每一行看起来都还是合法的——这是这一页从头到尾的同一条规矩。
+
+编码两头都管上了：导出带 BOM 的 UTF-8（不带的话 Excel 按本地代码页读，
+中文全是乱码）；导入时如果读出 U+FFFD 就直接说"这个文件不是 UTF-8"
+并给出 Excel 里该怎么另存。不说的话，中文列名全成了问号，
+而报出来的是"配方里没有这个变量"，用户对着一个明明写着「硼酸」的表
+找不出哪里错了——中文版 Excel 另存 CSV 默认走本地代码页，这条路很常走。
+
+读不懂的列、认不出的位置逐条报出来，走的是刚做的那个校核弹窗。
+一张二十列的表说一句"格式不对"，用户只能一列一列试。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../Batches/WorklistText.cs                   |  42 +++
+ .../Services/IFileDialogService.cs            |   6 +
+ .../StorageProviderFileDialogService.cs       |  42 +++
+ .../ViewModels/Batch/BatchViewModel.cs        | 239 ++++++++++++++++++
+ .../Views/Batch/BatchView.axaml               |   8 +-
+ src/next/ROADMAP.md                           |   7 +-
+ 6 files changed, 338 insertions(+), 6 deletions(-)
+
+diff --git a/src/next/BioFoundry.Next.Core/Batches/WorklistText.cs b/src/next/BioFoundry.Next.Core/Batches/WorklistText.cs
+index 0bc0e94..ed63835 100644
+--- a/src/next/BioFoundry.Next.Core/Batches/WorklistText.cs
++++ b/src/next/BioFoundry.Next.Core/Batches/WorklistText.cs
+@@ -21,6 +21,48 @@ public sealed record WorklistParseResult(
+ /// </remarks>
+ public static class WorklistText
+ {
++    /// <summary>
++    /// 把一张表写成 CSV。
++    /// </summary>
++    /// <remarks>
++    /// 和 <see cref="Parse"/> 成对：导出去在 Excel 里改，改完再导回来。
++    /// <b>一律用逗号</b>——制表符那种只在剪贴板里活着，落成文件就该是 CSV。
++    ///
++    /// 引号规则按 RFC 4180：值里出现逗号、引号、换行，或者首尾带空格时加引号，
++    /// 值里的引号翻倍。<b>首尾空格也要引</b>：「 4-溴苯甲醚」和「4-溴苯甲醚」
++    /// 在配方里是两个不同的字符串，而 Excel 读 CSV 时默认把前导空格吃掉——
++    /// 吃掉之后两边对不上，报出来的却是"配方里没有这个变量"这种指不到点上的话。
++    /// </remarks>
++    public static string Format(
++        IReadOnlyList<string> columns, IEnumerable<IReadOnlyDictionary<string, string>> rows)
++    {
++        var builder = new System.Text.StringBuilder();
++
++        builder.AppendLine(string.Join(",", columns.Select(Escape)));
++
++        foreach (var row in rows)
++        {
++            builder.AppendLine(string.Join(",", columns.Select(
++                c => Escape(row.TryGetValue(c, out var value) ? value : string.Empty))));
++        }
++
++        return builder.ToString();
++    }
++
++    private static string Escape(string? value)
++    {
++        var text = value ?? string.Empty;
++
++        var needsQuotes = text.Length > 0
++            && (text.IndexOfAny([',', '"', '\r', '\n']) >= 0
++                || char.IsWhiteSpace(text[0])
++                || char.IsWhiteSpace(text[^1]));
++
++        // 两头写成字符串字面量而不是字符：char + string 走的是装箱那条重载，
++        // 结果对，但读的人得先确认它没走成 int + string。省掉这一步确认。
++        return needsQuotes ? "\"" + text.Replace("\"", "\"\"") + "\"" : text;
++    }
++
+     public static WorklistParseResult Parse(string? text)
+     {
+         var issues = new List<BatchIssue>();
+diff --git a/src/next/BioFoundry.Next.Desktop/Services/IFileDialogService.cs b/src/next/BioFoundry.Next.Desktop/Services/IFileDialogService.cs
+index d81eb47..028720e 100644
+--- a/src/next/BioFoundry.Next.Desktop/Services/IFileDialogService.cs
++++ b/src/next/BioFoundry.Next.Desktop/Services/IFileDialogService.cs
+@@ -11,6 +11,12 @@ public interface IFileDialogService
+     /// <summary>选一个保存位置。取消时返回 null。</summary>
+     Task<string?> PickSaveProgramAsync(string suggestedName);
+ 
++    /// <summary>选一个 CSV 读进来。取消时返回 null。</summary>
++    Task<string?> PickCsvAsync(string title);
++
++    /// <summary>选一个 CSV 存出去。取消时返回 null。</summary>
++    Task<string?> PickSaveCsvAsync(string title, string suggestedName);
++
+     /// <summary>给用户一条提示。用于报告打开/保存失败这类必须让人知道的事。</summary>
+     Task ShowMessageAsync(string title, string message);
+ 
+diff --git a/src/next/BioFoundry.Next.Desktop/Services/StorageProviderFileDialogService.cs b/src/next/BioFoundry.Next.Desktop/Services/StorageProviderFileDialogService.cs
+index bc08b80..6eac00f 100644
+--- a/src/next/BioFoundry.Next.Desktop/Services/StorageProviderFileDialogService.cs
++++ b/src/next/BioFoundry.Next.Desktop/Services/StorageProviderFileDialogService.cs
+@@ -38,6 +38,48 @@ public sealed class StorageProviderFileDialogService : IFileDialogService
+         return files.Count > 0 ? files[0].Path.LocalPath : null;
+     }
+ 
++    private static FilePickerFileType CsvFileType => new("CSV 表格")
++    {
++        Patterns = ["*.csv"]
++    };
++
++    public async Task<string?> PickCsvAsync(string title)
++    {
++        if (_windowAccessor() is not { } window)
++        {
++            AppLog.Warn("没有可用的顶层窗口，无法打开文件对话框");
++            return null;
++        }
++
++        var files = await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
++        {
++            Title = title,
++            AllowMultiple = false,
++            FileTypeFilter = [CsvFileType, FilePickerFileTypes.All]
++        }).ConfigureAwait(true);
++
++        return files.Count > 0 ? files[0].Path.LocalPath : null;
++    }
++
++    public async Task<string?> PickSaveCsvAsync(string title, string suggestedName)
++    {
++        if (_windowAccessor() is not { } window)
++        {
++            AppLog.Warn("没有可用的顶层窗口，无法打开保存对话框");
++            return null;
++        }
++
++        var file = await window.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
++        {
++            Title = title,
++            SuggestedFileName = suggestedName,
++            DefaultExtension = "csv",
++            FileTypeChoices = [CsvFileType]
++        }).ConfigureAwait(true);
++
++        return file?.Path.LocalPath;
++    }
++
+     public async Task<string?> PickSaveProgramAsync(string suggestedName)
+     {
+         if (_windowAccessor() is not { } window)
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Batch/BatchViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Batch/BatchViewModel.cs
+index 550c144..0abf532 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Batch/BatchViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Batch/BatchViewModel.cs
+@@ -1,4 +1,5 @@
+ using System.Collections.ObjectModel;
++using System.Text;
+ using BioFoundry.Next.Core.Batches;
+ using BioFoundry.Next.Core.Capabilities;
+ using BioFoundry.Next.Core.Diagnostics;
+@@ -81,6 +82,8 @@ public sealed class BatchViewModel : ObservableObject
+         _openRecipe = openRecipe;
+ 
+         CheckCommand = new AsyncRelayCommand(CheckAsync, () => _batch is not null);
++        ExportCsvCommand = new AsyncRelayCommand(ExportAsync, () => Rows.Count > 0);
++        ImportCsvCommand = new AsyncRelayCommand(ImportAsync, () => IsEditable && Rows.Count > 0);
+ 
+         NewBatchCommand = new RelayCommand(NewBatch, () => Recipes().Any());
+         CloneBatchCommand = new RelayCommand(CloneBatch, () => _batch is not null);
+@@ -162,6 +165,10 @@ public sealed class BatchViewModel : ObservableObject
+     /// <summary>校核。三个校验器一起跑，结果列在一个弹窗里。</summary>
+     public AsyncRelayCommand CheckCommand { get; }
+ 
++    public AsyncRelayCommand ExportCsvCommand { get; }
++
++    public AsyncRelayCommand ImportCsvCommand { get; }
++
+     // ── 左栏：目标位 + 展开 / 执行 ────────────────────────────────
+ 
+     public ObservableCollection<ZoneGroupViewModel> ZoneGroups { get; } = new();
+@@ -819,6 +826,236 @@ public sealed class BatchViewModel : ObservableObject
+             .ToList();
+     }
+ 
++    // ── 导入 / 导出 ───────────────────────────────────────────────
++
++    /// <summary>位置那一列的列名。导出写它，导入按它认行。</summary>
++    private const string PositionColumn = "位置";
++
++    /// <summary>
++    /// 把矩阵导成 CSV。
++    /// </summary>
++    /// <remarks>
++    /// <b>写的是解析之后的值，不是单独填过的那几项。</b>
++    /// 只写单独填过的，导出来是一张千疮百孔的表，拿到 Excel 里没法用——
++    /// 而这张表存在的理由正是"拿去 Excel 里改"。
++    ///
++    /// 代价是往返时要小心：导回来时凡是和全批统一值相同的格子一律不记成
++    /// 单独取值（见 <see cref="ImportAsync"/>）。不这么做的话，
++    /// 导出再导入一次，整张表的每一格都从"跟着全批走"变成"就地钉死"，
++    /// 而用户做的动作只是"我导出看了一眼又导回来"。
++    ///
++    /// 带 BOM 的 UTF-8：不带的话 Excel 按本地代码页读，中文全是乱码。
++    /// 这一条对 Notepad 之类无所谓，但这张表就是给 Excel 用的。
++    /// </remarks>
++    private async Task ExportAsync()
++    {
++        if (_batch is not { } batch || FindRecipe() is not { } recipe)
++        {
++            return;
++        }
++
++        var columns = new List<string> { PositionColumn };
++        columns.AddRange(Columns.Select(c => c.Key));
++
++        var rows = _batch.Targets.Select(t =>
++        {
++            var row = new Dictionary<string, string>(StringComparer.Ordinal)
++            {
++                [PositionColumn] = t.Describe()
++            };
++
++            foreach (var column in Columns)
++            {
++                row[column.Key] = batch.RowOverride(t.Id, column.Key)
++                    ?? Shared(recipe, column.Key);
++            }
++
++            return (IReadOnlyDictionary<string, string>)row;
++        }).ToList();
++
++        var path = await _dialogs
++            .PickSaveCsvAsync("导出变量矩阵", $"{batch.Name} 变量矩阵.csv")
++            .ConfigureAwait(true);
++
++        if (path is null)
++        {
++            return;
++        }
++
++        try
++        {
++            await File.WriteAllTextAsync(
++                path, WorklistText.Format(columns, rows), new UTF8Encoding(true))
++                .ConfigureAwait(true);
++        }
++        catch (Exception ex)
++        {
++            AppLog.Warn($"导出变量矩阵失败：{path}", ex);
++
++            await _dialogs.ShowIssuesAsync("导出变量矩阵", [new DialogIssue(
++                DialogIssueLevel.Error, "写不出这个文件", $"{path}：{ex.Message}")])
++                .ConfigureAwait(true);
++        }
++    }
++
++    /// <summary>
++    /// 从 CSV 读回矩阵。
++    /// </summary>
++    /// <remarks>
++    /// 按<b>位置</b>认行，不按行号。行号会因为表里换了顺序、少了一行而整体串位，
++    /// 而串位之后每一行看起来都还是合法的——这是这一页从头到尾的同一条规矩。
++    ///
++    /// 表里没提到的位子保持原样，不清空：一张只改了两行的表，
++    /// 不该把其余六行的值一并抹掉。
++    ///
++    /// 读不懂的列、认不出的位置逐条报出来，不是"导入失败"了事——
++    /// 一张二十列的表说一句"格式不对"，用户只能一列一列试。
++    /// </remarks>
++    private async Task ImportAsync()
++    {
++        if (_batch is not { } batch || FindRecipe() is not { } recipe)
++        {
++            return;
++        }
++
++        var path = await _dialogs.PickCsvAsync("导入变量矩阵").ConfigureAwait(true);
++
++        if (path is null)
++        {
++            return;
++        }
++
++        string text;
++
++        try
++        {
++            text = await File.ReadAllTextAsync(path).ConfigureAwait(true);
++        }
++        catch (Exception ex)
++        {
++            AppLog.Warn($"读取变量矩阵失败：{path}", ex);
++
++            await _dialogs.ShowIssuesAsync("导入变量矩阵", [new DialogIssue(
++                DialogIssueLevel.Error, "读不了这个文件", $"{path}：{ex.Message}")])
++                .ConfigureAwait(true);
++
++            return;
++        }
++
++        var parsed = WorklistText.Parse(text);
++        var found = parsed.Issues
++            .Select(i => Map(i.Severity, i.Message, i.Remedy))
++            .ToList();
++
++        // 不是 UTF-8 的文件，.NET 会把认不出的字节换成 U+FFFD 就继续往下走——
++        // <b>于是中文列名全成了问号，而报出来的是"配方里没有这个变量"</b>，
++        // 用户对着一个明明写着「硼酸」的表找不出哪里错了。
++        // 中文版 Excel 另存 CSV 默认走本地代码页，这条路很常走。
++        if (text.Contains('�'))
++        {
++            found.Insert(0, new DialogIssue(
++                DialogIssueLevel.Error,
++                "这个文件不是 UTF-8，中文已经读成乱码了",
++                "在 Excel 里「另存为」时选「CSV UTF-8（逗号分隔）」再导一次。"
++                    + "下面报的列名对不上，多半都是这一条引起的"));
++        }
++
++        if (parsed.Rows.Count == 0)
++        {
++            await _dialogs.ShowIssuesAsync("导入变量矩阵", Condense(found)).ConfigureAwait(true);
++            return;
++        }
++
++        // 列名先查一遍，不逐行查：一张两百行的表列名写错，
++        // 逐行报会刷出两百条一模一样的提示。
++        var known = Columns.Select(c => c.Key).ToHashSet(StringComparer.Ordinal);
++        var usable = new List<string>();
++
++        foreach (var column in parsed.Columns.Where(c => !string.IsNullOrWhiteSpace(c)))
++        {
++            if (string.Equals(column, PositionColumn, StringComparison.Ordinal))
++            {
++                continue;
++            }
++
++            if (known.Contains(column))
++            {
++                usable.Add(column);
++                continue;
++            }
++
++            found.Add(new DialogIssue(
++                DialogIssueLevel.Warning,
++                $"表里有一列叫「{column}」，这一批改不了它",
++                recipe.FindVariable(column) is null
++                    ? $"配方 {recipe.Name} v{recipe.Version} 里没有这个变量。这一列被跳过了"
++                    : "这个变量没有勾「批次可覆盖」，只能由方法工程师在配方里改。这一列被跳过了"));
++        }
++
++        if (!parsed.Columns.Any(c => string.Equals(c, PositionColumn, StringComparison.Ordinal)))
++        {
++            found.Add(new DialogIssue(
++                DialogIssueLevel.Error,
++                $"表里没有「{PositionColumn}」这一列",
++                $"按位置认行，没有这一列就不知道哪一行对应哪个反应位。"
++                    + $"先导出一份看看格式"));
++
++            await _dialogs.ShowIssuesAsync("导入变量矩阵", Condense(found)).ConfigureAwait(true);
++            return;
++        }
++
++        var byPosition = _batch.Targets.ToDictionary(t => t.Describe(), t => t, StringComparer.Ordinal);
++        var changed = 0;
++
++        foreach (var row in parsed.Rows)
++        {
++            if (!row.TryGetValue(PositionColumn, out var position)
++                || !byPosition.TryGetValue(position, out var target))
++            {
++                found.Add(new DialogIssue(
++                    DialogIssueLevel.Warning,
++                    $"表里的「{(row.TryGetValue(PositionColumn, out var p) ? p : "（空）")}」"
++                        + "不在这个批次的目标位里",
++                    "这一行被跳过了。在左边勾上那个位子，或者把这一行删掉再导一次"));
++
++                continue;
++            }
++
++            foreach (var column in usable)
++            {
++                var value = row.TryGetValue(column, out var v) ? v : string.Empty;
++
++                // <b>和全批统一值相同的格子不记成单独取值。</b>
++                // 记下来的话，导出再导入一次就把整张表就地钉死了——
++                // 之后改全批统一值，这些位一个都不跟着变。
++                var next = string.Equals(value, Shared(recipe, column), StringComparison.Ordinal)
++                    ? null
++                    : value;
++
++                if (string.Equals(batch.RowOverride(target.Id, column) ?? string.Empty,
++                        next ?? string.Empty, StringComparison.Ordinal))
++                {
++                    continue;
++                }
++
++                batch.SetRowOverride(target.Id, column, next);
++                changed++;
++            }
++        }
++
++        found.Insert(0, new DialogIssue(
++            changed > 0 ? DialogIssueLevel.Ok : DialogIssueLevel.Warning,
++            changed > 0 ? $"导入完成，改了 {changed} 个格子" : "导入完成，没有一个格子需要改",
++            changed > 0
++                ? "和全批统一取值相同的格子不记成单独取值——那样导出再导入一次，"
++                    + "整张表就会从「跟着全批走」变成「就地钉死」"
++                : "表里的值和现在的完全一致。表里没提到的位子保持原样，没有被清空"));
++
++        Rebuild();
++
++        await _dialogs.ShowIssuesAsync("导入变量矩阵", Condense(found)).ConfigureAwait(true);
++    }
++
+     // ── 小工具 ────────────────────────────────────────────────────
+ 
+     private CoreRecipe? FindRecipe()
+@@ -893,5 +1130,7 @@ public sealed class BatchViewModel : ObservableObject
+         ResetRowCommand.RaiseCanExecuteChanged();
+         GoToRecipeCommand.RaiseCanExecuteChanged();
+         CheckCommand.RaiseCanExecuteChanged();
++        ExportCsvCommand.RaiseCanExecuteChanged();
++        ImportCsvCommand.RaiseCanExecuteChanged();
+     }
+ }
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Batch/BatchView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Batch/BatchView.axaml
+index cf5822c..36c339e 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Batch/BatchView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Batch/BatchView.axaml
+@@ -208,14 +208,14 @@
+ 
+               <Border Classes="vdiv" Margin="3,0" />
+ 
+-              <Button Classes="tbtn" IsEnabled="False"
+-                      ToolTip.Tip="导入 CSV。WorklistText 已经写好，还没接线，见 ROADMAP">
++              <Button Classes="tbtn" Command="{Binding ImportCsvCommand}"
++                      ToolTip.Tip="从 CSV 导入。按「位置」那一列认行，表里没提到的位子保持原样">
+                 <Path Data="{StaticResource Icon.ImportWorkcell.Stroke}"
+                       Stroke="{StaticResource Text.Primary}"
+                       StrokeThickness="1.3" StrokeJoin="Round" Width="13" Height="13" Stretch="Uniform" />
+               </Button>
+-              <Button Classes="tbtn" IsEnabled="False"
+-                      ToolTip.Tip="导出 CSV。见 ROADMAP">
++              <Button Classes="tbtn" Command="{Binding ExportCsvCommand}"
++                      ToolTip.Tip="导出成 CSV，拿去 Excel 里改，改完再导回来">
+                 <Path Data="{StaticResource Icon.ExportWorkcell.Stroke}"
+                       Stroke="{StaticResource Text.Primary}"
+                       StrokeThickness="1.3" StrokeJoin="Round" Width="13" Height="13" Stretch="Uniform" />
+diff --git a/src/next/ROADMAP.md b/src/next/ROADMAP.md
+index a684d97..e597ca3 100644
+--- a/src/next/ROADMAP.md
++++ b/src/next/ROADMAP.md
+@@ -6,7 +6,7 @@ README 说为什么这么设计，这里说做到哪儿了。
+ 
+ 状态：✅ 完成 · 🚧 进行中 · ⬜ 未开始 · ❓ 待你确认
+ 
+-最后更新：批次页校核对话框（三个校验器一起跑，重复的合成一条）
++最后更新：批次页导入 / 导出 CSV（往返语义算过一遍：导出再导入不改动任何一格）
+ 
+ ---
+ 
+@@ -53,7 +53,10 @@ README 说为什么这么设计，这里说做到哪儿了。
+ - ⬜ 右列三张卡：排程预估、共享设备占用、物料总需求
+ - ✅ 校核对话框。`RecipeValidator` + `BatchMaterializer` + `ReadinessValidator`
+   三个一起跑，重复的合成一条并缀上处数（八个位的批次，同一个毛病本来会报八遍）
+-- ⬜ 右列三张卡之后再说；下一步是 **导入 / 导出 CSV**（`WorklistText` 现成）
++- ✅ 导入 / 导出 CSV。`WorklistText` 补了写出去那个方向；导出写解析后的值，
++  导入时和全批统一值相同的一律不记成单独取值——否则导出再导入一次，
++  整张表就从「跟着全批走」变成「就地钉死」
++- ⬜ 右列三张卡：排程预估、共享设备占用、物料总需求 ← **下一步要先补 Core**
+ 
+ 第一刀里刻意没做的：右栏三张卡要的是排程估算和物料库存，两样 Core 里都还没有。
+ 摆三张写死数字的卡片比空着更糟——黑灯场景下，一个看起来像真的估算会被当成真的用。
+-- 
+2.43.0
+

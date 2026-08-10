@@ -1,0 +1,1493 @@
+From 3648133891dc453034c2e264cfd2356340546e7e Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 9 Aug 2026 09:18:57 +0000
+Subject: [PATCH] =?UTF-8?q?=E6=8C=89=E7=BB=84=E4=BB=B6=E8=AE=BE=E8=AE=A1?=
+ =?UTF-8?q?=E7=A8=BF=E8=BF=98=E5=8E=9F=E7=A1=AE=E8=AE=A4=E5=BC=B9=E7=AA=97?=
+ =?UTF-8?q?=E4=B8=8E=E7=94=BB=E5=B8=83=E6=8F=90=E7=A4=BA?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+依据 uicomponents.html。三块：确认弹窗、画布工具条、提示浮层。
+
+确认弹窗
+- 原来是临时拼的最小窗体，只为"别把失败静默吞掉"。现在改成与主窗体
+  同一套控件语言：30px 深紫标题栏带窗口按钮、直角边框、
+  底部分割线 + 右对齐按钮，左侧一个警示三角
+- 文案改了：「继续」→「不保存并继续」。确认框里用户该读到的是这一下会
+  发生什么，不是"下一步"
+- 方法名在说明里加重显示。为此给 IFileDialogService 加了带 emphasis 的
+  重载——"哪个方法有未保存改动"是这句话里最关键的信息，
+  拼进整句里就和其余文字一样平，扫一眼抓不到
+- 走 ExtendClientAreaToDecorationsHint 而不是 SystemDecorations=None：
+  前者保留系统窗口阴影，只是把标题栏让给我们画
+- Esc 只走一条路径（KeyDown），不用 Button.IsCancel，否则会双触发 Close
+
+画布工具条
+- 换成设计稿的分段控件：[− 100% +]、[完整 | 吸附]，分隔线，
+  两个圆形工具钮（适应窗口 / 网格），尺寸文字
+- 缩放百分比改成只读数值段，重置缩放交给「适应窗口」圆钮
+- 新增网格底纹开关。格线步长按缩放换档（10/20/50/100/200/500/1000mm），
+  取第一个在屏幕上不小于 22px 的——10mm 的格子在常见缩放下只有 4px，
+  画出来是一片灰。所有档位都是吸附步长的整数倍，格线永远落在吸附点上
+
+提示浮层
+- 收起时是一个 34px 圆钮：没问题绿色对勾，有问题描边色感叹号加计数徽标。
+  「检查过了没发现问题」和「根本没检查」是两回事，所以没问题时圆钮也在
+- 展开是 322px 面板，抬头「台面检查 · N 项」
+- 每条提示改成两行：第一行说哪儿不对，第二行说怎么办，
+  悬停右端露出「定位 ›」。为此 LayoutIssue 增加 Remedy 字段。
+  只说前者用户知道错了却不知道下一步做什么——目标用户是客户的工程师，
+  不是天天用这个软件的人
+- 没有问题时点圆钮不展开：弹一个空白面板只会让人以为坏了
+
+悬浮钮的三个等级用三个独立布尔（IsIssueOk/Warning/Error）而不是让视图
+去组合 !HasIssues / HasErrors——组合写法要靠样式表声明顺序决定谁赢，
+改动样式顺序就会静默出错。
+
+新增通用样式：Button.std（含 primary/danger）、Border.seg + Button.seg、
+Button.tbtn、Button.issueFab、Border.issueBadge、Border.issuePanel。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../Workcell/LayoutValidator.cs               |  14 +-
+ .../Services/IFileDialogService.cs            |   9 +
+ .../StorageProviderFileDialogService.cs       |  97 +++----
+ .../Themes/Controls.axaml                     | 256 +++++++++++++++++-
+ .../Themes/Icons.axaml                        |  26 ++
+ .../Themes/Tokens.axaml                       |  82 +++++-
+ .../ViewModels/Layout/LayoutIssueViewModel.cs |  14 +-
+ .../ViewModels/Layout/LayoutViewModel.cs      | 147 +++++++++-
+ .../ViewModels/StartViewModel.cs              |   3 +-
+ .../Views/Dialogs/MessageDialog.axaml         | 106 ++++++++
+ .../Views/Dialogs/MessageDialog.axaml.cs      | 145 ++++++++++
+ .../Views/Layout/LayoutView.axaml             | 227 ++++++++++++----
+ src/next/README.md                            |   9 +
+ 13 files changed, 999 insertions(+), 136 deletions(-)
+ create mode 100644 src/next/BioFoundry.Next.Desktop/Views/Dialogs/MessageDialog.axaml
+ create mode 100644 src/next/BioFoundry.Next.Desktop/Views/Dialogs/MessageDialog.axaml.cs
+
+diff --git a/src/next/BioFoundry.Next.Core/Workcell/LayoutValidator.cs b/src/next/BioFoundry.Next.Core/Workcell/LayoutValidator.cs
+index 839061a..5bfc36c 100644
+--- a/src/next/BioFoundry.Next.Core/Workcell/LayoutValidator.cs
++++ b/src/next/BioFoundry.Next.Core/Workcell/LayoutValidator.cs
+@@ -19,11 +19,21 @@ public enum LayoutIssueSeverity
+ 
+ /// <summary>台面布局的一条问题。</summary>
+ /// <param name="Severity">严重程度。</param>
+-/// <param name="Message">给人看的一句话，要说清楚是哪台仪器、错在哪。</param>
++/// <param name="Message">哪儿不对。一句话，要点明是哪台仪器。</param>
++/// <param name="Remedy">
++/// 怎么办。
++/// </param>
+ /// <param name="InstrumentId">相关仪器。界面据此让用户点一下就选中它。台面级问题为 null。</param>
++/// <remarks>
++/// <b>问题和处置必须分成两句。</b>只说"××超出了台面范围"，用户知道错了却不知道下一步做什么；
++/// 尤其是我们的目标用户是客户的工程师，不是天天用这个软件的人。
++/// 每加一条检查都要同时想清楚"那他该怎么办"——想不出处置办法的检查，
++/// 本身就该重新考虑要不要做。
++/// </remarks>
+ public sealed record LayoutIssue(
+     LayoutIssueSeverity Severity,
+     string Message,
++    string Remedy,
+     Guid? InstrumentId = null);
+ 
+ /// <summary>校验用的一台仪器。</summary>
+@@ -99,6 +109,7 @@ public static class LayoutValidator
+                 issues.Add(new LayoutIssue(
+                     LayoutIssueSeverity.Error,
+                     $"「{item.Name}」超出了台面范围",
++                    "把它拖回台面内，或者在右侧把台面尺寸改大到装得下",
+                     item.Id));
+             }
+         }
+@@ -125,6 +136,7 @@ public static class LayoutValidator
+                     issues.Add(new LayoutIssue(
+                         LayoutIssueSeverity.Error,
+                         $"「{items[i].Name}」和「{items[j].Name}」占地重叠",
++                        "把其中一台挪开。挪的时候靠近另一台会自动贴边对齐",
+                         items[i].Id));
+                 }
+             }
+diff --git a/src/next/BioFoundry.Next.Desktop/Services/IFileDialogService.cs b/src/next/BioFoundry.Next.Desktop/Services/IFileDialogService.cs
+index 6f483df..ddb75c2 100644
+--- a/src/next/BioFoundry.Next.Desktop/Services/IFileDialogService.cs
++++ b/src/next/BioFoundry.Next.Desktop/Services/IFileDialogService.cs
+@@ -16,4 +16,13 @@ public interface IFileDialogService
+ 
+     /// <summary>确认对话框。返回 true 表示用户选择继续。</summary>
+     Task<bool> ConfirmAsync(string title, string message);
++
++    /// <summary>
++    /// 带对象名的确认对话框。<paramref name="emphasis"/> 会在说明里加重显示。
++    /// </summary>
++    /// <remarks>
++    /// 单独一个重载是因为"哪个方法有未保存改动"是这句话里最关键的信息，
++    /// 拼进 message 里就和其余文字一样平，用户扫一眼抓不到重点。
++    /// </remarks>
++    Task<bool> ConfirmAsync(string title, string emphasis, string message);
+ }
+diff --git a/src/next/BioFoundry.Next.Desktop/Services/StorageProviderFileDialogService.cs b/src/next/BioFoundry.Next.Desktop/Services/StorageProviderFileDialogService.cs
+index 38bfaad..8633b5b 100644
+--- a/src/next/BioFoundry.Next.Desktop/Services/StorageProviderFileDialogService.cs
++++ b/src/next/BioFoundry.Next.Desktop/Services/StorageProviderFileDialogService.cs
+@@ -1,8 +1,8 @@
+ using Avalonia.Controls;
+-using Avalonia.Layout;
+ using Avalonia.Platform.Storage;
+ using BioFoundry.Next.Core;
+ using BioFoundry.Next.Desktop.Mvvm;
++using BioFoundry.Next.Desktop.Views.Dialogs;
+ 
+ namespace BioFoundry.Next.Desktop.Services;
+ 
+@@ -59,73 +59,50 @@ public sealed class StorageProviderFileDialogService : IFileDialogService
+     }
+ 
+     public Task ShowMessageAsync(string title, string message)
+-        => ShowDialogAsync(title, message, confirmText: "知道了", cancelText: null);
+-
+-    public async Task<bool> ConfirmAsync(string title, string message)
+-        => await ShowDialogAsync(title, message, confirmText: "继续", cancelText: "取消").ConfigureAwait(true);
+-
+-    /// <summary>
+-    /// 极简对话框。
+-    /// </summary>
+-    /// <remarks>
+-    /// Avalonia 没有内置的消息框，这里自己搭一个最小实现，
+-    /// 目的是<b>不要把失败静默吞掉</b>。样式统一等做设置页时再一并处理。
+-    /// </remarks>
+-    private async Task<bool> ShowDialogAsync(string title, string message, string confirmText, string? cancelText)
+-    {
+-        if (_windowAccessor() is not { } owner)
++        => ShowAsync(new MessageDialogOptions
+         {
+-            AppLog.Warn($"没有可用的顶层窗口，对话框内容改为记录日志：{title} — {message}");
+-            return false;
+-        }
+-
+-        var result = false;
++            Title = title,
++            Heading = title,
++            Body = message,
++            ConfirmText = "知道了"
++        });
+ 
+-        var buttons = new StackPanel
++    public Task<bool> ConfirmAsync(string title, string message)
++        => ShowAsync(new MessageDialogOptions
+         {
+-            Orientation = Orientation.Horizontal,
+-            HorizontalAlignment = HorizontalAlignment.Right,
+-            Spacing = 8
+-        };
+-
+-        var dialog = new Window
++            Title = title,
++            Heading = title,
++            Body = message,
++            // 「继续」→「不保存并继续」。确认框里用户该读到的是这一下会发生什么，
++            // 不是"下一步"。设计稿 uicomponents.html 的文案注记就是这一条。
++            ConfirmText = "不保存并继续",
++            CancelText = "取消",
++            IsDestructive = true
++        });
++
++    /// <summary>带对象名加重的确认框。</summary>
++    public Task<bool> ConfirmAsync(string title, string emphasis, string message)
++        => ShowAsync(new MessageDialogOptions
+         {
+             Title = title,
+-            Width = 420,
+-            SizeToContent = SizeToContent.Height,
+-            CanResize = false,
+-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+-            ShowInTaskbar = false
+-        };
+-
+-        if (cancelText is not null)
++            Heading = title,
++            Emphasis = emphasis,
++            Body = message,
++            ConfirmText = "不保存并继续",
++            CancelText = "取消",
++            IsDestructive = true
++        });
++
++    private async Task<bool> ShowAsync(MessageDialogOptions options)
++    {
++        if (_windowAccessor() is not { } owner)
+         {
+-            var cancel = new Button { Content = cancelText, MinWidth = 76 };
+-            cancel.Click += (_, _) => dialog.Close();
+-            buttons.Children.Add(cancel);
++            // 没有窗口时不能把内容丢掉——这些消息全都是"必须让人知道"的那一类。
++            AppLog.Warn($"没有可用的顶层窗口，对话框内容改为记录日志：{options.Title} — {options.Body}");
++            return false;
+         }
+ 
+-        var confirm = new Button { Content = confirmText, MinWidth = 76, IsDefault = true };
+-        confirm.Click += (_, _) =>
+-        {
+-            result = true;
+-            dialog.Close();
+-        };
+-        buttons.Children.Add(confirm);
+-
+-        dialog.Content = new StackPanel
+-        {
+-            Margin = new Avalonia.Thickness(20),
+-            Spacing = 18,
+-            Children =
+-            {
+-                new TextBlock { Text = message, TextWrapping = Avalonia.Media.TextWrapping.Wrap },
+-                buttons
+-            }
+-        };
+-
+-        await dialog.ShowDialog(owner).ConfigureAwait(true);
+-        return result;
++        return await MessageDialog.ShowAsync(owner, options).ConfigureAwait(true);
+     }
+ 
+     private static async Task<IStorageFolder?> TryGetProgramsFolderAsync(Window window)
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+index 470289d..5c778ad 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+@@ -528,8 +528,245 @@
+     <Setter Property="Foreground" Value="{StaticResource Accent}" />
+   </Style>
+ 
++  <!-- ============ 通用按钮 (.btn)。弹窗页脚、以后的对话框都用这套 ============ -->
++  <Style Selector="Button.std">
++    <Setter Property="MinWidth" Value="66" />
++    <Setter Property="Height" Value="26" />
++    <Setter Property="Padding" Value="12,0" />
++    <Setter Property="CornerRadius" Value="2" />
++    <Setter Property="BorderThickness" Value="1" />
++    <Setter Property="Background" Value="{StaticResource Button.Background}" />
++    <Setter Property="BorderBrush" Value="{StaticResource Button.Border}" />
++    <Setter Property="Foreground" Value="{StaticResource Text.Body}" />
++    <Setter Property="FontSize" Value="{StaticResource Font.Size.Base}" />
++    <Setter Property="Cursor" Value="Hand" />
++    <Setter Property="HorizontalContentAlignment" Value="Center" />
++    <Setter Property="VerticalContentAlignment" Value="Center" />
++    <Setter Property="Template">
++      <ControlTemplate>
++        <Border Background="{TemplateBinding Background}"
++                BorderBrush="{TemplateBinding BorderBrush}"
++                BorderThickness="{TemplateBinding BorderThickness}"
++                CornerRadius="{TemplateBinding CornerRadius}"
++                Padding="{TemplateBinding Padding}">
++          <ContentPresenter Content="{TemplateBinding Content}"
++                            HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
++                            VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
++        </Border>
++      </ControlTemplate>
++    </Setter>
++  </Style>
++
++  <Style Selector="Button.std:pointerover">
++    <Setter Property="Background" Value="{StaticResource Button.HoverBackground}" />
++    <Setter Property="BorderBrush" Value="{StaticResource Button.HoverBorder}" />
++  </Style>
++
++  <!-- 主行动。白底 + 主色描边，不是实心填充：实心会在这套灰调界面里过分抢眼 -->
++  <Style Selector="Button.std.primary">
++    <Setter Property="Background" Value="{StaticResource Card.Background}" />
++    <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
++    <Setter Property="Foreground" Value="{StaticResource Accent}" />
++  </Style>
++
++  <Style Selector="Button.std.primary:pointerover">
++    <Setter Property="Background" Value="{StaticResource Accent.Wash}" />
++    <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
++  </Style>
++
++  <!-- 破坏性行动。会丢数据的按钮走这个，和"取消"在视觉上必须分得开 -->
++  <Style Selector="Button.std.danger">
++    <Setter Property="Background" Value="{StaticResource Card.Background}" />
++    <Setter Property="BorderBrush" Value="{StaticResource Button.DangerForeground}" />
++    <Setter Property="Foreground" Value="{StaticResource Button.DangerForeground}" />
++  </Style>
++
++  <Style Selector="Button.std.danger:pointerover">
++    <Setter Property="Background" Value="{StaticResource Button.DangerHoverBackground}" />
++    <Setter Property="BorderBrush" Value="{StaticResource Button.DangerForeground}" />
++  </Style>
++
++  <!-- ============ 分段控件 (.seg) ============ -->
++  <!-- 外框由 Border.seg 提供并裁掉圆角外的部分，段之间的分隔线由每段自己的右边框画。
++       最后一段的右边框要在使用处去掉（BorderThickness="0"），XAML 没有 :last-child。 -->
++  <Style Selector="Border.seg">
++    <Setter Property="BorderBrush" Value="{StaticResource Seg.Border}" />
++    <Setter Property="BorderThickness" Value="1" />
++    <Setter Property="CornerRadius" Value="3" />
++    <Setter Property="Background" Value="{StaticResource Card.Background}" />
++    <Setter Property="ClipToBounds" Value="True" />
++  </Style>
++
++  <Style Selector="Button.seg">
++    <Setter Property="MinWidth" Value="30" />
++    <Setter Property="Height" Value="24" />
++    <Setter Property="Padding" Value="10,0" />
++    <Setter Property="CornerRadius" Value="0" />
++    <Setter Property="BorderThickness" Value="0,0,1,0" />
++    <Setter Property="BorderBrush" Value="{StaticResource Seg.Divider}" />
++    <Setter Property="Background" Value="{StaticResource Card.Background}" />
++    <Setter Property="Foreground" Value="{StaticResource Text.Body}" />
++    <Setter Property="FontSize" Value="{StaticResource Font.Size.Base}" />
++    <Setter Property="Cursor" Value="Hand" />
++    <Setter Property="HorizontalContentAlignment" Value="Center" />
++    <Setter Property="VerticalContentAlignment" Value="Center" />
++    <Setter Property="Template">
++      <ControlTemplate>
++        <Border Background="{TemplateBinding Background}"
++                BorderBrush="{TemplateBinding BorderBrush}"
++                BorderThickness="{TemplateBinding BorderThickness}"
++                Padding="{TemplateBinding Padding}">
++          <ContentPresenter Content="{TemplateBinding Content}"
++                            HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
++                            VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
++        </Border>
++      </ControlTemplate>
++    </Setter>
++  </Style>
++
++  <Style Selector="Button.seg:pointerover">
++    <Setter Property="Background" Value="{StaticResource Seg.HoverBackground}" />
++  </Style>
++
++  <Style Selector="Button.seg.on">
++    <Setter Property="Background" Value="{StaticResource Seg.ActiveBackground}" />
++    <Setter Property="Foreground" Value="{StaticResource Seg.ActiveForeground}" />
++  </Style>
++
++  <!-- 只读的数值段（缩放百分比）。不是按钮语义，所以不给手型也不给悬停反馈 -->
++  <Style Selector="Button.seg.readout">
++    <Setter Property="MinWidth" Value="52" />
++    <Setter Property="Cursor" Value="Arrow" />
++    <Setter Property="IsHitTestVisible" Value="False" />
++    <Setter Property="Foreground" Value="{StaticResource Text.Body}" />
++  </Style>
++
++  <!-- ============ 圆形工具钮 (.tbtn) ============ -->
++  <Style Selector="Button.tbtn">
++    <Setter Property="Width" Value="28" />
++    <Setter Property="Height" Value="28" />
++    <Setter Property="Padding" Value="0" />
++    <Setter Property="CornerRadius" Value="14" />
++    <Setter Property="BorderThickness" Value="1.6" />
++    <Setter Property="BorderBrush" Value="{StaticResource ToolButton.Border}" />
++    <Setter Property="Background" Value="{StaticResource Card.Background}" />
++    <Setter Property="Foreground" Value="{StaticResource ToolButton.Foreground}" />
++    <Setter Property="Cursor" Value="Hand" />
++    <Setter Property="HorizontalContentAlignment" Value="Center" />
++    <Setter Property="VerticalContentAlignment" Value="Center" />
++    <Setter Property="Template">
++      <ControlTemplate>
++        <Border Background="{TemplateBinding Background}"
++                BorderBrush="{TemplateBinding BorderBrush}"
++                BorderThickness="{TemplateBinding BorderThickness}"
++                CornerRadius="{TemplateBinding CornerRadius}">
++          <ContentPresenter Content="{TemplateBinding Content}"
++                            HorizontalAlignment="Center" VerticalAlignment="Center" />
++        </Border>
++      </ControlTemplate>
++    </Setter>
++  </Style>
++
++  <Style Selector="Button.tbtn:pointerover">
++    <Setter Property="Background" Value="{StaticResource ToolButton.HoverBackground}" />
++    <Setter Property="BorderBrush" Value="{StaticResource Button.HoverBorder}" />
++  </Style>
++
++  <Style Selector="Button.tbtn.on">
++    <Setter Property="Background" Value="{StaticResource Seg.ActiveBackground}" />
++    <Setter Property="BorderBrush" Value="{StaticResource Seg.ActiveForeground}" />
++    <Setter Property="Foreground" Value="{StaticResource Seg.ActiveForeground}" />
++  </Style>
++
++  <!-- ============ 问题浮层 (.iss-fab / .iss-item) ============ -->
+   <!--
+-    布局问题列表里的一条。
++    悬浮钮。34px 圆钮，描边颜色表示当前最高等级。
++    颜色不写死在样式里——三个等级各一条 .ok/.warn/.err 附加类，
++    这样 ViewModel 只需要给出一个等级键，不用返回画刷。
++  -->
++  <Style Selector="Button.issueFab">
++    <Setter Property="Width" Value="34" />
++    <Setter Property="Height" Value="34" />
++    <Setter Property="Padding" Value="0" />
++    <Setter Property="CornerRadius" Value="17" />
++    <Setter Property="BorderThickness" Value="2" />
++    <Setter Property="Background" Value="{StaticResource Card.Background}" />
++    <Setter Property="Cursor" Value="Hand" />
++    <Setter Property="Template">
++      <ControlTemplate>
++        <Border Background="{TemplateBinding Background}"
++                BorderBrush="{TemplateBinding BorderBrush}"
++                BorderThickness="{TemplateBinding BorderThickness}"
++                CornerRadius="{TemplateBinding CornerRadius}">
++          <ContentPresenter Content="{TemplateBinding Content}"
++                            HorizontalAlignment="Center" VerticalAlignment="Center" />
++        </Border>
++      </ControlTemplate>
++    </Setter>
++  </Style>
++
++  <Style Selector="Button.issueFab.ok">
++    <Setter Property="BorderBrush" Value="{StaticResource Issue.Clean}" />
++    <Setter Property="Foreground" Value="{StaticResource Issue.Clean}" />
++  </Style>
++  <Style Selector="Button.issueFab.ok:pointerover">
++    <Setter Property="Background" Value="{StaticResource Issue.CleanWash}" />
++    <Setter Property="BorderBrush" Value="{StaticResource Issue.CleanStrong}" />
++  </Style>
++
++  <Style Selector="Button.issueFab.warn">
++    <Setter Property="BorderBrush" Value="{StaticResource Issue.Warning}" />
++    <Setter Property="Foreground" Value="{StaticResource Issue.WarningStrong}" />
++  </Style>
++  <Style Selector="Button.issueFab.warn:pointerover">
++    <Setter Property="Background" Value="{StaticResource Issue.WarningWash}" />
++    <Setter Property="BorderBrush" Value="{StaticResource Issue.WarningStrong}" />
++  </Style>
++
++  <Style Selector="Button.issueFab.err">
++    <Setter Property="BorderBrush" Value="{StaticResource Issue.Error}" />
++    <Setter Property="Foreground" Value="{StaticResource Issue.Error}" />
++  </Style>
++  <Style Selector="Button.issueFab.err:pointerover">
++    <Setter Property="Background" Value="{StaticResource Issue.ErrorWash}" />
++    <Setter Property="BorderBrush" Value="{StaticResource Issue.ErrorStrong}" />
++  </Style>
++
++  <!-- 计数徽标。压在圆钮右上角，2px 白边把它从描边圆上"切"出来 -->
++  <Style Selector="Border.issueBadge">
++    <Setter Property="MinWidth" Value="17" />
++    <Setter Property="Height" Value="17" />
++    <Setter Property="CornerRadius" Value="9" />
++    <Setter Property="Padding" Value="4,0" />
++    <Setter Property="BorderThickness" Value="2" />
++    <Setter Property="BorderBrush" Value="{StaticResource Card.Background}" />
++    <Setter Property="Background" Value="{StaticResource Issue.Warning}" />
++    <Setter Property="HorizontalAlignment" Value="Right" />
++    <Setter Property="VerticalAlignment" Value="Top" />
++    <Setter Property="Margin" Value="0,-4,-4,0" />
++  </Style>
++
++  <Style Selector="Border.issueBadge.err">
++    <Setter Property="Background" Value="{StaticResource Issue.Error}" />
++  </Style>
++
++  <!-- 面板抬头「台面检查 · N 项」。刻意做得很轻：它是分区标签，不是内容 -->
++  <Style Selector="TextBlock.issueCaption">
++    <Setter Property="FontSize" Value="11" />
++    <Setter Property="Foreground" Value="{StaticResource Issue.CaptionForeground}" />
++  </Style>
++
++  <Style Selector="Border.issuePanel">
++    <Setter Property="Width" Value="322" />
++    <Setter Property="Background" Value="{StaticResource Issue.Background}" />
++    <Setter Property="BorderBrush" Value="{StaticResource Issue.Border}" />
++    <Setter Property="BorderThickness" Value="1" />
++    <Setter Property="CornerRadius" Value="3" />
++    <Setter Property="ClipToBounds" Value="True" />
++  </Style>
++
++  <!--
++    列表里的一条。
+     做成按钮是因为多数条目点一下能选中对应仪器；台面级问题没有可选对象，
+     那时命令为 null，绑定处显式禁用（Avalonia 里 Command=null 的按钮仍是启用态）。
+     左对齐、可换行：这里的文字是完整句子，不是标签。
+@@ -537,16 +774,16 @@
+   <Style Selector="Button.issueItem">
+     <Setter Property="Background" Value="Transparent" />
+     <Setter Property="BorderThickness" Value="0" />
+-    <Setter Property="Padding" Value="4,3" />
++    <Setter Property="CornerRadius" Value="0" />
++    <Setter Property="Padding" Value="15,9,15,12" />
+     <Setter Property="Cursor" Value="Hand" />
+     <Setter Property="FontSize" Value="{StaticResource Font.Size.Base}" />
+     <Setter Property="Foreground" Value="{StaticResource Text.Body}" />
+-    <Setter Property="HorizontalContentAlignment" Value="Left" />
++    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+     <Setter Property="VerticalContentAlignment" Value="Top" />
+     <Setter Property="Template">
+       <ControlTemplate>
+         <Border Background="{TemplateBinding Background}"
+-                CornerRadius="3"
+                 Padding="{TemplateBinding Padding}">
+           <ContentPresenter Content="{TemplateBinding Content}"
+                             HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+@@ -557,7 +794,7 @@
+   </Style>
+ 
+   <Style Selector="Button.issueItem:pointerover">
+-    <Setter Property="Background" Value="{StaticResource Accent.WashSoft}" />
++    <Setter Property="Background" Value="{StaticResource Issue.RowHover}" />
+   </Style>
+ 
+   <Style Selector="Button.issueItem:disabled">
+@@ -565,6 +802,15 @@
+     <Setter Property="Cursor" Value="Arrow" />
+   </Style>
+ 
++  <!-- 「定位 ›」平时不占视觉，悬停才出现 -->
++  <Style Selector="Button.issueItem /template/ ContentPresenter TextBlock.reveal">
++    <Setter Property="Opacity" Value="0" />
++  </Style>
++
++  <Style Selector="Button.issueItem:pointerover /template/ ContentPresenter TextBlock.reveal">
++    <Setter Property="Opacity" Value="1" />
++  </Style>
++
+   <!-- ============ 属性表单 (.frow / .finput) ============ -->
+   <Style Selector="Grid.formRow">
+     <Setter Property="Margin" Value="0,0,0,8" />
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Icons.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Icons.axaml
+index 0230343..b5a8f92 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Icons.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Icons.axaml
+@@ -99,4 +99,30 @@
+   <StreamGeometry x:Key="Icon.Help.Stroke">M1,8 A7,7 0 1 1 15,8 A7,7 0 1 1 1,8 Z</StreamGeometry>
+   <StreamGeometry x:Key="Icon.Tools.Stroke">M10.5,2 A3.6,3.6 0 0 0 7.3,7.2 L2,12.5 L3.5,14 L8.8,8.7 A3.6,3.6 0 1 0 10.5,2 Z</StreamGeometry>
+ 
++  <!-- ============ 弹窗窗口按钮 (11×11) ============ -->
++  <!-- 与主窗口标题栏的那两个不共用：这里是 11×11 坐标系，主窗口是直接画在模板里的 -->
++  <StreamGeometry x:Key="Icon.Dialog.Minimize">M1,5 H10 V6.2 H1 Z</StreamGeometry>
++  <StreamGeometry x:Key="Icon.Dialog.Close">M1.5,1.5 L9.5,9.5 M9.5,1.5 L1.5,9.5</StreamGeometry>
++
++  <!-- ============ 弹窗警示三角 (32×32) ============ -->
++  <!-- 三段分开是为了各自上色：浅黄填充 + 深黄描边 + 深褐感叹号 -->
++  <StreamGeometry x:Key="Icon.Caution.Body">M16,4 L29,28 H3 Z</StreamGeometry>
++  <StreamGeometry x:Key="Icon.Caution.Bar">M16,13 V20</StreamGeometry>
++  <StreamGeometry x:Key="Icon.Caution.Dot">M14.5,24 A1.5,1.5 0 1 1 17.5,24 A1.5,1.5 0 1 1 14.5,24 Z</StreamGeometry>
++
++  <!-- ============ 画布工具条 (16×16) ============ -->
++  <StreamGeometry x:Key="Icon.FitToWindow.Stroke">M2,6 V2 H6 M14,6 V2 H10 M2,10 V14 H6 M14,10 V14 H10</StreamGeometry>
++  <StreamGeometry x:Key="Icon.Grid.Stroke">M2,2 H14 V14 H2 Z M6,2 V14 M10,2 V14 M2,6 H14 M2,10 H14</StreamGeometry>
++
++  <!-- ============ 问题浮层 ============ -->
++  <!-- 悬浮钮里的图标 (18×18)：有问题时是感叹号，没问题时是对勾 -->
++  <StreamGeometry x:Key="Icon.Bang.Bar">M9,4.2 V10.2</StreamGeometry>
++  <StreamGeometry x:Key="Icon.Bang.Dot">M7.85,13.4 A1.15,1.15 0 1 1 10.15,13.4 A1.15,1.15 0 1 1 7.85,13.4 Z</StreamGeometry>
++  <StreamGeometry x:Key="Icon.Check.Stroke">M4,9.4 L7.4,12.8 L14.2,6</StreamGeometry>
++
++  <!-- 列表项左侧的等级图标 (16×16) -->
++  <StreamGeometry x:Key="Icon.IssueWarn.Stroke">M8,1.8 L14.6,13.8 H1.4 Z M8,6.2 V9.6</StreamGeometry>
++  <StreamGeometry x:Key="Icon.IssueWarn.Dot">M7.1,11.6 A0.9,0.9 0 1 1 8.9,11.6 A0.9,0.9 0 1 1 7.1,11.6 Z</StreamGeometry>
++  <StreamGeometry x:Key="Icon.IssueError.Stroke">M1.6,8 A6.4,6.4 0 1 1 14.4,8 A6.4,6.4 0 1 1 1.6,8 Z M5.8,5.8 L10.2,10.2 M10.2,5.8 L5.8,10.2</StreamGeometry>
++
+ </ResourceDictionary>
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
+index 3fc5561..0348577 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
+@@ -38,6 +38,27 @@
+   <Color x:Key="Palette.Red600">#e02020</Color>
+   <Color x:Key="Palette.RedClose">#e81123</Color>
+ 
++  <!-- 组件设计稿 uicomponents.html 引入的一组色。
++       和上面几支的区别：这些是"控件语言"用色（提示等级、交互态），
++       不是页面配色，所以单独一段列出来，改的时候不会误伤页面。 -->
++  <Color x:Key="Palette.Danger">#b03a2e</Color>
++  <Color x:Key="Palette.DangerStrong">#95291e</Color>
++  <Color x:Key="Palette.DangerWash">#fdf3f2</Color>
++  <Color x:Key="Palette.Caution">#c19a3e</Color>
++  <Color x:Key="Palette.CautionStrong">#a8842c</Color>
++  <Color x:Key="Palette.CautionWash">#fdf8ec</Color>
++  <Color x:Key="Palette.CautionFill">#f6e7bd</Color>
++  <Color x:Key="Palette.CautionInk">#8a6a22</Color>
++  <Color x:Key="Palette.OkStrong">#26783c</Color>
++  <Color x:Key="Palette.BlueTint">#e3f0f9</Color>
++  <Color x:Key="Palette.BlueTintSoft">#eaf6fd</Color>
++  <Color x:Key="Palette.BlueTintHover">#e8f4fb</Color>
++  <Color x:Key="Palette.BlueTintRow">#f6fafd</Color>
++  <Color x:Key="Palette.Steel">#4a4a4a</Color>
++  <Color x:Key="Palette.Gray550">#8b8b8b</Color>
++  <Color x:Key="Palette.Gray600">#6f6f6f</Color>
++  <Color x:Key="Palette.GridLine">#f4f5f6</Color>
++
+   <Color x:Key="Palette.Ink900">#2b2b2b</Color>
+   <Color x:Key="Palette.Ink800">#333333</Color>
+   <Color x:Key="Palette.Ink700">#3b3b3b</Color>
+@@ -207,12 +228,65 @@
+   <!-- 拖动时的对齐参考线 -->
+   <SolidColorBrush x:Key="Guide.Stroke" Color="{StaticResource Palette.Magenta500}" />
+ 
+-  <!-- 布局问题。Error 是几何事实，Warning 依赖估算值——两者的颜色要能一眼分开 -->
+-  <SolidColorBrush x:Key="Issue.Error" Color="{StaticResource Palette.Red600}" />
+-  <SolidColorBrush x:Key="Issue.Warning" Color="{StaticResource Palette.Amber700}" />
++  <!-- 台面网格。比参考线淡一个量级：它是底纹，不是信息 -->
++  <SolidColorBrush x:Key="Grid.Line" Color="{StaticResource Palette.GridLine}" />
++
++  <!-- ============ 通用按钮 (.btn) ============ -->
++  <SolidColorBrush x:Key="Button.Background" Color="{StaticResource Palette.Gray150}" />
++  <SolidColorBrush x:Key="Button.Border" Color="{StaticResource Palette.Gray550}" />
++  <SolidColorBrush x:Key="Button.HoverBackground" Color="{StaticResource Palette.BlueTint}" />
++  <SolidColorBrush x:Key="Button.HoverBorder" Color="{StaticResource Palette.Blue500}" />
++  <SolidColorBrush x:Key="Button.DangerForeground" Color="{StaticResource Palette.Danger}" />
++  <SolidColorBrush x:Key="Button.DangerHoverBackground" Color="{StaticResource Palette.DangerWash}" />
++
++  <!-- ============ 分段控件 (.seg) ============ -->
++  <SolidColorBrush x:Key="Seg.Border" Color="#c2c2c2" />
++  <SolidColorBrush x:Key="Seg.Divider" Color="#d5d5d5" />
++  <SolidColorBrush x:Key="Seg.HoverBackground" Color="{StaticResource Palette.BlueTintSoft}" />
++  <SolidColorBrush x:Key="Seg.ActiveBackground" Color="{StaticResource Palette.BlueTint}" />
++  <SolidColorBrush x:Key="Seg.ActiveForeground" Color="{StaticResource Palette.Blue500}" />
++
++  <!-- ============ 圆形工具钮 (.tbtn) ============ -->
++  <SolidColorBrush x:Key="ToolButton.Border" Color="{StaticResource Palette.Steel}" />
++  <SolidColorBrush x:Key="ToolButton.HoverBackground" Color="{StaticResource Palette.BlueTintHover}" />
++  <SolidColorBrush x:Key="ToolButton.Foreground" Color="{StaticResource Palette.Ink800}" />
++
++  <!-- ============ 弹窗 (.dialog) ============ -->
++  <!-- 标题栏这里是**纯色**，不是主窗口那支渐变。设计稿如此：
++       弹窗只有 30px 高，渐变在这个高度上只会显脏。 -->
++  <SolidColorBrush x:Key="Dialog.TitleBackground" Color="{StaticResource Palette.Purple700}" />
++  <SolidColorBrush x:Key="Dialog.Border" Color="{StaticResource Palette.Gray600}" />
++  <SolidColorBrush x:Key="Dialog.FootDivider" Color="#d0d0d0" />
++  <SolidColorBrush x:Key="Dialog.Heading" Color="{StaticResource Palette.Ink900}" />
++  <SolidColorBrush x:Key="Dialog.Body" Color="{StaticResource Palette.Ink500}" />
++  <SolidColorBrush x:Key="Dialog.Emphasis" Color="{StaticResource Palette.Ink900}" />
++
++  <!-- 弹窗左侧的警示三角 -->
++  <SolidColorBrush x:Key="Dialog.CautionFill" Color="{StaticResource Palette.CautionFill}" />
++  <SolidColorBrush x:Key="Dialog.CautionStroke" Color="{StaticResource Palette.Caution}" />
++  <SolidColorBrush x:Key="Dialog.CautionInk" Color="{StaticResource Palette.CautionInk}" />
++
++  <!-- ============ 布局问题浮层 (.iss-*) ============ -->
++  <!-- 三个等级各有描边色 + 悬停底色。Error 是几何事实，Warning 依赖估算值，
++       Clean 表示查过了没问题——三者必须一眼分得开。 -->
++  <SolidColorBrush x:Key="Issue.Error" Color="{StaticResource Palette.Danger}" />
++  <SolidColorBrush x:Key="Issue.ErrorStrong" Color="{StaticResource Palette.DangerStrong}" />
++  <SolidColorBrush x:Key="Issue.ErrorWash" Color="{StaticResource Palette.DangerWash}" />
++  <SolidColorBrush x:Key="Issue.Warning" Color="{StaticResource Palette.Caution}" />
++  <SolidColorBrush x:Key="Issue.WarningStrong" Color="{StaticResource Palette.CautionStrong}" />
++  <SolidColorBrush x:Key="Issue.WarningWash" Color="{StaticResource Palette.CautionWash}" />
+   <SolidColorBrush x:Key="Issue.Clean" Color="{StaticResource Palette.Green600}" />
++  <SolidColorBrush x:Key="Issue.CleanStrong" Color="{StaticResource Palette.OkStrong}" />
++  <SolidColorBrush x:Key="Issue.CleanWash" Color="{StaticResource Palette.GreenWash}" />
++
+   <SolidColorBrush x:Key="Issue.Background" Color="{StaticResource Palette.White}" />
+-  <SolidColorBrush x:Key="Issue.Border" Color="#d8dde0" />
++  <SolidColorBrush x:Key="Issue.Border" Color="#d8d8d8" />
++  <SolidColorBrush x:Key="Issue.RowHover" Color="{StaticResource Palette.BlueTintRow}" />
++  <SolidColorBrush x:Key="Issue.RowDivider" Color="#f0f0f0" />
++  <SolidColorBrush x:Key="Issue.CaptionForeground" Color="#a5a5a5" />
++  <SolidColorBrush x:Key="Issue.RemedyForeground" Color="{StaticResource Palette.Ink200}" />
++  <SolidColorBrush x:Key="Issue.LinkForeground" Color="{StaticResource Palette.Blue500}" />
++  <SolidColorBrush x:Key="Issue.BadgeForeground" Color="{StaticResource Palette.White}" />
+ 
+   <!-- 拖动时跟随指针的仪器缩略图 -->
+   <SolidColorBrush x:Key="DragGhost.Background" Color="#f2fbf4" />
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutIssueViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutIssueViewModel.cs
+index a37b773..f816a7a 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutIssueViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutIssueViewModel.cs
+@@ -4,6 +4,11 @@ using BioFoundry.Next.Desktop.Mvvm;
+ namespace BioFoundry.Next.Desktop.ViewModels.Layout;
+ 
+ /// <summary>问题列表里的一条。</summary>
++/// <remarks>
++/// 两行：第一行说哪儿不对，第二行说怎么办。
++/// 只给第一行的话，用户知道错了但不知道下一步做什么——
++/// 我们的目标用户是客户的工程师，不是天天用这个软件的人。
++/// </remarks>
+ public sealed class LayoutIssueViewModel
+ {
+     public LayoutIssueViewModel(LayoutIssue issue, RelayCommand? revealCommand)
+@@ -14,8 +19,12 @@ public sealed class LayoutIssueViewModel
+ 
+     public LayoutIssue Issue { get; }
+ 
++    /// <summary>哪儿不对。</summary>
+     public string Message => Issue.Message;
+ 
++    /// <summary>怎么办。</summary>
++    public string Remedy => Issue.Remedy;
++
+     /// <summary>点一下选中出问题的那台仪器。台面级问题没有可选中的对象，为 null。</summary>
+     public RelayCommand? RevealCommand { get; }
+ 
+@@ -23,6 +32,9 @@ public sealed class LayoutIssueViewModel
+ 
+     public bool IsError => Issue.Severity == LayoutIssueSeverity.Error;
+ 
+-    /// <summary>严重程度对应的令牌键中间段，界面拼成 <c>Issue.{0}</c> 取色。</summary>
++    /// <summary>严重程度对应的图标资源键中间段，界面拼成 <c>Icon.Issue{0}.Stroke</c>。</summary>
++    public string SeverityIconKey => IsError ? "Error" : "Warn";
++
++    /// <summary>严重程度对应的颜色令牌键中间段，界面拼成 <c>Issue.{0}</c>。</summary>
+     public string SeverityKey => Issue.Severity.ToString();
+ }
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs
+index 335f96f..409cde4 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs
+@@ -41,6 +41,12 @@ public sealed class LayoutViewModel : ObservableObject
+     /// </remarks>
+     private const double SnapGridInMillimeters = 10;
+ 
++    /// <summary>网格线在屏幕上的最小间距。低于这个值就换更粗的档，否则画出来是一片灰。</summary>
++    private const double MinGridSpacingInPixels = 22;
++
++    /// <summary>网格可选档位（毫米）。全都是吸附步长的整数倍，格线永远落在吸附点上。</summary>
++    private static readonly double[] GridStepsInMillimeters = [10, 20, 50, 100, 200, 500, 1000];
++
+     /// <summary>方向键单步（毫米）。</summary>
+     public const double FineStepInMillimeters = 1;
+ 
+@@ -57,6 +63,8 @@ public sealed class LayoutViewModel : ObservableObject
+     private bool _fillViewport = true;
+     private bool _snapEnabled = true;
+     private bool _issuePanelOpen;
++    private bool _showGrid;
++    private double _gridStepInMillimeters = SnapGridInMillimeters;
+     private Deck? _watchedDeck;
+     private string _lastIssueSignature = string.Empty;
+     private double _viewportWidth;
+@@ -75,7 +83,12 @@ public sealed class LayoutViewModel : ObservableObject
+         ZoomResetCommand = new RelayCommand(ResetZoom);
+         ToggleFillModeCommand = new RelayCommand(ToggleFillMode);
+         ToggleSnapCommand = new RelayCommand(() => SnapEnabled = !SnapEnabled);
+-        ToggleIssuePanelCommand = new RelayCommand(() => IsIssuePanelOpen = !IsIssuePanelOpen);
++        // 没有问题时点了不展开——面板里没有内容，弹一个空白框只会让人以为坏了。
++        ToggleIssuePanelCommand = new RelayCommand(
++            () => IsIssuePanelOpen = !IsIssuePanelOpen,
++            () => Issues.Count > 0);
++
++        ToggleGridCommand = new RelayCommand(() => ShowGrid = !ShowGrid);
+         ClearSelectionCommand = new RelayCommand(() => Selected = null);
+ 
+         // 只订阅 ProgramChanged，不订阅 Changed。
+@@ -99,6 +112,74 @@ public sealed class LayoutViewModel : ObservableObject
+     /// <summary>当前布局的问题。台面一变就重算。</summary>
+     public ObservableCollection<LayoutIssueViewModel> Issues { get; } = new();
+ 
++    /// <summary>台面底纹网格。只在打开时有内容。</summary>
++    public ObservableCollection<AlignmentGuideViewModel> GridLines { get; } = new();
++
++    public RelayCommand ToggleGridCommand { get; }
++
++    /// <summary>是否显示台面网格底纹。</summary>
++    public bool ShowGrid
++    {
++        get => _showGrid;
++        set
++        {
++            if (Set(ref _showGrid, value))
++            {
++                RebuildGrid();
++            }
++        }
++    }
++
++    public string GridTip => _showGrid
++        ? $"隐藏网格（当前每格 {_gridStepInMillimeters:0} mm）"
++        : "显示网格底纹";
++
++    /// <summary>
++    /// 重建网格线。
++    /// </summary>
++    /// <remarks>
++    /// 步长不是固定的：10mm 的格子在常见缩放下只有 4px 宽，画出来是一片灰。
++    /// 这里从吸附网格的整数倍里挑出第一个"在屏幕上不小于 22px"的，
++    /// 所以缩放变化时格子疏密会跟着换档，但永远落在吸附点上。
++    /// </remarks>
++    private void RebuildGrid()
++    {
++        GridLines.Clear();
++
++        if (!_showGrid || Deck is not { } deck || Scale <= 0)
++        {
++            RaisePropertyChanged(nameof(GridTip));
++            return;
++        }
++
++        var step = SnapGridInMillimeters;
++        foreach (var candidate in GridStepsInMillimeters)
++        {
++            step = candidate;
++            if (candidate * Scale >= MinGridSpacingInPixels)
++            {
++                break;
++            }
++        }
++
++        _gridStepInMillimeters = step;
++
++        var width = deck.WidthInMillimeters * Scale;
++        var height = deck.DepthInMillimeters * Scale;
++
++        for (var x = step; x < deck.WidthInMillimeters; x += step)
++        {
++            GridLines.Add(new AlignmentGuideViewModel(isVertical: true, x * Scale, height));
++        }
++
++        for (var y = step; y < deck.DepthInMillimeters; y += step)
++        {
++            GridLines.Add(new AlignmentGuideViewModel(isVertical: false, y * Scale, width));
++        }
++
++        RaisePropertyChanged(nameof(GridTip));
++    }
++
+     public RelayCommand DeleteSelectedCommand { get; }
+ 
+     public RelayCommand ZoomInCommand { get; }
+@@ -150,21 +231,49 @@ public sealed class LayoutViewModel : ObservableObject
+ 
+     public bool HasErrors => Issues.Any(i => i.IsError);
+ 
+-    /// <summary>摘要圆点的颜色键，界面拼成 <c>Issue.{0}</c>。</summary>
+-    public string IssueSummaryKey => Issues.Count switch
+-    {
+-        0 => "Clean",
+-        _ => HasErrors ? "Error" : "Warning"
+-    };
++    /// <summary>
++    /// 悬浮钮的等级附加类：<c>ok</c> / <c>warn</c> / <c>err</c>。
++    /// </summary>
++    /// <remarks>
++    /// 只给出等级名，颜色由样式表里的 <c>.issueFab.ok/.warn/.err</c> 决定。
++    /// ViewModel 不返回画刷——那是老代码 <c>Instrument.ColorBrush</c> 的开端。
++    /// </remarks>
++    public string IssueLevel => Issues.Count == 0 ? "ok" : HasErrors ? "err" : "warn";
++
++    // 三个等级各给一个独立的布尔，而不是让视图去组合 !HasIssues / HasErrors。
++    // 组合写法要靠样式表的声明顺序来决定谁赢，那是隐式依赖，改动样式顺序就会静默出错。
++    public bool IsIssueOk => IssueLevel == "ok";
+ 
+-    /// <summary>摘要。没有问题时也要显示——"检查过了、没问题"和"没检查"是两回事。</summary>
++    public bool IsIssueWarning => IssueLevel == "warn";
++
++    public bool IsIssueError => IssueLevel == "err";
++
++    /// <summary>徽标上的条数。</summary>
++    public string IssueCountText => Issues.Count.ToString();
++
++    /// <summary>右上角徽标只在有问题时出现。</summary>
++    public bool ShowIssueBadge => Issues.Count > 0;
++
++    /// <summary>没有问题时圆钮里画对勾，有问题时画感叹号。</summary>
++    public bool ShowIssueCheck => Issues.Count == 0;
++
++    /// <summary>面板抬头右侧的计数。</summary>
++    public string IssueCaptionCount => $"{Issues.Count} 项";
++
++    /// <summary>
++    /// 悬浮钮的提示语。
++    /// </summary>
++    /// <remarks>
++    /// 没问题时也要说出来——"检查过了、没发现问题"和"根本没检查"对用户是两回事。
++    /// 绿色对勾加这句提示，两者合起来才说全。
++    /// </remarks>
+     public string IssueSummaryText
+     {
+         get
+         {
+             if (Issues.Count == 0)
+             {
+-                return "布局没有问题";
++                return "台面配置没有发现问题";
+             }
+ 
+             var errors = Issues.Count(i => i.IsError);
+@@ -419,9 +528,24 @@ public sealed class LayoutViewModel : ObservableObject
+             Issues.Add(new LayoutIssueViewModel(issue, BuildRevealCommand(issue)));
+         }
+ 
++        // 没有问题时面板没有内容可看，收起来，免得留一个空白框。
++        if (Issues.Count == 0)
++        {
++            IsIssuePanelOpen = false;
++        }
++
++        ToggleIssuePanelCommand.RaiseCanExecuteChanged();
++
+         RaisePropertyChanged(nameof(HasIssues));
+         RaisePropertyChanged(nameof(HasErrors));
+-        RaisePropertyChanged(nameof(IssueSummaryKey));
++        RaisePropertyChanged(nameof(IssueLevel));
++        RaisePropertyChanged(nameof(IsIssueOk));
++        RaisePropertyChanged(nameof(IsIssueWarning));
++        RaisePropertyChanged(nameof(IsIssueError));
++        RaisePropertyChanged(nameof(IssueCountText));
++        RaisePropertyChanged(nameof(ShowIssueBadge));
++        RaisePropertyChanged(nameof(ShowIssueCheck));
++        RaisePropertyChanged(nameof(IssueCaptionCount));
+         RaisePropertyChanged(nameof(IssueSummaryText));
+     }
+ 
+@@ -731,6 +855,9 @@ public sealed class LayoutViewModel : ObservableObject
+         RaisePropertyChanged(nameof(DeckWidth));
+         RaisePropertyChanged(nameof(DeckHeight));
+         RaisePropertyChanged(nameof(ZoomPercentText));
++
++        // 网格线存的是算好的像素坐标，缩放一变全都不对了，整体重画。
++        RebuildGrid();
+     }
+ 
+     private void OnDeckSizeChanged()
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/StartViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/StartViewModel.cs
+index 9ae8907..2c58946 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/StartViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/StartViewModel.cs
+@@ -306,7 +306,8 @@ public sealed class StartViewModel : ObservableObject
+ 
+         return await _fileDialog.ConfirmAsync(
+             "有未保存的修改",
+-            $"「{_session.ProgramName}」有未保存的修改，继续会丢失这些改动。").ConfigureAwait(true);
++            _session.ProgramName ?? "当前方法",
++            "有未保存的修改，继续会丢失这些改动。").ConfigureAwait(true);
+     }
+ 
+     // ==================== 数据加载 ====================
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Dialogs/MessageDialog.axaml b/src/next/BioFoundry.Next.Desktop/Views/Dialogs/MessageDialog.axaml
+new file mode 100644
+index 0000000..2530995
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Desktop/Views/Dialogs/MessageDialog.axaml
+@@ -0,0 +1,106 @@
++<Window xmlns="https://github.com/avaloniaui"
++        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
++        x:Class="BioFoundry.Next.Desktop.Views.Dialogs.MessageDialog"
++        Width="452" SizeToContent="Height" CanResize="False"
++        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
++        FontFamily="{StaticResource Font.Ui}"
++        FontSize="{StaticResource Font.Size.Base}"
++        Background="{StaticResource Page.Background}"
++        ExtendClientAreaToDecorationsHint="True"
++        ExtendClientAreaChromeHints="NoChrome"
++        ExtendClientAreaTitleBarHeightHint="-1">
++
++  <!--
++    组件设计稿 uicomponents.html #未保存确认弹窗。
++
++    原来这里是一个临时拼出来的最小窗体，只为"别把失败静默吞掉"。
++    现在按设计稿改成与主窗体同一套控件语言：30px 深紫标题栏带窗口按钮、
++    直角边框、底部分割线 + 右对齐按钮。
++
++    走 ExtendClientAreaToDecorationsHint 而不是 SystemDecorations="None"：
++    前者保留系统的窗口阴影，只是把标题栏让给我们自己画。
++    对话框不会最大化，所以不需要主窗口那个 OffScreenMargin 补偿。
++  -->
++
++  <Border BorderBrush="{StaticResource Dialog.Border}" BorderThickness="1">
++    <Grid RowDefinitions="Auto,Auto,Auto">
++
++      <!-- 标题栏 -->
++      <Border Grid.Row="0" Height="30"
++              Background="{StaticResource Dialog.TitleBackground}"
++              PointerPressed="OnTitleBarPressed">
++        <Grid ColumnDefinitions="*,Auto">
++          <TextBlock x:Name="TitleText" Grid.Column="0"
++                     Margin="10,0,0,0" VerticalAlignment="Center"
++                     FontSize="12.5"
++                     Foreground="{StaticResource TitleBar.Foreground}"
++                     TextTrimming="CharacterEllipsis" />
++
++          <StackPanel Grid.Column="1" Orientation="Horizontal">
++            <Button Classes="chrome" Width="34" Height="26" CornerRadius="0"
++                    Click="OnMinimize" ToolTip.Tip="最小化">
++              <Viewbox Width="10" Height="10">
++                <Canvas Width="11" Height="11">
++                  <Path Data="{StaticResource Icon.Dialog.Minimize}"
++                        Fill="{StaticResource TitleBar.Foreground}" />
++                </Canvas>
++              </Viewbox>
++            </Button>
++
++            <Button Classes="chrome close" Width="34" Height="26" CornerRadius="0"
++                    Click="OnDismiss" ToolTip.Tip="关闭">
++              <Viewbox Width="10" Height="10">
++                <Canvas Width="11" Height="11">
++                  <Path Data="{StaticResource Icon.Dialog.Close}"
++                        Stroke="{StaticResource TitleBar.Foreground}" StrokeThickness="1.3" />
++                </Canvas>
++              </Viewbox>
++            </Button>
++          </StackPanel>
++        </Grid>
++      </Border>
++
++      <!-- 正文：左侧警示图标 + 右侧标题与说明 -->
++      <Grid Grid.Row="1" ColumnDefinitions="Auto,*" Margin="24,22,24,6">
++        <Viewbox Grid.Column="0" Width="30" Height="30"
++                 VerticalAlignment="Top" Margin="0,0,16,0">
++          <Canvas Width="32" Height="32">
++            <Path Data="{StaticResource Icon.Caution.Body}"
++                  Fill="{StaticResource Dialog.CautionFill}"
++                  Stroke="{StaticResource Dialog.CautionStroke}"
++                  StrokeThickness="1.6" StrokeJoin="Round" />
++            <Path Data="{StaticResource Icon.Caution.Bar}"
++                  Stroke="{StaticResource Dialog.CautionInk}"
++                  StrokeThickness="2.2" StrokeLineCap="Round" />
++            <Path Data="{StaticResource Icon.Caution.Dot}"
++                  Fill="{StaticResource Dialog.CautionInk}" />
++          </Canvas>
++        </Viewbox>
++
++        <StackPanel Grid.Column="1">
++          <!-- 19px 大字。设计稿是 font-weight:300，但中文在 Light 下会读成禁用态，
++               所以按仓库约定改回 Normal——Light 只给 25px 以上的西文用。 -->
++          <TextBlock x:Name="HeadingText" FontSize="19" FontWeight="Normal"
++                     Foreground="{StaticResource Dialog.Heading}"
++                     TextWrapping="Wrap" LineHeight="25" />
++
++          <!-- 说明。对象名要加重，由 code-behind 拼成两段 Run。 -->
++          <TextBlock x:Name="BodyText" FontSize="12.5" Margin="0,9,0,0"
++                     Foreground="{StaticResource Dialog.Body}"
++                     TextWrapping="Wrap" LineHeight="22" />
++        </StackPanel>
++      </Grid>
++
++      <!-- 页脚 -->
++      <Border Grid.Row="2" Margin="0,26,0,0"
++              BorderBrush="{StaticResource Dialog.FootDivider}" BorderThickness="0,1,0,0"
++              Padding="20,12,20,14">
++        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
++          <Button x:Name="CancelButton" Classes="std" Click="OnDismiss" />
++          <Button x:Name="ConfirmButton" Classes="std" Click="OnConfirm" />
++        </StackPanel>
++      </Border>
++
++    </Grid>
++  </Border>
++</Window>
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Dialogs/MessageDialog.axaml.cs b/src/next/BioFoundry.Next.Desktop/Views/Dialogs/MessageDialog.axaml.cs
+new file mode 100644
+index 0000000..2a91ef6
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Desktop/Views/Dialogs/MessageDialog.axaml.cs
+@@ -0,0 +1,145 @@
++using Avalonia.Controls;
++using Avalonia.Input;
++using Avalonia.Interactivity;
++using Avalonia.Markup.Xaml;
++using Avalonia.Media;
++
++namespace BioFoundry.Next.Desktop.Views.Dialogs;
++
++/// <summary>弹窗内容。</summary>
++/// <remarks>
++/// 用一个选项对象而不是一串参数：这些字段将来还会加（比如"不再提示"），
++/// 加在这里不会波及每一个调用点。
++/// </remarks>
++public sealed class MessageDialogOptions
++{
++    /// <summary>标题栏上的一行字。</summary>
++    public required string Title { get; init; }
++
++    /// <summary>正文大字。通常和标题一致。</summary>
++    public required string Heading { get; init; }
++
++    /// <summary>说明里需要加重的对象名（方法名、文件路径）。没有就留 null。</summary>
++    public string? Emphasis { get; init; }
++
++    /// <summary>说明正文。</summary>
++    public required string Body { get; init; }
++
++    /// <summary>
++    /// 确认按钮的文案。
++    /// </summary>
++    /// <remarks>
++    /// 写清楚后果，不要写"继续""确定"。用户在确认框里该读到的是
++    /// <b>这一下会发生什么</b>，而不是"下一步"。
++    /// </remarks>
++    public required string ConfirmText { get; init; }
++
++    /// <summary>取消按钮的文案。null 表示这是一条通知，只有一个按钮。</summary>
++    public string? CancelText { get; init; }
++
++    /// <summary>确认会造成不可逆的损失（丢改动、覆盖文件）。走红色描边。</summary>
++    public bool IsDestructive { get; init; }
++}
++
++public partial class MessageDialog : Window
++{
++    public MessageDialog()
++    {
++        InitializeComponent();
++
++        // Esc 一律等同于"取消/关闭"，且必须返回安全的那个结果。
++        // 不用 Button.IsCancel：那样 Esc 会走按钮的 Click，和这里的处理重复触发 Close。
++        KeyDown += OnKeyDown;
++    }
++
++    private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
++
++    private T Require<T>(string name) where T : Control
++        => this.FindControl<T>(name)
++           ?? throw new InvalidOperationException($"MessageDialog 缺少名为 {name} 的 {typeof(T).Name}");
++
++    /// <summary>弹出并等待结果。true 表示用户点了确认。</summary>
++    public static async Task<bool> ShowAsync(Window owner, MessageDialogOptions options)
++    {
++        var dialog = new MessageDialog();
++        dialog.Apply(options);
++        return await dialog.ShowDialog<bool>(owner).ConfigureAwait(true);
++    }
++
++    private void Apply(MessageDialogOptions options)
++    {
++        Title = options.Title;
++        Require<TextBlock>("TitleText").Text = options.Title;
++        Require<TextBlock>("HeadingText").Text = options.Heading;
++
++        BuildBody(options);
++
++        var confirm = Require<Button>("ConfirmButton");
++        confirm.Content = options.ConfirmText;
++        if (options.IsDestructive)
++        {
++            confirm.Classes.Add("danger");
++        }
++
++        var cancel = Require<Button>("CancelButton");
++        if (options.CancelText is { } cancelText)
++        {
++            cancel.Content = cancelText;
++        }
++        else
++        {
++            // 通知类弹窗只有一个按钮。留一个没有文字的空按钮比隐藏更糟。
++            cancel.IsVisible = false;
++        }
++    }
++
++    /// <summary>把说明拼成"加重的对象名 + 其余文字"两段。</summary>
++    private void BuildBody(MessageDialogOptions options)
++    {
++        var body = Require<TextBlock>("BodyText");
++
++        if (string.IsNullOrEmpty(options.Emphasis))
++        {
++            body.Text = options.Body;
++            return;
++        }
++
++        var emphasis = new Run(options.Emphasis) { FontWeight = FontWeight.Normal };
++
++        // 取不到就保持继承色。加重靠的是字重和颜色两者，少一样也还读得出来，
++        // 不值得为此抛异常把整个弹窗弄没。
++        if (this.TryFindResource("Dialog.Emphasis", out var brush) && brush is IBrush solid)
++        {
++            emphasis.Foreground = solid;
++        }
++
++        // Inlines 非空时 Text 会被忽略，所以两条路径只能走一条。
++        body.Inlines = new InlineCollection { emphasis, new Run(" " + options.Body) };
++    }
++
++    private void OnTitleBarPressed(object? sender, PointerPressedEventArgs e)
++    {
++        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
++        {
++            BeginMoveDrag(e);
++        }
++    }
++
++    private void OnMinimize(object? sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
++
++    private void OnConfirm(object? sender, RoutedEventArgs e) => Close(true);
++
++    /// <summary>取消、关闭按钮、Esc 都走这里。安全的那个结果永远是 false。</summary>
++    private void OnDismiss(object? sender, RoutedEventArgs e) => Close(false);
++
++    private void OnKeyDown(object? sender, KeyEventArgs e)
++    {
++        if (e.Key != Key.Escape)
++        {
++            return;
++        }
++
++        e.Handled = true;
++        Close(false);
++    }
++}
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
+index aa0ff8b..0cf1133 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
+@@ -61,6 +61,29 @@
+ 
+               <Panel>
+ 
++                <!-- 网格底纹。压在最底下，颜色比参考线淡一个量级：它是底纹，不是信息。 -->
++                <ItemsControl ItemsSource="{Binding GridLines}" IsHitTestVisible="False">
++                  <ItemsControl.ItemsPanel>
++                    <ItemsPanelTemplate>
++                      <Canvas />
++                    </ItemsPanelTemplate>
++                  </ItemsControl.ItemsPanel>
++
++                  <ItemsControl.Styles>
++                    <Style Selector="ItemsControl > ContentPresenter">
++                      <Setter Property="Canvas.Left" Value="{Binding Left}" />
++                      <Setter Property="Canvas.Top" Value="{Binding Top}" />
++                    </Style>
++                  </ItemsControl.Styles>
++
++                  <ItemsControl.ItemTemplate>
++                    <DataTemplate>
++                      <Rectangle Width="{Binding Width}" Height="{Binding Height}"
++                                 Fill="{StaticResource Grid.Line}" />
++                    </DataTemplate>
++                  </ItemsControl.ItemTemplate>
++                </ItemsControl>
++
+                 <ItemsControl ItemsSource="{Binding PlacedInstruments}">
+                   <ItemsControl.ItemsPanel>
+                     <ItemsPanelTemplate>
+@@ -179,71 +202,167 @@
+         </StackPanel>
+       </Border>
+ 
+-      <!-- 左下角浮动工具条。设计稿 .stage-tools -->
++      <!--
++        左下角工具条。组件设计稿 uicomponents.html #画布工具条：
++        两组分段控件 + 分隔线 + 两个圆形工具钮 + 尺寸文字。
++      -->
+       <Border Classes="stageTools" IsVisible="{Binding HasProgram}"
+-              HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12">
+-        <StackPanel Orientation="Horizontal" Spacing="8">
+-          <Button Classes="stageTool" Command="{Binding ZoomOutCommand}" Content="−" ToolTip.Tip="缩小" />
+-          <Button Classes="stageTool" Command="{Binding ZoomResetCommand}"
+-                  Content="{Binding ZoomPercentText}" Width="58" ToolTip.Tip="恢复默认缩放" />
+-          <Button Classes="stageTool" Command="{Binding ZoomInCommand}" Content="+" ToolTip.Tip="放大" />
+-          <Button Classes="stageTool" Command="{Binding ToggleFillModeCommand}"
+-                  Content="{Binding FillModeText}" Width="52"
+-                  ToolTip.Tip="{Binding FillModeTip}" />
+-          <Button Classes="stageTool" Classes.active="{Binding SnapEnabled}"
+-                  Command="{Binding ToggleSnapCommand}"
+-                  Content="{Binding SnapModeText}" Width="52"
+-                  ToolTip.Tip="{Binding SnapModeTip}" />
++              HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="14">
++        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
++
++          <!-- 缩放。中间那格是只读数值，不是按钮——重置缩放交给右边的「适应窗口」 -->
++          <Border Classes="seg">
++            <StackPanel Orientation="Horizontal">
++              <Button Classes="seg" Command="{Binding ZoomOutCommand}" Content="−" ToolTip.Tip="缩小" />
++              <Button Classes="seg readout" Content="{Binding ZoomPercentText}" />
++              <Button Classes="seg" Command="{Binding ZoomInCommand}" Content="+"
++                      BorderThickness="0" ToolTip.Tip="放大" />
++            </StackPanel>
++          </Border>
++
++          <!-- 显示模式与吸附。激活态与设计稿一致：浅蓝底 + 蓝字 -->
++          <Border Classes="seg">
++            <StackPanel Orientation="Horizontal">
++              <Button Classes="seg" Command="{Binding ToggleFillModeCommand}"
++                      Content="{Binding FillModeText}"
++                      ToolTip.Tip="{Binding FillModeTip}" />
++              <Button Classes="seg" Classes.on="{Binding SnapEnabled}"
++                      Command="{Binding ToggleSnapCommand}"
++                      Content="{Binding SnapModeText}"
++                      BorderThickness="0"
++                      ToolTip.Tip="{Binding SnapModeTip}" />
++            </StackPanel>
++          </Border>
++
++          <Border Width="1" Height="20" Background="{StaticResource Divider}"
++                  VerticalAlignment="Center" />
++
++          <Button Classes="tbtn" Command="{Binding ZoomResetCommand}" ToolTip.Tip="适应窗口">
++            <Viewbox Width="14" Height="14">
++              <Canvas Width="16" Height="16">
++                <Path Data="{StaticResource Icon.FitToWindow.Stroke}"
++                      Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.6" />
++              </Canvas>
++            </Viewbox>
++          </Button>
++
++          <Button Classes="tbtn" Classes.on="{Binding ShowGrid}"
++                  Command="{Binding ToggleGridCommand}" ToolTip.Tip="{Binding GridTip}">
++            <Viewbox Width="14" Height="14">
++              <Canvas Width="16" Height="16">
++                <Path Data="{StaticResource Icon.Grid.Stroke}"
++                      Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.3" />
++              </Canvas>
++            </Viewbox>
++          </Button>
++
+           <TextBlock Text="{Binding DeckSizeText}" Classes="micro" VerticalAlignment="Center"
+-                     Margin="8,0,4,0" />
++                     Margin="2,0,4,0" />
+         </StackPanel>
+       </Border>
+ 
+       <!--
+-        布局问题。放右下角，和左下角的缩放工具条分开——
+-        一个是"我在怎么看"，一个是"这个布局对不对"，不该挤在一起。
++        右下角的布局问题。组件设计稿 uicomponents.html #提示浮层。
+ 
+-        没问题时也显示一行绿色的"布局没有问题"：
+-        "检查过了、没发现问题"和"根本没检查"对用户是两回事，
+-        只在有问题时才出现的提示条会让人分不清这两者。
++        和左下角的缩放工具分开：一个是"我在怎么看"，一个是"这个布局对不对"。
++        收起时只有一个 34px 圆钮——没问题时是绿色对勾，有问题时是描边色的感叹号
++        加一个计数徽标。「检查过了没发现问题」和「根本没检查」对用户是两回事，
++        所以没问题时圆钮也在，不会整个消失。
+       -->
+-      <Border Classes="stageTools" IsVisible="{Binding HasProgram}"
+-              HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="12"
+-              MaxWidth="420">
+-        <StackPanel Spacing="6">
+-
+-          <!-- 摘要行。点一下展开/收起详情 -->
+-          <Button Classes="stageTool" Command="{Binding ToggleIssuePanelCommand}"
+-                  HorizontalAlignment="Right" Padding="10,0"
+-                  ToolTip.Tip="展开或收起布局检查结果">
+-            <StackPanel Orientation="Horizontal" Spacing="8">
+-              <Ellipse Width="8" Height="8" VerticalAlignment="Center"
+-                       Fill="{Binding IssueSummaryKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Issue.{0}'}" />
+-              <TextBlock Text="{Binding IssueSummaryText}" VerticalAlignment="Center" />
+-            </StackPanel>
++      <StackPanel IsVisible="{Binding HasProgram}"
++                  HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="14"
++                  Spacing="9">
++
++        <Border Classes="issuePanel" IsVisible="{Binding IsIssuePanelOpen}">
++          <StackPanel>
++            <Grid ColumnDefinitions="*,Auto" Margin="15,10,15,9">
++              <TextBlock Grid.Column="0" Text="台面检查" Classes="issueCaption" />
++              <TextBlock Grid.Column="1" Text="{Binding IssueCaptionCount}" Classes="issueCaption" />
++            </Grid>
++
++            <ItemsControl ItemsSource="{Binding Issues}">
++              <ItemsControl.ItemTemplate>
++                <DataTemplate>
++                  <!-- 能定位到具体仪器的问题做成按钮，点一下就选中它；
++                       台面级问题没有可选中的对象，命令为 null 时显式禁用。 -->
++                  <Button Classes="issueItem" Command="{Binding RevealCommand}"
++                          IsEnabled="{Binding CanReveal}">
++                    <Grid ColumnDefinitions="Auto,*">
++                      <Viewbox Grid.Column="0" Width="15" Height="15"
++                               VerticalAlignment="Top" Margin="0,1,11,0">
++                        <Canvas Width="16" Height="16">
++                          <Path Data="{Binding SeverityIconKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Icon.Issue{0}.Stroke'}"
++                                Stroke="{Binding SeverityKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Issue.{0}'}"
++                                StrokeThickness="1.4" StrokeJoin="Round" StrokeLineCap="Round" />
++                          <Path Data="{Binding SeverityIconKey, Converter={StaticResource ResourceLookupOptional}, ConverterParameter='Icon.Issue{0}.Dot'}"
++                                Fill="{Binding SeverityKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Issue.{0}'}" />
++                        </Canvas>
++                      </Viewbox>
++
++                      <StackPanel Grid.Column="1">
++                        <!-- 第一行：哪儿不对，右端悬停时露出「定位 ›」 -->
++                        <Grid ColumnDefinitions="*,Auto">
++                          <TextBlock Grid.Column="0" Text="{Binding Message}"
++                                     FontSize="12.5" TextWrapping="Wrap"
++                                     Foreground="{StaticResource Text.Primary}" />
++                          <TextBlock Grid.Column="1" Classes="reveal" Text="定位 ›"
++                                     Margin="10,0,0,0" VerticalAlignment="Top"
++                                     IsVisible="{Binding CanReveal}"
++                                     Foreground="{StaticResource Issue.LinkForeground}" />
++                        </Grid>
++
++                        <!-- 第二行：怎么办 -->
++                        <TextBlock Text="{Binding Remedy}" Margin="0,4,0,0"
++                                   FontSize="11" TextWrapping="Wrap"
++                                   Foreground="{StaticResource Issue.RemedyForeground}" />
++                      </StackPanel>
++                    </Grid>
++                  </Button>
++                </DataTemplate>
++              </ItemsControl.ItemTemplate>
++            </ItemsControl>
++          </StackPanel>
++        </Border>
++
++        <!-- 悬浮钮。等级由附加类决定颜色，ViewModel 只给等级名，不返回画刷。 -->
++        <Panel HorizontalAlignment="Right">
++          <Button Classes="issueFab" Classes.ok="{Binding IsIssueOk}"
++                  Classes.warn="{Binding IsIssueWarning}" Classes.err="{Binding IsIssueError}"
++                  Command="{Binding ToggleIssuePanelCommand}"
++                  ToolTip.Tip="{Binding IssueSummaryText}">
++            <Panel Width="18" Height="18">
++              <!-- 没问题：对勾 -->
++              <Viewbox IsVisible="{Binding ShowIssueCheck}" Width="17" Height="17">
++                <Canvas Width="18" Height="18">
++                  <Path Data="{StaticResource Icon.Check.Stroke}"
++                        Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="2"
++                        StrokeLineCap="Round" StrokeJoin="Round" />
++                </Canvas>
++              </Viewbox>
++
++              <!-- 有问题：感叹号 -->
++              <Viewbox IsVisible="{Binding ShowIssueBadge}" Width="17" Height="17">
++                <Canvas Width="18" Height="18">
++                  <Path Data="{StaticResource Icon.Bang.Bar}"
++                        Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="2"
++                        StrokeLineCap="Round" />
++                  <Path Data="{StaticResource Icon.Bang.Dot}"
++                        Fill="{Binding $parent[Button].Foreground}" />
++                </Canvas>
++              </Viewbox>
++            </Panel>
+           </Button>
+ 
+-          <!-- 详情。IsVisible 与 DataContext 分层，别写在同一个元素上 -->
+-          <ItemsControl ItemsSource="{Binding Issues}" IsVisible="{Binding IsIssuePanelOpen}">
+-            <ItemsControl.ItemTemplate>
+-              <DataTemplate>
+-                <!-- 能定位到具体仪器的问题做成按钮，点一下就选中它；
+-                     台面级问题没有可选中的对象，命令为 null 时显式禁用。 -->
+-                <Button Classes="issueItem" Command="{Binding RevealCommand}"
+-                        IsEnabled="{Binding CanReveal}"
+-                        HorizontalAlignment="Stretch">
+-                  <StackPanel Orientation="Horizontal" Spacing="8">
+-                    <Ellipse Width="7" Height="7" VerticalAlignment="Center" Margin="0,5,0,0"
+-                             Fill="{Binding SeverityKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Issue.{0}'}" />
+-                    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" MaxWidth="356" />
+-                  </StackPanel>
+-                </Button>
+-              </DataTemplate>
+-            </ItemsControl.ItemTemplate>
+-          </ItemsControl>
++          <!-- 计数徽标。压在圆钮右上角，不参与命中测试，否则点它不会展开面板。 -->
++          <Border Classes="issueBadge" Classes.err="{Binding IsIssueError}"
++                  IsVisible="{Binding ShowIssueBadge}" IsHitTestVisible="False">
++            <TextBlock Text="{Binding IssueCountText}" FontSize="10.5"
++                       Foreground="{StaticResource Issue.BadgeForeground}"
++                       HorizontalAlignment="Center" VerticalAlignment="Center" />
++          </Border>
++        </Panel>
+ 
+-        </StackPanel>
+-      </Border>
++      </StackPanel>
+ 
+     </Grid>
+ 
+diff --git a/src/next/README.md b/src/next/README.md
+index aeec4ed..51bd82f 100644
+--- a/src/next/README.md
++++ b/src/next/README.md
+@@ -90,6 +90,15 @@ BIOFOUNDRY_ROOT=/tmp/bf dotnet run --project BioFoundry.Next.Desktop
+ **不要空壳按钮。** 功能没接通的控件要么不放，要么明确禁用并在 ToolTip 里说明原因
+ （见 `MenuBarView` 的运行控制条）。
+ 
++**确认按钮写后果，不写"下一步"。** `继续` / `确定` 这类文案让用户在最该停顿的地方
++读不到信息。写成 `不保存并继续`、`覆盖并保存`——用户该读到的是<b>这一下会发生什么</b>。
++会丢数据的按钮走 `Button.std.danger`（红描边），安全的那个保持默认灰底。
++
++**每条校验都要给出处置办法。** `LayoutIssue` 有 `Message` 和 `Remedy` 两段：
++第一行说哪儿不对，第二行说怎么办。只说前者，用户知道错了却不知道下一步做什么——
++我们的目标用户是客户的工程师，不是天天用这个软件的人。
++想不出处置办法的检查，本身就该重新考虑要不要做。
++
+ **异常不许静默吞掉。** 至少走一次 `AppLog`。老代码全仓 136 处空 `catch`，
+ 最集中的是驱动层——硬件通讯失败被静默丢弃，在机械臂场景下会让故障静默传播。
+ 
+-- 
+2.43.0
+

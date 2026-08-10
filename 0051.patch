@@ -1,0 +1,89 @@
+From 442abb27f5c2fdf3476b0a22216444269715fdfe Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 9 Aug 2026 16:26:10 +0000
+Subject: [PATCH] =?UTF-8?q?=E4=B8=8B=E6=8B=89=E9=A1=B9=E6=95=B4=E8=A1=8C?=
+ =?UTF-8?q?=E6=9F=93=E8=89=B2=EF=BC=8C=E4=B8=8D=E6=98=AF=E5=8F=AA=E6=9F=93?=
+ =?UTF-8?q?=E6=96=87=E5=AD=97=E9=82=A3=E4=B8=80=E5=9D=97?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+两处：
+
+1. 条目自己没撑满弹层宽度。加 HorizontalAlignment=Stretch，
+   文字仍然靠左（HorizontalContentAlignment=Left）。
+   不撑满的话选中底色就是一块贴着文字的色块，
+   看着像给文字加了高亮，而不是"这一行是选中的"。
+
+2. 弹层的宽度下限写错了地方——写在 Popup 上。Popup 本身不参与常规布局，
+   MinWidth 传不到 PopupRoot，等于没写，弹层只有内容那么宽。
+   挪到弹层里那个 Border 上，跟 Avalonia 自己的模板一致。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../Themes/Controls.axaml                     | 22 ++++++++++++++-----
+ 1 file changed, 17 insertions(+), 5 deletions(-)
+
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+index e25220c..1339a83 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+@@ -1214,22 +1214,27 @@
+                 Width="9" Height="5"
+                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+ 
++          <!-- 宽度下限写在弹层里的 Border 上，不是写在 Popup 上。
++               Popup 本身不参与常规布局，它的 MinWidth 传不到 PopupRoot——
++               写在那儿等于没写，弹层就只有内容那么宽。 -->
+           <Popup Name="PART_Popup"
+                  IsOpen="{TemplateBinding IsDropDownOpen, Mode=TwoWay}"
+-                 MinWidth="{Binding Bounds.Width,
+-                            RelativeSource={RelativeSource TemplatedParent}}"
+                  MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                  Placement="BottomEdgeAlignedLeft"
+                  IsLightDismissEnabled="True">
+             <Border Name="PopupShell"
++                    MinWidth="{Binding Bounds.Width,
++                               RelativeSource={RelativeSource TemplatedParent}}"
+                     Background="{StaticResource Popup.Background}"
+                     BorderBrush="{StaticResource Popup.Border}"
+-                    BorderThickness="1" CornerRadius="2" Padding="0,3">
++                    BorderThickness="1" CornerRadius="2" Padding="0,3"
++                    HorizontalAlignment="Stretch">
+               <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                             VerticalScrollBarVisibility="Auto"
+                             AllowAutoHide="False">
+                 <ItemsPresenter Name="PART_ItemsPresenter"
+-                                ItemsPanel="{TemplateBinding ItemsPanel}" />
++                                ItemsPanel="{TemplateBinding ItemsPanel}"
++                                HorizontalAlignment="Stretch" />
+               </ScrollViewer>
+             </Border>
+           </Popup>
+@@ -1279,14 +1284,21 @@
+     <Setter Property="FontSize" Value="11.5" />
+     <Setter Property="Foreground" Value="{StaticResource Input.Foreground}" />
+     <Setter Property="Cursor" Value="Hand" />
++    <!-- 整行染色靠这两条：条目自己撑满弹层宽度，里面的文字仍然靠左。
++         不写死的话条目只有文字那么宽，选中的底色就成了一块贴着文字的色块，
++         看着像是给文字加了高亮，而不是"这一行是选中的" -->
++    <Setter Property="HorizontalAlignment" Value="Stretch" />
++    <Setter Property="HorizontalContentAlignment" Value="Left" />
+     <Setter Property="Template">
+       <ControlTemplate>
+         <Border Name="ItemShell" Background="Transparent"
+-                Padding="{TemplateBinding Padding}">
++                Padding="{TemplateBinding Padding}"
++                HorizontalAlignment="Stretch">
+           <ContentPresenter Content="{TemplateBinding Content}"
+                             ContentTemplate="{TemplateBinding ContentTemplate}"
+                             Foreground="{TemplateBinding Foreground}"
+                             FontSize="{TemplateBinding FontSize}"
++                            HorizontalAlignment="Left"
+                             VerticalAlignment="Center" />
+         </Border>
+       </ControlTemplate>
+-- 
+2.43.0
+

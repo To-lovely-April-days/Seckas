@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="星历 Orrery">
+  <title>星历 Orrery</title>
+  <rect width="128" height="128" rx="28" fill="#3C2D63"/>
+  <g transform="translate(25 25) scale(1.21875)">
+    <circle cx="32" cy="32" r="26" fill="none" stroke="#8B80B8" stroke-width="1.7"/>
+    <circle cx="32" cy="32" r="18.5" fill="none" stroke="#EDEAF5" stroke-width="1.9"/>
+    <circle cx="32" cy="32" r="11" fill="none" stroke="#EDEAF5" stroke-width="1.9"/>
+    <circle cx="32" cy="32" r="4.6" fill="#EDEAF5"/>
+    <circle cx="43" cy="32" r="2.6" fill="#EDEAF5"/>
+    <circle cx="18.9" cy="18.9" r="3.4" fill="#5FBF7C"/>
+    <circle cx="45" cy="54.5" r="2.3" fill="#8B80B8"/>
+  </g>
+</svg>

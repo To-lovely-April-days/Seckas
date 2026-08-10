@@ -1,0 +1,125 @@
+From e80c8c7cd1d569ee9bf6df3209c36d782cebb310 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 9 Aug 2026 16:21:50 +0000
+Subject: [PATCH] =?UTF-8?q?=E4=B8=8B=E6=8B=89=E9=A1=B9=E4=B8=80=E4=B8=AA?=
+ =?UTF-8?q?=E5=BC=B9=E5=B1=82=E9=87=8C=E4=B8=A4=E7=A7=8D=E9=AB=98=E4=BA=AE?=
+ =?UTF-8?q?=E8=89=B2?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+灰的和蓝的同时出现，是因为两套样式在抢同一个格子：
+我的样式往 ComboBoxItem.Background 写，Fluent 自己的主题也往那儿写
+（悬停一套、选中一套），谁最后写进去就看谁——于是同一个列表里
+悬停项是 Fluent 的灰，选中项是 Fluent 的蓝，我给的两个颜色一个都没露面。
+
+改法是把这个格子让出来：模板里的 Border 直接写死透明，
+再用 /template/ 选择器只改我自己那个具名 Border 的底色。
+Fluent 再往 ComboBoxItem.Background 写什么，模板里没人读，也就漏不进来。
+顺手补上 :selected:pointerover——鼠标停在当前选中项上时，
+要看见的是"鼠标在这儿"，不是"这项是选中的"。
+
+另外在令牌里覆盖了 Fluent 那几个 ComboBoxItem 底色键，作为一层保险。
+两种颜色同时出现说明那一刻生效的是 Fluent 的模板而不是我的，
+而我编译不了也跑不起来，判断不了到底哪一套在起作用——
+两边都改成同一组颜色，无论哪一套生效看到的都一样。
+键名对不上就只是几个没人读的画刷，不报错也没副作用；
+等能跑起来确认了，再把多余的那一层删掉。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../Themes/Controls.axaml                     | 20 ++++++++++++---
+ .../Themes/Tokens.axaml                       | 25 +++++++++++++++++++
+ 2 files changed, 41 insertions(+), 4 deletions(-)
+
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+index c3d779c..e25220c 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+@@ -1263,17 +1263,25 @@
+ 
+     整模板重做，理由同 CheckBox：ComboBoxItem 是个 ContentControl，
+     没有必需部件，选中态由 ListBox 维护，模板纯粹是外观。
++  -->
++    <b>底色不走 TemplateBinding Background。</b>上一版走了，结果是一个弹层里
++    同时出现两种高亮色——灰的和蓝的。原因是 Fluent 自己的 ComboBoxItem 主题
++    也在往这个控件的 Background 上写值（悬停一套、选中一套），
++    我的样式和它的样式改的是同一个格子，谁最后写进去就看谁。
++
++    改法：模板里的 Border 直接写死透明，再用 /template/ 选择器只改我自己
++    那个具名 Border 的底色。Fluent 再怎么写 ComboBoxItem.Background，
++    模板里没人读它，也就漏不进来了。
+   -->
+   <Style Selector="ComboBoxItem">
+     <Setter Property="MinHeight" Value="24" />
+     <Setter Property="Padding" Value="9,3" />
+     <Setter Property="FontSize" Value="11.5" />
+     <Setter Property="Foreground" Value="{StaticResource Input.Foreground}" />
+-    <Setter Property="Background" Value="Transparent" />
+     <Setter Property="Cursor" Value="Hand" />
+     <Setter Property="Template">
+       <ControlTemplate>
+-        <Border Background="{TemplateBinding Background}"
++        <Border Name="ItemShell" Background="Transparent"
+                 Padding="{TemplateBinding Padding}">
+           <ContentPresenter Content="{TemplateBinding Content}"
+                             ContentTemplate="{TemplateBinding ContentTemplate}"
+@@ -1285,12 +1293,16 @@
+     </Setter>
+   </Style>
+ 
+-  <Style Selector="ComboBoxItem:selected">
++  <Style Selector="ComboBoxItem:selected /template/ Border#ItemShell">
+     <Setter Property="Background" Value="{StaticResource Popup.ItemSelected}" />
+   </Style>
+ 
+   <!-- 悬停写在选中之后：鼠标停在当前选中项上时，要看见的是"鼠标在这儿" -->
+-  <Style Selector="ComboBoxItem:pointerover">
++  <Style Selector="ComboBoxItem:pointerover /template/ Border#ItemShell">
++    <Setter Property="Background" Value="{StaticResource Popup.ItemHover}" />
++  </Style>
++
++  <Style Selector="ComboBoxItem:selected:pointerover /template/ Border#ItemShell">
+     <Setter Property="Background" Value="{StaticResource Popup.ItemHover}" />
+   </Style>
+ 
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
+index 89b3230..0ca5091 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
+@@ -352,6 +352,31 @@
+   <SolidColorBrush x:Key="Popup.ItemHover" Color="{StaticResource Palette.BlueTintSoft}" />
+   <SolidColorBrush x:Key="Popup.ItemSelected" Color="{StaticResource Palette.BlueTintRow}" />
+ 
++  <!--
++    覆盖 Fluent 主题自己那几个下拉项底色。
++
++    <b>这是一层保险，不是主要手段。</b>主要手段是 Controls.axaml 里
++    自己写的 ComboBoxItem 模板。之所以还要这一层：一个弹层里同时出现过
++    灰、蓝两种高亮，说明那一刻生效的是 Fluent 的模板而不是我的——
++    而我这边编译不了、跑不起来，判断不了到底哪一套在起作用。
++    两边都改成同一组颜色，无论哪一套生效，看到的都是一样的。
++
++    键名对不上的话，这几行就是几个没人读的画刷——不会报错，也不会有副作用。
++    等能跑起来确认了是哪一套生效，再把没用的那一层删掉。
++  -->
++  <SolidColorBrush x:Key="ComboBoxItemBackground" Color="Transparent" />
++  <SolidColorBrush x:Key="ComboBoxItemBackgroundPointerOver"
++                   Color="{StaticResource Palette.BlueTintSoft}" />
++  <SolidColorBrush x:Key="ComboBoxItemBackgroundPressed"
++                   Color="{StaticResource Palette.BlueTintSoft}" />
++  <SolidColorBrush x:Key="ComboBoxItemBackgroundSelected"
++                   Color="{StaticResource Palette.BlueTintRow}" />
++  <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPointerOver"
++                   Color="{StaticResource Palette.BlueTintSoft}" />
++  <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPressed"
++                   Color="{StaticResource Palette.BlueTintSoft}" />
++  <SolidColorBrush x:Key="ComboBoxItemBackgroundDisabled" Color="Transparent" />
++
+   <!--
+     勾选框与单选钮。原型用的是浏览器原生控件加 accent-color：
+       .ck input{width:13px;height:13px;accent-color:var(c-green)}
+-- 
+2.43.0
+

@@ -1,0 +1,802 @@
+From 92c6437a355d0c6514a8b36d11c30e74b3734fe3 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 10 Aug 2026 08:22:40 +0000
+Subject: [PATCH] =?UTF-8?q?=E6=8E=92=E7=A8=8B=E4=BC=B0=E7=AE=97=EF=BC=9A?=
+ =?UTF-8?q?=E6=8A=A5=E7=9A=84=E6=98=AF=E4=B8=8B=E9=99=90=EF=BC=8C=E4=B8=8D?=
+ =?UTF-8?q?=E6=98=AF=E9=A2=84=E6=B5=8B?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+批次页右栏的头两张卡。Core 加了 ScheduleEstimator，用的是资源受限调度里
+最经典的那个下限：
+
+  并行时长 ≥ max(最长的一条工序, 各项能力的 活总量 ÷ 并发数)
+
+两项各自的道理都直白。一条工序内部只能串着跑，所以整批不可能比最长的
+那条还快；某项能力上的活总共要占那么多机时，台面上只有那么多并发，
+除一除就是这项能力单独决定的地板。取较大的那个，是任何排程都翻不过去的。
+
+「保温期间共享设备被释放」不需要单独写一条规则。八位反应块的控温并发是 8、
+单臂移液是 1——这件事已经在 InstrumentDefinition.ConcurrencyOf 里了
+（位号有几个并发就是几）。八个位一起保温除下来只占一份机时，八次移液
+排队占八份。再写一条"保温不算占用"的特例等于把同一件事说两遍，
+而两处迟早不一致。
+
+时长缺失一律按 0 算并且数出来，界面上说"另有 N 步没写时长"。
+拿默认值顶上更糟：估算会显得完整，而完整的错数比明显的缺口更容易被当真。
+
+「谁是瓶颈」只在某项能力的地板确实超过最长工序时才报。用 Python 模拟了
+1 / 4 / 8 / 24 个位：八个位时最长工序 108 分钟压着、移液地板才 48，
+这时候指着移液说"瓶颈在这儿"会让人白买第二台臂；到二十四个位时
+分析仪地板涨到 192 超过工序长度，那才是真瓶颈。
+（我第一版的断言就写错成"八个位时该报移液"，是模拟纠正了我。）
+
+界面上并行那一栏明写「下限」。把下限当预测报出去，用户会照这个数排
+今晚的活，然后半夜发现没跑完——而"软件说三小时"比真实的延误更伤信任。
+
+能力的中文名从用到它的动词反推，不做 id → 中文的对照表：能力是开放字符串，
+驱动可以声明我们没听说过的，写死一张表等于把白名单从后门放回来。
+反推不出来就显示 id 本身。界面上两者都摆——出问题时要认的是 id。
+
+第三张卡「物料总需求」空着：Core 里还没有"料"这个概念。
+不摆一张写死数字的卡——黑灯场景下，一个看起来像真的用量表会被真的拿去备料。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../Scheduling/ScheduleEstimate.cs            |  87 +++++++++++
+ .../Scheduling/ScheduleEstimator.cs           | 145 ++++++++++++++++++
+ .../Themes/Controls.axaml                     |  76 +++++++++
+ .../ViewModels/Batch/BatchRowViewModel.cs     |  41 +++++
+ .../ViewModels/Batch/BatchViewModel.cs        | 141 +++++++++++++++++
+ .../Views/Batch/BatchView.axaml               | 113 +++++++++++++-
+ src/next/ROADMAP.md                           |  15 +-
+ 7 files changed, 610 insertions(+), 8 deletions(-)
+ create mode 100644 src/next/BioFoundry.Next.Core/Scheduling/ScheduleEstimate.cs
+ create mode 100644 src/next/BioFoundry.Next.Core/Scheduling/ScheduleEstimator.cs
+
+diff --git a/src/next/BioFoundry.Next.Core/Scheduling/ScheduleEstimate.cs b/src/next/BioFoundry.Next.Core/Scheduling/ScheduleEstimate.cs
+new file mode 100644
+index 0000000..1fa7157
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Core/Scheduling/ScheduleEstimate.cs
+@@ -0,0 +1,87 @@
++namespace BioFoundry.Next.Core.Scheduling;
++
++/// <summary>
++/// 某一项能力上的负载。
++/// </summary>
++/// <param name="CapabilityId">哪项能力。</param>
++/// <param name="Busy">这项能力上所有步骤的时长之和。</param>
++/// <param name="Capacity">台面上这项能力的并发数总和。</param>
++/// <param name="Steps">压在这项能力上的步骤数。</param>
++public sealed record CapabilityLoad(string CapabilityId, TimeSpan Busy, int Capacity, int Steps)
++{
++    /// <summary>
++    /// 光看这一项，整批最快也要这么久。
++    /// </summary>
++    /// <remarks>
++    /// 活总量除以能同时干几件。这是<b>下限</b>，不是预测——
++    /// 真跑起来还有顺序约束、切换开销、等人放行。
++    /// </remarks>
++    public TimeSpan Floor => Capacity > 0 ? Busy / Capacity : Busy;
++
++    /// <summary>在给定总时长里，这项能力有多满。1 表示一刻不停。</summary>
++    public double Utilisation(TimeSpan total)
++    {
++        if (total <= TimeSpan.Zero || Capacity <= 0)
++        {
++            return 0;
++        }
++
++        return Math.Clamp(Busy.TotalSeconds / (total.TotalSeconds * Capacity), 0, 1);
++    }
++}
++
++/// <summary>
++/// 一批活要跑多久的估算。
++/// </summary>
++/// <remarks>
++/// <b>这是估算，不是排程。</b>真正的排程要跑一遍搜索，考虑顺序约束、
++/// 设备切换、等人放行、以及"这一步必须紧接上一步"这类时序容差。
++/// 这里只回答一个便宜的问题：<b>再理想也快不过多久</b>。
++///
++/// 之所以值得单独算：批次页上那张「排程预估」卡要在用户改参数的当口
++/// 立刻给出反馈——加两个反应位、把保温从 30 分钟改成 60 分钟，
++/// 时间大概往哪个方向走。为这件事跑一遍完整搜索太贵，而且贵还不准：
++/// 那时候设备还没定下来。
++///
++/// <b>并行时长是下限，界面上必须说清楚这一点。</b>把下限当预测报给用户，
++/// 他会按这个数排今晚的活，然后半夜发现没跑完——而"软件说三小时"
++/// 这句话会比真实的延误更伤信任。
++/// </remarks>
++/// <param name="Sequences">几条工序（= 几个反应位）。</param>
++/// <param name="Steps">一共多少步。</param>
++/// <param name="StepsWithoutDuration">其中多少步没写时长。这些步按 0 算。</param>
++/// <param name="Serial">全部串起来跑要多久。</param>
++/// <param name="Parallel">并行下的<b>下限</b>。</param>
++/// <param name="LongestSequence">最长的那条工序。一条工序内部只能串行，所以它是硬下限。</param>
++/// <param name="Loads">各项能力的负载，按吃紧程度排。</param>
++public sealed record ScheduleEstimate(
++    int Sequences,
++    int Steps,
++    int StepsWithoutDuration,
++    TimeSpan Serial,
++    TimeSpan Parallel,
++    TimeSpan LongestSequence,
++    IReadOnlyList<CapabilityLoad> Loads)
++{
++    public static ScheduleEstimate Empty { get; } = new(
++        0, 0, 0, TimeSpan.Zero, TimeSpan.Zero, TimeSpan.Zero, Array.Empty<CapabilityLoad>());
++
++    /// <summary>并行比串行快多少倍。</summary>
++    public double Compression => Parallel > TimeSpan.Zero
++        ? Serial.TotalSeconds / Parallel.TotalSeconds
++        : 1;
++
++    /// <summary>
++    /// 卡住整批的那一项。
++    /// </summary>
++    /// <remarks>
++    /// 只有当某项能力的下限<b>确实高于</b>单条工序的长度时才算瓶颈。
++    /// 否则卡住整批的是工序本身的长度（一条工序内部只能串着跑），
++    /// 那时候再指着某台设备说"它是瓶颈"，会把人引去换一台没用的设备。
++    /// </remarks>
++    public CapabilityLoad? Bottleneck
++        => Loads.FirstOrDefault(l => l.Floor > LongestSequence);
++
++    /// <summary>估算里有没有按 0 算掉的步骤。有的话界面要说一句。</summary>
++    public bool HasUnknownDurations => StepsWithoutDuration > 0;
++}
+diff --git a/src/next/BioFoundry.Next.Core/Scheduling/ScheduleEstimator.cs b/src/next/BioFoundry.Next.Core/Scheduling/ScheduleEstimator.cs
+new file mode 100644
+index 0000000..b794076
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Core/Scheduling/ScheduleEstimator.cs
+@@ -0,0 +1,145 @@
++using BioFoundry.Next.Core.Batches;
++using BioFoundry.Next.Core.Capabilities;
++using BioFoundry.Next.Core.Processes;
++
++namespace BioFoundry.Next.Core.Scheduling;
++
++/// <summary>
++/// 一批活再理想也快不过多久。
++/// </summary>
++/// <remarks>
++/// 用的是资源受限调度里最经典的那个下限：
++///
++///   并行时长 ≥ max(最长的一条工序, 各项能力的 活总量 ÷ 并发数)
++///
++/// 两项各自的道理都很直白。一条工序内部只能串着跑——第三步要等第二步做完，
++/// 所以整批不可能比最长的那条工序还快。而某项能力上的活总共要占那么多机时，
++/// 台面上又只有那么多并发，除一除就是这项能力单独决定的地板。
++/// 取两者较大的那个，是任何排程都翻不过去的下限。
++///
++/// <b>「保温期间共享设备被释放」不需要单独写一条规则。</b>
++/// 八位反应块的控温并发是 8、单臂移液的并发是 1——这件事已经在
++/// <c>InstrumentDefinition.ConcurrencyOf</c> 里了（位号有几个，并发就是几）。
++/// 八个位一起保温，除下来只占一份机时；八次移液排队，除下来占八份。
++/// 再写一条"保温不算占用"的特例，等于把同一件事说两遍，
++/// 而两处迟早会不一致。
++///
++/// <b>时长缺失一律按 0 算，并且数出来。</b>拿一个默认值顶上更糟：
++/// 估算会显得完整，而完整的错数比明显的缺口更容易被当真。
++/// </remarks>
++public static class ScheduleEstimator
++{
++    public static ScheduleEstimate Estimate(
++        WorkcellProcess process,
++        DeckCapabilityIndex index,
++        IProcessOperationCatalog catalog,
++        BatchExecution execution = BatchExecution.Parallel)
++    {
++        var capacities = Capacities(index);
++
++        var busy = new Dictionary<string, TimeSpan>(StringComparer.Ordinal);
++        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
++
++        var serial = TimeSpan.Zero;
++        var longest = TimeSpan.Zero;
++        var sequences = 0;
++        var steps = 0;
++        var unknown = 0;
++
++        foreach (var sequence in Sequences(process))
++        {
++            var span = TimeSpan.Zero;
++            var used = false;
++
++            foreach (var step in sequence.Steps)
++            {
++                steps++;
++
++                var duration = step.Timing.Target ?? TimeSpan.Zero;
++
++                if (duration <= TimeSpan.Zero)
++                {
++                    unknown++;
++                }
++
++                span += duration;
++                used = true;
++
++                if (catalog.Find(step.OperationId)?.RequiredCapability is not { } capability)
++                {
++                    // 不绑定硬件的流程控制步骤。它占时间，但不占任何一台设备，
++                    // 所以进总时长、不进能力负载。
++                    continue;
++                }
++
++                busy[capability] = (busy.TryGetValue(capability, out var had) ? had : TimeSpan.Zero)
++                    + duration;
++                counts[capability] = (counts.TryGetValue(capability, out var n) ? n : 0) + 1;
++            }
++
++            serial += span;
++
++            if (span > longest)
++            {
++                longest = span;
++            }
++
++            if (used)
++            {
++                sequences++;
++            }
++        }
++
++        var loads = busy
++            .Select(pair => new CapabilityLoad(
++                pair.Key,
++                pair.Value,
++                capacities.TryGetValue(pair.Key, out var capacity) ? capacity : 0,
++                counts[pair.Key]))
++            .OrderByDescending(l => l.Floor)
++            .ToList();
++
++        // 串行是用户自己选的，那就照他选的算——不是"估不出来所以退回串行"。
++        var parallel = execution == BatchExecution.Serial
++            ? serial
++            : loads.Aggregate(longest, (current, load) => load.Floor > current ? load.Floor : current);
++
++        return new ScheduleEstimate(sequences, steps, unknown, serial, parallel, longest, loads);
++    }
++
++    /// <summary>
++    /// 台面上每项能力总共能同时干几件。
++    /// </summary>
++    /// <remarks>
++    /// 同一项能力可能来自几台设备（两块反应块各八位），并发数相加。
++    /// 数从 <c>ConcurrencyOf</c> 来，那里认的是"位号有几个"——
++    /// 不另存一份数字，省得加了位子忘了改数。
++    /// </remarks>
++    private static Dictionary<string, int> Capacities(DeckCapabilityIndex index)
++    {
++        var capacities = new Dictionary<string, int>(StringComparer.Ordinal);
++
++        foreach (var (_, _, definition) in index.Instruments)
++        {
++            foreach (var grant in definition.Capabilities)
++            {
++                var seen = capacities.TryGetValue(grant.CapabilityId, out var had) ? had : 0;
++                capacities[grant.CapabilityId] = seen + definition.ConcurrencyOf(grant);
++            }
++        }
++
++        return capacities;
++    }
++
++    private static IEnumerable<ProcessSequence> Sequences(WorkcellProcess process)
++    {
++        yield return process.Startup;
++
++        foreach (var sequence in process.Sequences)
++        {
++            yield return sequence;
++        }
++
++        yield return process.Shutdown;
++    }
++}
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+index 2836814..3af0da0 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+@@ -1478,6 +1478,82 @@
+     <Setter Property="BorderThickness" Value="0" />
+   </Style>
+ 
++  <!-- 右栏的卡片。对应原型 .card / .card>.h / .card>.b -->
++  <Style Selector="Border.panelCard">
++    <Setter Property="Background" Value="{StaticResource Card.Background}" />
++    <Setter Property="BorderBrush" Value="{StaticResource Panel.Border}" />
++    <Setter Property="BorderThickness" Value="1" />
++    <Setter Property="CornerRadius" Value="3" />
++    <Setter Property="Margin" Value="0,0,0,11" />
++  </Style>
++
++  <Style Selector="Border.panelHead">
++    <Setter Property="Padding" Value="12,9" />
++    <Setter Property="BorderBrush" Value="{StaticResource Panel.Border}" />
++    <Setter Property="BorderThickness" Value="0,0,0,1" />
++  </Style>
++
++  <Style Selector="Border.panelHead TextBlock">
++    <Setter Property="FontSize" Value="14" />
++    <Setter Property="Foreground" Value="{StaticResource Accent}" />
++    <Setter Property="VerticalAlignment" Value="Center" />
++  </Style>
++
++  <Style Selector="Border.panelHead TextBlock.aside">
++    <Setter Property="FontSize" Value="11" />
++    <Setter Property="Foreground" Value="{StaticResource Text.Tertiary}" />
++  </Style>
++
++  <Style Selector="Border.panelBody">
++    <Setter Property="Padding" Value="12,10,12,12" />
++  </Style>
++
++  <!-- 数字块。对应原型 .mc -->
++  <Style Selector="Border.metric">
++    <Setter Property="Background" Value="{StaticResource Panel.BackgroundSubtle}" />
++    <Setter Property="CornerRadius" Value="4" />
++    <Setter Property="Padding" Value="10,9" />
++  </Style>
++
++  <Style Selector="Border.metric TextBlock.k">
++    <Setter Property="FontSize" Value="10.5" />
++    <Setter Property="Foreground" Value="{StaticResource Text.Tertiary}" />
++  </Style>
++
++  <Style Selector="Border.metric TextBlock.v">
++    <Setter Property="FontSize" Value="22" />
++    <Setter Property="Foreground" Value="{StaticResource Text.Primary}" />
++    <Setter Property="Margin" Value="0,5,0,0" />
++  </Style>
++
++  <!-- 键值一行。对应原型 .kv -->
++  <Style Selector="Grid.kv">
++    <Setter Property="Margin" Value="0,4" />
++  </Style>
++
++  <Style Selector="Grid.kv TextBlock">
++    <Setter Property="FontSize" Value="{StaticResource Font.Size.Base}" />
++  </Style>
++
++  <!--
++    占用条。用 ProgressBar 而不是自己拿两个 Border 拼：
++    宽度按比例这件事 Grid 的星号列做不到（GridLength 绑定要转换器），
++    而 ProgressBar 本来就是干这个的。
++  -->
++  <Style Selector="ProgressBar.load">
++    <Setter Property="Height" Value="5" />
++    <Setter Property="Minimum" Value="0" />
++    <Setter Property="Maximum" Value="100" />
++    <Setter Property="CornerRadius" Value="3" />
++    <Setter Property="Background" Value="{StaticResource Panel.Border}" />
++    <Setter Property="Foreground" Value="{StaticResource Accent.Bright}" />
++  </Style>
++
++  <!-- 八成以上转成琥珀色。再往上，任何一点意外都会顶到天花板 -->
++  <Style Selector="ProgressBar.load.hot">
++    <Setter Property="Foreground" Value="{StaticResource Issue.Warning}" />
++  </Style>
++
+   <!-- ═══════════ 批次页 ═══════════ -->
+   <!--
+     尺寸和颜色逐条对着原型 orrery.html 的 CSS 抄，不凭感觉调：
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Batch/BatchRowViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Batch/BatchRowViewModel.cs
+index d59945c..13903eb 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Batch/BatchRowViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Batch/BatchRowViewModel.cs
+@@ -128,6 +128,47 @@ public sealed class ZoneItemViewModel : ObservableObject
+     }
+ }
+ 
++/// <summary>
++/// 「共享设备占用」卡里的一行。
++/// </summary>
++/// <remarks>
++/// <b>名字从用到它的动词反推，不做 id → 中文的对照表。</b>
++/// 能力是开放字符串——驱动可以声明我们从没听说过的能力，
++/// 而一张写死的对照表等于把白名单从后门放回来。反推不出来就显示 id 本身，
++/// 那正是插件声明的能力该有的样子。
++/// </remarks>
++public sealed class CapabilityLoadViewModel
++{
++    public CapabilityLoadViewModel(
++        string capabilityId, string label, int steps, int capacity, double utilisation)
++    {
++        CapabilityId = capabilityId;
++        Label = label;
++        Steps = steps;
++        Capacity = capacity;
++        Percent = Math.Round(utilisation * 100);
++    }
++
++    public string CapabilityId { get; }
++
++    public string Label { get; }
++
++    public int Steps { get; }
++
++    /// <summary>台面上这项能力能同时干几件。</summary>
++    public int Capacity { get; }
++
++    /// <summary>0~100。进度条和右边那个数都用它。</summary>
++    public double Percent { get; }
++
++    public string PercentText => $"{Percent:F0}%";
++
++    /// <summary>吃紧。八成以上就该提醒——再往上，任何一点意外都会顶到天花板。</summary>
++    public bool IsHot => Percent >= 80;
++
++    public string Hint => $"{Steps} 步压在这一项上，台面上能同时干 {Capacity} 件";
++}
++
+ /// <summary>
+ /// 矩阵的一列 = 配方里一个「批次可覆盖」的变量。
+ /// </summary>
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Batch/BatchViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Batch/BatchViewModel.cs
+index 6c1ed7c..545da28 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Batch/BatchViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Batch/BatchViewModel.cs
+@@ -6,6 +6,7 @@ using BioFoundry.Next.Core.Diagnostics;
+ using BioFoundry.Next.Core.Processes;
+ using BioFoundry.Next.Core.Programs;
+ using BioFoundry.Next.Core.Recipes;
++using BioFoundry.Next.Core.Scheduling;
+ using BioFoundry.Next.Core.Session;
+ using BioFoundry.Next.Core.Workcell;
+ using BioFoundry.Next.Desktop.Mvvm;
+@@ -67,6 +68,7 @@ public sealed class BatchViewModel : ObservableObject
+ 
+     private CoreBatch? _batch;
+     private BatchRowViewModel? _selectedRow;
++    private ScheduleEstimate _estimate = ScheduleEstimate.Empty;
+ 
+     public BatchViewModel(
+         IWorkcellSession session,
+@@ -305,6 +307,56 @@ public sealed class BatchViewModel : ObservableObject
+ 
+     public RelayCommand ResetRowCommand { get; }
+ 
++    // ── 右栏：排程预估 / 共享设备占用 ─────────────────────────────
++
++    /// <summary>估算算不出来（没批次、没配方、展不开）时右栏整个不显示。</summary>
++    public bool HasEstimate => _estimate.Steps > 0;
++
++    public int ExperimentCount => _estimate.Sequences;
++
++    /// <summary>最长的那条工序。一条工序内部只能串着跑，所以它是硬下限。</summary>
++    public string PerPositionText => Minutes(_estimate.LongestSequence);
++
++    public string SerialText => Hours(_estimate.Serial);
++
++    public string ParallelText => Hours(_estimate.Parallel);
++
++    public string CompressionText => _estimate.Compression >= 1.005
++        ? $"压缩 {_estimate.Compression:F2} ×"
++        : "并行省不出时间";
++
++    /// <summary>进度条用。串行占满，并行占它的一截。</summary>
++    public double CompressionPercent => _estimate.Serial > TimeSpan.Zero
++        ? Math.Clamp(_estimate.Parallel.TotalSeconds / _estimate.Serial.TotalSeconds * 100, 0, 100)
++        : 0;
++
++    /// <summary>
++    /// 估算那一句必须说清楚它是下限。
++    /// </summary>
++    /// <remarks>
++    /// 把下限当预测报出去，用户会照这个数排今晚的活，然后半夜发现没跑完——
++    /// 而"软件说三小时"这句话比真实的延误更伤信任。
++    /// </remarks>
++    public string EstimateNote
++    {
++        get
++        {
++            var note = _estimate.Bottleneck is { } neck
++                ? "并行那一栏是下限：再理想也快不过这个数。现在卡住整批的是"
++                    + $"{LabelOf(neck.CapabilityId)}，不是工序本身"
++                : "并行那一栏是下限：再理想也快不过这个数。现在卡住整批的是工序本身的长度，"
++                    + "换设备也快不了";
++
++            return _estimate.HasUnknownDurations
++                ? note + $"。另有 {_estimate.StepsWithoutDuration} 步没写时长，估算里按 0 算了"
++                : note;
++        }
++    }
++
++    public ObservableCollection<CapabilityLoadViewModel> Loads { get; } = new();
++
++    public bool HasLoads => Loads.Count > 0;
++
+     // ── 加载 ──────────────────────────────────────────────────────
+ 
+     /// <summary>按需加载。自己做幂等，重复导航不会重复加载。</summary>
+@@ -346,6 +398,7 @@ public sealed class BatchViewModel : ObservableObject
+         RebuildZones();
+         RebuildColumns();
+         RebuildRows();
++        RebuildEstimate();
+ 
+         _syncing = false;
+ 
+@@ -365,6 +418,15 @@ public sealed class BatchViewModel : ObservableObject
+         RaisePropertyChanged(nameof(ColumnsFromText));
+         RaisePropertyChanged(nameof(HasColumns));
+         RaisePropertyChanged(nameof(HasRows));
++        RaisePropertyChanged(nameof(HasEstimate));
++        RaisePropertyChanged(nameof(ExperimentCount));
++        RaisePropertyChanged(nameof(PerPositionText));
++        RaisePropertyChanged(nameof(SerialText));
++        RaisePropertyChanged(nameof(ParallelText));
++        RaisePropertyChanged(nameof(CompressionText));
++        RaisePropertyChanged(nameof(CompressionPercent));
++        RaisePropertyChanged(nameof(EstimateNote));
++        RaisePropertyChanged(nameof(HasLoads));
+ 
+         RaiseCommandStates();
+     }
+@@ -515,6 +577,85 @@ public sealed class BatchViewModel : ObservableObject
+         RaisePropertyChanged(nameof(SelectedRow));
+     }
+ 
++    /// <summary>
++    /// 重算排程估算。
++    /// </summary>
++    /// <remarks>
++    /// 每次重建都算一遍。物化一次 8 行 × 12 步不到一百个对象，
++    /// 而这张卡的价值全在"改完立刻看见方向"——加两个位、把保温从
++    /// 30 分钟改成 60 分钟，时间往哪边走。慢一步就不看了。
++    ///
++    /// 展不开（有错误）时给空估算而不是上一次的数：留着旧数比没有数更糟，
++    /// 用户会以为那是当前这份批次的。
++    /// </remarks>
++    private void RebuildEstimate()
++    {
++        Loads.Clear();
++        _estimate = ScheduleEstimate.Empty;
++
++        if (_batch is not { } batch || FindRecipe() is not { } recipe
++            || _session.Program is not { } program)
++        {
++            return;
++        }
++
++        var materialized = BatchMaterializer.Materialize(batch, recipe, _operations, Guid.NewGuid());
++
++        if (materialized.Process is not { } process)
++        {
++            return;
++        }
++
++        var index = new DeckCapabilityIndex(program.Deck, _definitions.Values.ToList());
++
++        _estimate = ScheduleEstimator.Estimate(process, index, _operations, batch.Execution);
++
++        foreach (var load in _estimate.Loads)
++        {
++            Loads.Add(new CapabilityLoadViewModel(
++                load.CapabilityId,
++                LabelOf(load.CapabilityId),
++                load.Steps,
++                load.Capacity,
++                load.Utilisation(_estimate.Parallel)));
++        }
++    }
++
++    /// <summary>
++    /// 一项能力叫什么。
++    /// </summary>
++    /// <remarks>
++    /// 从<b>用到它的动词</b>反推，不做 id → 中文的对照表。能力是开放字符串，
++    /// 驱动可以声明我们从没听说过的能力；写死一张表等于把白名单从后门放回来。
++    /// 反推不出来就用 id 本身——那正是插件声明的能力该有的样子。
++    /// </remarks>
++    private string LabelOf(string capabilityId)
++    {
++        var names = _operations.All
++            .Where(o => string.Equals(o.RequiredCapability, capabilityId, StringComparison.Ordinal))
++            .Select(o => o.DisplayName)
++            .Distinct(StringComparer.Ordinal)
++            .Take(2)
++            .ToList();
++
++        return names.Count == 0 ? capabilityId : string.Join(" / ", names);
++    }
++
++    private static string Minutes(TimeSpan value)
++        => value <= TimeSpan.Zero ? "—" : $"{value.TotalMinutes:F0}";
++
++    private static string Hours(TimeSpan value)
++    {
++        if (value <= TimeSpan.Zero)
++        {
++            return "—";
++        }
++
++        var total = (int)Math.Round(value.TotalMinutes);
++
++        return total < 60 ? $"{total} min" : $"{total / 60} h {total % 60:D2} min";
++    }
++
+     // ── 动作 ──────────────────────────────────────────────────────
+ 
+     private void ToggleZone(Guid instrumentId, string groupId, string address, string label, bool on)
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Batch/BatchView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Batch/BatchView.axaml
+index 91967d8..f5193b0 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Batch/BatchView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Batch/BatchView.axaml
+@@ -79,8 +79,8 @@
+       </Grid>
+     </Border>
+ 
+-    <!-- ═══════════ 两栏 ═══════════ -->
+-    <Grid Grid.Row="1" ColumnDefinitions="246,*">
++    <!-- ═══════════ 三栏 ═══════════ -->
++    <Grid Grid.Row="1" ColumnDefinitions="246,*,286">
+ 
+       <!-- ─────── 左：目标位 + 展开 / 执行 ─────── -->
+       <Border Grid.Column="0" Background="{StaticResource Library.Background}"
+@@ -344,6 +344,115 @@
+                      Text="矩阵现在一列都没有：这份配方里还没有变量勾上「批次可覆盖」。没有勾的变量，操作员在这一页改不到——不是被禁用，是根本没有那个格子。" />
+         </StackPanel>
+       </Grid>
++
++      <!-- ─────── 右：排程预估 / 共享设备占用 ─────── -->
++      <Border Grid.Column="2" Background="{StaticResource Panel.BackgroundSubtle}"
++              BorderBrush="{StaticResource Panel.Border}" BorderThickness="1,0,0,0">
++        <ScrollViewer AllowAutoHide="False" Padding="11,11,11,0">
++          <StackPanel IsVisible="{Binding HasEstimate}">
++
++            <Border Classes="panelCard">
++              <StackPanel>
++                <Border Classes="panelHead">
++                  <TextBlock Text="排程预估" />
++                </Border>
++                <Border Classes="panelBody">
++                  <StackPanel>
++                    <Grid ColumnDefinitions="*,9,*">
++                      <Border Grid.Column="0" Classes="metric">
++                        <StackPanel>
++                          <TextBlock Classes="k" Text="实验数" />
++                          <TextBlock Classes="v" Text="{Binding ExperimentCount}" />
++                        </StackPanel>
++                      </Border>
++                      <Border Grid.Column="2" Classes="metric">
++                        <StackPanel>
++                          <TextBlock Classes="k" Text="最长一位" />
++                          <StackPanel Orientation="Horizontal" Spacing="3">
++                            <TextBlock Classes="v" Text="{Binding PerPositionText}" />
++                            <TextBlock Text="min" FontSize="11" VerticalAlignment="Bottom"
++                                       Margin="0,0,0,3"
++                                       Foreground="{StaticResource Text.Tertiary}" />
++                          </StackPanel>
++                        </StackPanel>
++                      </Border>
++                    </Grid>
++
++                    <Border Height="1" Margin="0,11,0,9"
++                            Background="{StaticResource Panel.Border}" />
++
++                    <Grid Classes="kv" ColumnDefinitions="*,Auto">
++                      <TextBlock Grid.Column="0" Text="串行执行"
++                                 Foreground="{StaticResource Text.Primary}" />
++                      <TextBlock Grid.Column="1" Text="{Binding SerialText}"
++                                 Foreground="{StaticResource Text.Secondary}" />
++                    </Grid>
++                    <Grid Classes="kv" ColumnDefinitions="*,Auto">
++                      <TextBlock Grid.Column="0" Text="并行执行（下限）"
++                                 Foreground="{StaticResource Text.Primary}" />
++                      <TextBlock Grid.Column="1" Text="{Binding ParallelText}"
++                                 Foreground="{StaticResource Accent}" />
++                    </Grid>
++
++                    <Grid ColumnDefinitions="*,9,Auto" Margin="0,11,0,0">
++                      <ProgressBar Grid.Column="0" Classes="load"
++                                   Value="{Binding CompressionPercent}"
++                                   VerticalAlignment="Center" />
++                      <TextBlock Grid.Column="2" Text="{Binding CompressionText}"
++                                 FontSize="11" VerticalAlignment="Center"
++                                 Foreground="{StaticResource Text.Secondary}" />
++                    </Grid>
++
++                    <TextBlock Classes="note" TextWrapping="Wrap" Margin="0,10,0,0"
++                               LineHeight="17" Text="{Binding EstimateNote}" />
++                  </StackPanel>
++                </Border>
++              </StackPanel>
++            </Border>
++
++            <Border Classes="panelCard" IsVisible="{Binding HasLoads}">
++              <StackPanel>
++                <Border Classes="panelHead">
++                  <Grid ColumnDefinitions="*,Auto">
++                    <TextBlock Grid.Column="0" Text="共享设备占用" />
++                    <TextBlock Grid.Column="1" Classes="aside" Text="按并行下限算" />
++                  </Grid>
++                </Border>
++                <Border Classes="panelBody">
++                  <ItemsControl ItemsSource="{Binding Loads}">
++                    <ItemsControl.ItemTemplate>
++                      <DataTemplate>
++                        <StackPanel Margin="0,0,0,9" ToolTip.Tip="{Binding Hint}">
++                          <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,4">
++                            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6">
++                              <TextBlock Text="{Binding Label}" FontSize="11.5"
++                                         Foreground="{StaticResource Text.Body}" />
++                              <!-- id 也摆出来：能力是开放字符串，出问题时要认的是它 -->
++                              <TextBlock Text="{Binding CapabilityId}" FontSize="10.5"
++                                         VerticalAlignment="Center"
++                                         Foreground="{StaticResource Text.Tertiary}" />
++                            </StackPanel>
++                            <TextBlock Grid.Column="1" Text="{Binding PercentText}" FontSize="11"
++                                       Foreground="{StaticResource Text.Tertiary}" />
++                          </Grid>
++                          <ProgressBar Classes="load" Classes.hot="{Binding IsHot}"
++                                       Value="{Binding Percent}" />
++                        </StackPanel>
++                      </DataTemplate>
++                    </ItemsControl.ItemTemplate>
++                  </ItemsControl>
++                </Border>
++              </StackPanel>
++            </Border>
++
++            <!--
++              第三张卡「物料总需求」还没有：Core 里还没有"料"这个概念。
++              空着而不是摆一张写死数字的卡——黑灯场景下，
++              一个看起来像真的用量表会被真的拿去备料。见 ROADMAP。
++            -->
++          </StackPanel>
++        </ScrollViewer>
++      </Border>
+     </Grid>
+   </Grid>
+ </UserControl>
+diff --git a/src/next/ROADMAP.md b/src/next/ROADMAP.md
+index e597ca3..0f86a6a 100644
+--- a/src/next/ROADMAP.md
++++ b/src/next/ROADMAP.md
+@@ -6,7 +6,7 @@ README 说为什么这么设计，这里说做到哪儿了。
+ 
+ 状态：✅ 完成 · 🚧 进行中 · ⬜ 未开始 · ❓ 待你确认
+ 
+-最后更新：批次页导入 / 导出 CSV（往返语义算过一遍：导出再导入不改动任何一格）
++最后更新：批次页右栏两张卡（排程预估 / 共享设备占用），估算下限公式算过一遍
+ 
+ ---
+ 
+@@ -56,7 +56,8 @@ README 说为什么这么设计，这里说做到哪儿了。
+ - ✅ 导入 / 导出 CSV。`WorklistText` 补了写出去那个方向；导出写解析后的值，
+   导入时和全批统一值相同的一律不记成单独取值——否则导出再导入一次，
+   整张表就从「跟着全批走」变成「就地钉死」
+-- ⬜ 右列三张卡：排程预估、共享设备占用、物料总需求 ← **下一步要先补 Core**
++- ✅ 右列：排程预估、共享设备占用（`ScheduleEstimator`，报的是**下限**不是预测）
++- ⬜ 右列第三张卡「物料总需求」——要先有物料模型，见下
+ 
+ 第一刀里刻意没做的：右栏三张卡要的是排程估算和物料库存，两样 Core 里都还没有。
+ 摆三张写死数字的卡片比空着更糟——黑灯场景下，一个看起来像真的估算会被当成真的用。
+@@ -96,10 +97,12 @@ README 说为什么这么设计，这里说做到哪儿了。
+   按 `BatchTarget.Id` 存每行覆盖，不按下标——按下标的话，删掉一个目标位
+   会让后面所有行的值集体串位，而串位之后每一行看起来都还是合法的
+ - ✅ **执行方式（并行 / 串行）**。`Batch.Execution`，随方法存盘
+-- ⬜ **物料 / 试剂库存**。「物料总需求」那张卡要用。现在整个 Core 里
+-  没有"料"这个概念——原型里的库存数字是写死的
+-- ⬜ **排程估算**。「排程预估」「共享设备占用」两张卡要用。
+-  `CapabilityLimit.Concurrency` 已经有了，缺的是把它和步骤时长凑成一个估算
++- ⬜ **物料 / 试剂库存** ← **下一步**。「物料总需求」那张卡要用。现在整个 Core 里
++  没有"料"这个概念——原型里的库存数字是写死的。要能回答：这一批要用掉多少、
++  库里还剩多少、够不够跑完
++- ✅ **排程估算**。`ScheduleEstimator`：并行时长 ≥ max(最长的一条工序,
++  各项能力的 活总量 ÷ 并发数)。「保温期间释放共享设备」不需要特例——
++  八位反应块的控温并发是 8、单臂移液是 1，`ConcurrencyOf` 已经表达了这件事
+ 
+ ### 更远的
+ 
+-- 
+2.43.0
+

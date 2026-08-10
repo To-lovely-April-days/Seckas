@@ -1,0 +1,1402 @@
+From 6129b44016a1b24177ba22784fc83ccdac6123e0 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 10 Aug 2026 11:04:22 +0000
+Subject: [PATCH] =?UTF-8?q?=E5=8F=B0=E9=9D=A2=E9=A1=B5=E6=8E=A5=E4=B8=8A?=
+ =?UTF-8?q?=E8=AE=BE=E5=A4=87=EF=BC=9A=E5=B1=9E=E6=80=A7=E9=9D=A2=E6=9D=BF?=
+ =?UTF-8?q?=E3=80=81=E5=8F=B0=E9=9D=A2=E6=A3=80=E6=9F=A5=E3=80=81=E8=BF=9E?=
+ =?UTF-8?q?=E6=8E=A5=E5=8F=82=E6=95=B0=E5=AD=98=E7=9B=98?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+台面上的仪器去掉底色。原型上那里就是一台设备立在台面上，不是一张卡片。
+底色改成 Transparent 而不是把这个 Setter 删掉——Avalonia 里 Background
+为 null 的区域不参与命中测试，删了的表现是"仪器点不中、拖不动"，
+而且台面那层会把它当成点了空白，顺手清掉选中。边框留着：它画的是
+实际占地，底色去掉之后这圈线是台面上唯一还在陈述尺寸的东西。
+
+拖动缩略图改用设备照片，缺图才回落矢量。库里那一格显示的是照片，
+拖出来变成通用轮廓，中途会有一瞬间让人以为拖错了——同一类里
+好几台设备本来就共用一个矢量形状。外面那个淡绿框保留，它是
+"还没落下"的标记；台面上的仪器现在没底色了，两者要能一眼分开。
+
+属性面板从"改名字改角度"扩到"这台是怎么接进来的"：
+@2x 大图（缺就退回缩略图，不留空框——空框会被读成没配好）、
+驱动来源和版本、连接参数、按台的仿真开关、能力逐项带限值和规格、
+型号规格、遥测通道。
+
+能力那栏中文名和标识都显示。只给中文名等于把"我们的动词"和
+"驱动的指令"之间那份对照关系藏起来，而接驱动的人正是靠它去对
+SiLA 的 Feature 名和 flowchem 的端点。CapabilityIds.DisplayName
+认不出来的原样返回，不返回"未知能力"——驱动报上来的
+acme.sonication 显示成"未知能力"会让人以为驱动接错了。
+
+连接参数分两层，和配方 / 批次是同一个道理：型号给模板，实例填地址。
+模板里值为空的键（IP、串口号、端点）标「必填」；有值的
+（波特率 9600、TLS 已启用）是型号级的常规写法，留空就按模板走、
+水印里显示它。不把模板值写进实例：写进去的话驱动升级换了默认值，
+老方法会把旧默认值当成"用户特意选的"带回来。
+
+台面检查（DeckReadiness）不需要配方就能问。装机那天的顺序就是
+先摆设备、填 IP、确认驱动认得它们，然后才开始写方法；只有
+"配着方法才能检查"这一条路的话，那天没有任何东西能告诉工程师
+还差什么。它报的是真问题：型号不在目录里、带驱动却一项能力
+都没声明、必填的连接参数空着、重名。
+
+覆盖率不算问题。一个只做流动化学的台面做不了旋蒸，那是事实不是
+故障——所以"能做哪些动词、做不了的差哪几项能力"以陈述句列出，
+不进问题列表。标成警告的话，任何台面点开检查都会看到十几条红字，
+真正的问题（IP 没填）会被淹掉。
+
+顺带：Deck 上摆着的仪器全都认不出型号时，不再同时说"台面上一台
+设备都没有"——屏幕上明明画着三台。两台没起名的同型号设备也不算
+重名，那是还没起名。
+---
+ .../Capabilities/CapabilityIds.cs             |  50 ++++
+ .../Capabilities/DeckReadiness.cs             | 226 ++++++++++++++++++
+ .../Programs/JsonProgramStore.cs              |   8 +-
+ .../Programs/ProgramDocument.cs               |  19 ++
+ .../Themes/Controls.axaml                     |  84 ++++++-
+ .../Themes/Tokens.axaml                       |   6 +-
+ .../Layout/InstrumentDetailViewModel.cs       | 202 ++++++++++++++++
+ .../ViewModels/Layout/LayoutViewModel.cs      | 101 +++++++-
+ .../Layout/PlacedInstrumentViewModel.cs       |  91 +++++++
+ .../ViewModels/MainWindowViewModel.cs         |   2 +-
+ .../Views/Layout/LayoutView.axaml             | 159 +++++++++++-
+ .../Views/Layout/LayoutView.axaml.cs          |  40 +++-
+ src/next/ROADMAP.md                           |  54 ++++-
+ 13 files changed, 1017 insertions(+), 25 deletions(-)
+ create mode 100644 src/next/BioFoundry.Next.Core/Capabilities/DeckReadiness.cs
+ create mode 100644 src/next/BioFoundry.Next.Desktop/ViewModels/Layout/InstrumentDetailViewModel.cs
+
+diff --git a/src/next/BioFoundry.Next.Core/Capabilities/CapabilityIds.cs b/src/next/BioFoundry.Next.Core/Capabilities/CapabilityIds.cs
+index f4c3ae8..bcec4d4 100644
+--- a/src/next/BioFoundry.Next.Core/Capabilities/CapabilityIds.cs
++++ b/src/next/BioFoundry.Next.Core/Capabilities/CapabilityIds.cs
+@@ -152,4 +152,54 @@ public static class CapabilityIds
+ 
+     /// <summary>盘点货位。</summary>
+     public const string StorageInventory = "storage.inventory";
++
++    /// <summary>
++    /// 给人看的说法。
++    /// </summary>
++    /// <remarks>
++    /// <b>认不出来的原样返回，不返回「未知能力」。</b>能力是开放字符串，
++    /// 驱动报上来的 <c>acme.sonication</c> 显示成「未知能力」会让人以为驱动接错了；
++    /// 原样显示 <c>acme.sonication</c> 才是实情，而且照着这个名字能去问厂商。
++    ///
++    /// <b>标识本身也要显示，不能只显示中文。</b>属性面板是接驱动的人看的，
++    /// 他要拿这一栏去和 SiLA 的 Feature 名、flowchem 的端点对照。
++    /// 只给中文名等于把这份对照关系藏起来。
++    ///
++    /// 和 <see cref="Drivers.DriverSources.DisplayName"/> 同一个写法：
++    /// 一张表 + 原样兜底。表漏了一项的代价只是少一个中文名，不是显示成空白。
++    /// </remarks>
++    public static string DisplayName(string? capabilityId) => capabilityId switch
++    {
++        LiquidAspirate => "取液",
++        LiquidDispense => "排液",
++        LiquidTransfer => "转移",
++        LiquidWash => "洗针",
++        SolidWeigh => "称重",
++        SolidDispense => "加固体",
++        ThermalRamp => "升降温",
++        ThermalHold => "保温",
++        ThermalRead => "读温度",
++        ThermalOff => "切断热源",
++        AgitationStart => "开始搅拌",
++        AgitationStop => "停止搅拌",
++        AgitationSetSpeed => "调转速",
++        AtmosphereInert => "惰性气氛",
++        VacuumApply => "抽真空",
++        BackPressure => "设定背压",
++        FlowSetRate => "设定流量",
++        ValveSwitch => "切换阀位",
++        EvaporationConcentrate => "旋蒸浓缩",
++        AnalysisInject => "进样",
++        AnalysisMeasure => "测量",
++        TransportMove => "移动",
++        TransportPick => "抓取",
++        TransportPlace => "放置",
++        VesselCap => "压盖",
++        VesselDecap => "开盖",
++        StoragePut => "存入",
++        StorageGet => "取出",
++        StorageInventory => "盘点",
++        null or "" => "（未命名能力）",
++        _ => capabilityId
++    };
+ }
+diff --git a/src/next/BioFoundry.Next.Core/Capabilities/DeckReadiness.cs b/src/next/BioFoundry.Next.Core/Capabilities/DeckReadiness.cs
+new file mode 100644
+index 0000000..052d0e2
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Core/Capabilities/DeckReadiness.cs
+@@ -0,0 +1,226 @@
++using BioFoundry.Next.Core.Diagnostics;
++using BioFoundry.Next.Core.Processes;
++using BioFoundry.Next.Core.Workcell;
++
++namespace BioFoundry.Next.Core.Capabilities;
++
++/// <summary>台面检查里的一条问题。</summary>
++/// <remarks>
++/// 沿用 <see cref="IssueSeverity"/> 的两级，不自造第三级。
++/// 「查过了、没问题」和「台面能做多少动词」不是问题，所以不走这个类型——
++/// 它们在 <see cref="DeckCheck"/> 里以数据的形式返回，由界面自己组织成陈述句。
++/// 把陈述句塞进问题列表，是提示区退化成噪音的第一步。
++/// </remarks>
++/// <param name="Severity">分量。</param>
++/// <param name="Message">哪儿不对。</param>
++/// <param name="Remedy">该怎么办。</param>
++public sealed record DeckFinding(IssueSeverity Severity, string Message, string Remedy);
++
++/// <summary>一个这个台面做不了的动词，以及差哪几项能力。</summary>
++/// <remarks>
++/// 只说"做不了"没用——用户下一步要知道该买什么、该接什么。
++/// 差的那几项能力标识就是采购和接驱动时能直接引用的东西。
++/// </remarks>
++public sealed record BlockedOperation(ProcessOperation Operation, IReadOnlyList<string> MissingCapabilities);
++
++/// <summary>台面检查的结果。</summary>
++/// <param name="DeviceCount">带驱动的设备台数。</param>
++/// <param name="WareCount">器皿件数。</param>
++/// <param name="Capabilities">台面一共覆盖了哪些能力标识，已去重排序。</param>
++/// <param name="Runnable">这个台面做得了的硬件动词。</param>
++/// <param name="Blocked">做不了的，附差哪几项。</param>
++/// <param name="Simulated">走仿真的那几台的实例名。</param>
++/// <param name="Findings">真正算问题的那些，错误在前。</param>
++public sealed record DeckCheck(
++    int DeviceCount,
++    int WareCount,
++    IReadOnlyList<string> Capabilities,
++    IReadOnlyList<ProcessOperation> Runnable,
++    IReadOnlyList<BlockedOperation> Blocked,
++    IReadOnlyList<string> Simulated,
++    IReadOnlyList<DeckFinding> Findings);
++
++/// <summary>
++/// 这个台面接好了没有。
++/// </summary>
++/// <remarks>
++/// <b>和 <see cref="ReadinessValidator"/> 分工不同。</b>那一个问的是
++/// "这份流程能不能在这个台面上跑"，要有流程才问得出口；这一个问的是
++/// "这个台面本身接好了没有"，在还没有任何配方的时候就该能回答。
++///
++/// 接设备的顺序在现实里就是这样：先把设备摆上、把 IP 和串口填好、
++/// 确认驱动认得它们，然后才开始写方法。要是只有"配着方法才能检查"这一条路，
++/// 那么装机那天没有任何东西可以告诉工程师"你还差什么"。
++///
++/// <b>「做不了某个动词」不是问题。</b>一个只做流动化学的台面做不了旋蒸，
++/// 那是事实不是故障。所以覆盖率以数据返回，不进 <see cref="DeckCheck.Findings"/>——
++/// 把它算成警告的话，任何一个台面点开检查都会看到十几条红字，
++/// 而那会让真正的问题（型号不在目录里、IP 没填）淹掉。
++/// </remarks>
++public static class DeckReadiness
++{
++    /// <remarks>
++    /// 用记录而不是值元组：值元组一旦进了集合，后面每一处解构都在重复
++    /// 声明字段的含义，改一个字段名要靠全文搜索。
++    /// </remarks>
++    private sealed record Entry(PlacedInstrument Instrument, InstrumentDefinition Definition);
++
++    /// <param name="deck">当前台面。</param>
++    /// <param name="definitions">仪器目录。</param>
++    /// <param name="operations">动词目录。只看其中的硬件动词。</param>
++    public static DeckCheck Check(
++        Deck deck,
++        IReadOnlyList<InstrumentDefinition> definitions,
++        IReadOnlyList<ProcessOperation> operations)
++    {
++        var byId = definitions.ToDictionary(d => d.Id, StringComparer.Ordinal);
++        var entries = new List<Entry>();
++        var unknown = new List<string>();
++
++        foreach (var instrument in deck.Instruments)
++        {
++            if (byId.TryGetValue(instrument.DefinitionId, out var definition))
++            {
++                entries.Add(new Entry(instrument, definition));
++            }
++            else
++            {
++                unknown.Add(instrument.DefinitionId);
++            }
++        }
++
++        var devices = entries.Where(e => !e.Definition.IsWare).ToList();
++        var wares = entries.Count - devices.Count;
++
++        var granted = devices
++            .SelectMany(e => e.Definition.Capabilities)
++            .Select(c => c.CapabilityId)
++            .ToHashSet(StringComparer.Ordinal);
++
++        var runnable = new List<ProcessOperation>();
++        var blocked = new List<BlockedOperation>();
++
++        foreach (var operation in operations.Where(o => !o.IsWorkflow))
++        {
++            var missing = operation.RequiredCapabilities.Where(c => !granted.Contains(c)).ToList();
++
++            if (missing.Count == 0)
++            {
++                runnable.Add(operation);
++            }
++            else
++            {
++                blocked.Add(new BlockedOperation(operation, missing));
++            }
++        }
++
++        return new DeckCheck(
++            devices.Count,
++            wares,
++            granted.OrderBy(c => c, StringComparer.Ordinal).ToList(),
++            runnable,
++            blocked,
++            devices.Where(e => e.Instrument.IsSimulated).Select(Name).ToList(),
++            Findings(entries, devices, unknown).OrderByDescending(f => f.Severity).ToList());
++    }
++
++    private static IEnumerable<DeckFinding> Findings(
++        List<Entry> entries, List<Entry> devices, List<string> unknown)
++    {
++        foreach (var id in unknown.Distinct(StringComparer.Ordinal))
++        {
++            yield return new DeckFinding(
++                IssueSeverity.Error,
++                $"台面上有设备的型号不在目录里：{id}",
++                "这份方法多半来自装了别的驱动的机器。装上那个驱动，或者把这台从台面上删掉再重新摆一台");
++        }
++
++        if (entries.Count == 0)
++        {
++            // <b>"一台都认不出来"和"一台都没有"是两回事。</b>
++            // 台面上摆着三台、但型号全都不在目录里时，上面已经逐个报过
++            // "型号不在目录里"；这时再说一句"台面上一台设备都没有"，
++            // 用户对着屏幕上明明画着的三台设备，只会觉得软件在胡说。
++            if (unknown.Count == 0)
++            {
++                yield return new DeckFinding(
++                    IssueSeverity.Error,
++                    "台面上一台设备都没有",
++                    "从左边的设备库里拖一台上来。没有设备，任何一步都派不出去");
++            }
++
++            yield break;
++        }
++
++        // 器皿没有能力是正常的（反应块、试剂架只占位置），所以只查带驱动的那些。
++        // 一台带驱动却什么能力都不声明的设备，界面上表现为"它在台面上但接不了任何活"，
++        // 而那看起来和"我方法写错了"一模一样。
++        var mute = devices.Where(e => e.Definition.Capabilities.Count == 0).Select(Name).ToList();
++        if (mute.Count > 0)
++        {
++            yield return new DeckFinding(
++                IssueSeverity.Warning,
++                $"{mute.Count} 台设备没有声明任何能力：{Join(mute)}",
++                "驱动没有报出它能做什么，所以调度不会把任何一步派给它。检查驱动版本，或者先按仿真跑");
++        }
++
++        // 模板里值为空的那些键，是"必须按这一台填"的：IP、串口号、端点。
++        // 有值的（波特率 9600、TLS 已启用）是型号级的常规写法，不填就按模板走。
++        var incomplete = new List<string>();
++        foreach (var entry in devices)
++        {
++            var missing = entry.Definition.ConnectionTemplate
++                .Where(pair => string.IsNullOrWhiteSpace(pair.Value))
++                .Select(pair => pair.Key)
++                .Where(key => !entry.Instrument.Connection.TryGetValue(key, out var value)
++                              || string.IsNullOrWhiteSpace(value))
++                .ToList();
++
++            if (missing.Count > 0)
++            {
++                incomplete.Add($"{Name(entry)}（缺 {string.Join("、", missing)}）");
++            }
++        }
++
++        if (incomplete.Count > 0)
++        {
++            yield return new DeckFinding(
++                IssueSeverity.Warning,
++                $"{incomplete.Count} 台设备的连接参数还没填：{Join(incomplete)}",
++                "选中设备，在右边「连接」那一栏填上。留空的话真跑起来连不上——"
++                    + "这一条不挡编辑方法，但挡不住的正是半夜才发现");
++        }
++
++        // 名字不承担标识职责（引用一律走 Id），所以重名不会让程序出错。
++        // 但排程表、运行日志、报警短信上出现两个「反应器」，人是分不出的。
++        // 只看真正填了的实例名。<see cref="Name"/> 在名字为空时会回落到型号名，
++        // 而两台没起名的同型号设备并不是"重名"——那是还没起名，
++        // 报成重名会把人支去改一个根本不存在的问题。
++        var duplicates = entries
++            .Select(entry => entry.Instrument.InstanceName)
++            .Where(name => !string.IsNullOrWhiteSpace(name))
++            .GroupBy(name => name, StringComparer.Ordinal)
++            .Where(group => group.Count() > 1)
++            .Select(group => $"{group.Key} × {group.Count()}")
++            .ToList();
++
++        if (duplicates.Count > 0)
++        {
++            yield return new DeckFinding(
++                IssueSeverity.Warning,
++                $"有重名的设备：{Join(duplicates)}",
++                "程序内部按 Id 引用，不会认错；但排程表和报警信息上是人在读，重名分不出是哪一台");
++        }
++    }
++
++    private static string Name(Entry entry)
++        => string.IsNullOrWhiteSpace(entry.Instrument.InstanceName)
++            ? entry.Definition.DisplayName
++            : entry.Instrument.InstanceName;
++
++    /// <summary>连起来，但不无限长——十几台设备全列出来，那一行就没人读了。</summary>
++    private static string Join(IReadOnlyList<string> names)
++        => names.Count <= 4
++            ? string.Join("、", names)
++            : string.Join("、", names.Take(4)) + $" 等 {names.Count} 台";
++}
+diff --git a/src/next/BioFoundry.Next.Core/Programs/JsonProgramStore.cs b/src/next/BioFoundry.Next.Core/Programs/JsonProgramStore.cs
+index 3d42942..bd7c09a 100644
+--- a/src/next/BioFoundry.Next.Core/Programs/JsonProgramStore.cs
++++ b/src/next/BioFoundry.Next.Core/Programs/JsonProgramStore.cs
+@@ -121,7 +121,9 @@ public sealed class JsonProgramStore : IProgramStore
+                 InstanceName = item.InstanceName,
+                 LeftInMillimeters = item.LeftInMillimeters,
+                 TopInMillimeters = item.TopInMillimeters,
+-                RotationInDegrees = item.RotationInDegrees
++                RotationInDegrees = item.RotationInDegrees,
++                Connection = item.Connection,
++                IsSimulated = item.IsSimulated
+             });
+         }
+ 
+@@ -327,7 +329,9 @@ public sealed class JsonProgramStore : IProgramStore
+                 InstanceName = i.InstanceName,
+                 LeftInMillimeters = i.LeftInMillimeters,
+                 TopInMillimeters = i.TopInMillimeters,
+-                RotationInDegrees = i.RotationInDegrees
++                RotationInDegrees = i.RotationInDegrees,
++                Connection = i.Connection.ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal),
++                IsSimulated = i.IsSimulated
+             }).ToList()
+         },
+         Journal = (program.Journal?.Entries ?? []).Select(e => new ChangeEntryDocument
+diff --git a/src/next/BioFoundry.Next.Core/Programs/ProgramDocument.cs b/src/next/BioFoundry.Next.Core/Programs/ProgramDocument.cs
+index fc449f1..765cd28 100644
+--- a/src/next/BioFoundry.Next.Core/Programs/ProgramDocument.cs
++++ b/src/next/BioFoundry.Next.Core/Programs/ProgramDocument.cs
+@@ -90,6 +90,25 @@ public sealed class PlacedInstrumentDocument
+     public double TopInMillimeters { get; set; }
+ 
+     public double RotationInDegrees { get; set; }
++
++    /// <summary>
++    /// 这一台的连接参数：IP、串口号、从站号这些。
++    /// </summary>
++    /// <remarks>
++    /// <b>跟着方法存，不放全局设置里。</b>台面属于方法，连接参数属于台面上的那一台——
++    /// 把一份方法拷到备用机上，它描述的仍然是同一套硬件接线。
++    ///
++    /// 只存<b>按台填的那些</b>：模板里已经有值的（波特率、TLS）不重复存一遍，
++    /// 存了的话驱动升级换了默认值，老方法会把旧默认值当成用户的选择带回来。
++    /// </remarks>
++    public Dictionary<string, string> Connection { get; set; } = new();
++
++    /// <summary>这一台走仿真。</summary>
++    /// <remarks>
++    /// 必须存盘。一份"跑通了"的记录，如果其中一台是仿真的，那句"跑通了"的含义完全不同，
++    /// 而这件事只有存下来才追得回去。
++    /// </remarks>
++    public bool IsSimulated { get; set; }
+ }
+ 
+ public sealed class WorkcellProcessDocument
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+index 7093106..dec1bb8 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+@@ -386,8 +386,23 @@
+     <Setter Property="VerticalAlignment" Value="Center" />
+   </Style>
+ 
++  <!--
++    台面上的一台仪器。
++
++    <b>底色是 Transparent，不是白色，也不能不写。</b>
++    三件事都要成立：
++
++    一、不能是白色。设备照片多半是去了背景的 PNG，衬一块白等于给它配个相框；
++        而且白底会把台面的网格底纹整块挡掉，网格正是用来判断摆位的。
++    二、不能省掉这个 Setter。Avalonia 里 Background 为 null 的区域不参与命中测试，
++        指针会直接穿过去打到台面上——表现是"仪器点不中、拖不动"，
++        而台面那层的按下处理会把它当成点了空白，于是选中还被清掉。
++        Transparent 是"看不见但接得住"，null 是"看不见也接不住"。
++    三、边框留着。它画的是这台设备的实际占地，摆不摆得下全看它；
++        底色去掉之后，这圈线就是台面上唯一还在陈述尺寸的东西。
++  -->
+   <Style Selector="Button.deckItem">
+-    <Setter Property="Background" Value="{StaticResource DeckItem.Background}" />
++    <Setter Property="Background" Value="Transparent" />
+     <Setter Property="BorderBrush" Value="{StaticResource DeckItem.Border}" />
+     <Setter Property="BorderThickness" Value="1" />
+     <Setter Property="Padding" Value="0" />
+@@ -2138,6 +2153,73 @@
+     <Setter Property="Margin" Value="0,3,0,0" />
+   </Style>
+ 
++  <!-- ═══════════════ 台面页 · 属性面板 ═══════════════ -->
++  <!--
++    属性面板从"改名字改角度"扩到了"这台设备是怎么接进来的"：
++    驱动来源、连接参数、能力限值、规格、遥测。这几节各有各的形状，
++    但都窄——右栏就那么宽，所以一律是"标签一行、内容一行"，不并排。
++  -->
++
++  <!-- 一小节的抬头。绿字是这一套里"这是个分节"的固定说法（见 .panelHead） -->
++  <Style Selector="TextBlock.propGroup">
++    <Setter Property="FontSize" Value="11.5" />
++    <Setter Property="Foreground" Value="{StaticResource Accent}" />
++    <Setter Property="Margin" Value="0,16,0,6" />
++  </Style>
++
++  <!--
++    一项能力。底线分隔，最后一项不画——最后那条线下面紧接着就是下一节的抬头，
++    两条横线挨在一起会让人以为中间漏了内容。
++  -->
++  <Style Selector="Border.capRow">
++    <Setter Property="BorderBrush" Value="{StaticResource Divider}" />
++    <Setter Property="BorderThickness" Value="0,0,0,1" />
++    <Setter Property="Padding" Value="0,7" />
++  </Style>
++
++  <Style Selector="ContentPresenter:nth-last-child(1) > Border.capRow">
++    <Setter Property="BorderThickness" Value="0" />
++  </Style>
++
++  <Style Selector="TextBlock.capName">
++    <Setter Property="FontSize" Value="12" />
++    <Setter Property="Foreground" Value="{StaticResource Text.Primary}" />
++    <Setter Property="VerticalAlignment" Value="Center" />
++  </Style>
++
++  <!-- 能力标识本身。接驱动的人要拿它去和 SiLA 的 Feature 名对照，所以不能只有中文 -->
++  <Style Selector="TextBlock.capId">
++    <Setter Property="FontSize" Value="10.5" />
++    <Setter Property="Foreground" Value="{StaticResource Text.Tertiary}" />
++    <Setter Property="Margin" Value="6,0,0,0" />
++    <Setter Property="VerticalAlignment" Value="Center" />
++  </Style>
++
++  <Style Selector="TextBlock.capLine">
++    <Setter Property="FontSize" Value="11" />
++    <Setter Property="Foreground" Value="{StaticResource Text.Body}" />
++    <Setter Property="TextWrapping" Value="Wrap" />
++    <Setter Property="Margin" Value="0,3,0,0" />
++  </Style>
++
++  <!-- 「必填」。用警告色而不是灰色：它说的是"这一格空着真跑起来会连不上" -->
++  <Style Selector="TextBlock.req">
++    <Setter Property="FontSize" Value="10" />
++    <Setter Property="Foreground" Value="{StaticResource Warning.Foreground}" />
++    <Setter Property="Margin" Value="4,0,0,0" />
++    <Setter Property="VerticalAlignment" Value="Center" />
++  </Style>
++
++  <!--
++    属性面板顶上那张大图（@2x）。<b>给高度上限而不是固定高度</b>，
++    理由同库里那一格：设备照片长宽比各不相同。不给底色也不给边框。
++  -->
++  <Style Selector="Image.propPhoto">
++    <Setter Property="MaxHeight" Value="120" />
++    <Setter Property="Stretch" Value="Uniform" />
++    <Setter Property="Margin" Value="0,2,0,12" />
++  </Style>
++
+   <!-- ═══════════════════ 滚动条 ═══════════════════ -->
+   <!--
+     原型：12 宽，滑块 #d0d0d0，外面留 3px 白边做出"细条"的观感，圆角 6。
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
+index a5ace0c..2a5ee85 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
+@@ -232,7 +232,11 @@
+   <SolidColorBrush x:Key="Stage.Background" Color="{StaticResource Palette.White}" />
+   <SolidColorBrush x:Key="Deck.Background" Color="{StaticResource Palette.White}" />
+   <SolidColorBrush x:Key="Deck.Border" Color="#e0e4e6" />
+-  <SolidColorBrush x:Key="DeckItem.Background" Color="{StaticResource Palette.White}" />
++  <!--
++    DeckItem.Background 已经删掉：台面上的仪器不再有底色（见 Controls.axaml 里
++    Button.deckItem 的说明）。留一个值为白色的色值在这儿，等于把"仪器该有白底"
++    这件事继续写在主题里。
++  -->
+   <SolidColorBrush x:Key="DeckItem.Border" Color="#b5b5b5" />
+ 
+   <!-- 旋转手柄。颜色取自图标自身（#3c2d63），与标题栏同色系 -->
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/InstrumentDetailViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/InstrumentDetailViewModel.cs
+new file mode 100644
+index 0000000..de66da6
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/InstrumentDetailViewModel.cs
+@@ -0,0 +1,202 @@
++using BioFoundry.Next.Core.Capabilities;
++using BioFoundry.Next.Core.Drivers;
++using BioFoundry.Next.Core.Workcell;
++using BioFoundry.Next.Desktop.Mvvm;
++
++namespace BioFoundry.Next.Desktop.ViewModels.Layout;
++
++/// <summary>属性面板上只读的一行「名字 + 值」。规格和遥测共用。</summary>
++/// <remarks>
++/// 规格和遥测都是驱动报上来的开放键值对，没有固定字段，
++/// 所以界面这边也只能是一串行——为它们各造一个带具名属性的类型，
++/// 等于把驱动能报什么这件事写死在界面里。
++/// </remarks>
++/// <param name="Label">名字。</param>
++/// <param name="Value">值。</param>
++public sealed record DetailRowViewModel(string Label, string Value);
++
++/// <summary>
++/// 连接参数里的一格。
++/// </summary>
++/// <remarks>
++/// <b>两层：型号给模板，实例填地址。</b>和配方 / 批次那两层是同一个道理——
++/// 同一款泵摆两台，型号一样而串口不同。
++///
++/// 模板里<b>值为空</b>的键（IP、串口号、端点）是"必须按这一台填"的；
++/// <b>有值</b>的键（波特率 9600、TLS 已启用）是型号级的常规写法，
++/// 留空就按模板走。所以留空的框显示模板值做水印，而不是把模板值
++/// 直接写进实例——写进去的话，驱动升级换了默认值，老方法会把旧默认值
++/// 当成"用户特意选的"带回来。
++/// </remarks>
++public sealed class ConnectionFieldViewModel : ObservableObject
++{
++    private readonly PlacedInstrument _instrument;
++
++    public ConnectionFieldViewModel(PlacedInstrument instrument, string key, string template)
++    {
++        _instrument = instrument;
++        Key = key;
++        Template = template;
++    }
++
++    public string Key { get; }
++
++    /// <summary>模板给的值。空表示这一项没有通用答案，必须按这一台填。</summary>
++    public string Template { get; }
++
++    /// <summary>这一项必须按台填。台面检查查的就是它。</summary>
++    public bool IsRequired => string.IsNullOrWhiteSpace(Template);
++
++    /// <summary>空框里的提示字。必填项写「按这一台填」，否则显示模板值。</summary>
++    public string Watermark => IsRequired ? "按这一台填" : Template;
++
++    public string Value
++    {
++        get => _instrument.Connection.TryGetValue(Key, out var value) ? value : string.Empty;
++        set
++        {
++            // 空串会被 ArgumentMap.With 当成"删掉这一项"，正好是我们要的语义：
++            // 清空输入框 = 退回按模板走，而不是把一个空字符串存进方法文件。
++            _instrument.SetConnection(Key, value);
++            RaisePropertyChanged();
++            RaisePropertyChanged(nameof(IsFilled));
++        }
++    }
++
++    /// <summary>这一格填了东西。必填而没填的要在界面上标出来。</summary>
++    public bool IsFilled => !string.IsNullOrWhiteSpace(Value);
++
++    /// <summary>必填却还空着。</summary>
++    public bool IsMissing => IsRequired && !IsFilled;
++}
++
++/// <summary>属性面板上的一项能力。</summary>
++/// <remarks>
++/// <b>限值和规格分两栏显示，因为它们是两种东西。</b>
++/// 限值（−40 ~ 200 °C）机器能拿来比大小，规格（检测器 DAD）只有人读得懂。
++/// 排在一起显示不会出错，但把它们混成一句话就会——那句话下一步就会有人去解析。
++/// </remarks>
++public sealed class CapabilityRowViewModel
++{
++    public CapabilityRowViewModel(InstrumentDefinition definition, CapabilityGrant grant)
++    {
++        Id = grant.CapabilityId;
++        DisplayName = CapabilityIds.DisplayName(grant.CapabilityId);
++
++        Limits = grant.Bounds
++            .Select(bound => $"{bound.ParameterKey} {bound.DescribeRange()}"
++                             + (bound.Resolution is { } step ? $"（分度 {step:0.###}）" : string.Empty))
++            .ToList();
++
++        Specifications = grant.Specification
++            .Select(pair => $"{pair.Key} {pair.Value}")
++            .ToList();
++
++        var concurrency = definition.ConcurrencyOf(grant);
++        ConcurrencyText = concurrency > 1 ? $"并发 {concurrency}" : string.Empty;
++
++        Note = grant.Note ?? string.Empty;
++    }
++
++    /// <summary>能力标识。接驱动的人要拿它去和 SiLA 的 Feature、flowchem 的端点对照。</summary>
++    public string Id { get; }
++
++    public string DisplayName { get; }
++
++    /// <summary>中文名和标识不一样时才把标识也显示出来，免得写成「thermal.hold · thermal.hold」。</summary>
++    public bool ShowId => !string.Equals(DisplayName, Id, StringComparison.Ordinal);
++
++    public IReadOnlyList<string> Limits { get; }
++
++    public bool HasLimits => Limits.Count > 0;
++
++    /// <summary>
++    /// 一项限值都没声明。
++    /// </summary>
++    /// <remarks>
++    /// 「不设限」是个很强的声明，多数时候的真相是"还没写"。两者对用户是两回事：
++    /// 前者意味着随便填什么温度都能派给它，后者意味着这台设备的匹配根本没在检查。
++    /// 界面把这一格标出来，就是让人有机会发现第二种。
++    /// </remarks>
++    public bool NoLimits => Limits.Count == 0;
++
++    public IReadOnlyList<string> Specifications { get; }
++
++    public bool HasSpecifications => Specifications.Count > 0;
++
++    public string ConcurrencyText { get; }
++
++    public bool HasConcurrency => ConcurrencyText.Length > 0;
++
++    public string Note { get; }
++
++    public bool HasNote => Note.Length > 0;
++}
++
++/// <summary>把一台设备的型号定义摊成属性面板上的几串行。</summary>
++/// <remarks>
++/// 放在一处而不是散在 <c>PlacedInstrumentViewModel</c> 的各个属性里：
++/// 这些都是"读型号定义、拼成给人看的行"，一个地方看得全。
++/// </remarks>
++public static class InstrumentDetails
++{
++    /// <summary>驱动那一行。器皿说清楚它本来就没有驱动。</summary>
++    /// <remarks>
++    /// 「没有驱动」和「驱动没接上」必须分得开：前者是事实，后者是故障。
++    /// 一件反应块显示"驱动未知"会让人去查一个根本不存在的问题。
++    /// </remarks>
++    public static string DescribeDriver(InstrumentDefinition definition)
++    {
++        if (definition.IsWare)
++        {
++            return "器皿，不带驱动";
++        }
++
++        var source = DriverSources.DisplayName(definition.DriverSource);
++
++        return string.IsNullOrWhiteSpace(definition.DriverVersion)
++            ? source
++            : $"{source} · {definition.DriverVersion}";
++    }
++
++    /// <summary>连接参数的那几格：模板里的键在前，实例上多出来的键补在后面。</summary>
++    /// <remarks>
++    /// 实例上多出来的键不能丢。驱动升级之后模板里可能少了某一项，
++    /// 而老方法里还存着它——直接不显示的话，那个值仍然在文件里生效，
++    /// 界面上却看不到，这是最难查的一类问题。
++    /// </remarks>
++    public static IReadOnlyList<ConnectionFieldViewModel> Connections(
++        PlacedInstrument instrument, InstrumentDefinition definition)
++    {
++        var fields = definition.ConnectionTemplate
++            .Select(pair => new ConnectionFieldViewModel(instrument, pair.Key, pair.Value))
++            .ToList();
++
++        var known = definition.ConnectionTemplate.Keys.ToHashSet(StringComparer.Ordinal);
++
++        fields.AddRange(instrument.Connection.Keys
++            .Where(key => !known.Contains(key))
++            .OrderBy(key => key, StringComparer.Ordinal)
++            .Select(key => new ConnectionFieldViewModel(instrument, key, string.Empty)));
++
++        return fields;
++    }
++
++    public static IReadOnlyList<CapabilityRowViewModel> Capabilities(InstrumentDefinition definition)
++        => definition.Capabilities
++            .Select(grant => new CapabilityRowViewModel(definition, grant))
++            .ToList();
++
++    public static IReadOnlyList<DetailRowViewModel> Specifications(InstrumentDefinition definition)
++        => definition.Specification
++            .Select(pair => new DetailRowViewModel(pair.Key, pair.Value))
++            .ToList();
++
++    /// <summary>遥测通道。单位拼在值里——没有单位的（状态、布尔）就只显示通道名。</summary>
++    public static IReadOnlyList<DetailRowViewModel> Telemetry(InstrumentDefinition definition)
++        => definition.Telemetry
++            .Select(channel => new DetailRowViewModel(
++                channel.DisplayName,
++                string.IsNullOrWhiteSpace(channel.Unit) ? channel.Id : $"{channel.Id}，{channel.Unit}"))
++            .ToList();
++}
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs
+index 637de9c..3ea7127 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs
+@@ -1,5 +1,8 @@
+ using System.Collections.ObjectModel;
+ using BioFoundry.Next.Core.Audit;
++using BioFoundry.Next.Core.Capabilities;
++using BioFoundry.Next.Core.Diagnostics;
++using BioFoundry.Next.Core.Processes;
+ using BioFoundry.Next.Core.Session;
+ using BioFoundry.Next.Core.Workcell;
+ using BioFoundry.Next.Desktop.Mvvm;
+@@ -57,6 +60,7 @@ public sealed class LayoutViewModel : ObservableObject
+ 
+     private readonly IInstrumentCatalog _catalog;
+ 
++    private readonly IProcessOperationCatalog _operations;
+     private readonly DeviceImageStore _images;
+     private readonly IFileDialogService _dialogs;
+     private readonly IWorkcellSession _session;
+@@ -80,15 +84,18 @@ public sealed class LayoutViewModel : ObservableObject
+     public LayoutViewModel(
+         IInstrumentCatalog catalog,
+         IWorkcellSession session,
++        IProcessOperationCatalog operations,
+         DeviceImageStore images,
+         IFileDialogService dialogs)
+     {
+         _catalog = catalog;
+         _session = session;
++        _operations = operations;
+         _images = images;
+         _dialogs = dialogs;
+ 
+         CheckImagesCommand = new AsyncRelayCommand(CheckImagesAsync);
++        CheckDeckCommand = new AsyncRelayCommand(CheckDeckAsync);
+ 
+         DeleteSelectedCommand = new RelayCommand(DeleteSelected, () => Selected is not null);
+         ZoomInCommand = new RelayCommand(() => Zoom *= 1.25);
+@@ -203,6 +210,9 @@ public sealed class LayoutViewModel : ObservableObject
+     /// <summary>设备图片自检：每台的两份图在不在、多大。</summary>
+     public AsyncRelayCommand CheckImagesCommand { get; }
+ 
++    /// <summary>台面检查：这个台面接好了没有、能做哪些动词。</summary>
++    public AsyncRelayCommand CheckDeckCommand { get; }
++
+     public RelayCommand DeleteSelectedCommand { get; }
+ 
+     public RelayCommand ZoomInCommand { get; }
+@@ -507,7 +517,8 @@ public sealed class LayoutViewModel : ObservableObject
+                 {
+                     PlacedInstruments.Add(new PlacedInstrumentViewModel(model, definition, Scale)
+                     {
+-                        Photo = _images.Thumbnail(definition.Id)
++                        Photo = _images.Thumbnail(definition.Id),
++                        LargePhoto = _images.Large(definition.Id)
+                     });
+                 }
+                 else
+@@ -665,7 +676,8 @@ public sealed class LayoutViewModel : ObservableObject
+ 
+         var viewModel = new PlacedInstrumentViewModel(model, definition, Scale)
+         {
+-            Photo = _images.Thumbnail(definition.Id)
++            Photo = _images.Thumbnail(definition.Id),
++            LargePhoto = _images.Large(definition.Id)
+         };
+         PlacedInstruments.Add(viewModel);
+         Selected = viewModel;
+@@ -999,6 +1011,91 @@ public sealed class LayoutViewModel : ObservableObject
+         await _dialogs.ShowIssuesAsync("设备图片自检", issues).ConfigureAwait(true);
+     }
+ 
++    /// <summary>
++    /// 台面检查。
++    /// </summary>
++    /// <remarks>
++    /// <b>不需要配方就能问。</b>装机那天顺序就是这样：先摆设备、填 IP、
++    /// 确认驱动认得它们，然后才开始写方法。要是只有"配着方法才能检查"这一条路，
++    /// 那天没有任何东西能告诉工程师"你还差什么"。
++    ///
++    /// 结果分两截：先说问题（型号不在目录里、连接参数没填），
++    /// 再说这个台面能做什么、做不了什么。<b>做不了的那截是 Ok 级</b>——
++    /// 一个只做流动化学的台面做不了旋蒸，那是事实不是故障，
++    /// 标成警告只会让人学会跳过整个弹窗。
++    /// </remarks>
++    private async Task CheckDeckAsync()
++    {
++        if (Deck is not { } deck)
++        {
++            await _dialogs.ShowIssuesAsync("台面检查", [new DialogIssue(
++                DialogIssueLevel.Warning, "还没有打开方法", "台面属于方法。先在起始页新建或打开一份")])
++                .ConfigureAwait(true);
++
++            return;
++        }
++
++        var definitions = _definitionsById.Values.ToList();
++        if (definitions.Count == 0)
++        {
++            await _dialogs.ShowIssuesAsync("台面检查", [new DialogIssue(
++                DialogIssueLevel.Warning, "仪器目录还没加载完", "稍等一下再试")])
++                .ConfigureAwait(true);
++
++            return;
++        }
++
++        var result = DeckReadiness.Check(deck, definitions, _operations.All);
++        var issues = new List<DialogIssue>();
++
++        foreach (var finding in result.Findings)
++        {
++            issues.Add(new DialogIssue(
++                finding.Severity == IssueSeverity.Error ? DialogIssueLevel.Error : DialogIssueLevel.Warning,
++                finding.Message,
++                finding.Remedy));
++        }
++
++        issues.Add(new DialogIssue(
++            DialogIssueLevel.Ok,
++            $"台面上 {result.DeviceCount} 台设备"
++                + (result.WareCount > 0 ? $" + {result.WareCount} 件器皿" : string.Empty)
++                + $"，一共覆盖 {result.Capabilities.Count} 项能力",
++            result.Capabilities.Count == 0
++                ? "一项能力都没有，任何一步都派不出去"
++                : string.Join("、", result.Capabilities)));
++
++        var total = result.Runnable.Count + result.Blocked.Count;
++        issues.Add(new DialogIssue(
++            DialogIssueLevel.Ok,
++            $"{total} 个硬件动词里做得了 {result.Runnable.Count} 个",
++            result.Runnable.Count == 0
++                ? "一个都做不了。先确认设备的驱动有没有报出能力"
++                : string.Join("、", result.Runnable.Select(o => o.DisplayName))));
++
++        if (result.Blocked.Count > 0)
++        {
++            // 这里刻意用 Ok 级而不是警告：台面只要覆盖你要跑的方法就够了，
++            // 不必覆盖全部动词。列出来是为了让人知道"想做这件事还缺什么"，
++            // 不是为了判它不合格。
++            issues.Add(new DialogIssue(
++                DialogIssueLevel.Ok,
++                $"做不了的有 {result.Blocked.Count} 个",
++                string.Join("；", result.Blocked.Select(
++                    b => $"{b.Operation.DisplayName} 缺 {string.Join(" + ", b.MissingCapabilities)}"))));
++        }
++
++        if (result.Simulated.Count > 0)
++        {
++            issues.Add(new DialogIssue(
++                DialogIssueLevel.Ok,
++                $"{result.Simulated.Count} 台走仿真：{string.Join("、", result.Simulated)}",
++                "仿真的设备不接真硬件。一份「跑通了」的记录里如果有仿真设备，那句话的含义完全不同"));
++        }
++
++        await _dialogs.ShowIssuesAsync("台面检查", issues).ConfigureAwait(true);
++    }
++
+     private static string Missing(DeviceImageAudit item) => (item.Thumbnail, item.Large) switch
+     {
+         (null, null) => "缩略图和大图都没有",
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/PlacedInstrumentViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/PlacedInstrumentViewModel.cs
+index f563b5d..2842ff5 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/PlacedInstrumentViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/PlacedInstrumentViewModel.cs
+@@ -24,6 +24,12 @@ public sealed class PlacedInstrumentViewModel : ObservableObject
+         Definition = definition;
+         _scale = scale;
+ 
++        DriverText = InstrumentDetails.DescribeDriver(definition);
++        Connections = InstrumentDetails.Connections(model, definition);
++        Capabilities = InstrumentDetails.Capabilities(definition);
++        Specifications = InstrumentDetails.Specifications(definition);
++        Telemetry = InstrumentDetails.Telemetry(definition);
++
+         _model.Changed += OnModelChanged;
+     }
+ 
+@@ -46,6 +52,20 @@ public sealed class PlacedInstrumentViewModel : ObservableObject
+             return;
+         }
+ 
++        if (e.Change.Property == nameof(PlacedInstrument.IsSimulated))
++        {
++            RaisePropertyChanged(nameof(IsSimulated));
++            return;
++        }
++
++        // 连接参数由 ConnectionFieldViewModel 自己通知，这里没有要刷的。
++        // 但必须拦下来：在 IP 框里敲一个字符就是一次 Changed，
++        // 掉进下面的几何刷新等于每敲一下重排一次台面。
++        if (e.Change.Property == nameof(PlacedInstrument.Connection))
++        {
++            return;
++        }
++
+         RaiseGeometryChanged();
+     }
+ 
+@@ -77,6 +97,77 @@ public sealed class PlacedInstrumentViewModel : ObservableObject
+ 
+     public bool HasPhoto => Photo is not null;
+ 
++    /// <summary>属性面板上那张大图（<c>{驱动id}@2x.png</c>）。</summary>
++    /// <remarks>
++    /// 台面上那张是几十像素见方的缩略图，放大到属性面板会糊。
++    /// 缺大图时<b>退回用缩略图</b>而不是留白：糊一点也比一块空白强，
++    /// 空白会让人以为这台设备没配好。缺哪张图由「图片自检」如实报。
++    /// </remarks>
++    public Bitmap? LargePhoto { get; init; }
++
++    /// <summary>属性面板上显示哪一张：优先大图，其次缩略图，都没有就不显示。</summary>
++    public Bitmap? PanelPhoto => LargePhoto ?? Photo;
++
++    public bool HasPanelPhoto => PanelPhoto is not null;
++
++    // ==================== 接入 ====================
++
++    /// <summary>器皿：只占台面位置，没有驱动也没有能力。</summary>
++    public bool IsWare => Definition.IsWare;
++
++    public bool HasDriver => !Definition.IsWare;
++
++    /// <summary>形如「SiLA 2 · 1.4.2」，器皿则是「器皿，不带驱动」。</summary>
++    public string DriverText { get; }
++
++    /// <summary>
++    /// 这一台走仿真，不接真硬件。
++    /// </summary>
++    /// <remarks>
++    /// 按台记，不按整个工作站记：调一份新方法时常常是十几台真的、一台还没到货。
++    /// 只有全局开关的话，那一台没到货就得整台面仿真，而那样验出来的东西
++    /// 说明不了任何问题。
++    /// </remarks>
++    public bool IsSimulated
++    {
++        get => _model.IsSimulated;
++        set
++        {
++            _model.IsSimulated = value;
++            RaisePropertyChanged();
++        }
++    }
++
++    /// <summary>连接参数的几格。模板里的键在前，实例上多出来的补在后面。</summary>
++    public IReadOnlyList<ConnectionFieldViewModel> Connections { get; }
++
++    public bool HasConnections => Connections.Count > 0;
++
++    /// <summary>这台设备声明的能力，逐项带限值和规格。</summary>
++    public IReadOnlyList<CapabilityRowViewModel> Capabilities { get; }
++
++    public bool HasCapabilities => Capabilities.Count > 0;
++
++    /// <summary>
++    /// 带驱动却一项能力都没声明。
++    /// </summary>
++    /// <remarks>
++    /// 器皿没有能力是正常的，所以这一条只对带驱动的设备成立。
++    /// 不区分的话，每一件反应块的属性面板上都会挂一条"没有声明能力"的警告，
++    /// 而那正是让人学会无视警告的做法。
++    /// </remarks>
++    public bool ShowNoCapabilityNote => HasDriver && Capabilities.Count == 0;
++
++    /// <summary>型号自己的规格。只给人看，不参与判断。</summary>
++    public IReadOnlyList<DetailRowViewModel> Specifications { get; }
++
++    public bool HasSpecifications => Specifications.Count > 0;
++
++    /// <summary>这台设备持续报上来的几路数。</summary>
++    public IReadOnlyList<DetailRowViewModel> Telemetry { get; }
++
++    public bool HasTelemetry => Telemetry.Count > 0;
++
+     /// <summary>占地尺寸未经厂商规格核实。界面要把这件事说出来。</summary>
+     public bool DimensionsUnverified => !Definition.DimensionsVerified;
+ 
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/MainWindowViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/MainWindowViewModel.cs
+index a662182..afc797d 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/MainWindowViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/MainWindowViewModel.cs
+@@ -37,7 +37,7 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
+         _identity = identity;
+ 
+         Start = new StartViewModel(library, session, store, clock, identity, this, fileDialog, requestExit);
+-        Layout = new LayoutViewModel(catalog, session, new DeviceImageStore(), fileDialog);
++        Layout = new LayoutViewModel(catalog, session, operations, new DeviceImageStore(), fileDialog);
+         Recipe = new RecipeViewModel(session, operations);
+         Batch = new BatchViewModel(session, catalog, operations, fileDialog, id => _ = OpenRecipeAsync(id));
+ 
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
+index 45f16cd..160d753 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
+@@ -329,6 +329,17 @@
+             </Viewbox>
+           </Button>
+ 
++          <!--
++            台面检查。<b>不需要配方就能问</b>——装机那天的顺序就是
++            先摆设备、填 IP、确认驱动认得它们，然后才写方法。
++            只有"配着方法才能检查"的话，那天没有任何东西能说清还差什么。
++          -->
++          <Border Classes="seg">
++            <Button Classes="seg" Command="{Binding CheckDeckCommand}" Content="台面检查"
++                    BorderThickness="0"
++                    ToolTip.Tip="这个台面接好了没有、能做哪些动词。不用先有配方" />
++          </Border>
++
+           <TextBlock Text="{Binding DeckSizeText}" Classes="micro" VerticalAlignment="Center"
+                      Margin="2,0,4,0" />
+         </StackPanel>
+@@ -488,7 +499,15 @@
+               <TextBlock Classes="section" Text="{Binding InstanceName}"
+                          HorizontalAlignment="Center" Margin="0,0,0,2" />
+               <TextBlock Classes="note" TextAlignment="Center"
+-                         Text="{Binding Definition.DisplayName}" Margin="0,0,0,14" />
++                         Text="{Binding Definition.DisplayName}" Margin="0,0,0,10" />
++
++              <!--
++                大图（assets\devices\{驱动id}@2x.png）。缺 @2x 时退回缩略图，
++                两张都没有就整块不显示——留一个空框比不留更糟，
++                空框会被读成"这台设备没配好"。
++              -->
++              <Image Classes="propPhoto" IsVisible="{Binding HasPanelPhoto}"
++                     Source="{Binding PanelPhoto}" />
+ 
+               <Border Height="1" Background="{StaticResource Divider}" Margin="0,0,0,14" />
+ 
+@@ -533,6 +552,144 @@
+                            Text="占地尺寸是估算值，未按厂商规格核实。核实前不要据此判断能否摆得下。" />
+               </Border>
+ 
++              <!-- ════════ 接入 ════════ -->
++              <TextBlock Classes="propGroup" Text="接入" />
++
++              <Grid Classes="formRow" ColumnDefinitions="118,*">
++                <TextBlock Grid.Column="0" Classes="formLabel" Text="驱动" />
++                <TextBlock Grid.Column="1" Classes="body" Text="{Binding DriverText}"
++                           TextWrapping="Wrap" VerticalAlignment="Center" />
++              </Grid>
++
++              <!--
++                仿真按台记，不按整个工作站记：调新方法时常常是十几台真的、
++                一台还没到货。只有全局开关的话，那一台没到货就得整台面仿真，
++                而那样验出来的东西说明不了任何问题。
++              -->
++              <CheckBox IsVisible="{Binding HasDriver}" IsChecked="{Binding IsSimulated}"
++                        Content="这一台走仿真，不接真硬件" Margin="0,4,0,0" />
++
++              <TextBlock Classes="note" Margin="0,2,0,0" IsVisible="{Binding IsSimulated}"
++                         Foreground="{StaticResource Warning.Foreground}"
++                         Text="运行记录里会标出来。一份「跑通了」的记录，如果其中一台是仿真的，那句话的含义完全不同。" />
++
++              <!-- ════════ 连接 ════════ -->
++              <TextBlock Classes="propGroup" Text="连接" IsVisible="{Binding HasConnections}" />
++
++              <ItemsControl ItemsSource="{Binding Connections}" IsVisible="{Binding HasConnections}">
++                <ItemsControl.ItemTemplate>
++                  <DataTemplate>
++                    <Grid Classes="formRow" ColumnDefinitions="118,*">
++                      <StackPanel Grid.Column="0" Orientation="Horizontal">
++                        <TextBlock Classes="formLabel" Text="{Binding Key}" />
++                        <TextBlock Classes="req" Text="必填" IsVisible="{Binding IsRequired}" />
++                      </StackPanel>
++                      <TextBox Grid.Column="1" Classes="formInput"
++                               Text="{Binding Value}" Watermark="{Binding Watermark}" />
++                    </Grid>
++                  </DataTemplate>
++                </ItemsControl.ItemTemplate>
++              </ItemsControl>
++
++              <TextBlock Classes="note" Margin="0,4,0,0" IsVisible="{Binding HasConnections}"
++                         Text="留空表示按型号模板走，水印里就是模板值。标「必填」的那几项没有通用答案（IP、串口号、端点），必须按这一台填。" />
++
++              <!-- ════════ 能力 ════════ -->
++              <TextBlock Classes="propGroup" Text="能力" IsVisible="{Binding HasCapabilities}" />
++
++              <ItemsControl ItemsSource="{Binding Capabilities}" IsVisible="{Binding HasCapabilities}">
++                <ItemsControl.ItemTemplate>
++                  <DataTemplate>
++                    <Border Classes="capRow">
++                      <StackPanel>
++                        <StackPanel Orientation="Horizontal">
++                          <TextBlock Classes="capName" Text="{Binding DisplayName}" />
++                          <TextBlock Classes="capId" Text="{Binding Id}"
++                                     IsVisible="{Binding ShowId}" />
++                          <Border Classes="pill" Margin="6,0,0,0"
++                                  IsVisible="{Binding HasConcurrency}">
++                            <TextBlock Text="{Binding ConcurrencyText}" />
++                          </Border>
++                        </StackPanel>
++
++                        <!-- 能比大小的数 -->
++                        <ItemsControl ItemsSource="{Binding Limits}" IsVisible="{Binding HasLimits}">
++                          <ItemsControl.ItemTemplate>
++                            <DataTemplate>
++                              <TextBlock Classes="capLine" Text="{Binding}" />
++                            </DataTemplate>
++                          </ItemsControl.ItemTemplate>
++                        </ItemsControl>
++
++                        <!--
++                          「不设限」是个很强的声明，多数时候的真相是"还没写"。
++                          两者对用户是两回事：前者意味着随便填什么都能派给它，
++                          后者意味着这台设备的匹配根本没在检查。
++                        -->
++                        <TextBlock Classes="capLine" IsVisible="{Binding NoLimits}"
++                                   Foreground="{StaticResource Warning.Foreground}"
++                                   Text="没有声明限值——派活时不会检查这一项的取值范围" />
++
++                        <!-- 只有人读得懂的话。和限值分栏显示，不混成一句 -->
++                        <ItemsControl ItemsSource="{Binding Specifications}"
++                                      IsVisible="{Binding HasSpecifications}">
++                          <ItemsControl.ItemTemplate>
++                            <DataTemplate>
++                              <TextBlock Classes="capLine"
++                                         Foreground="{StaticResource Text.Secondary}"
++                                         Text="{Binding}" />
++                            </DataTemplate>
++                          </ItemsControl.ItemTemplate>
++                        </ItemsControl>
++
++                        <TextBlock Classes="capLine" Text="{Binding Note}"
++                                   IsVisible="{Binding HasNote}"
++                                   Foreground="{StaticResource Text.Secondary}" />
++                      </StackPanel>
++                    </Border>
++                  </DataTemplate>
++                </ItemsControl.ItemTemplate>
++              </ItemsControl>
++
++              <TextBlock Classes="note" Margin="0,6,0,0"
++                         IsVisible="{Binding ShowNoCapabilityNote}"
++                         Foreground="{StaticResource Warning.Foreground}"
++                         Text="这台设备带驱动，却一项能力都没声明——调度不会把任何一步派给它。多半是驱动没报出来，不是它真的什么都不会。" />
++
++              <!-- ════════ 规格 ════════ -->
++              <TextBlock Classes="propGroup" Text="规格" IsVisible="{Binding HasSpecifications}" />
++
++              <ItemsControl ItemsSource="{Binding Specifications}"
++                            IsVisible="{Binding HasSpecifications}">
++                <ItemsControl.ItemTemplate>
++                  <DataTemplate>
++                    <Grid Classes="formRow" ColumnDefinitions="118,*">
++                      <TextBlock Grid.Column="0" Classes="formLabel" Text="{Binding Label}" />
++                      <TextBlock Grid.Column="1" Classes="body" Text="{Binding Value}"
++                                 TextWrapping="Wrap" VerticalAlignment="Center" />
++                    </Grid>
++                  </DataTemplate>
++                </ItemsControl.ItemTemplate>
++              </ItemsControl>
++
++              <!-- ════════ 遥测 ════════ -->
++              <TextBlock Classes="propGroup" Text="遥测" IsVisible="{Binding HasTelemetry}" />
++
++              <ItemsControl ItemsSource="{Binding Telemetry}" IsVisible="{Binding HasTelemetry}">
++                <ItemsControl.ItemTemplate>
++                  <DataTemplate>
++                    <Grid Classes="formRow" ColumnDefinitions="118,*">
++                      <TextBlock Grid.Column="0" Classes="formLabel" Text="{Binding Label}" />
++                      <TextBlock Grid.Column="1" Classes="body" Text="{Binding Value}"
++                                 TextWrapping="Wrap" VerticalAlignment="Center" />
++                    </Grid>
++                  </DataTemplate>
++                </ItemsControl.ItemTemplate>
++              </ItemsControl>
++
++              <TextBlock Classes="note" Margin="0,4,0,12" IsVisible="{Binding HasTelemetry}"
++                         Text="遥测回答「它现在什么样」，能力回答「能不能让它做这件事」。运行页的曲线和判据里读的内温都从这几路来。" />
++
+             </StackPanel>
+             </Panel>
+           </StackPanel>
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml.cs b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml.cs
+index fb1316a..dce89b1 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml.cs
++++ b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml.cs
+@@ -5,7 +5,6 @@ using Avalonia.Interactivity;
+ using Avalonia.Markup.Xaml;
+ using Avalonia.Media;
+ using Avalonia.VisualTree;
+-using BioFoundry.Next.Core.Workcell;
+ using BioFoundry.Next.Desktop.Mvvm;
+ using BioFoundry.Next.Desktop.ViewModels.Layout;
+ 
+@@ -23,9 +22,14 @@ public partial class LayoutView : UserControl
+     private double _dragOriginTopInMillimeters;
+     private bool _dragExceededThreshold;
+ 
+-    // 从仪器库拖出
+-    private InstrumentDefinition? _libraryDragCandidate;
+-    private InstrumentDefinition? _libraryDragging;
++    // 从仪器库拖出。
++    //
++    // 记的是<b>库里那一条的视图模型</b>而不是 InstrumentDefinition：
++    // 拖动缩略图要用设备照片，而照片是视图模型上的（型号定义属于 Core，
++    // 里面不该有位图）。只记 Definition 的话，这里就得再去问一次图片仓库，
++    // 等于在拖动的热路径上重复一次已经做完的事。
++    private InstrumentLibraryItemViewModel? _libraryDragCandidate;
++    private InstrumentLibraryItemViewModel? _libraryDragging;
+     private Point _libraryPressPoint;
+ 
+     // 旋转手柄
+@@ -88,7 +92,7 @@ public partial class LayoutView : UserControl
+             return;
+         }
+ 
+-        _libraryDragCandidate = FindDataContext<InstrumentLibraryItemViewModel>(e.Source as Visual)?.Definition;
++        _libraryDragCandidate = FindDataContext<InstrumentLibraryItemViewModel>(e.Source as Visual);
+         _libraryPressPoint = e.GetPosition(this);
+ 
+         // 不置 Handled：按钮的点击要照常工作（点一下直接放到台面中心）。
+@@ -110,7 +114,7 @@ public partial class LayoutView : UserControl
+             return;
+         }
+ 
+-        if (_libraryDragCandidate is not { } definition)
++        if (_libraryDragCandidate is not { } item)
+         {
+             return;
+         }
+@@ -129,9 +133,9 @@ public partial class LayoutView : UserControl
+ 
+         // 越过阈值，正式开始拖动。
+         _libraryDragCandidate = null;
+-        _libraryDragging = definition;
++        _libraryDragging = item;
+ 
+-        ShowGhost(definition, model.Scale);
++        ShowGhost(item, model.Scale);
+         MoveGhostTo(position);
+ 
+         // 捕获指针，否则移出仪器库之后就收不到移动和抬起事件了。
+@@ -142,11 +146,12 @@ public partial class LayoutView : UserControl
+     {
+         _libraryDragCandidate = null;
+ 
+-        if (_libraryDragging is not { } definition)
++        if (_libraryDragging is not { } item)
+         {
+             return;
+         }
+ 
++        var definition = item.Definition;
+         _libraryDragging = null;
+         HideGhost();
+         e.Pointer.Capture(null);
+@@ -175,9 +180,22 @@ public partial class LayoutView : UserControl
+ 
+     // ==================== 拖动缩略图 ====================
+ 
+-    private void ShowGhost(InstrumentDefinition definition, double scale)
++    /// <summary>
++    /// 显示跟随指针的缩略图。
++    /// </summary>
++    /// <remarks>
++    /// <b>用设备照片，缺图才回落到矢量图形。</b>库里那一格显示的是照片，
++    /// 拖出来变成一个通用矢量轮廓的话，中途会有一瞬间让人以为拖错了东西——
++    /// 尤其是同一类里好几台设备共用一个矢量形状的时候。
++    ///
++    /// 外面那个淡绿底的框保留：它是"还没落下"的标记。台面上的仪器
++    /// 现在是没有底色的，两者要能一眼分开，否则松手前后看不出区别。
++    /// </remarks>
++    private void ShowGhost(InstrumentLibraryItemViewModel item, double scale)
+     {
+-        _dragGhostImage.Source = FindShape(definition.ShapeKey);
++        var definition = item.Definition;
++
++        _dragGhostImage.Source = (IImage?)item.Photo ?? FindShape(definition.ShapeKey);
+ 
+         // 按台面当前缩放给出真实占地大小。太小时给个下限，否则看不清是什么。
+         _dragGhost.Width = Math.Max(48, definition.WidthInMillimeters * scale);
+diff --git a/src/next/ROADMAP.md b/src/next/ROADMAP.md
+index ba8937d..5667ce6 100644
+--- a/src/next/ROADMAP.md
++++ b/src/next/ROADMAP.md
+@@ -6,7 +6,8 @@ README 说为什么这么设计，这里说做到哪儿了。
+ 
+ 状态：✅ 完成 · 🚧 进行中 · ⬜ 未开始 · ❓ 待你确认
+ 
+-最后更新：库里的设备图去掉白底相框、放大到原型尺寸，旧的一套库样式删干净
++最后更新：台面页接上设备——属性面板（连接 / 能力 / 规格 / 遥测 / @2x 大图）、
++台面检查、连接参数存盘；台面上的仪器去掉底色，拖动缩略图改用设备照片
+ 
+ ---
+ 
+@@ -34,10 +35,29 @@ README 说为什么这么设计，这里说做到哪儿了。
+   悬停反馈由整张卡片给。旧那套 88×52 的库样式（`.libItem` / `.libThumb` /
+   `.libCaption`）连同 `Library.Thumb*` 三个色值一起删掉——留着会让下一个人
+   照它改、改完没反应
+-- ⬜ 大图（@2x）还没有地方显示——要等属性面板
+-- ⬜ 台面页界面：按驱动来源分组的设备库、属性面板（连接 / 能力 / 规格 / 遥测）、
+-  台面检查（能力覆盖）
+-- ⬜ 连接参数的读写没进存盘（`ProgramDocument` 那边还没加）
++- ✅ **属性面板**：@2x 大图（缺就退回缩略图，不留空框）、驱动来源 + 版本、
++  连接参数（可编辑）、按台的仿真开关、能力逐项（限值 / 规格 / 并发 / 备注）、
++  型号规格、遥测通道。能力那栏中文名和标识<b>都显示</b>——接驱动的人要拿标识
++  去和 SiLA 的 Feature 名对照
++- ✅ **连接参数两层**：型号给模板，实例填地址。模板里<b>值为空</b>的键
++  （IP、串口号、端点）标「必填」；有值的（波特率 9600、TLS 已启用）是型号级
++  常规写法，留空就按模板走、水印里显示它。<b>不把模板值写进实例</b>——
++  写进去的话驱动升级换了默认值，老方法会把旧默认值当成"用户特意选的"带回来
++- ✅ **连接参数与仿真开关进存盘**（`PlacedInstrumentDocument`）
++- ✅ **台面检查**（`DeckReadiness`，工具条上）。<b>不需要配方就能问</b>——
++  装机那天的顺序就是先摆设备、填 IP、确认驱动认得它们，然后才写方法。
++  报：型号不在目录里、带驱动却没声明能力、必填的连接参数没填、重名。
++  另外<b>以陈述句而不是警告</b>列出这个台面能做哪些动词、做不了的差什么——
++  一个只做流动化学的台面做不了旋蒸是事实不是故障，标成警告只会让人
++  学会跳过整个弹窗
++- ✅ **台面上的仪器去掉底色**（照原型）。底色改 `Transparent` 而不是删掉
++  这个 Setter：Avalonia 里 Background 为 null 的区域不参与命中测试，
++  删了会变成"仪器点不中、拖不动"
++- ✅ **拖动缩略图用设备照片**，缺图才回落矢量。外面那个淡绿框保留——
++  台面上的仪器现在没有底色了，"还没落下"和"已经落下"要能一眼分开
++- ⬜ 设备库还是按功能分组（反应与温控 / 加料与转移 …）。按驱动来源看
++  （自研 8 / SiLA 3 / flowchem 4）是接驱动时才需要的另一个视角，
++  等真接驱动时再决定是换分组还是加一个筛选
+ 
+ 
+ 已有：仪器库拖放、台面内拖动、旋转、缩放、属性编辑、随方法存盘、吸附对齐、
+@@ -138,7 +158,29 @@ README 说为什么这么设计，这里说做到哪儿了。
+ 
+ ---
+ 
+-## 三、挂在那儿的事
++## 三、做台面页时冒出来的欠账
++
++- ⬜ **每敲一个字就记一条流水**。`WorkcellProgram.OnModelChanged` 把每一次
++  模型变更都写进 `ChangeJournal`，而属性面板的输入框是逐字符写回模型的。
++  填一个 IP 会留下十二条"Connection 从 … 改成 …"。这个毛病名称、坐标、
++  角度那几个框上早就有了，只是连接参数把它放大了（一台设备四到六个框）。
++  <b>流水是黑灯运行唯一的目击者，被噪音填满就等于没有。</b>
++  两条路：`ChangeJournal.Record` 把"紧挨着的、同一个人改同一台设备同一个字段"
++  的那几条合成一条（旧值取最早、新值取最新）；或者输入框改成
++  失焦才写回。前者一处改完全局受益，但它动的是审计记录的写法，
++  <b>要你点头再动</b>——合并会丢掉中间态，那是拿细节换可读性
++- ⬜ `check-xaml` 的绑定检查<b>整个跳过了 `LayoutView.axaml`</b>：那条规则
++  要求文件里正好有一个 `x:DataType`，而这个文件一个都没有。这一轮新增的
++  三十来个绑定是另写脚本逐个核的（按各自的 DataTemplate 上下文核，
++  不是"在哪个类上找得到就算过"）。要么给视图补 `x:DataType`，
++  要么让检查器认得 DataTemplate 的上下文
++- ⬜ 设备目录里的能力写的是字符串字面量（能力本来就是开放字符串，
++  第三方走 `instruments.json`），所以 `check-consts` 管不着。
++  已补 `check-caps`：核对设备侧的每个字面量都在 `CapabilityIds` 里，
++  以及"动词要的能力没有任何设备提供"是不是在白名单上
++  （目前只该有惰气和背压两项）
++
++## 四、挂在那儿的事
+ 
+ - ❓ `MessageDialog.axaml.cs` 你手改过一处，diff 还没拿到。那是我写的代码
+   你第二次手动修，得知道错在哪才能从源头改掉，不然下一份补丁又盖回去
+-- 
+2.43.0
+

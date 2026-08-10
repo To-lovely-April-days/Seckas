@@ -1,0 +1,125 @@
+From 06a70329502e63c7c8a7f0a0dc0248fa8ae6c06c Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 9 Aug 2026 14:49:36 +0000
+Subject: [PATCH] =?UTF-8?q?=E4=BB=AA=E5=99=A8=E5=BA=93=E4=B8=8E=E5=8A=A8?=
+ =?UTF-8?q?=E8=AF=8D=E5=BA=93=E6=94=B9=E6=88=90=20UniformGrid=20=E4=B8=89?=
+ =?UTF-8?q?=E5=88=97?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+一行放不下三个。根子上是我把"一行三个"写成了"卡片 66 宽，凑巧能放三个"：
+
+  仪器库 212 - 1(边框) - 8(内边距) = 203 可用
+  三张 66 宽 + 2 边距 = 204        差 1 像素
+  再减去 18 的竖滚动条就更不够      185 / 68 = 2 列
+
+WrapPanel 一行能放几个取决于实测可用宽度，可用宽度取决于滚动条在不在，
+滚动条在不在又取决于内容有多高 —— 这条循环依赖的结果就是内容一多就塌成两列。
+
+改成 UniformGrid Columns=3 直接声明"就是三列"，卡片撑满自己那一格，
+不再写死宽度。配方页的动词库是同一个毛病（298 宽下也只排得出 2 列），一并改掉。
+
+核算过说明文字：仪器库每格内宽 56，9.5px 下能放 5.9 个汉字，
+最长的词是 5 字（平行反应位、固体加样器），一行放得下。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../BioFoundry.Next.Desktop/Themes/Controls.axaml    | 11 +++++------
+ .../Views/Layout/LayoutView.axaml                    | 12 +++++++++---
+ .../Views/Recipe/RecipeView.axaml                    |  3 ++-
+ 3 files changed, 16 insertions(+), 10 deletions(-)
+
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+index c8ffd55..cf5a965 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+@@ -983,7 +983,7 @@
+   <!-- 动词库卡片 .tk。三列排布靠固定宽度，不用 UniformGrid——
+        WrapPanel 在窄侧栏里会自己折行，比写死列数更耐得住宽度变化 -->
+   <Style Selector="Button.taskCard">
+-    <Setter Property="Width" Value="92" />
++    <Setter Property="HorizontalAlignment" Value="Stretch" />
+     <Setter Property="Height" Value="80" />
+     <Setter Property="Padding" Value="3,9,3,4" />
+     <Setter Property="Margin" Value="1" />
+@@ -1022,7 +1022,6 @@
+     <Setter Property="TextAlignment" Value="Center" />
+     <Setter Property="TextWrapping" Value="Wrap" />
+     <Setter Property="Margin" Value="0,5,0,0" />
+-    <Setter Property="MaxWidth" Value="82" />
+   </Style>
+ 
+   <!-- 工具条竖分隔 .vdiv -->
+@@ -1338,12 +1337,12 @@
+   </Style>
+ 
+   <!--
+-    仪器库卡片 .li。三列：栏宽 212 减去左右各 4 的内边距 = 204，
+-    每格 68 正好三列。宽度写死而不是靠 UniformGrid，
+-    是因为分组之后每组都要独立排布，UniformGrid 得给每组算一遍列数。
++    仪器库卡片 .li。宽度由 UniformGrid 的三列平分，卡片自己撑满那一格。
++    <b>不写死宽度</b>：写死之后"一行几个"就成了实测可用宽度的函数，
++    而可用宽度取决于滚动条在不在——内容一多滚动条出现，三列就变两列。
+   -->
+   <Style Selector="Button.libCard">
+-    <Setter Property="Width" Value="66" />
++    <Setter Property="HorizontalAlignment" Value="Stretch" />
+     <Setter Property="Margin" Value="1" />
+     <Setter Property="Padding" Value="2,4,2,5" />
+     <Setter Property="Background" Value="Transparent" />
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
+index 670a5f6..4fbb39c 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
+@@ -40,12 +40,18 @@
+                     </Grid>
+                   </Button>
+ 
+-                  <!-- 三列网格 .libg -->
++                  <!--
++                    三列网格 .libg。
++                    用 UniformGrid 声明"就是三列"，不用 WrapPanel 靠宽度凑。
++                    WrapPanel 一行能放几个取决于实测可用宽度，而可用宽度又取决于
++                    滚动条在不在——滚动条在不在又取决于内容有多高。这条循环依赖
++                    的结果就是：内容一多，滚动条出现，一行从三个变成两个。
++                  -->
+                   <ItemsControl ItemsSource="{Binding Items}" IsVisible="{Binding IsExpanded}"
+                                 Margin="4,5,4,8">
+                     <ItemsControl.ItemsPanel>
+                       <ItemsPanelTemplate>
+-                        <WrapPanel />
++                        <UniformGrid Columns="3" />
+                       </ItemsPanelTemplate>
+                     </ItemsControl.ItemsPanel>
+                     <ItemsControl.ItemTemplate>
+@@ -55,7 +61,7 @@
+                                 ToolTip.Tip="{Binding ToolTipText}">
+                           <StackPanel>
+                             <Border Classes="libThumbBox">
+-                              <Image Width="56" Height="30"
++                              <Image Height="28"
+                                      Source="{Binding ShapeKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Shape.{0}'}" />
+                             </Border>
+                             <!-- 只写型号名。厂商放进悬停提示——
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
+index c02d42d..a073292 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
+@@ -26,10 +26,11 @@
+         </Border>
+ 
+         <ScrollViewer HorizontalScrollBarVisibility="Disabled">
++          <!-- 三列，理由同台面页仪器库：靠宽度凑的话，滚动条一出现就变两列 -->
+           <ItemsControl ItemsSource="{Binding Tasks}" Margin="6,6,6,16">
+             <ItemsControl.ItemsPanel>
+               <ItemsPanelTemplate>
+-                <WrapPanel />
++                <UniformGrid Columns="3" />
+               </ItemsPanelTemplate>
+             </ItemsControl.ItemsPanel>
+             <ItemsControl.ItemTemplate>
+-- 
+2.43.0
+

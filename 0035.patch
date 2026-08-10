@@ -1,0 +1,4529 @@
+From 614c36a4f65db3f9d441bc28ad67da7f93490906 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 9 Aug 2026 13:58:44 +0000
+Subject: [PATCH] =?UTF-8?q?=E7=AC=AC=E4=BA=94=E5=88=80=EF=BC=9A=E9=85=8D?=
+ =?UTF-8?q?=E6=96=B9=E9=A1=B5=EF=BC=8C=E6=8C=89=E5=8E=9F=E5=9E=8B=E8=BF=98?=
+ =?UTF-8?q?=E5=8E=9F?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+菜单换成原型的七项中文项：起始 台面 配方 批次 排程 运行 工程。
+
+去掉「流程」页。手写流程在两层模型下已经没有位置——流程是配方 x 批次
+展开出来的结果，唯一的编辑入口是配方和批次。留一个能手改流程的页面，
+等于留一条让"跑的东西"和"配方说的东西"分岔的路，而分岔之后
+没有任何记录能说清这批到底按什么跑的。
+
+配方页三栏，照原型 #v-recipe：
+  左 动词库    22 个 SOP 动词，点一下插到当前步骤之后。
+               不按台面过滤 —— 配方是模板，要能拷到别的工作站去跑
+  中 步骤表    四列：步骤 动作 参数 说明。参数列是从参数声明拼出来的，
+               不是一句自由文本 —— "这一步没填全"必须是软件当场
+               能发现的事实。{变量} 是蓝胶囊，代入预览后变绿，
+               引用坏了变红：三种颜色对应三件不同的事
+     底部面板  参数页签的内容来自动词的参数声明（第二刀加的）：
+               拖进来一步「滴加」，该填的格子自己摆出来。
+               校验页签就是 RecipeValidator，点一条跳到出问题的地方
+  右 变量表    「批次可覆盖 / 配方固定」标签是整页最该被看见的东西。
+               选中一个变量，下面出现编辑器（常驻面板不是弹窗 ——
+               改完要能马上看见步骤里的引用跟着变）
+
+新增
+  Themes/TaskIcons.axaml       23 个动词图标：15 个类别 + 8 个单独覆盖。
+                               每个 InstrumentCategory 都必须有，缺一个
+                               那类动词在库里就是一张空白卡
+  Converters/IsEqualConverter  把一个字符串状态摊成几个互斥的样式类
+  ViewModels/Recipe/*          8 个视图模型
+  Views/Recipe/RecipeView      页面
+
+改动
+  AppView            Process -> Recipe，Advanced -> Engineering，新增 Batch
+  MenuBarView        七项中文菜单
+  StartViewModel     快捷卡改成"编写配方"与"建立批次"
+  Tokens / Controls  配方页的令牌与样式
+
+删除
+  Views/Process 与 ViewModels/Process
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ src/next/BioFoundry.Next.Desktop/App.axaml    |   3 +
+ .../Converters/IsEqualConverter.cs            |  25 +
+ .../Navigation/AppView.cs                     |  25 +-
+ .../Themes/Controls.axaml                     | 346 +++++++
+ .../Themes/Icons.axaml                        |  13 +
+ .../Themes/TaskIcons.axaml                    | 326 +++++++
+ .../Themes/Tokens.axaml                       |  42 +
+ .../ViewModels/MainWindowViewModel.cs         |  31 +-
+ .../Process/ProcessDeviceViewModel.cs         |  65 --
+ .../Process/ProcessSequenceViewModel.cs       |  78 --
+ .../Process/ProcessStepViewModel.cs           |  78 --
+ .../ViewModels/Process/ProcessViewModel.cs    | 491 ----------
+ .../ViewModels/Recipe/RecipeIssueViewModel.cs |  39 +
+ .../ViewModels/Recipe/RecipeStepViewModel.cs  | 155 +++
+ .../Recipe/RecipeVariableViewModel.cs         |  99 ++
+ .../ViewModels/Recipe/RecipeViewModel.cs      | 902 ++++++++++++++++++
+ .../Recipe/StepParameterViewModel.cs          | 131 +++
+ .../Recipe/TaskLibraryItemViewModel.cs        |  92 ++
+ .../Recipe/TemplateSegmentViewModel.cs        |  96 ++
+ .../Recipe/VariableEditorViewModel.cs         | 293 ++++++
+ .../ViewModels/StartViewModel.cs              |   3 +-
+ .../Views/MainWindow.axaml                    |   6 +-
+ .../Views/Process/ProcessView.axaml           | 299 ------
+ .../Views/Process/ProcessView.axaml.cs        |  11 -
+ .../Views/Recipe/RecipeView.axaml             | 458 +++++++++
+ .../Views/Recipe/RecipeView.axaml.cs          |  11 +
+ .../Views/Shell/MenuBarView.axaml             |  24 +-
+ 27 files changed, 3090 insertions(+), 1052 deletions(-)
+ create mode 100644 src/next/BioFoundry.Next.Desktop/Converters/IsEqualConverter.cs
+ create mode 100644 src/next/BioFoundry.Next.Desktop/Themes/TaskIcons.axaml
+ delete mode 100644 src/next/BioFoundry.Next.Desktop/ViewModels/Process/ProcessDeviceViewModel.cs
+ delete mode 100644 src/next/BioFoundry.Next.Desktop/ViewModels/Process/ProcessSequenceViewModel.cs
+ delete mode 100644 src/next/BioFoundry.Next.Desktop/ViewModels/Process/ProcessStepViewModel.cs
+ delete mode 100644 src/next/BioFoundry.Next.Desktop/ViewModels/Process/ProcessViewModel.cs
+ create mode 100644 src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeIssueViewModel.cs
+ create mode 100644 src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeStepViewModel.cs
+ create mode 100644 src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeVariableViewModel.cs
+ create mode 100644 src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeViewModel.cs
+ create mode 100644 src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/StepParameterViewModel.cs
+ create mode 100644 src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/TaskLibraryItemViewModel.cs
+ create mode 100644 src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/TemplateSegmentViewModel.cs
+ create mode 100644 src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/VariableEditorViewModel.cs
+ delete mode 100644 src/next/BioFoundry.Next.Desktop/Views/Process/ProcessView.axaml
+ delete mode 100644 src/next/BioFoundry.Next.Desktop/Views/Process/ProcessView.axaml.cs
+ create mode 100644 src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
+ create mode 100644 src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml.cs
+
+diff --git a/src/next/BioFoundry.Next.Desktop/App.axaml b/src/next/BioFoundry.Next.Desktop/App.axaml
+index 60ef6eb..6ee2e9b 100644
+--- a/src/next/BioFoundry.Next.Desktop/App.axaml
++++ b/src/next/BioFoundry.Next.Desktop/App.axaml
+@@ -15,11 +15,14 @@
+         <ResourceInclude Source="avares://BioFoundry.Next.Desktop/Themes/Tokens.axaml" />
+         <ResourceInclude Source="avares://BioFoundry.Next.Desktop/Themes/Icons.axaml" />
+         <ResourceInclude Source="avares://BioFoundry.Next.Desktop/Themes/InstrumentShapes.axaml" />
++        <ResourceInclude Source="avares://BioFoundry.Next.Desktop/Themes/TaskIcons.axaml" />
+       </ResourceDictionary.MergedDictionaries>
+ 
+       <conv:ResourceLookupConverter x:Key="ResourceLookup" />
+       <!-- 用于图标的 .Fill 部分——大多数图标没有填充层，查不到是正常的，不要告警 -->
+       <conv:ResourceLookupConverter x:Key="ResourceLookupOptional" WarnIfMissing="False" />
++      <!-- 值等于参数吗。用来把一个字符串状态摊成几个互斥的样式类 -->
++      <conv:IsEqualConverter x:Key="IsEqual" />
+     </ResourceDictionary>
+   </Application.Resources>
+ 
+diff --git a/src/next/BioFoundry.Next.Desktop/Converters/IsEqualConverter.cs b/src/next/BioFoundry.Next.Desktop/Converters/IsEqualConverter.cs
+new file mode 100644
+index 0000000..a16df0a
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Desktop/Converters/IsEqualConverter.cs
+@@ -0,0 +1,25 @@
++using System.Globalization;
++using Avalonia.Data.Converters;
++
++namespace BioFoundry.Next.Desktop.Converters;
++
++/// <summary>
++/// 值和参数相等吗。
++/// </summary>
++/// <remarks>
++/// 用来把一个字符串状态摊成几个互斥的样式类：
++/// <c>Classes.reference="{Binding Kind, Converter={StaticResource IsEqual}, ConverterParameter=Reference}"</c>。
++///
++/// 另一条路是在 ViewModel 上摆一排 <c>IsReference</c> / <c>IsResolved</c> / <c>IsMissing</c> 布尔属性。
++/// 那样每加一种状态就要加一个属性、加一次 RaisePropertyChanged，
++/// <b>而且漏掉一个不会报错，只会让某种状态永远显示不出来</b>。
++/// 交给转换器，状态种类就只在一个地方定义。
++/// </remarks>
++public sealed class IsEqualConverter : IValueConverter
++{
++    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
++        => string.Equals(value?.ToString(), parameter?.ToString(), StringComparison.Ordinal);
++
++    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
++        => throw new NotSupportedException();
++}
+diff --git a/src/next/BioFoundry.Next.Desktop/Navigation/AppView.cs b/src/next/BioFoundry.Next.Desktop/Navigation/AppView.cs
+index 5b0d5ec..354c5c3 100644
+--- a/src/next/BioFoundry.Next.Desktop/Navigation/AppView.cs
++++ b/src/next/BioFoundry.Next.Desktop/Navigation/AppView.cs
+@@ -1,20 +1,39 @@
+ namespace BioFoundry.Next.Desktop.Navigation;
+ 
+ /// <summary>
+-/// 顶层视图。顺序与设计稿主菜单栏一致。
++/// 顶层视图。顺序与原型主菜单栏一致：起始 · 台面 · 配方 · 批次 · 排程 · 运行 · 工程。
+ /// </summary>
+ /// <remarks>
+ /// 这里刻意用枚举而不是 Prism 那种字符串导航。老代码有 63 处 Region/导航调用，
+ /// 其中导航目标是字符串——写错一个字母得到的是<b>静默空白页面且无任何异常</b>
+ /// （SysModule.cs 用 Register 而非 RegisterForNavigation 就是这个坑）。
+ /// 枚举让这类错误变成编译错误。
++///
++/// <b>没有「流程」页，是有意的。</b>手写流程在两层模型下已经没有位置：
++/// 流程是配方 × 批次展开出来的结果，唯一的编辑入口是配方和批次。
++/// 留一个能手改流程的页面，等于留一条让"跑的东西"和"配方说的东西"
++/// 分岔的路，而分岔之后没有任何记录能说清这批到底按什么跑的。
+ /// </remarks>
+ public enum AppView
+ {
++    /// <summary>起始。新建 / 打开方法。</summary>
+     Start,
++
++    /// <summary>台面。摆设备。</summary>
+     Layout,
+-    Process,
++
++    /// <summary>配方。把 SOP 写成带变量的模板。</summary>
++    Recipe,
++
++    /// <summary>批次。选配方、选目标位、填值、展开。</summary>
++    Batch,
++
++    /// <summary>排程。</summary>
+     Schedule,
++
++    /// <summary>运行。</summary>
+     Run,
+-    Advanced
++
++    /// <summary>工程。驱动、示教、诊断。</summary>
++    Engineering
+ }
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+index acb884b..ce79f73 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+@@ -958,4 +958,350 @@
+     <Setter Property="BorderBrush" Value="{StaticResource Step.SelectedBorder}" />
+   </Style>
+ 
++  <!-- ═══════════════════ 配方页 ═══════════════════ -->
++
++  <!-- 分组栏 .gbar -->
++  <Style Selector="Border.groupBar">
++    <Setter Property="Background" Value="{StaticResource Panel.BackgroundSubtle}" />
++    <Setter Property="BorderBrush" Value="{StaticResource Panel.Border}" />
++    <Setter Property="BorderThickness" Value="0,0,0,1" />
++    <Setter Property="Padding" Value="12,8" />
++  </Style>
++
++  <Style Selector="TextBlock.groupTitle">
++    <Setter Property="FontSize" Value="{StaticResource Font.Size.Base}" />
++    <Setter Property="Foreground" Value="{StaticResource Text.Heading}" />
++    <Setter Property="VerticalAlignment" Value="Center" />
++  </Style>
++
++  <Style Selector="TextBlock.groupCount">
++    <Setter Property="FontSize" Value="{StaticResource Font.Size.Micro}" />
++    <Setter Property="Foreground" Value="{StaticResource Text.Tertiary}" />
++    <Setter Property="VerticalAlignment" Value="Center" />
++  </Style>
++
++  <!-- 动词库卡片 .tk。三列排布靠固定宽度，不用 UniformGrid——
++       WrapPanel 在窄侧栏里会自己折行，比写死列数更耐得住宽度变化 -->
++  <Style Selector="Button.taskCard">
++    <Setter Property="Width" Value="92" />
++    <Setter Property="Height" Value="80" />
++    <Setter Property="Padding" Value="3,9,3,4" />
++    <Setter Property="Margin" Value="1" />
++    <Setter Property="Background" Value="Transparent" />
++    <Setter Property="BorderThickness" Value="1" />
++    <Setter Property="BorderBrush" Value="Transparent" />
++    <Setter Property="CornerRadius" Value="3" />
++    <Setter Property="Cursor" Value="Hand" />
++    <Setter Property="HorizontalContentAlignment" Value="Center" />
++    <Setter Property="Template">
++      <ControlTemplate>
++        <Border Background="{TemplateBinding Background}"
++                BorderBrush="{TemplateBinding BorderBrush}"
++                BorderThickness="{TemplateBinding BorderThickness}"
++                CornerRadius="{TemplateBinding CornerRadius}"
++                Padding="{TemplateBinding Padding}">
++          <ContentPresenter Content="{TemplateBinding Content}"
++                            HorizontalAlignment="Center" VerticalAlignment="Top" />
++        </Border>
++      </ControlTemplate>
++    </Setter>
++  </Style>
++
++  <Style Selector="Button.taskCard:pointerover">
++    <Setter Property="Background" Value="{StaticResource TaskCard.HoverBackground}" />
++    <Setter Property="BorderBrush" Value="{StaticResource TaskCard.HoverBorder}" />
++  </Style>
++
++  <Style Selector="Button.taskCard:disabled">
++    <Setter Property="Opacity" Value="0.4" />
++  </Style>
++
++  <Style Selector="TextBlock.taskCaption">
++    <Setter Property="FontSize" Value="10" />
++    <Setter Property="Foreground" Value="{StaticResource Text.Secondary}" />
++    <Setter Property="TextAlignment" Value="Center" />
++    <Setter Property="TextWrapping" Value="Wrap" />
++    <Setter Property="Margin" Value="0,5,0,0" />
++    <Setter Property="MaxWidth" Value="82" />
++  </Style>
++
++  <!-- 工具条竖分隔 .vdiv -->
++  <Style Selector="Border.vdiv">
++    <Setter Property="Width" Value="1" />
++    <Setter Property="Height" Value="19" />
++    <Setter Property="Margin" Value="4,0" />
++    <Setter Property="Background" Value="{StaticResource Divider}" />
++    <Setter Property="VerticalAlignment" Value="Center" />
++  </Style>
++
++  <!-- 下拉 .sel -->
++  <Style Selector="ComboBox.pick">
++    <Setter Property="Height" Value="26" />
++    <Setter Property="MinHeight" Value="26" />
++    <Setter Property="Padding" Value="8,0" />
++    <Setter Property="FontSize" Value="{StaticResource Font.Size.Base}" />
++    <Setter Property="Background" Value="{StaticResource Panel.Surface}" />
++    <Setter Property="BorderBrush" Value="{StaticResource Button.Border}" />
++    <Setter Property="BorderThickness" Value="1" />
++    <Setter Property="CornerRadius" Value="2" />
++    <Setter Property="VerticalAlignment" Value="Center" />
++    <Setter Property="VerticalContentAlignment" Value="Center" />
++  </Style>
++
++  <!-- 勾选 .ck -->
++  <Style Selector="CheckBox.std">
++    <Setter Property="FontSize" Value="{StaticResource Font.Size.Base}" />
++    <Setter Property="Foreground" Value="{StaticResource Text.Body}" />
++    <Setter Property="VerticalAlignment" Value="Center" />
++    <Setter Property="MinHeight" Value="0" />
++  </Style>
++
++  <!-- 小号按钮 -->
++  <Style Selector="Button.std.small">
++    <Setter Property="Height" Value="23" />
++    <Setter Property="MinWidth" Value="0" />
++    <Setter Property="Padding" Value="9,0" />
++    <Setter Property="FontSize" Value="11.5" />
++  </Style>
++
++  <!-- 底部面板页签 .ppt -->
++  <Style Selector="Button.ptab">
++    <Setter Property="Padding" Value="16,6" />
++    <Setter Property="Margin" Value="0,0,4,-1" />
++    <Setter Property="FontSize" Value="13" />
++    <Setter Property="Foreground" Value="{StaticResource Tab.Foreground}" />
++    <Setter Property="Background" Value="Transparent" />
++    <Setter Property="BorderThickness" Value="1,1,1,0" />
++    <Setter Property="BorderBrush" Value="Transparent" />
++    <Setter Property="CornerRadius" Value="3,3,0,0" />
++    <Setter Property="Cursor" Value="Hand" />
++    <Setter Property="Template">
++      <ControlTemplate>
++        <Border Background="{TemplateBinding Background}"
++                BorderBrush="{TemplateBinding BorderBrush}"
++                BorderThickness="{TemplateBinding BorderThickness}"
++                CornerRadius="{TemplateBinding CornerRadius}"
++                Padding="{TemplateBinding Padding}">
++          <ContentPresenter Content="{TemplateBinding Content}" />
++        </Border>
++      </ControlTemplate>
++    </Setter>
++  </Style>
++
++  <Style Selector="Button.ptab:pointerover">
++    <Setter Property="Background" Value="{StaticResource Nav.HoverBackground}" />
++  </Style>
++
++  <Style Selector="Button.ptab.on">
++    <Setter Property="Background" Value="{StaticResource Panel.Surface}" />
++    <Setter Property="BorderBrush" Value="{StaticResource Panel.BorderStrong}" />
++    <Setter Property="Foreground" Value="{StaticResource Tab.ActiveForeground}" />
++  </Style>
++
++  <!-- 分区框 .fs -->
++  <Style Selector="Border.fieldset">
++    <Setter Property="BorderBrush" Value="{StaticResource Panel.BorderStrong}" />
++    <Setter Property="BorderThickness" Value="1" />
++    <Setter Property="CornerRadius" Value="3" />
++    <Setter Property="Padding" Value="14,13" />
++    <Setter Property="HorizontalAlignment" Value="Left" />
++  </Style>
++
++  <Style Selector="TextBlock.capability">
++    <Setter Property="FontSize" Value="11.5" />
++    <Setter Property="Foreground" Value="{StaticResource Capability.Foreground}" />
++    <Setter Property="VerticalAlignment" Value="Center" />
++  </Style>
++
++  <Style Selector="TextBlock.unit">
++    <Setter Property="FontSize" Value="11" />
++    <Setter Property="Foreground" Value="{StaticResource Text.Tertiary}" />
++    <Setter Property="VerticalAlignment" Value="Center" />
++  </Style>
++
++  <!-- 必填却空着：标签标红。错误要出现在填它的地方 -->
++  <Style Selector="TextBlock.formLabel.required">
++    <Setter Property="Foreground" Value="{StaticResource Issue.Error}" />
++  </Style>
++
++  <!-- 表头 .thead -->
++  <Style Selector="TextBlock.th">
++    <Setter Property="FontSize" Value="11.5" />
++    <Setter Property="Foreground" Value="{StaticResource Text.Heading}" />
++    <Setter Property="Padding" Value="11,7" />
++  </Style>
++
++  <!-- 步骤行 .tr -->
++  <Style Selector="Button.stepRow">
++    <Setter Property="Padding" Value="0" />
++    <Setter Property="MinHeight" Value="30" />
++    <Setter Property="Background" Value="Transparent" />
++    <Setter Property="BorderThickness" Value="0,0,0,1" />
++    <Setter Property="BorderBrush" Value="{StaticResource Table.RowDivider}" />
++    <Setter Property="CornerRadius" Value="0" />
++    <Setter Property="Cursor" Value="Hand" />
++    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
++    <Setter Property="Template">
++      <ControlTemplate>
++        <Border Background="{TemplateBinding Background}"
++                BorderBrush="{TemplateBinding BorderBrush}"
++                BorderThickness="{TemplateBinding BorderThickness}"
++                Padding="{TemplateBinding Padding}">
++          <ContentPresenter Content="{TemplateBinding Content}"
++                            HorizontalAlignment="Stretch" VerticalAlignment="Center" />
++        </Border>
++      </ControlTemplate>
++    </Setter>
++  </Style>
++
++  <Style Selector="Button.stepRow:pointerover">
++    <Setter Property="Background" Value="{StaticResource Table.RowHover}" />
++  </Style>
++
++  <!-- 选中用绿色实底，悬停用蓝色。两者不能混：蓝色是"鼠标在这"，绿色是"当前编的是这个" -->
++  <Style Selector="Button.stepRow.selected">
++    <Setter Property="Background" Value="{StaticResource Table.RowSelected}" />
++  </Style>
++
++  <Style Selector="Button.stepRow.selected:pointerover">
++    <Setter Property="Background" Value="{StaticResource Table.RowSelected}" />
++  </Style>
++
++  <Style Selector="TextBlock.stepNo">
++    <Setter Property="FontSize" Value="11" />
++    <Setter Property="Foreground" Value="{StaticResource Text.Tertiary}" />
++    <Setter Property="MinWidth" Value="15" />
++  </Style>
++
++  <Style Selector="TextBlock.td">
++    <Setter Property="FontSize" Value="{StaticResource Font.Size.Base}" />
++    <Setter Property="Foreground" Value="{StaticResource Text.Primary}" />
++    <Setter Property="Padding" Value="11,5" />
++    <Setter Property="VerticalAlignment" Value="Center" />
++    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
++  </Style>
++
++  <Style Selector="TextBlock.td.dim">
++    <Setter Property="Foreground" Value="{StaticResource Text.Secondary}" />
++  </Style>
++
++  <!-- 本机没有这个动词。方法多半来自装了别的驱动的机器 -->
++  <Style Selector="TextBlock.td.missing">
++    <Setter Property="Foreground" Value="{StaticResource Issue.Error}" />
++  </Style>
++
++  <!-- 参数列里的字面量与胶囊 -->
++  <Style Selector="TextBlock.segLiteral">
++    <Setter Property="FontSize" Value="11.5" />
++    <Setter Property="Foreground" Value="{StaticResource Text.Body}" />
++    <Setter Property="VerticalAlignment" Value="Center" />
++  </Style>
++
++  <Style Selector="Border.segChip">
++    <Setter Property="BorderThickness" Value="1" />
++    <Setter Property="CornerRadius" Value="3" />
++    <Setter Property="Padding" Value="4,0" />
++    <Setter Property="Margin" Value="0,1" />
++    <Setter Property="VerticalAlignment" Value="Center" />
++  </Style>
++
++  <Style Selector="Border.segChip TextBlock">
++    <Setter Property="FontSize" Value="11" />
++  </Style>
++
++  <Style Selector="Border.segChip.reference">
++    <Setter Property="Background" Value="{StaticResource Chip.ReferenceBackground}" />
++    <Setter Property="BorderBrush" Value="{StaticResource Chip.ReferenceBorder}" />
++  </Style>
++
++  <Style Selector="Border.segChip.reference TextBlock">
++    <Setter Property="Foreground" Value="{StaticResource Chip.ReferenceForeground}" />
++  </Style>
++
++  <Style Selector="Border.segChip.resolved">
++    <Setter Property="Background" Value="{StaticResource Chip.ResolvedBackground}" />
++    <Setter Property="BorderBrush" Value="{StaticResource Chip.ResolvedBorder}" />
++  </Style>
++
++  <Style Selector="Border.segChip.resolved TextBlock">
++    <Setter Property="Foreground" Value="{StaticResource Chip.ResolvedForeground}" />
++  </Style>
++
++  <Style Selector="Border.segChip.missing">
++    <Setter Property="Background" Value="{StaticResource Chip.MissingBackground}" />
++    <Setter Property="BorderBrush" Value="{StaticResource Chip.MissingBorder}" />
++  </Style>
++
++  <Style Selector="Border.segChip.missing TextBlock">
++    <Setter Property="Foreground" Value="{StaticResource Chip.MissingForeground}" />
++  </Style>
++
++  <!-- 变量行 .vrow -->
++  <Style Selector="Button.varRow">
++    <Setter Property="Padding" Value="13,9" />
++    <Setter Property="Background" Value="{StaticResource Panel.Surface}" />
++    <Setter Property="BorderThickness" Value="0,0,0,1" />
++    <Setter Property="BorderBrush" Value="{StaticResource Card.MetaDivider}" />
++    <Setter Property="CornerRadius" Value="0" />
++    <Setter Property="Cursor" Value="Hand" />
++    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
++    <Setter Property="Template">
++      <ControlTemplate>
++        <Border Background="{TemplateBinding Background}"
++                BorderBrush="{TemplateBinding BorderBrush}"
++                BorderThickness="{TemplateBinding BorderThickness}"
++                Padding="{TemplateBinding Padding}">
++          <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Stretch" />
++        </Border>
++      </ControlTemplate>
++    </Setter>
++  </Style>
++
++  <Style Selector="Button.varRow:pointerover">
++    <Setter Property="Background" Value="{StaticResource Table.RowHover}" />
++  </Style>
++
++  <Style Selector="Button.varRow.selected">
++    <Setter Property="Background" Value="{StaticResource VarRow.SelectedBackground}" />
++    <Setter Property="BorderThickness" Value="3,0,0,1" />
++    <Setter Property="BorderBrush" Value="{StaticResource VarRow.SelectedBar}" />
++  </Style>
++
++  <Style Selector="TextBlock.varKey">
++    <Setter Property="FontSize" Value="12.5" />
++    <Setter Property="Foreground" Value="{StaticResource Text.Primary}" />
++    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
++  </Style>
++
++  <!-- 「批次可覆盖 / 配方固定」标签。整页最该被一眼看见的东西 -->
++  <Style Selector="Border.scopeTag">
++    <Setter Property="BorderThickness" Value="1" />
++    <Setter Property="BorderBrush" Value="{StaticResource Scope.FixedBorder}" />
++    <Setter Property="CornerRadius" Value="9" />
++    <Setter Property="Padding" Value="8,1" />
++    <Setter Property="VerticalAlignment" Value="Center" />
++  </Style>
++
++  <Style Selector="Border.scopeTag TextBlock">
++    <Setter Property="FontSize" Value="10.5" />
++    <Setter Property="Foreground" Value="{StaticResource Scope.FixedForeground}" />
++  </Style>
++
++  <Style Selector="Border.scopeTag.editable">
++    <Setter Property="Background" Value="{StaticResource Scope.EditableBackground}" />
++    <Setter Property="BorderBrush" Value="{StaticResource Scope.EditableBackground}" />
++  </Style>
++
++  <Style Selector="Border.scopeTag.editable TextBlock">
++    <Setter Property="Foreground" Value="{StaticResource Scope.EditableForeground}" />
++  </Style>
++
++  <Style Selector="TextBlock.micro.dim">
++    <Setter Property="Foreground" Value="{StaticResource Text.Tertiary}" />
++  </Style>
++
++  <Style Selector="TextBlock.note.error">
++    <Setter Property="Foreground" Value="{StaticResource Issue.Error}" />
++  </Style>
++
+ </Styles>
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Icons.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Icons.axaml
+index b5a8f92..da0c8cb 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Icons.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Icons.axaml
+@@ -125,4 +125,17 @@
+   <StreamGeometry x:Key="Icon.IssueWarn.Dot">M7.1,11.6 A0.9,0.9 0 1 1 8.9,11.6 A0.9,0.9 0 1 1 7.1,11.6 Z</StreamGeometry>
+   <StreamGeometry x:Key="Icon.IssueError.Stroke">M1.6,8 A6.4,6.4 0 1 1 14.4,8 A6.4,6.4 0 1 1 1.6,8 Z M5.8,5.8 L10.2,10.2 M10.2,5.8 L5.8,10.2</StreamGeometry>
+ 
++
++  <!-- ============ 配方页工具条 (16×16) ============ -->
++
++  <!-- 删除：垃圾桶 -->
++  <StreamGeometry x:Key="Icon.Trash.Stroke">M3,4 H13 M6.5,4 V2.5 H9.5 V4 M4.2,4 L5,14 H11 L11.8,4</StreamGeometry>
++
++  <!-- 上移 / 下移 -->
++  <StreamGeometry x:Key="Icon.MoveUp.Stroke">M8,14 V3 M3,8 L8,3 L13,8</StreamGeometry>
++  <StreamGeometry x:Key="Icon.MoveDown.Stroke">M8,2 V13 M3,8 L8,13 L13,8</StreamGeometry>
++
++  <!-- 另存为副本：两张叠起来的纸 -->
++  <StreamGeometry x:Key="Icon.Duplicate.Stroke">M2,2 H10 V12 H2 Z M6,5 H14 V14 H6 Z</StreamGeometry>
++
+ </ResourceDictionary>
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/TaskIcons.axaml b/src/next/BioFoundry.Next.Desktop/Themes/TaskIcons.axaml
+new file mode 100644
+index 0000000..8ae29fd
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Desktop/Themes/TaskIcons.axaml
+@@ -0,0 +1,326 @@
++<ResourceDictionary xmlns="https://github.com/avaloniaui"
++                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
++
++  <!--
++    SOP 动词图标。坐标系统一 32×32，照原型 orrery.html 的 TASKS 图标改写。
++
++    键名规则：TaskIcon.{key}，key 由 TaskIcons.KeyFor 给出——
++    默认取动词的**类别**（类别从第三刀起就是纯显示用途，给图标分组正是它该干的活），
++    个别长得该不一样的动词单独覆盖（加液是注射器、加固体是天平勺，两者都在 Dosing 下）。
++
++    <b>驱动带来的陌生动词会落到类别图标上。</b>所以这里必须把
++    InstrumentCategory 的每一个值都画出来，一个都不能少——
++    缺一个，那一类的动词在库里就是一张空白卡，看起来像加载失败。
++
++    画法：单色线稿，描边 #3a3a3a，作用端用一支强调色。
++    不跟随主题——它们是器物，不是界面元素。
++  -->
++
++  <!-- ============ 类别图标（每个 InstrumentCategory 都要有） ============ -->
++
++  <!-- 其他 / 不绑定硬件：流程节点 -->
++  <DrawingImage x:Key="TaskIcon.Misc">
++    <DrawingGroup>
++      <GeometryDrawing Geometry="M6,9 H26 M6,16 H26 M6,23 H18">
++        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.8" LineCap="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++    </DrawingGroup>
++  </DrawingImage>
++
++  <!-- 反应位：容器 + 搅拌旋涡 -->
++  <DrawingImage x:Key="TaskIcon.Reactor">
++    <DrawingGroup>
++      <GeometryDrawing Brush="#eef4fb" Geometry="M9,5 H23 V20 A7,7 0 0 1 9,20 Z">
++        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" LineJoin="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Geometry="M12,18 A4,4 0 0 0 20,18">
++        <GeometryDrawing.Pen><Pen Brush="#5b7f95" Thickness="1.4" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Geometry="M6,5 H26">
++        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.8" LineCap="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++    </DrawingGroup>
++  </DrawingImage>
++
++  <!-- 温控：温度计 + 刻度 -->
++  <DrawingImage x:Key="TaskIcon.Thermal">
++    <DrawingGroup>
++      <GeometryDrawing Brush="#ffffff" Geometry="M11,4 A5,5 0 0 1 21,4 V21 A5,5 0 0 1 11,21 Z">
++        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Brush="#f0dcd8" Geometry="M11,24 A5,5 0 1 1 21,24 A5,5 0 1 1 11,24 Z">
++        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Geometry="M16,9 V22">
++        <GeometryDrawing.Pen><Pen Brush="#c0392b" Thickness="2.4" LineCap="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Geometry="M23,9 H28 M23,14 H28 M23,19 H28">
++        <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1.3" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++    </DrawingGroup>
++  </DrawingImage>
++
++  <!-- 加料：注射器 -->
++  <DrawingImage x:Key="TaskIcon.Dosing">
++    <DrawingGroup>
++      <GeometryDrawing Brush="#eef4fb" Geometry="M6,10 H21 V19 H6 Z">
++        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" LineJoin="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Geometry="M21,14.5 H28 M3,10 V19 M10,10 V19 M14,10 V19">
++        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" LineCap="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++    </DrawingGroup>
++  </DrawingImage>
++
++  <!-- 称量：天平 -->
++  <DrawingImage x:Key="TaskIcon.Balance">
++    <DrawingGroup>
++      <GeometryDrawing Geometry="M16,5 V23 M8,27 H24 M6,12 H26">
++        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" LineCap="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Brush="#eef1f4" Geometry="M6,12 L3,19 H9 Z">
++        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.2" LineJoin="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Brush="#eef1f4" Geometry="M26,12 L29,19 H23 Z">
++        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.2" LineJoin="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++    </DrawingGroup>
++  </DrawingImage>
++
++  <!-- 过滤：漏斗 -->
++  <DrawingImage x:Key="TaskIcon.Filtration">
++    <DrawingGroup>
++      <GeometryDrawing Brush="#edf4ed" Geometry="M6,5 H26 L19,15 V26 H13 V15 Z">
++        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" LineJoin="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Geometry="M11,10 H21">
++        <GeometryDrawing.Pen><Pen Brush="#5b7f95" Thickness="1.3" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++    </DrawingGroup>
++  </DrawingImage>
++
++  <!-- 浓缩：烧瓶 + 蒸汽 -->
++  <DrawingImage x:Key="TaskIcon.Evaporation">
++    <DrawingGroup>
++      <GeometryDrawing Brush="#eef1f4" Geometry="M16,12 C21,19 24,21 24,24 A8,8 0 0 1 8,24 C8,21 11,19 16,12 Z">
++        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" LineJoin="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Geometry="M13,3 C15,5 15,7 13,9 M19,3 C21,5 21,7 19,9">
++        <GeometryDrawing.Pen><Pen Brush="#7a9ab0" Thickness="1.4" LineCap="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++    </DrawingGroup>
++  </DrawingImage>
++
++  <!-- 输液泵：泵头 + 流向 -->
++  <DrawingImage x:Key="TaskIcon.FlowPump">
++    <DrawingGroup>
++      <GeometryDrawing Brush="#eef4fb" Geometry="M6,10 A10,10 0 1 1 26,10 A10,10 0 1 1 6,10 Z">
++        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Geometry="M16,10 L23,5">
++        <GeometryDrawing.Pen><Pen Brush="#2f8f49" Thickness="2" LineCap="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Geometry="M4,25 H28 M24,21 L28,25 L24,29">
++        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" LineCap="Round" LineJoin="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++    </DrawingGroup>
++  </DrawingImage>
++
++  <!-- 流动反应器：盘管 -->
++  <DrawingImage x:Key="TaskIcon.FlowReactor">
++    <DrawingGroup>
++      <GeometryDrawing Geometry="M3,8 H22 A4,4 0 0 1 22,16 H10 A4,4 0 0 0 10,24 H29">
++        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.8" LineCap="Round" LineJoin="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++    </DrawingGroup>
++  </DrawingImage>
++
++  <!-- 背压阀：压力表 -->
++  <DrawingImage x:Key="TaskIcon.BackPressure">
++    <DrawingGroup>
++      <GeometryDrawing Brush="#ffffff" Geometry="M5,15 A11,11 0 1 1 27,15 A11,11 0 1 1 5,15 Z">
++        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Geometry="M16,15 L22,10">
++        <GeometryDrawing.Pen><Pen Brush="#c0392b" Thickness="2" LineCap="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Geometry="M16,4 V7 M27,15 H24 M16,26 V23 M5,15 H8">
++        <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1.4" LineCap="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++    </DrawingGroup>
++  </DrawingImage>
++
++  <!-- 切换阀 -->
++  <DrawingImage x:Key="TaskIcon.Valve">
++    <DrawingGroup>
++      <GeometryDrawing Brush="#eef1f4" Geometry="M3,12 H29 V20 H3 Z">
++        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" LineJoin="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Geometry="M16,12 V5 M11,5 H21 M16,20 V27">
++        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.8" LineCap="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++    </DrawingGroup>
++  </DrawingImage>
++
++  <!-- 存储：料架 -->
++  <DrawingImage x:Key="TaskIcon.Storage">
++    <DrawingGroup>
++      <GeometryDrawing Brush="#ffffff" Geometry="M4,6 H28 V26 H4 Z">
++        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" LineJoin="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Geometry="M4,16 H28 M12,6 V26 M20,6 V26">
++        <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1.3" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++    </DrawingGroup>
++  </DrawingImage>
++
++  <!-- 分析：仪器 + 谱图 -->
++  <DrawingImage x:Key="TaskIcon.Analytical">
++    <DrawingGroup>
++      <GeometryDrawing Brush="#eef1f4" Geometry="M4,6 H28 V26 H4 Z">
++        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" LineJoin="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Geometry="M7,21 L11,21 L13,11 L16,23 L19,15 L21,21 L25,21">
++        <GeometryDrawing.Pen><Pen Brush="#2f8f49" Thickness="1.6" LineCap="Round" LineJoin="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++    </DrawingGroup>
++  </DrawingImage>
++
++  <!-- 机械臂 / 搬运 -->
++  <DrawingImage x:Key="TaskIcon.Robot">
++    <DrawingGroup>
++      <GeometryDrawing Geometry="M4,27 H28 M8,27 V15 L15,7 L20,12">
++        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.9" LineCap="Round" LineJoin="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Brush="#eef1f4" Geometry="M19,9 H28 V16 H19 Z">
++        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.7" LineJoin="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Brush="#3a3a3a" Geometry="M12,7 A3,3 0 1 1 18,7 A3,3 0 1 1 12,7 Z" />
++    </DrawingGroup>
++  </DrawingImage>
++
++  <!-- 液体转移：移液头 -->
++  <DrawingImage x:Key="TaskIcon.LiquidTransfer">
++    <DrawingGroup>
++      <GeometryDrawing Brush="#eef4fb" Geometry="M12,3 H20 V14 L17,20 V26 H15 V20 L12,14 Z">
++        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" LineJoin="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Geometry="M5,26 H27">
++        <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1.4" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++    </DrawingGroup>
++  </DrawingImage>
++
++  <!-- ============ 单独覆盖的动词 ============ -->
++
++  <!-- 加固体：勺 + 粉料 -->
++  <DrawingImage x:Key="TaskIcon.DoseSolid">
++    <DrawingGroup>
++      <GeometryDrawing Brush="#eee6d6" Geometry="M5,17 A7,5 0 1 1 19,17 A7,5 0 1 1 5,17 Z">
++        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Geometry="M19,15 L28,7">
++        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.8" LineCap="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Brush="#8a7550" Geometry="M9,25 A1.2,1.2 0 1 1 11.4,25 A1.2,1.2 0 1 1 9,25 Z M14,27 A1.2,1.2 0 1 1 16.4,27 A1.2,1.2 0 1 1 14,27 Z" />
++    </DrawingGroup>
++  </DrawingImage>
++
++  <!-- 滴加：滴管 + 液滴。控速加料，和一次性加液不是一回事 -->
++  <DrawingImage x:Key="TaskIcon.Dropwise">
++    <DrawingGroup>
++      <GeometryDrawing Brush="#eef4fb" Geometry="M11,3 H21 V13 L17,17 H15 L11,13 Z">
++        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" LineJoin="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Brush="#1a91d6" Geometry="M16,20 C18,23 19,24.5 19,26 A3,3 0 1 1 13,26 C13,24.5 14,23 16,20 Z" />
++      <GeometryDrawing Geometry="M4,17 H8 M24,17 H28">
++        <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1.3" LineCap="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++    </DrawingGroup>
++  </DrawingImage>
++
++  <!-- 淬灭：加料 + 停止 -->
++  <DrawingImage x:Key="TaskIcon.Quench">
++    <DrawingGroup>
++      <GeometryDrawing Brush="#eef4fb" Geometry="M9,3 H19 V12 L15,17 H13 L9,12 Z">
++        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" LineJoin="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Brush="#d9695c" Geometry="M15,23 A8,8 0 1 1 31,23 A8,8 0 1 1 15,23 Z">
++        <GeometryDrawing.Pen><Pen Brush="#b02b21" Thickness="1.4" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Geometry="M19,23 H27">
++        <GeometryDrawing.Pen><Pen Brush="#ffffff" Thickness="2.2" LineCap="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++    </DrawingGroup>
++  </DrawingImage>
++
++  <!-- 保温：温度计 + 水平线（守住一个值） -->
++  <DrawingImage x:Key="TaskIcon.ThermalHold">
++    <DrawingGroup>
++      <GeometryDrawing Brush="#ffffff" Geometry="M8,4 A4,4 0 0 1 16,4 V20 A4,4 0 0 1 8,20 Z">
++        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Brush="#f0dcd8" Geometry="M7.5,24 A4.5,4.5 0 1 1 16.5,24 A4.5,4.5 0 1 1 7.5,24 Z">
++        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Geometry="M12,9 V22">
++        <GeometryDrawing.Pen><Pen Brush="#c0392b" Thickness="2.2" LineCap="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Geometry="M19,14 H29">
++        <GeometryDrawing.Pen><Pen Brush="#2f8f49" Thickness="2" LineCap="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++    </DrawingGroup>
++  </DrawingImage>
++
++  <!-- 取料：从料架取出 -->
++  <DrawingImage x:Key="TaskIcon.Take">
++    <DrawingGroup>
++      <GeometryDrawing Brush="#ffffff" Geometry="M3,10 H15 V26 H3 Z">
++        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" LineJoin="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Geometry="M3,18 H15 M9,10 V26">
++        <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1.2" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Geometry="M18,17 H29 M25,12 L30,17 L25,22">
++        <GeometryDrawing.Pen><Pen Brush="#2f8f49" Thickness="2" LineCap="Round" LineJoin="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++    </DrawingGroup>
++  </DrawingImage>
++
++  <!-- 存回：放回料架 -->
++  <DrawingImage x:Key="TaskIcon.Store">
++    <DrawingGroup>
++      <GeometryDrawing Brush="#ffffff" Geometry="M17,10 H29 V26 H17 Z">
++        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" LineJoin="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Geometry="M17,18 H29 M23,10 V26">
++        <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1.2" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Geometry="M14,17 H3 M7,12 L2,17 L7,22">
++        <GeometryDrawing.Pen><Pen Brush="#2f8f49" Thickness="2" LineCap="Round" LineJoin="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++    </DrawingGroup>
++  </DrawingImage>
++
++  <!-- 等待条件：沙漏 -->
++  <DrawingImage x:Key="TaskIcon.Wait">
++    <DrawingGroup>
++      <GeometryDrawing Brush="#f4ecd8" Geometry="M11,3 C11,10 21,13 21,16 C21,19 11,22 11,29 H21 C21,22 11,19 11,16 C11,13 21,10 21,3 Z">
++        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.6" LineJoin="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Geometry="M9,3 H23 M9,29 H23">
++        <GeometryDrawing.Pen><Pen Brush="#3a3a3a" Thickness="1.8" LineCap="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++    </DrawingGroup>
++  </DrawingImage>
++
++  <!-- 运行过程：宏 -->
++  <DrawingImage x:Key="TaskIcon.Macro">
++    <DrawingGroup>
++      <GeometryDrawing Brush="#5b7fbf" Geometry="M4,7 H20 L27,16 L20,25 H4 L11,16 Z">
++        <GeometryDrawing.Pen><Pen Brush="#3f5c8f" Thickness="1.3" LineJoin="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++    </DrawingGroup>
++  </DrawingImage>
++
++</ResourceDictionary>
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
+index fac2948..b30298e 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
+@@ -328,6 +328,48 @@
+   <SolidColorBrush x:Key="Step.SelectedBorder" Color="{StaticResource Palette.Purple700}" />
+   <SolidColorBrush x:Key="Step.Foreground" Color="#1f1f1f" />
+ 
++  <!-- ============ 配方页 ============ -->
++
++  <!-- 面板底色。原型 .pw / .pp 是纯白，.side 是浅灰 -->
++  <SolidColorBrush x:Key="Panel.Surface" Color="{StaticResource Palette.White}" />
++  <SolidColorBrush x:Key="Table.HeaderBackground" Color="{StaticResource Palette.Gray050}" />
++  <SolidColorBrush x:Key="Table.RowHover" Color="{StaticResource Palette.BlueTintSoft}" />
++  <!-- 选中行用绿色实底（原型 .tr.on 的 —c-green-p）。蓝色留给悬停，两者不能混 -->
++  <SolidColorBrush x:Key="Table.RowSelected" Color="#CFE6B8" />
++  <SolidColorBrush x:Key="Table.RowDivider" Color="#F6F6F6" />
++
++  <!-- 动词库卡片 -->
++  <SolidColorBrush x:Key="TaskCard.HoverBackground" Color="{StaticResource Palette.BlueTintSoft}" />
++  <SolidColorBrush x:Key="TaskCard.HoverBorder" Color="#9ED3F0" />
++
++  <!-- 变量引用胶囊。三种颜色对应三件不同的事，不能合并成一个"高亮" -->
++  <SolidColorBrush x:Key="Chip.ReferenceBackground" Color="#EEF4FB" />
++  <SolidColorBrush x:Key="Chip.ReferenceBorder" Color="#CFE0F0" />
++  <SolidColorBrush x:Key="Chip.ReferenceForeground" Color="#1A70B8" />
++  <SolidColorBrush x:Key="Chip.ResolvedBackground" Color="{StaticResource Palette.GreenWash}" />
++  <SolidColorBrush x:Key="Chip.ResolvedBorder" Color="#CBE4D3" />
++  <SolidColorBrush x:Key="Chip.ResolvedForeground" Color="{StaticResource Palette.Green600}" />
++  <SolidColorBrush x:Key="Chip.MissingBackground" Color="{StaticResource Palette.DangerWash}" />
++  <SolidColorBrush x:Key="Chip.MissingBorder" Color="#E8C4BF" />
++  <SolidColorBrush x:Key="Chip.MissingForeground" Color="{StaticResource Palette.Danger}" />
++
++  <!-- 「批次可覆盖」标签。这一枚是整页最该被看见的东西 -->
++  <SolidColorBrush x:Key="Scope.FixedForeground" Color="{StaticResource Palette.Ink400}" />
++  <SolidColorBrush x:Key="Scope.FixedBorder" Color="{StaticResource Palette.Border}" />
++  <SolidColorBrush x:Key="Scope.EditableBackground" Color="{StaticResource Palette.Green600}" />
++  <SolidColorBrush x:Key="Scope.EditableForeground" Color="{StaticResource Palette.White}" />
++
++  <!-- 变量行 -->
++  <SolidColorBrush x:Key="VarRow.SelectedBackground" Color="{StaticResource Palette.GreenWash}" />
++  <SolidColorBrush x:Key="VarRow.SelectedBar" Color="{StaticResource Palette.Green600}" />
++
++  <!-- 底部面板页签 -->
++  <SolidColorBrush x:Key="Tab.Foreground" Color="{StaticResource Palette.Ink600}" />
++  <SolidColorBrush x:Key="Tab.ActiveForeground" Color="{StaticResource Palette.Blue600}" />
++
++  <!-- 能力标识用等宽感的蓝色。写能力不写型号，这一处要看得出是"标识符"而不是散文 -->
++  <SolidColorBrush x:Key="Capability.Foreground" Color="{StaticResource Palette.Blue600}" />
++
+   <!-- ============ 尺寸 ============ -->
+   <x:Double x:Key="Size.TitleBarHeight">30</x:Double>
+   <x:Double x:Key="Size.MenuBarHeight">52</x:Double>
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/MainWindowViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/MainWindowViewModel.cs
+index 7ca99b3..b380646 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/MainWindowViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/MainWindowViewModel.cs
+@@ -9,7 +9,7 @@ using BioFoundry.Next.Desktop.Mvvm;
+ using BioFoundry.Next.Desktop.Navigation;
+ using BioFoundry.Next.Desktop.Services;
+ using BioFoundry.Next.Desktop.ViewModels.Layout;
+-using BioFoundry.Next.Desktop.ViewModels.Process;
++using BioFoundry.Next.Desktop.ViewModels.Recipe;
+ 
+ namespace BioFoundry.Next.Desktop.ViewModels;
+ 
+@@ -36,7 +36,7 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
+ 
+         Start = new StartViewModel(library, session, store, clock, identity, this, fileDialog, requestExit);
+         Layout = new LayoutViewModel(catalog, session);
+-        Process = new ProcessViewModel(session, operations, catalog);
++        Recipe = new RecipeViewModel(session, operations);
+ 
+         NavigateCommand = new RelayCommand(
+             parameter =>
+@@ -62,7 +62,8 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
+             RaisePropertyChanged(nameof(HasProgram));
+             RaisePropertyChanged(nameof(HasUnsavedChanges));
+             RaisePropertyChanged(nameof(LayoutMenuHint));
+-            RaisePropertyChanged(nameof(ProcessMenuHint));
++            RaisePropertyChanged(nameof(RecipeMenuHint));
++            RaisePropertyChanged(nameof(BatchMenuHint));
+             RaisePropertyChanged(nameof(UserDisplayName));
+             RaisePropertyChanged(nameof(RoleText));
+             RaisePropertyChanged(nameof(IsSimulation));
+@@ -84,7 +85,7 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
+ 
+     public LayoutViewModel Layout { get; }
+ 
+-    public ProcessViewModel Process { get; }
++    public RecipeViewModel Recipe { get; }
+ 
+     public RelayCommand NavigateCommand { get; }
+ 
+@@ -118,13 +119,14 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
+ 
+     public bool IsStart => Current == AppView.Start;
+     public bool IsLayout => Current == AppView.Layout;
+-    public bool IsProcess => Current == AppView.Process;
++    public bool IsRecipe => Current == AppView.Recipe;
++    public bool IsBatch => Current == AppView.Batch;
+     public bool IsSchedule => Current == AppView.Schedule;
+     public bool IsRun => Current == AppView.Run;
+-    public bool IsAdvanced => Current == AppView.Advanced;
++    public bool IsEngineering => Current == AppView.Engineering;
+ 
+     /// <summary>还没实现的页面走统一的占位视图。已实现的页面加进上面的判断后，从这里去掉。</summary>
+-    public bool IsPlaceholderView => !IsStart && !IsLayout && !IsProcess;
++    public bool IsPlaceholderView => !IsStart && !IsLayout && !IsRecipe;
+ 
+     public string WindowTitle
+     {
+@@ -150,8 +152,11 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
+     /// <summary>Layout 菜单不可用时的说明。可用时返回 null，那样就不会弹提示。</summary>
+     public string? LayoutMenuHint => HasProgram ? null : "先在 Start 页新建或打开一个方法";
+ 
+-    /// <summary>Process 菜单不可用时的说明。和 Layout 同一个道理：流程属于方法。</summary>
+-    public string? ProcessMenuHint => LayoutMenuHint;
++    /// <summary>配方菜单不可用时的说明。和台面同一个道理：配方属于方法。</summary>
++    public string? RecipeMenuHint => LayoutMenuHint;
++
++    /// <summary>批次菜单不可用时的说明。</summary>
++    public string? BatchMenuHint => LayoutMenuHint;
+ 
+     /// <summary>标题栏右侧显示的人。身份来自 IIdentityContext，不再由会话兼职。</summary>
+     public string UserDisplayName => _identity.Current?.DisplayName ?? "未登录";
+@@ -182,9 +187,9 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
+         {
+             _ = Layout.LoadAsync();
+         }
+-        else if (view == AppView.Process)
++        else if (view == AppView.Recipe)
+         {
+-            _ = Process.LoadAsync();
++            _ = Recipe.LoadAsync();
+         }
+     }
+ 
+@@ -193,7 +198,7 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
+ 
+     private static readonly string[] ViewFlagNames =
+     [
+-        nameof(Current), nameof(IsStart), nameof(IsLayout), nameof(IsProcess),
+-        nameof(IsSchedule), nameof(IsRun), nameof(IsAdvanced), nameof(IsPlaceholderView)
++        nameof(Current), nameof(IsStart), nameof(IsLayout), nameof(IsRecipe), nameof(IsBatch),
++        nameof(IsSchedule), nameof(IsRun), nameof(IsEngineering), nameof(IsPlaceholderView)
+     ];
+ }
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Process/ProcessDeviceViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Process/ProcessDeviceViewModel.cs
+deleted file mode 100644
+index 4ef1680..0000000
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Process/ProcessDeviceViewModel.cs
++++ /dev/null
+@@ -1,65 +0,0 @@
+-using System.Collections.ObjectModel;
+-using BioFoundry.Next.Core.Processes;
+-using BioFoundry.Next.Desktop.Mvvm;
+-
+-namespace BioFoundry.Next.Desktop.ViewModels.Process;
+-
+-/// <summary>
+-/// 左侧列表里的一台仪器（或"工作流"那一组），展开后是它能提供的操作。
+-/// </summary>
+-/// <remarks>
+-/// 手册第 2 页：「At left, you will see all available processes for each instrument.」
+-/// 注意是**台面上已经放了的仪器**，不是整个仪器目录——
+-/// 没摆到台面上的仪器不该出现在这里，否则用户能拖出一个根本不存在的设备的步骤。
+-/// </remarks>
+-public sealed class ProcessDeviceViewModel : ObservableObject
+-{
+-    private bool _isExpanded;
+-
+-    public ProcessDeviceViewModel(
+-        Guid? instrumentId, string displayName, string categoryKey,
+-        IReadOnlyList<ProcessOperationViewModel> operations)
+-    {
+-        InstrumentId = instrumentId;
+-        DisplayName = displayName;
+-        CategoryKey = categoryKey;
+-        Operations = new ObservableCollection<ProcessOperationViewModel>(operations);
+-    }
+-
+-    /// <summary>台面上那台仪器的 ID。"工作流"那一组不绑定仪器，为 null。</summary>
+-    public Guid? InstrumentId { get; }
+-
+-    public string DisplayName { get; }
+-
+-    /// <summary>类别键，界面拼成 <c>Category.{0}</c> 取左侧色条颜色。</summary>
+-    public string CategoryKey { get; }
+-
+-    public ObservableCollection<ProcessOperationViewModel> Operations { get; }
+-
+-    /// <summary>这台仪器一个操作都不提供。多半是驱动还没接进来。</summary>
+-    public bool HasNoOperations => Operations.Count == 0;
+-
+-    public bool IsExpanded
+-    {
+-        get => _isExpanded;
+-        set => Set(ref _isExpanded, value);
+-    }
+-}
+-
+-/// <summary>仪器展开后的一条操作。点一下把它追加到当前选中的流程列。</summary>
+-public sealed class ProcessOperationViewModel
+-{
+-    public ProcessOperationViewModel(ProcessOperation operation, RelayCommand addCommand)
+-    {
+-        Operation = operation;
+-        AddCommand = addCommand;
+-    }
+-
+-    public ProcessOperation Operation { get; }
+-
+-    public string DisplayName => Operation.DisplayName;
+-
+-    public string Description => Operation.Description;
+-
+-    public RelayCommand AddCommand { get; }
+-}
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Process/ProcessSequenceViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Process/ProcessSequenceViewModel.cs
+deleted file mode 100644
+index cb97651..0000000
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Process/ProcessSequenceViewModel.cs
++++ /dev/null
+@@ -1,78 +0,0 @@
+-using System.Collections.ObjectModel;
+-using BioFoundry.Next.Core.Processes;
+-using BioFoundry.Next.Desktop.Mvvm;
+-
+-namespace BioFoundry.Next.Desktop.ViewModels.Process;
+-
+-/// <summary>流程页里的一列工序序列。</summary>
+-public sealed class ProcessSequenceViewModel : ObservableObject
+-{
+-    private readonly ProcessSequence _model;
+-
+-    public ProcessSequenceViewModel(ProcessSequence model)
+-    {
+-        _model = model;
+-    }
+-
+-    public Guid Id => _model.Id;
+-
+-    public ProcessSequence Model => _model;
+-
+-    public ProcessSequenceKind Kind => _model.Kind;
+-
+-    public string Name
+-    {
+-        get => _model.Name;
+-        set
+-        {
+-            if (_model.Name == value)
+-            {
+-                return;
+-            }
+-
+-            _model.Name = value;
+-            RaisePropertyChanged();
+-        }
+-    }
+-
+-    public string VesselSpec
+-    {
+-        get => _model.VesselSpec;
+-        set
+-        {
+-            if (_model.VesselSpec == value)
+-            {
+-                return;
+-            }
+-
+-            _model.VesselSpec = value;
+-            RaisePropertyChanged();
+-        }
+-    }
+-
+-    /// <summary>启动/收尾序列不能删。</summary>
+-    public bool IsRemovable => _model.IsRemovable;
+-
+-    public ObservableCollection<ProcessStepViewModel> Steps { get; } = new();
+-
+-    /// <summary>这一列还没有任何步骤。</summary>
+-    public bool IsEmpty => Steps.Count == 0;
+-
+-    /// <summary>
+-    /// 这条序列没有取料步骤。
+-    /// </summary>
+-    /// <remarks>
+-    /// 一条主工序通常以「取料」开头，交代物料从哪来。
+-    /// 不满足不一定是错的——物料也可能是上一条序列交接过来的，
+-    /// 所以这里只提示，不拦人。启动/收尾本来就不取料，不参与这个提示。
+-    /// </remarks>
+-    public bool LacksEntry => Kind == ProcessSequenceKind.Main
+-                               && Steps.Count > 0
+-                               && !Steps.Any(s => s.IsEntry);
+-
+-    public void RaiseStepsChanged()
+-    {
+-        RaisePropertyChanged(nameof(IsEmpty));
+-        RaisePropertyChanged(nameof(LacksEntry));
+-    }
+-}
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Process/ProcessStepViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Process/ProcessStepViewModel.cs
+deleted file mode 100644
+index d3403b3..0000000
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Process/ProcessStepViewModel.cs
++++ /dev/null
+@@ -1,78 +0,0 @@
+-using BioFoundry.Next.Core.Processes;
+-using BioFoundry.Next.Desktop.Mvvm;
+-
+-namespace BioFoundry.Next.Desktop.ViewModels.Process;
+-
+-/// <summary>流程列里的一张步骤卡片。</summary>
+-public sealed class ProcessStepViewModel : ObservableObject
+-{
+-    private readonly ProcessStep _model;
+-    private bool _isSelected;
+-
+-    public ProcessStepViewModel(
+-        ProcessStep model,
+-        ProcessOperation? operation,
+-        string? instrumentName,
+-        string categoryKey)
+-    {
+-        _model = model;
+-        Operation = operation;
+-        InstrumentName = instrumentName;
+-        CategoryKey = categoryKey;
+-    }
+-
+-    public Guid Id => _model.Id;
+-
+-    public ProcessStep Model => _model;
+-
+-    /// <summary>对应的操作定义。目录里找不到时为 null——方法可能来自装了别的驱动的机器。</summary>
+-    public ProcessOperation? Operation { get; }
+-
+-    /// <summary>
+-    /// 卡片正文。
+-    /// </summary>
+-    /// <remarks>
+-    /// 操作在目录里找不到时如实说出来，不要显示成空白卡片——
+-    /// 空白卡片会让人以为这一步没内容，实际是这台机器缺对应驱动。
+-    /// </remarks>
+-    public string Label => _model.DisplayName is { Length: > 0 } name
+-        ? name
+-        : Operation?.DisplayName ?? $"未知步骤（{_model.OperationId}）";
+-
+-    /// <summary>竖排在卡片左侧的仪器名。工作流步骤没有仪器，为 null。</summary>
+-    public string? InstrumentName { get; }
+-
+-    public bool HasInstrument => InstrumentName is { Length: > 0 };
+-
+-    /// <summary>类别键，界面拼成 <c>Category.{0}</c> 取左侧色条颜色。</summary>
+-    public string CategoryKey { get; }
+-
+-    /// <summary>操作在目录里找不到。界面要把这件事标出来。</summary>
+-    public bool IsUnknown => Operation is null;
+-
+-    /// <summary>取料步骤。一条主工序通常以它开头。</summary>
+-    public bool IsEntry => Operation?.IsEntry ?? false;
+-
+-    /// <summary>存回步骤。通常在结尾。</summary>
+-    public bool IsExit => Operation?.IsExit ?? false;
+-
+-    /// <summary>
+-    /// 这一步是硬时序：排不进去就不许开跑。界面要把它标出来。
+-    /// </summary>
+-    /// <remarks>
+-    /// 滴加、淬灭、停留反应这类超时会毁批次或出危险，
+-    /// 不能和"搅拌两小时，早半小时也行"用同一种视觉呈现。
+-    /// </remarks>
+-    public bool IsTimingCritical => Model.Timing.Tolerance == TimingTolerance.Critical;
+-
+-    /// <summary>失败时必须自动进入安全态，不能停下来等人。</summary>
+-    public bool NeedsSafeState => Operation?.RequiresSafeStateOnFault ?? false;
+-
+-    public string ToolTipText => Operation?.Description ?? "这一步用到的操作不在当前的仪器目录里";
+-
+-    public bool IsSelected
+-    {
+-        get => _isSelected;
+-        set => Set(ref _isSelected, value);
+-    }
+-}
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Process/ProcessViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Process/ProcessViewModel.cs
+deleted file mode 100644
+index 3109199..0000000
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Process/ProcessViewModel.cs
++++ /dev/null
+@@ -1,491 +0,0 @@
+-using System.Collections.ObjectModel;
+-using BioFoundry.Next.Core.Capabilities;
+-using BioFoundry.Next.Core.Processes;
+-using BioFoundry.Next.Core.Session;
+-using BioFoundry.Next.Core.Workcell;
+-using BioFoundry.Next.Desktop.Mvvm;
+-using CoreWorkcellProcess = BioFoundry.Next.Core.Processes.WorkcellProcess;
+-
+-namespace BioFoundry.Next.Desktop.ViewModels.Process;
+-
+-/// <summary>
+-/// Process 页——把 SOP 里的动作串成调度器能跑的工序。
+-/// </summary>
+-/// <remarks>
+-/// 手册第 13 页把这一页称作「some of the most vital time saving features for
+-/// laboratories that do method development in house」，并且强调
+-/// 「Many methods can be fully developed with fewer than a dozen drop commands」。
+-/// 这一页就是"降低方法编辑门槛"的主战场。
+-///
+-/// 三层结构照手册第 7 页：
+-///   工作站流程（顶部下拉切换）
+-///     ├─ 启动流程   一次性，运行开始时跑
+-///     ├─ 主工序 ×N  中间那些列，绝大部分工作在这里
+-///     └─ 收尾流程   一次性，运行结束时跑
+-/// </remarks>
+-public sealed class ProcessViewModel : ObservableObject
+-{
+-    private readonly IWorkcellSession _session;
+-    private readonly IProcessOperationCatalog _operations;
+-    private readonly IInstrumentCatalog _instruments;
+-
+-    private readonly Dictionary<string, InstrumentDefinition> _definitionsById = new(StringComparer.Ordinal);
+-
+-    private WorkcellProcessViewModel? _selectedProcess;
+-    private ProcessSequenceViewModel? _selectedLane;
+-    private ProcessStepViewModel? _selectedStep;
+-    private bool _definitionsLoaded;
+-
+-    public ProcessViewModel(
+-        IWorkcellSession session,
+-        IProcessOperationCatalog operations,
+-        IInstrumentCatalog instruments)
+-    {
+-        _session = session;
+-        _operations = operations;
+-        _instruments = instruments;
+-
+-        AddWorkcellProcessCommand = new RelayCommand(AddWorkcellProcess, () => HasProgram);
+-        AddLaneCommand = new RelayCommand(AddLane, () => SelectedProcess is not null);
+-        RemoveLaneCommand = new RelayCommand(RemoveLane, () => SelectedLane?.IsRemovable == true);
+-        RemoveStepCommand = new RelayCommand(RemoveStep, () => SelectedStep is not null);
+-        MoveStepUpCommand = new RelayCommand(() => MoveStep(-1), () => CanMoveStep(-1));
+-        MoveStepDownCommand = new RelayCommand(() => MoveStep(1), () => CanMoveStep(1));
+-
+-        // 这两个走参数：模板里点的是哪一项，由 CommandParameter 传进来。
+-        // 让每个条目自带一个闭包命令也行，但那样每次重建列表都要重新造几十个命令对象。
+-        ToggleDeviceCommand = new RelayCommand(parameter =>
+-        {
+-            if (parameter is ProcessDeviceViewModel device)
+-            {
+-                device.IsExpanded = !device.IsExpanded;
+-            }
+-        });
+-
+-        SelectStepCommand = new RelayCommand(parameter =>
+-        {
+-            if (parameter is ProcessStepViewModel step)
+-            {
+-                SelectedStep = step;
+-                SelectedLane = FindLaneOf(step) ?? SelectedLane;
+-            }
+-        });
+-
+-        _session.ProgramChanged += (_, _) => Rebuild();
+-    }
+-
+-    public bool HasProgram => _session.Program is not null;
+-
+-    /// <summary>方法里的工作站流程，顶部下拉的数据源。</summary>
+-    public ObservableCollection<WorkcellProcessViewModel> Processes { get; } = new();
+-
+-    /// <summary>左侧仪器列表。来自**台面上已放置的仪器**，外加一组不绑定仪器的工作流步骤。</summary>
+-    public ObservableCollection<ProcessDeviceViewModel> Devices { get; } = new();
+-
+-    /// <summary>中间的主工序列（不含启动/收尾，那两条在侧边竖栏里）。</summary>
+-    public ObservableCollection<ProcessSequenceViewModel> Lanes { get; } = new();
+-
+-    public RelayCommand AddWorkcellProcessCommand { get; }
+-
+-    public RelayCommand AddLaneCommand { get; }
+-
+-    public RelayCommand RemoveLaneCommand { get; }
+-
+-    public RelayCommand RemoveStepCommand { get; }
+-
+-    public RelayCommand MoveStepUpCommand { get; }
+-
+-    public RelayCommand MoveStepDownCommand { get; }
+-
+-    /// <summary>展开/收起左侧一台仪器。参数是 <see cref="ProcessDeviceViewModel"/>。</summary>
+-    public RelayCommand ToggleDeviceCommand { get; }
+-
+-    /// <summary>选中一张步骤卡片。参数是 <see cref="ProcessStepViewModel"/>。</summary>
+-    public RelayCommand SelectStepCommand { get; }
+-
+-    public WorkcellProcessViewModel? SelectedProcess
+-    {
+-        get => _selectedProcess;
+-        set
+-        {
+-            if (!Set(ref _selectedProcess, value))
+-            {
+-                return;
+-            }
+-
+-            RebuildLanes();
+-            RaiseCommandStates();
+-        }
+-    }
+-
+-    public ProcessSequenceViewModel? SelectedLane
+-    {
+-        get => _selectedLane;
+-        set
+-        {
+-            if (Set(ref _selectedLane, value))
+-            {
+-                RaiseCommandStates();
+-            }
+-        }
+-    }
+-
+-    public ProcessStepViewModel? SelectedStep
+-    {
+-        get => _selectedStep;
+-        set
+-        {
+-            var previous = _selectedStep;
+-            if (!Set(ref _selectedStep, value))
+-            {
+-                return;
+-            }
+-
+-            if (previous is not null)
+-            {
+-                previous.IsSelected = false;
+-            }
+-
+-            if (value is not null)
+-            {
+-                value.IsSelected = true;
+-            }
+-
+-            RaisePropertyChanged(nameof(HasSelectedStep));
+-            RaiseCommandStates();
+-        }
+-    }
+-
+-    public bool HasSelectedStep => SelectedStep is not null;
+-
+-    /// <summary>打开了方法但一个工作站流程都还没建。</summary>
+-    public bool IsEmpty => HasProgram && Processes.Count == 0;
+-
+-    public async Task LoadAsync()
+-    {
+-        if (!_definitionsLoaded)
+-        {
+-            try
+-            {
+-                foreach (var definition in await _instruments.GetAllAsync().ConfigureAwait(true))
+-                {
+-                    _definitionsById[definition.Id] = definition;
+-                }
+-            }
+-            catch (Exception ex)
+-            {
+-                AppLog.Error("加载仪器目录失败", ex);
+-            }
+-            finally
+-            {
+-                _definitionsLoaded = true;
+-            }
+-        }
+-
+-        Rebuild();
+-    }
+-
+-    // ==================== 重建 ====================
+-
+-    private void Rebuild()
+-    {
+-        Processes.Clear();
+-
+-        if (_session.Program is { } program)
+-        {
+-            foreach (var process in program.Processes)
+-            {
+-                Processes.Add(new WorkcellProcessViewModel(process));
+-            }
+-        }
+-
+-        // 选回第一条。没有就置空，下面的重建会走空分支。
+-        SelectedProcess = Processes.FirstOrDefault();
+-
+-        RebuildDevices();
+-
+-        RaisePropertyChanged(nameof(HasProgram));
+-        RaisePropertyChanged(nameof(IsEmpty));
+-        RaiseCommandStates();
+-    }
+-
+-    /// <summary>按台面上现有的仪器重建左侧列表。</summary>
+-    private void RebuildDevices()
+-    {
+-        Devices.Clear();
+-
+-        if (_session.Program is not { } program)
+-        {
+-            return;
+-        }
+-
+-        // 每次重建一个快照，不订阅台面事件。让它跟着台面增量更新，
+-        // 等于再造一份需要同步的状态，而这类"影子状态"不同步时不会报错，
+-        // 只会安静地给出过时的答案。
+-        var index = new DeckCapabilityIndex(program.Deck, _definitionsById.Values.ToList());
+-
+-        foreach (var placed in program.Deck.Instruments)
+-        {
+-            if (!_definitionsById.TryGetValue(placed.DefinitionId, out var definition))
+-            {
+-                // 台面上有这台仪器但目录里没有它的型号。台面页已经报过一次，
+-                // 这里不再刷屏，但也不能凭空造一个空组出来。
+-                continue;
+-            }
+-
+-            // 按**能力**列动词，不按类别。按类别列的话，一台声明了控温能力的
+-            // 反应块会因为类别是 Reactor 而列不出"保温"，而它明明做得到。
+-            var operations = index.OperationsFor(placed.Id, _operations.All)
+-                .Select(op => new ProcessOperationViewModel(
+-                    op, new RelayCommand(() => AddStep(op, placed.Id))))
+-                .ToList();
+-
+-            Devices.Add(new ProcessDeviceViewModel(
+-                placed.Id, placed.InstanceName, definition.Category.ToString(), operations));
+-        }
+-
+-        // 不绑定仪器的工作流步骤单列一组，永远在最后。
+-        var workflow = _operations.GetWorkflowOperations()
+-            .Select(op => new ProcessOperationViewModel(
+-                op, new RelayCommand(() => AddStep(op, instrumentId: null))))
+-            .ToList();
+-
+-        if (workflow.Count > 0)
+-        {
+-            Devices.Add(new ProcessDeviceViewModel(
+-                null, "工作流", InstrumentCategory.Misc.ToString(), workflow));
+-        }
+-    }
+-
+-    private void RebuildLanes()
+-    {
+-        Lanes.Clear();
+-        SelectedStep = null;
+-
+-        if (SelectedProcess is not { } process)
+-        {
+-            SelectedLane = null;
+-            return;
+-        }
+-
+-        foreach (var lane in process.Model.Sequences)
+-        {
+-            Lanes.Add(BuildLane(lane));
+-        }
+-
+-        SelectedLane = Lanes.FirstOrDefault();
+-        RaisePropertyChanged(nameof(IsEmpty));
+-    }
+-
+-    private ProcessSequenceViewModel BuildLane(ProcessSequence model)
+-    {
+-        var lane = new ProcessSequenceViewModel(model);
+-
+-        foreach (var step in model.Steps)
+-        {
+-            lane.Steps.Add(BuildStep(step));
+-        }
+-
+-        lane.RaiseStepsChanged();
+-        return lane;
+-    }
+-
+-    private ProcessStepViewModel BuildStep(ProcessStep step)
+-    {
+-        var operation = _operations.Find(step.OperationId);
+-
+-        string? instrumentName = null;
+-        var categoryKey = InstrumentCategory.Misc.ToString();
+-
+-        if (step.InstrumentId is { } instrumentId
+-            && _session.Program?.Deck.Find(instrumentId) is { } placed)
+-        {
+-            instrumentName = placed.InstanceName;
+-
+-            if (_definitionsById.TryGetValue(placed.DefinitionId, out var definition))
+-            {
+-                categoryKey = definition.Category.ToString();
+-            }
+-        }
+-        else if (operation is not null)
+-        {
+-            categoryKey = operation.Category.ToString();
+-        }
+-
+-        return new ProcessStepViewModel(step, operation, instrumentName, categoryKey);
+-    }
+-
+-    // ==================== 编辑 ====================
+-
+-    private void AddWorkcellProcess()
+-    {
+-        if (_session.Program is not { } program)
+-        {
+-            return;
+-        }
+-
+-        var name = $"工作站流程 {program.Processes.Count + 1}";
+-        var process = new CoreWorkcellProcess(Guid.NewGuid(), name);
+-
+-        // 新建的流程先给一条空的主工序。一个连列都没有的流程页无从下手。
+-        process.Sequences.Add(new ProcessSequence(Guid.NewGuid(), "主工序 1"));
+-
+-        program.Processes.Add(process);
+-
+-        var viewModel = new WorkcellProcessViewModel(process);
+-        Processes.Add(viewModel);
+-        SelectedProcess = viewModel;
+-
+-        RaisePropertyChanged(nameof(IsEmpty));
+-        AppLog.Info($"新建工作站流程 {name}");
+-    }
+-
+-    private void AddLane()
+-    {
+-        if (SelectedProcess is not { } process)
+-        {
+-            return;
+-        }
+-
+-        var model = new ProcessSequence(
+-            Guid.NewGuid(), process.Model.SuggestSequenceName("主工序"));
+-
+-        process.Model.Sequences.Add(model);
+-
+-        var lane = BuildLane(model);
+-        Lanes.Add(lane);
+-        SelectedLane = lane;
+-    }
+-
+-    private void RemoveLane()
+-    {
+-        if (SelectedLane is not { IsRemovable: true } lane || SelectedProcess is not { } process)
+-        {
+-            return;
+-        }
+-
+-        process.Model.Sequences.Remove(lane.Model);
+-        Lanes.Remove(lane);
+-
+-        SelectedStep = null;
+-        SelectedLane = Lanes.FirstOrDefault();
+-    }
+-
+-    /// <summary>把一个操作追加到当前选中的列。</summary>
+-    private void AddStep(ProcessOperation operation, Guid? instrumentId)
+-    {
+-        if (SelectedLane is not { } lane)
+-        {
+-            // 没有选中的列时不静默丢弃——说清楚为什么没反应。
+-            AppLog.Warn($"没有选中的流程列，{operation.DisplayName} 没有添加");
+-            return;
+-        }
+-
+-        var model = new ProcessStep(Guid.NewGuid(), operation.Id)
+-        {
+-            InstrumentId = instrumentId,
+-            DisplayName = operation.DisplayName,
+-
+-            // 时序等级取操作自带的默认。滴加、淬灭这类默认就是硬时序——
+-            // 指望用户自己记得回来调高，等于指望没人会忘。
+-            Timing = StepTiming.Unspecified with { Tolerance = operation.DefaultTolerance }
+-        };
+-
+-        lane.Model.Steps.Add(model);
+-
+-        var step = BuildStep(model);
+-        lane.Steps.Add(step);
+-        lane.RaiseStepsChanged();
+-
+-        SelectedStep = step;
+-        AppLog.Info($"在「{lane.Name}」追加步骤 {operation.DisplayName}");
+-    }
+-
+-    private void RemoveStep()
+-    {
+-        if (SelectedStep is not { } step || FindLaneOf(step) is not { } lane)
+-        {
+-            return;
+-        }
+-
+-        var model = lane.Model.Steps.FirstOrDefault(s => s.Id == step.Id);
+-        if (model is not null)
+-        {
+-            lane.Model.Steps.Remove(model);
+-        }
+-
+-        lane.Steps.Remove(step);
+-        lane.RaiseStepsChanged();
+-
+-        SelectedStep = null;
+-    }
+-
+-    private bool CanMoveStep(int delta)
+-    {
+-        if (SelectedStep is not { } step || FindLaneOf(step) is not { } lane)
+-        {
+-            return false;
+-        }
+-
+-        var index = lane.Steps.IndexOf(step) + delta;
+-        return index >= 0 && index < lane.Steps.Count;
+-    }
+-
+-    /// <summary>
+-    /// 在列内上下移动选中的步骤。
+-    /// </summary>
+-    /// <remarks>
+-    /// 顺序就是板子经历的顺序，所以模型和视图两边必须同步移动，
+-    /// 只动一边会让界面上看到的顺序和实际跑的顺序不一致——这类不一致最难查。
+-    /// </remarks>
+-    private void MoveStep(int delta)
+-    {
+-        if (SelectedStep is not { } step || FindLaneOf(step) is not { } lane)
+-        {
+-            return;
+-        }
+-
+-        var from = lane.Steps.IndexOf(step);
+-        var to = from + delta;
+-
+-        if (from < 0 || to < 0 || to >= lane.Steps.Count)
+-        {
+-            return;
+-        }
+-
+-        lane.Steps.Move(from, to);
+-
+-        var model = lane.Model.Steps.FirstOrDefault(s => s.Id == step.Id);
+-        if (model is not null)
+-        {
+-            lane.Model.Steps.Move(lane.Model.Steps.IndexOf(model), to);
+-        }
+-
+-        RaiseCommandStates();
+-    }
+-
+-    private ProcessSequenceViewModel? FindLaneOf(ProcessStepViewModel step)
+-        => Lanes.FirstOrDefault(l => l.Steps.Contains(step));
+-
+-    private void RaiseCommandStates()
+-    {
+-        AddWorkcellProcessCommand.RaiseCanExecuteChanged();
+-        AddLaneCommand.RaiseCanExecuteChanged();
+-        RemoveLaneCommand.RaiseCanExecuteChanged();
+-        RemoveStepCommand.RaiseCanExecuteChanged();
+-        MoveStepUpCommand.RaiseCanExecuteChanged();
+-        MoveStepDownCommand.RaiseCanExecuteChanged();
+-    }
+-}
+-
+-/// <summary>顶部下拉里的一条工作站流程。</summary>
+-public sealed class WorkcellProcessViewModel
+-{
+-    public WorkcellProcessViewModel(CoreWorkcellProcess model) => Model = model;
+-
+-    public CoreWorkcellProcess Model { get; }
+-
+-    public string Name => Model.Name;
+-
+-    public override string ToString() => Name;
+-}
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeIssueViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeIssueViewModel.cs
+new file mode 100644
+index 0000000..a747498
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeIssueViewModel.cs
+@@ -0,0 +1,39 @@
++using BioFoundry.Next.Core.Diagnostics;
++using BioFoundry.Next.Core.Recipes;
++using BioFoundry.Next.Desktop.Mvvm;
++
++namespace BioFoundry.Next.Desktop.ViewModels.Recipe;
++
++/// <summary>校验面板里的一条。</summary>
++/// <remarks>
++/// 和台面页的问题条一样是两段：第一行说哪儿不对，第二行说怎么办。
++/// 只说前者，用户知道错了却不知道下一步做什么——而我们的目标用户
++/// 恰恰是不天天用这个软件的人。想不出处置办法的检查，本身就该重新考虑要不要做。
++/// </remarks>
++public sealed class RecipeIssueViewModel
++{
++    public RecipeIssueViewModel(RecipeIssue issue, RelayCommand? revealCommand)
++    {
++        Issue = issue;
++        RevealCommand = revealCommand;
++    }
++
++    public RecipeIssue Issue { get; }
++
++    public string Message => Issue.Message;
++
++    public string Remedy => Issue.Remedy;
++
++    public bool IsError => Issue.Severity == IssueSeverity.Error;
++
++    /// <summary>图标资源键中间段，界面拼成 <c>Icon.Issue{0}.Stroke</c>。</summary>
++    public string SeverityIconKey => IsError ? "Error" : "Warn";
++
++    /// <summary>颜色令牌键中间段，界面拼成 <c>Issue.{0}</c>。</summary>
++    public string SeverityKey => Issue.Severity.ToString();
++
++    /// <summary>点一下跳到出问题的步骤或变量。跳不过去时为 null。</summary>
++    public RelayCommand? RevealCommand { get; }
++
++    public bool CanReveal => RevealCommand is not null;
++}
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeStepViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeStepViewModel.cs
+new file mode 100644
+index 0000000..0c2943f
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeStepViewModel.cs
+@@ -0,0 +1,155 @@
++using System.Collections.ObjectModel;
++using BioFoundry.Next.Core.Audit;
++using BioFoundry.Next.Core.Processes;
++using BioFoundry.Next.Core.Recipes;
++using BioFoundry.Next.Desktop.Mvvm;
++
++namespace BioFoundry.Next.Desktop.ViewModels.Recipe;
++
++/// <summary>步骤表里的一行。</summary>
++/// <remarks>
++/// 原型的四列：步骤（图标 + 序号）· 动作 · 参数（<c>{}</c> 为配方变量）· 说明。
++///
++/// 「参数」这一列是从<b>参数声明</b>拼出来的，不是一句自由文本。
++/// 自由文本看着灵活，代价是没人知道这一步到底填全了没有——
++/// 而"这一步没填全"必须是软件当场能发现的事实，不能等到黑灯运行时才暴露。
++/// </remarks>
++public sealed class RecipeStepViewModel : ObservableObject
++{
++    private readonly RecipeStep _model;
++    private readonly ProcessOperation? _operation;
++    private bool _isSelected;
++
++    public RecipeStepViewModel(RecipeStep model, ProcessOperation? operation, int number)
++    {
++        _model = model;
++        _operation = operation;
++        Number = number;
++
++        _model.Changed += OnModelChanged;
++    }
++
++    public RecipeStep Model => _model;
++
++    public ProcessOperation? Operation => _operation;
++
++    public int Number { get; }
++
++    /// <summary>动作列。目录里找不到这个动词时退回显示 Id，并标成缺失。</summary>
++    public string OperationName => _operation?.DisplayName ?? _model.OperationId;
++
++    /// <summary>本机没有这个动词。方法多半来自装了别的驱动的机器。</summary>
++    public bool IsUnknownOperation => _operation is null;
++
++    public string IconKey => _operation is null ? "Misc" : TaskIcons.KeyFor(_operation);
++
++    public string CategoryKey => _operation?.Category.ToString() ?? "Misc";
++
++    public string Note => _model.Note;
++
++    /// <summary>参数列，拆成一串可着色的小块。</summary>
++    public ObservableCollection<TemplateSegmentViewModel> Segments { get; } = new();
++
++    /// <summary>这一步缺必填参数。行首标红点，比等到发布时才报要早得多。</summary>
++    public bool HasMissingRequired { get; private set; }
++
++    public bool IsSelected
++    {
++        get => _isSelected;
++        set => Set(ref _isSelected, value);
++    }
++
++    /// <summary>
++    /// 重算参数列。
++    /// </summary>
++    /// <param name="lookup">按变量名取变量。</param>
++    /// <param name="values">代入用的取值。null 表示只显示引用，不代入。</param>
++    public void Refresh(
++        Func<string, RecipeVariable?> lookup,
++        IReadOnlyDictionary<string, string>? values)
++    {
++        Segments.Clear();
++        HasMissingRequired = false;
++
++        if (_operation is null)
++        {
++            Segments.Add(TemplateSegmentViewModel.Literal($"未知动词 {_model.OperationId}"));
++            RaiseAll();
++            return;
++        }
++
++        var first = true;
++
++        foreach (var parameter in _operation.Parameters)
++        {
++            _model.Arguments.TryGetValue(parameter.Key, out var raw);
++
++            if (string.IsNullOrWhiteSpace(raw))
++            {
++                if (parameter.IsRequired)
++                {
++                    HasMissingRequired = true;
++
++                    // 缺必填的直接在这一列写出来，而不是只在校验面板里报。
++                    // 用户的眼睛在表格上，提示得出现在他看的地方。
++                    Segments.Add(TemplateSegmentViewModel.Literal(Separator(ref first)));
++                    Segments.Add(TemplateSegmentViewModel.Missing(parameter.Key + " 未填"));
++                }
++
++                continue;
++            }
++
++            Segments.Add(TemplateSegmentViewModel.Literal($"{Separator(ref first)}{parameter.DisplayName} "));
++
++            foreach (var segment in TemplateSegmentViewModel.Split(raw, lookup, values))
++            {
++                Segments.Add(segment);
++            }
++
++            if (!string.IsNullOrWhiteSpace(parameter.Unit))
++            {
++                Segments.Add(TemplateSegmentViewModel.Literal(" " + parameter.Unit));
++            }
++        }
++
++        // 时长不在参数声明里，但它是这一步"要跑多久"的唯一答案，必须显示。
++        if (!string.IsNullOrWhiteSpace(_model.Duration))
++        {
++            Segments.Add(TemplateSegmentViewModel.Literal($"{Separator(ref first)}时长 "));
++
++            foreach (var segment in TemplateSegmentViewModel.Split(_model.Duration, lookup, values))
++            {
++                Segments.Add(segment);
++            }
++        }
++
++        if (first)
++        {
++            Segments.Add(TemplateSegmentViewModel.Literal("（无参数）"));
++        }
++
++        RaiseAll();
++    }
++
++    /// <summary>解除订阅。模型比视图模型活得久。</summary>
++    public void Detach() => _model.Changed -= OnModelChanged;
++
++    private static string Separator(ref bool first)
++    {
++        if (first)
++        {
++            first = false;
++            return string.Empty;
++        }
++
++        return "   ·   ";
++    }
++
++    private void OnModelChanged(object? sender, ModelChangedEventArgs e) => RaiseAll();
++
++    private void RaiseAll()
++    {
++        RaisePropertyChanged(nameof(Note));
++        RaisePropertyChanged(nameof(HasMissingRequired));
++    }
++}
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeVariableViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeVariableViewModel.cs
+new file mode 100644
+index 0000000..cef9147
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeVariableViewModel.cs
+@@ -0,0 +1,99 @@
++using BioFoundry.Next.Core.Audit;
++using BioFoundry.Next.Core.Recipes;
++using BioFoundry.Next.Core.Values;
++using BioFoundry.Next.Desktop.Mvvm;
++
++namespace BioFoundry.Next.Desktop.ViewModels.Recipe;
++
++/// <summary>右栏变量表里的一行。</summary>
++/// <remarks>
++/// 原型的 <c>.vrow</c>：三行——变量名 + 「批次可覆盖 / 配方固定」标签、
++/// 类型单位默认值、说明。
++///
++/// <b>标签必须一眼分得出</b>。这一栏是整个产品的支点：
++/// 客户的工程师看的就是"哪些我能改"。绿色实心 = 能改，灰描边 = 不能。
++/// </remarks>
++public sealed class RecipeVariableViewModel : ObservableObject
++{
++    private readonly RecipeVariable _model;
++    private bool _isSelected;
++
++    public RecipeVariableViewModel(RecipeVariable model)
++    {
++        _model = model;
++        _model.Changed += OnModelChanged;
++    }
++
++    public RecipeVariable Model => _model;
++
++    public string Key => _model.Key;
++
++    public string DisplayName => string.IsNullOrWhiteSpace(_model.DisplayName) ? _model.Key : _model.DisplayName;
++
++    /// <summary>「数值 · °C · 默认 80」这一行。</summary>
++    public string Summary
++    {
++        get
++        {
++            var parts = new List<string> { _model.Kind.ToDisplayName() };
++
++            if (!string.IsNullOrWhiteSpace(_model.Unit))
++            {
++                parts.Add(_model.Unit);
++            }
++
++            parts.Add(_model.IsRequired
++                ? "由批次填写"
++                : $"默认 {(string.IsNullOrWhiteSpace(_model.DefaultValue) ? "—" : _model.DefaultValue)}");
++
++            if (_model.Kind.IsNumeric() && (_model.Minimum is not null || _model.Maximum is not null))
++            {
++                parts.Add(Range);
++            }
++
++            return string.Join(" · ", parts);
++        }
++    }
++
++    /// <summary>允许的范围。空表示没设。</summary>
++    public string Range => (_model.Minimum, _model.Maximum) switch
++    {
++        ({ } min, { } max) => $"{Number(min)} ~ {Number(max)}",
++        ({ } min, null) => $"≥ {Number(min)}",
++        (null, { } max) => $"≤ {Number(max)}",
++        _ => string.Empty
++    };
++
++    public string? Note => string.IsNullOrWhiteSpace(_model.Note) ? null : _model.Note;
++
++    public bool HasNote => Note is not null;
++
++    public bool IsBatchEditable => _model.IsBatchEditable;
++
++    /// <summary>标签文字。这是整栏最该被看见的一句。</summary>
++    public string ScopeText => _model.IsBatchEditable ? "批次可覆盖" : "配方固定";
++
++    public bool IsSelected
++    {
++        get => _isSelected;
++        set => Set(ref _isSelected, value);
++    }
++
++    /// <summary>解除订阅。模型比视图模型活得久，重建前必须断开。</summary>
++    public void Detach() => _model.Changed -= OnModelChanged;
++
++    private void OnModelChanged(object? sender, ModelChangedEventArgs e)
++    {
++        RaisePropertyChanged(nameof(Key));
++        RaisePropertyChanged(nameof(DisplayName));
++        RaisePropertyChanged(nameof(Summary));
++        RaisePropertyChanged(nameof(Range));
++        RaisePropertyChanged(nameof(Note));
++        RaisePropertyChanged(nameof(HasNote));
++        RaisePropertyChanged(nameof(IsBatchEditable));
++        RaisePropertyChanged(nameof(ScopeText));
++    }
++
++    private static string Number(double value)
++        => value.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
++}
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeViewModel.cs
+new file mode 100644
+index 0000000..b6a741d
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeViewModel.cs
+@@ -0,0 +1,902 @@
++using System.Collections.ObjectModel;
++using BioFoundry.Next.Core.Processes;
++using BioFoundry.Next.Core.Recipes;
++using BioFoundry.Next.Core.Session;
++using BioFoundry.Next.Core.Values;
++using BioFoundry.Next.Desktop.Mvvm;
++using CoreRecipe = BioFoundry.Next.Core.Recipes.Recipe;
++using CoreRecipeStep = BioFoundry.Next.Core.Recipes.RecipeStep;
++using CoreRecipeVariable = BioFoundry.Next.Core.Recipes.RecipeVariable;
++
++namespace BioFoundry.Next.Desktop.ViewModels.Recipe;
++
++/// <summary>
++/// 配方页——把 SOP 写成带变量的模板。
++/// </summary>
++/// <remarks>
++/// 三栏，照原型：
++///   左  动词库：全部 SOP 动词，点一下插到当前步骤之后
++///   中  步骤表 + 底部参数面板（参数 / 校验两个页签）
++///   右  变量表 + 变量编辑器
++///
++/// <b>这一页是整个产品的主战场。</b>目标是让客户的工程师能自己完成常见修改，
++/// 而不是每次都请我们改。所以这一页上每一处都要回答"我能不能动这里"：
++/// 变量上的「批次可覆盖」标签、参数里的变量胶囊、校验页签里的处置办法，
++/// 说的都是同一件事。
++///
++/// 左栏<b>不按台面上的设备过滤</b>——配方是模板，要能拷到别的工作站去跑。
++/// 台面上有没有设备能做，是运行前检查那一关的事（第三刀的 ReadinessValidator）。
++/// </remarks>
++public sealed class RecipeViewModel : ObservableObject
++{
++    private readonly IWorkcellSession _session;
++    private readonly IProcessOperationCatalog _operations;
++
++    private CoreRecipe? _recipe;
++    private RecipeStepViewModel? _selectedStep;
++    private RecipeVariableViewModel? _selectedVariable;
++    private VariableEditorViewModel? _variableEditor;
++    private bool _previewValues;
++    private int _panelTab;
++
++    public RecipeViewModel(IWorkcellSession session, IProcessOperationCatalog operations)
++    {
++        _session = session;
++        _operations = operations;
++
++        foreach (var operation in _operations.All)
++        {
++            var captured = operation;
++            Tasks.Add(new TaskLibraryItemViewModel(
++                captured, new RelayCommand(() => AddStep(captured), () => _recipe is not null)));
++        }
++
++        NewRecipeCommand = new RelayCommand(NewRecipe, () => HasProgram);
++        DuplicateRecipeCommand = new RelayCommand(DuplicateRecipe, () => _recipe is not null);
++        DeleteRecipeCommand = new RelayCommand(DeleteRecipe, () => _recipe is not null);
++
++        RemoveStepCommand = new RelayCommand(RemoveStep, () => SelectedStep is not null);
++        MoveStepUpCommand = new RelayCommand(() => MoveStep(-1), () => CanMoveStep(-1));
++        MoveStepDownCommand = new RelayCommand(() => MoveStep(1), () => CanMoveStep(1));
++
++        AddVariableCommand = new RelayCommand(AddVariable, () => _recipe is not null);
++        RemoveVariableCommand = new RelayCommand(RemoveVariable, () => SelectedVariable is not null);
++
++        SelectStepCommand = new RelayCommand(parameter =>
++        {
++            if (parameter is RecipeStepViewModel step)
++            {
++                SelectedStep = step;
++            }
++        });
++
++        SelectVariableCommand = new RelayCommand(parameter =>
++        {
++            if (parameter is RecipeVariableViewModel variable)
++            {
++                SelectedVariable = variable;
++            }
++        });
++
++        SelectTabCommand = new RelayCommand(parameter =>
++        {
++            if (parameter is string text && int.TryParse(text, out var index))
++            {
++                PanelTab = index;
++            }
++        });
++
++        _session.ProgramChanged += (_, _) => Rebuild();
++    }
++
++    public bool HasProgram => _session.Program is not null;
++
++    /// <summary>顶部下拉：方法里的全部配方版本。</summary>
++    public ObservableCollection<RecipeSummaryViewModel> Recipes { get; } = new();
++
++    /// <summary>左栏动词库。</summary>
++    public ObservableCollection<TaskLibraryItemViewModel> Tasks { get; } = new();
++
++    /// <summary>中间的步骤表。</summary>
++    public ObservableCollection<RecipeStepViewModel> Steps { get; } = new();
++
++    /// <summary>右栏变量表。</summary>
++    public ObservableCollection<RecipeVariableViewModel> Variables { get; } = new();
++
++    /// <summary>底部「参数」页签的内容。</summary>
++    public ObservableCollection<StepParameterViewModel> Parameters { get; } = new();
++
++    /// <summary>底部「校验」页签的内容。</summary>
++    public ObservableCollection<RecipeIssueViewModel> Issues { get; } = new();
++
++    public RelayCommand NewRecipeCommand { get; }
++
++    public RelayCommand DuplicateRecipeCommand { get; }
++
++    public RelayCommand DeleteRecipeCommand { get; }
++
++    public RelayCommand RemoveStepCommand { get; }
++
++    public RelayCommand MoveStepUpCommand { get; }
++
++    public RelayCommand MoveStepDownCommand { get; }
++
++    public RelayCommand AddVariableCommand { get; }
++
++    public RelayCommand RemoveVariableCommand { get; }
++
++    public RelayCommand SelectStepCommand { get; }
++
++    public RelayCommand SelectVariableCommand { get; }
++
++    public RelayCommand SelectTabCommand { get; }
++
++    private RecipeSummaryViewModel? _selectedRecipe;
++
++    public RecipeSummaryViewModel? SelectedRecipe
++    {
++        get => _selectedRecipe;
++        set
++        {
++            if (!Set(ref _selectedRecipe, value))
++            {
++                return;
++            }
++
++            _recipe = value?.Model;
++            RebuildRecipe();
++        }
++    }
++
++    public RecipeStepViewModel? SelectedStep
++    {
++        get => _selectedStep;
++        set
++        {
++            var previous = _selectedStep;
++            if (!Set(ref _selectedStep, value))
++            {
++                return;
++            }
++
++            if (previous is not null)
++            {
++                previous.IsSelected = false;
++            }
++
++            if (value is not null)
++            {
++                value.IsSelected = true;
++            }
++
++            RaisePropertyChanged(nameof(HasSelectedStep));
++            RaisePropertyChanged(nameof(SelectedStepTitle));
++            RaisePropertyChanged(nameof(SelectedStepNote));
++            RaisePropertyChanged(nameof(SelectedCapability));
++            RaisePropertyChanged(nameof(ToleranceOptions));
++            RaisePropertyChanged(nameof(SelectedTolerance));
++            RebuildParameters();
++            RaiseCommandStates();
++        }
++    }
++
++    public RecipeVariableViewModel? SelectedVariable
++    {
++        get => _selectedVariable;
++        set
++        {
++            var previous = _selectedVariable;
++            if (!Set(ref _selectedVariable, value))
++            {
++                return;
++            }
++
++            if (previous is not null)
++            {
++                previous.IsSelected = false;
++            }
++
++            if (value is not null)
++            {
++                value.IsSelected = true;
++            }
++
++            VariableEditor = value is null || _recipe is null
++                ? null
++                : new VariableEditorViewModel(_recipe, value.Model, OnVariableEdited);
++
++            RaisePropertyChanged(nameof(HasSelectedVariable));
++            RaiseCommandStates();
++        }
++    }
++
++    /// <summary>右栏下半部分的变量编辑器。没选中变量时为 null。</summary>
++    public VariableEditorViewModel? VariableEditor
++    {
++        get => _variableEditor;
++        private set
++        {
++            if (Set(ref _variableEditor, value))
++            {
++                RaisePropertyChanged(nameof(HasVariableEditor));
++            }
++        }
++    }
++
++    public bool HasVariableEditor => _variableEditor is not null;
++
++    public bool HasSelectedStep => _selectedStep is not null;
++
++    public bool HasSelectedVariable => _selectedVariable is not null;
++
++    public bool HasRecipe => _recipe is not null;
++
++    /// <summary>打开了方法但一份配方都还没建。</summary>
++    public bool IsEmpty => HasProgram && Recipes.Count == 0;
++
++    /// <summary>
++    /// 代入默认值预览。
++    /// </summary>
++    /// <remarks>
++    /// 关着的时候参数列显示 <c>{反应温度}</c>（蓝色胶囊），
++    /// 开着的时候显示 <c>80</c>（绿色胶囊）。
++    /// 两种视图各有用处：编模板时要看见引用，交付前要看见实际会跑成什么样。
++    /// </remarks>
++    public bool PreviewValues
++    {
++        get => _previewValues;
++        set
++        {
++            if (Set(ref _previewValues, value))
++            {
++                RefreshSteps();
++            }
++        }
++    }
++
++    /// <summary>底部面板页签：0 参数，1 校验。</summary>
++    public int PanelTab
++    {
++        get => _panelTab;
++        set
++        {
++            if (Set(ref _panelTab, value))
++            {
++                RaisePropertyChanged(nameof(IsParameterTab));
++                RaisePropertyChanged(nameof(IsIssueTab));
++            }
++        }
++    }
++
++    public bool IsParameterTab => PanelTab == 0;
++
++    public bool IsIssueTab => PanelTab == 1;
++
++    public string IssueTabText => Issues.Count == 0 ? "校验" : $"校验 {Issues.Count}";
++
++    public bool HasErrors => Issues.Any(i => i.IsError);
++
++    public string VariableSummary => _recipe is null
++        ? string.Empty
++        : $"{_recipe.Variables.Count} 个 · {_recipe.Variables.Count(v => v.IsBatchEditable)} 个批次可覆盖";
++
++    public string SelectedStepTitle => _selectedStep?.OperationName ?? "没有选中步骤";
++
++    public string SelectedStepNote
++    {
++        get => _selectedStep?.Model.Note ?? string.Empty;
++        set
++        {
++            if (_selectedStep is { } step && !string.Equals(step.Model.Note, value, StringComparison.Ordinal))
++            {
++                step.Model.Note = value ?? string.Empty;
++                RaisePropertyChanged();
++                Revalidate();
++            }
++        }
++    }
++
++    /// <summary>这一步需要什么能力。<b>写能力，不写设备型号</b>——写死型号，换一台设备方法就得重写。</summary>
++    public string SelectedCapability => _selectedStep?.Operation?.RequiredCapability ?? "不绑定硬件";
++
++    public IReadOnlyList<string> ToleranceOptions { get; } = ["可随调度器安排", "有上下限，超了报警", "硬约束，排不进就不许开跑"];
++
++    public string SelectedTolerance
++    {
++        get => _selectedStep is { } step ? ToleranceText(step.Model.Tolerance) : ToleranceOptions[1];
++        set
++        {
++            if (_selectedStep is not { } step)
++            {
++                return;
++            }
++
++            var tolerance = ToleranceOf(value);
++            if (step.Model.Tolerance == tolerance)
++            {
++                return;
++            }
++
++            step.Model.Tolerance = tolerance;
++            RaisePropertyChanged();
++            Revalidate();
++        }
++    }
++
++    public Task LoadAsync()
++    {
++        Rebuild();
++        return Task.CompletedTask;
++    }
++
++    // ==================== 重建 ====================
++
++    private void Rebuild()
++    {
++        Recipes.Clear();
++
++        if (_session.Program is { } program)
++        {
++            foreach (var recipe in program.Recipes)
++            {
++                Recipes.Add(new RecipeSummaryViewModel(recipe));
++            }
++        }
++
++        SelectedRecipe = Recipes.FirstOrDefault();
++
++        RaisePropertyChanged(nameof(HasProgram));
++        RaisePropertyChanged(nameof(IsEmpty));
++        RaiseCommandStates();
++    }
++
++    private void RebuildRecipe()
++    {
++        foreach (var step in Steps)
++        {
++            step.Detach();
++        }
++
++        foreach (var variable in Variables)
++        {
++            variable.Detach();
++        }
++
++        Steps.Clear();
++        Variables.Clear();
++        SelectedStep = null;
++        SelectedVariable = null;
++
++        if (_recipe is { } recipe)
++        {
++            var number = 1;
++            foreach (var step in recipe.Steps)
++            {
++                Steps.Add(new RecipeStepViewModel(step, _operations.Find(step.OperationId), number++));
++            }
++
++            foreach (var variable in recipe.Variables)
++            {
++                Variables.Add(new RecipeVariableViewModel(variable));
++            }
++        }
++
++        RefreshSteps();
++        SelectedStep = Steps.FirstOrDefault();
++
++        RaisePropertyChanged(nameof(HasRecipe));
++        RaisePropertyChanged(nameof(IsEmpty));
++        RaisePropertyChanged(nameof(VariableSummary));
++        Revalidate();
++        RaiseCommandStates();
++    }
++
++    /// <summary>重算每一步的参数列。变量改了、预览开关变了、值改了都要走这里。</summary>
++    private void RefreshSteps()
++    {
++        var values = PreviewValues ? DefaultValues() : null;
++
++        foreach (var step in Steps)
++        {
++            step.Refresh(FindVariable, values);
++        }
++    }
++
++    /// <summary>预览用的取值：全部取变量的默认值。必填的没有默认值，显示成空。</summary>
++    private IReadOnlyDictionary<string, string> DefaultValues()
++    {
++        var values = new Dictionary<string, string>(StringComparer.Ordinal);
++
++        if (_recipe is { } recipe)
++        {
++            foreach (var variable in recipe.Variables)
++            {
++                values[variable.Key] = ValueCheck.Normalize(variable, variable.DefaultValue);
++            }
++        }
++
++        return values;
++    }
++
++    private CoreRecipeVariable? FindVariable(string key) => _recipe?.FindVariable(key);
++
++    // ==================== 底部参数面板 ====================
++
++    private void RebuildParameters()
++    {
++        Parameters.Clear();
++
++        if (_selectedStep is not { } view || view.Operation is not { } operation)
++        {
++            return;
++        }
++
++        var step = view.Model;
++        var options = VariableTokens();
++
++        foreach (var parameter in operation.Parameters)
++        {
++            var key = parameter.Key;
++
++            Parameters.Add(new StepParameterViewModel(
++                key,
++                parameter.DisplayName,
++                parameter.Kind,
++                parameter.Unit,
++                parameter.IsRequired,
++                parameter.Note,
++                parameter.Choices ?? Array.Empty<string>(),
++                options,
++                () => step.Arguments.TryGetValue(key, out var value) ? value : string.Empty,
++                value =>
++                {
++                    step.SetArgument(key, value);
++                    OnStepEdited();
++                }));
++        }
++
++        // 三个时长不是参数声明的一部分，但它们决定这一步占多久，
++        // 必须和参数摆在一起填。分开放会让人以为时长是可选的。
++        Parameters.Add(Duration("目标时长", () => step.Duration, v => step.Duration = v, options,
++            "整段可以是一个变量，例如 {滴加时间}"));
++        Parameters.Add(Duration("时长下限", () => step.MinimumDuration, v => step.MinimumDuration = v, options, null));
++        Parameters.Add(Duration("时长上限", () => step.MaximumDuration, v => step.MaximumDuration = v, options, null));
++    }
++
++    private StepParameterViewModel Duration(
++        string label, Func<string> read, Action<string> write, IReadOnlyList<string> options, string? note)
++        => new(label, label, ValueKind.Duration, null, false, note,
++            Array.Empty<string>(), options, read,
++            value =>
++            {
++                write(value);
++                OnStepEdited();
++            });
++
++    /// <summary>可以插进参数里的变量引用。</summary>
++    private IReadOnlyList<string> VariableTokens()
++        => _recipe is null
++            ? Array.Empty<string>()
++            : _recipe.Variables.Select(v => "{" + v.Key + "}").ToList();
++
++    private void OnStepEdited()
++    {
++        RefreshSteps();
++        Revalidate();
++    }
++
++    private void OnVariableEdited()
++    {
++        // 变量改了名之后，步骤模板里的引用已经被 Recipe.RenameVariable 一起改过；
++        // 这里只需要把界面重算一遍。
++        foreach (var variable in Variables)
++        {
++            variable.Detach();
++        }
++
++        Variables.Clear();
++
++        if (_recipe is { } recipe)
++        {
++            foreach (var variable in recipe.Variables)
++            {
++                Variables.Add(new RecipeVariableViewModel(variable));
++            }
++        }
++
++        // 重建之后原来那个选中项已经不在列表里了，按 Id 找回来。
++        var selectedId = _selectedVariable?.Model.Id;
++        _selectedVariable = null;
++        SelectedVariable = Variables.FirstOrDefault(v => v.Model.Id == selectedId);
++
++        RebuildParameters();
++        RefreshSteps();
++        RaisePropertyChanged(nameof(VariableSummary));
++        Revalidate();
++    }
++
++    // ==================== 校验 ====================
++
++    private void Revalidate()
++    {
++        Issues.Clear();
++
++        if (_recipe is { } recipe)
++        {
++            foreach (var issue in RecipeValidator.Validate(recipe, _operations))
++            {
++                Issues.Add(new RecipeIssueViewModel(issue, RevealCommandFor(issue)));
++            }
++        }
++
++        RaisePropertyChanged(nameof(IssueTabText));
++        RaisePropertyChanged(nameof(HasErrors));
++    }
++
++    /// <summary>点一条问题就跳到出问题的地方。跳不过去的返回 null，界面上不显示"定位"。</summary>
++    private RelayCommand? RevealCommandFor(RecipeIssue issue)
++    {
++        if (issue.StepId is { } stepId)
++        {
++            return new RelayCommand(() =>
++            {
++                if (Steps.FirstOrDefault(s => s.Model.Id == stepId) is { } step)
++                {
++                    SelectedStep = step;
++                    PanelTab = 0;
++                }
++            });
++        }
++
++        if (issue.VariableKey is { } key && !string.IsNullOrWhiteSpace(key))
++        {
++            return new RelayCommand(() =>
++            {
++                if (Variables.FirstOrDefault(v => v.Key == key) is { } variable)
++                {
++                    SelectedVariable = variable;
++                }
++            });
++        }
++
++        return null;
++    }
++
++    // ==================== 编辑 ====================
++
++    private void NewRecipe()
++    {
++        if (_session.Program is not { } program)
++        {
++            return;
++        }
++
++        var id = Guid.NewGuid();
++        var recipe = new CoreRecipe(id, Guid.NewGuid(), SuggestName(program));
++
++        program.Recipes.Add(recipe);
++
++        var summary = new RecipeSummaryViewModel(recipe);
++        Recipes.Add(summary);
++        SelectedRecipe = summary;
++
++        RaisePropertyChanged(nameof(IsEmpty));
++        RaiseCommandStates();
++    }
++
++    private static string SuggestName(Core.Programs.WorkcellProgram program)
++    {
++        const string baseName = "新配方";
++
++        if (program.Recipes.All(r => r.Name != baseName))
++        {
++            return baseName;
++        }
++
++        for (var n = 2; ; n++)
++        {
++            var candidate = $"{baseName} {n}";
++            if (program.Recipes.All(r => r.Name != candidate))
++            {
++                return candidate;
++            }
++        }
++    }
++
++    /// <summary>
++    /// 另存为下一个版本。
++    /// </summary>
++    /// <remarks>
++    /// 已批准的配方要改就走这条路——直接改会让签名对不上。
++    /// 变量与步骤的 Id 原样保留，好让两个版本能摆在一起逐条对比。
++    /// </remarks>
++    private void DuplicateRecipe()
++    {
++        if (_session.Program is not { } program || _recipe is not { } source)
++        {
++            return;
++        }
++
++        var next = source.CreateNextVersion(Guid.NewGuid());
++        program.Recipes.Add(next);
++
++        var summary = new RecipeSummaryViewModel(next);
++        Recipes.Add(summary);
++        SelectedRecipe = summary;
++
++        RaiseCommandStates();
++    }
++
++    /// <summary>
++    /// 删除配方。
++    /// </summary>
++    /// <remarks>
++    /// 被批次引用着的不能删——删了之后那个批次就说不清是按什么跑的。
++    /// 这里只是不做，界面上按钮的 ToolTip 会说明原因。
++    /// </remarks>
++    private void DeleteRecipe()
++    {
++        if (_session.Program is not { } program || _recipe is not { } recipe)
++        {
++            return;
++        }
++
++        if (program.Batches.Any(b => b.RecipeId == recipe.Id))
++        {
++            return;
++        }
++
++        program.Recipes.Remove(recipe);
++
++        if (Recipes.FirstOrDefault(r => r.Model == recipe) is { } summary)
++        {
++            Recipes.Remove(summary);
++        }
++
++        SelectedRecipe = Recipes.FirstOrDefault();
++        RaisePropertyChanged(nameof(IsEmpty));
++        RaiseCommandStates();
++    }
++
++    /// <summary>配方被批次引用着，删不了。界面据此给出说明而不是一个点了没反应的按钮。</summary>
++    public string? DeleteRecipeHint
++    {
++        get
++        {
++            if (_session.Program is not { } program || _recipe is not { } recipe)
++            {
++                return null;
++            }
++
++            var count = program.Batches.Count(b => b.RecipeId == recipe.Id);
++            return count == 0 ? null : $"被 {count} 个批次引用，不能删除";
++        }
++    }
++
++    private void AddStep(ProcessOperation operation)
++    {
++        if (_recipe is not { } recipe)
++        {
++            return;
++        }
++
++        var step = new CoreRecipeStep(Guid.NewGuid(), operation.Id)
++        {
++            // 时序等级取动词自带的默认。滴加、淬灭这类默认就是硬约束——
++            // 指望用户自己想起来去调高，等于指望没人会忘。
++            Tolerance = operation.DefaultTolerance
++        };
++
++        // 参数里有缺省值的先填上，省得每一步都从空白开始。
++        foreach (var parameter in operation.Parameters.Where(p => !string.IsNullOrWhiteSpace(p.DefaultValue)))
++        {
++            step.SetArgument(parameter.Key, parameter.DefaultValue!);
++        }
++
++        var at = _selectedStep is null ? recipe.Steps.Count : recipe.Steps.IndexOf(_selectedStep.Model) + 1;
++        recipe.Steps.Insert(at, step);
++
++        RenumberSteps();
++        SelectedStep = Steps.FirstOrDefault(s => s.Model == step);
++        PanelTab = 0;
++    }
++
++    private void RemoveStep()
++    {
++        if (_recipe is not { } recipe || _selectedStep is not { } step)
++        {
++            return;
++        }
++
++        var index = recipe.Steps.IndexOf(step.Model);
++        recipe.Steps.Remove(step.Model);
++
++        RenumberSteps();
++        SelectedStep = Steps.ElementAtOrDefault(Math.Min(index, Steps.Count - 1));
++    }
++
++    private bool CanMoveStep(int delta)
++    {
++        if (_recipe is not { } recipe || _selectedStep is not { } step)
++        {
++            return false;
++        }
++
++        var target = recipe.Steps.IndexOf(step.Model) + delta;
++        return target >= 0 && target < recipe.Steps.Count;
++    }
++
++    private void MoveStep(int delta)
++    {
++        if (_recipe is not { } recipe || _selectedStep is not { } step)
++        {
++            return;
++        }
++
++        var index = recipe.Steps.IndexOf(step.Model);
++        recipe.Steps.Move(index, index + delta);
++
++        RenumberSteps();
++        SelectedStep = Steps.FirstOrDefault(s => s.Model == step.Model);
++    }
++
++    /// <summary>序号跟着顺序走，所以重排之后整表重建。步骤数是几十的量级，不值得做增量。</summary>
++    private void RenumberSteps()
++    {
++        foreach (var step in Steps)
++        {
++            step.Detach();
++        }
++
++        Steps.Clear();
++        _selectedStep = null;
++
++        if (_recipe is { } recipe)
++        {
++            var number = 1;
++            foreach (var step in recipe.Steps)
++            {
++                Steps.Add(new RecipeStepViewModel(step, _operations.Find(step.OperationId), number++));
++            }
++        }
++
++        RefreshSteps();
++        Revalidate();
++        RaiseCommandStates();
++    }
++
++    private void AddVariable()
++    {
++        if (_recipe is not { } recipe)
++        {
++            return;
++        }
++
++        var key = SuggestVariableKey(recipe);
++        var variable = new CoreRecipeVariable(Guid.NewGuid(), key, key, ValueKind.Number);
++
++        recipe.Variables.Add(variable);
++
++        var view = new RecipeVariableViewModel(variable);
++        Variables.Add(view);
++        SelectedVariable = view;
++
++        RaisePropertyChanged(nameof(VariableSummary));
++        Revalidate();
++        RaiseCommandStates();
++    }
++
++    private static string SuggestVariableKey(CoreRecipe recipe)
++    {
++        for (var n = 1; ; n++)
++        {
++            var candidate = $"变量{n}";
++            if (recipe.FindVariable(candidate) is null)
++            {
++                return candidate;
++            }
++        }
++    }
++
++    /// <summary>
++    /// 删除变量。
++    /// </summary>
++    /// <remarks>
++    /// 还被步骤引用着的不删——删了之后那些步骤会指向一个不存在的变量，
++    /// 而且要到展开成批次时才看得出来。界面上会说清楚被几个步骤用着。
++    /// </remarks>
++    private void RemoveVariable()
++    {
++        if (_recipe is not { } recipe || _selectedVariable is not { } variable)
++        {
++            return;
++        }
++
++        if (UsageCount(recipe, variable.Key) > 0)
++        {
++            return;
++        }
++
++        recipe.Variables.Remove(variable.Model);
++        variable.Detach();
++        Variables.Remove(variable);
++
++        SelectedVariable = null;
++        RaisePropertyChanged(nameof(VariableSummary));
++        RebuildParameters();
++        Revalidate();
++        RaiseCommandStates();
++    }
++
++    /// <summary>选中的变量被几个步骤引用着。删不掉时界面据此说明原因。</summary>
++    public string? RemoveVariableHint
++    {
++        get
++        {
++            if (_recipe is not { } recipe || _selectedVariable is not { } variable)
++            {
++                return null;
++            }
++
++            var count = UsageCount(recipe, variable.Key);
++            return count == 0 ? null : $"被 {count} 个步骤引用，不能删除";
++        }
++    }
++
++    private static int UsageCount(CoreRecipe recipe, string key)
++        => recipe.Steps.Count(s => s.References.Contains(key, StringComparer.Ordinal));
++
++    private static string ToleranceText(TimingTolerance tolerance) => tolerance switch
++    {
++        TimingTolerance.Flexible => "可随调度器安排",
++        TimingTolerance.Critical => "硬约束，排不进就不许开跑",
++        _ => "有上下限，超了报警"
++    };
++
++    private static TimingTolerance ToleranceOf(string text) => text switch
++    {
++        "可随调度器安排" => TimingTolerance.Flexible,
++        "硬约束，排不进就不许开跑" => TimingTolerance.Critical,
++        _ => TimingTolerance.Bounded
++    };
++
++    private void RaiseCommandStates()
++    {
++        NewRecipeCommand.RaiseCanExecuteChanged();
++        DuplicateRecipeCommand.RaiseCanExecuteChanged();
++        DeleteRecipeCommand.RaiseCanExecuteChanged();
++        RemoveStepCommand.RaiseCanExecuteChanged();
++        MoveStepUpCommand.RaiseCanExecuteChanged();
++        MoveStepDownCommand.RaiseCanExecuteChanged();
++        AddVariableCommand.RaiseCanExecuteChanged();
++        RemoveVariableCommand.RaiseCanExecuteChanged();
++
++        foreach (var task in Tasks)
++        {
++            task.AddCommand.RaiseCanExecuteChanged();
++        }
++
++        RaisePropertyChanged(nameof(DeleteRecipeHint));
++        RaisePropertyChanged(nameof(RemoveVariableHint));
++    }
++}
++
++/// <summary>顶部下拉里的一项。</summary>
++public sealed class RecipeSummaryViewModel
++{
++    public RecipeSummaryViewModel(CoreRecipe model) => Model = model;
++
++    public CoreRecipe Model { get; }
++
++    /// <summary>「铃木偶联 v2 · 已批准」。<b>版本号必须显示</b>——同一族的几个版本只看名字分不出来。</summary>
++    public string DisplayName => $"{Model.Name} v{Model.Version} · {StatusText}";
++
++    public string StatusText => Model.Status switch
++    {
++        RecipeStatus.Draft => "草稿",
++        RecipeStatus.InReview => "复核中",
++        RecipeStatus.Approved => Model.ApprovalBroken ? "已批准（内容被改过）" : "已批准",
++        RecipeStatus.Retired => "已停用",
++        _ => Model.Status.ToString()
++    };
++}
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/StepParameterViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/StepParameterViewModel.cs
+new file mode 100644
+index 0000000..8f3ddd1
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/StepParameterViewModel.cs
+@@ -0,0 +1,131 @@
++using System.Collections.ObjectModel;
++using BioFoundry.Next.Core.Values;
++using BioFoundry.Next.Desktop.Mvvm;
++
++namespace BioFoundry.Next.Desktop.ViewModels.Recipe;
++
++/// <summary>
++/// 底部参数面板里的一行：一个可填的参数。
++/// </summary>
++/// <remarks>
++/// 行的内容来自动词的<b>参数声明</b>（第二刀加的），不是手写的表单。
++/// 拖进来一步「滴加」，该填的格子——加什么、加多少、多久加完、内温守在哪——
++/// 立刻自己摆出来。这就是「把 SOP 抽象成模块」在界面上的兑现。
++///
++/// 值可以是字面量，也可以是 <c>{变量}</c>。<b>「插入变量」不是锦上添花</b>：
++/// 想让某个参数可以被批次安全地改，唯一的办法就是把它提成变量再引用，
++/// 所以这个入口必须就在填值的地方，不能藏在别处。
++/// </remarks>
++public sealed class StepParameterViewModel : ObservableObject
++{
++    private readonly Func<string> _read;
++    private readonly Action<string> _write;
++
++    public StepParameterViewModel(
++        string key,
++        string displayName,
++        ValueKind kind,
++        string? unit,
++        bool isRequired,
++        string? note,
++        IReadOnlyList<string> choices,
++        IReadOnlyList<string> variableOptions,
++        Func<string> read,
++        Action<string> write)
++    {
++        Key = key;
++        DisplayName = displayName;
++        Kind = kind;
++        Unit = unit;
++        IsRequired = isRequired;
++        Note = note;
++        Choices = new ObservableCollection<string>(choices);
++
++        _read = read;
++        _write = write;
++
++        // 每个变量项自带命令，不靠祖先查找。
++        // 弹出层（Flyout）是独立的视觉树，$parent[...] 走不出去——
++        // 而绑定失败在 Avalonia 里是**静默的**，点了没反应，也不会有任何日志。
++        foreach (var token in variableOptions)
++        {
++            var captured = token;
++            VariableOptions.Add(new VariableTokenViewModel(
++                captured, new RelayCommand(() => Value = captured)));
++        }
++    }
++
++    public string Key { get; }
++
++    public string DisplayName { get; }
++
++    public ValueKind Kind { get; }
++
++    public string? Unit { get; }
++
++    public bool HasUnit => !string.IsNullOrWhiteSpace(Unit);
++
++    public bool IsRequired { get; }
++
++    public string? Note { get; }
++
++    public bool HasNote => !string.IsNullOrWhiteSpace(Note);
++
++    /// <summary>选项类的候选。空表示不是选项类。</summary>
++    public ObservableCollection<string> Choices { get; }
++
++    /// <summary>可以插进来的变量引用，形如 <c>{反应温度}</c>。</summary>
++    public ObservableCollection<VariableTokenViewModel> VariableOptions { get; } = new();
++
++    public bool HasVariableOptions => VariableOptions.Count > 0;
++
++    /// <summary>用下拉选值（候选是死的），还是用输入框（可以写变量）。</summary>
++    public bool IsChoice => Choices.Count > 0;
++
++    public bool IsFreeText => !IsChoice;
++
++    public string Value
++    {
++        get => _read();
++        set
++        {
++            if (string.Equals(_read(), value, StringComparison.Ordinal))
++            {
++                return;
++            }
++
++            _write(value ?? string.Empty);
++            RaisePropertyChanged();
++            RaisePropertyChanged(nameof(IsEmpty));
++            RaisePropertyChanged(nameof(IsMissingRequired));
++        }
++    }
++
++    public bool IsEmpty => string.IsNullOrWhiteSpace(Value);
++
++    /// <summary>必填却空着。界面上把标签标红——错误要出现在填它的地方。</summary>
++    public bool IsMissingRequired => IsRequired && IsEmpty;
++
++    /// <summary>模型那边被别的路径改了，重新读一遍。</summary>
++    public void Reload()
++    {
++        RaisePropertyChanged(nameof(Value));
++        RaisePropertyChanged(nameof(IsEmpty));
++        RaisePropertyChanged(nameof(IsMissingRequired));
++    }
++}
++
++/// <summary>「插入变量」菜单里的一项。自带命令，所以放进任何弹出层都能用。</summary>
++public sealed class VariableTokenViewModel
++{
++    public VariableTokenViewModel(string token, RelayCommand command)
++    {
++        Token = token;
++        Command = command;
++    }
++
++    /// <summary>形如 <c>{反应温度}</c>。</summary>
++    public string Token { get; }
++
++    public RelayCommand Command { get; }
++}
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/TaskLibraryItemViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/TaskLibraryItemViewModel.cs
+new file mode 100644
+index 0000000..b8e5f6a
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/TaskLibraryItemViewModel.cs
+@@ -0,0 +1,92 @@
++using BioFoundry.Next.Core.Processes;
++using BioFoundry.Next.Desktop.Mvvm;
++
++namespace BioFoundry.Next.Desktop.ViewModels.Recipe;
++
++/// <summary>左侧动词库里的一张卡。点一下插到当前选中步骤之后。</summary>
++/// <remarks>
++/// <b>这里列的是全部动词，不按台面上的设备过滤。</b>
++/// 和流程页正好相反——流程页列的是"这台设备能做什么"，
++/// 而配方是模板，要能拷到别的工作站去跑，编的时候不该被当前台面限制住。
++/// 台面上有没有设备能做，是运行前检查那一关的事。
++/// </remarks>
++public sealed class TaskLibraryItemViewModel
++{
++    public TaskLibraryItemViewModel(ProcessOperation operation, RelayCommand addCommand)
++    {
++        Operation = operation;
++        AddCommand = addCommand;
++    }
++
++    public ProcessOperation Operation { get; }
++
++    public string DisplayName => Operation.DisplayName;
++
++    /// <summary>图标资源键的中间段，界面拼成 <c>TaskIcon.{0}</c>。</summary>
++    public string IconKey => TaskIcons.KeyFor(Operation);
++
++    /// <summary>色条键，界面拼成 <c>Category.{0}</c>。类别在这里只用来上色。</summary>
++    public string CategoryKey => Operation.Category.ToString();
++
++    public string Tooltip
++    {
++        get
++        {
++            var lines = new List<string> { Operation.Description };
++
++            if (Operation.RequiredCapability is { } capability)
++            {
++                lines.Add($"需要能力：{capability}");
++            }
++            else
++            {
++                lines.Add("不绑定硬件");
++            }
++
++            if (Operation.IsFlowOnly)
++            {
++                lines.Add("仅用于流动化学");
++            }
++
++            if (Operation.RequiresSafeStateOnFault)
++            {
++                lines.Add("失败时自动进入安全态");
++            }
++
++            return string.Join("\n", lines);
++        }
++    }
++
++    public RelayCommand AddCommand { get; }
++}
++
++/// <summary>
++/// 动词到图标的映射。
++/// </summary>
++/// <remarks>
++/// <b>按类别取图标，个别动词单独覆盖。</b>
++///
++/// 类别从第三刀起就是纯显示用途，给图标分组正是它该干的活。
++/// 但同一类别下确实存在长得该不一样的动词——加液是注射器、加固体是天平勺，
++/// 两者都在 Dosing 类别下。那几个单独列出来。
++///
++/// 驱动带来的陌生动词会落到类别图标上；连类别都不认识时落到默认图标。
++/// <b>宁可给一个通用图标，也不要让卡片空着</b>——空图标看起来像加载失败。
++/// </remarks>
++public static class TaskIcons
++{
++    private static readonly Dictionary<string, string> ByOperation = new(StringComparer.Ordinal)
++    {
++        ["dosing.add-solid"] = "DoseSolid",
++        ["dosing.dropwise"] = "Dropwise",
++        ["dosing.quench"] = "Quench",
++        ["thermal.hold"] = "ThermalHold",
++        ["storage.take"] = "Take",
++        ["storage.store"] = "Store",
++        ["workflow.wait-until"] = "Wait",
++        ["workflow.run-procedure"] = "Macro"
++    };
++
++    public static string KeyFor(ProcessOperation operation)
++        => ByOperation.TryGetValue(operation.Id, out var key) ? key : operation.Category.ToString();
++}
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/TemplateSegmentViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/TemplateSegmentViewModel.cs
+new file mode 100644
+index 0000000..b2af5df
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/TemplateSegmentViewModel.cs
+@@ -0,0 +1,96 @@
++using BioFoundry.Next.Core.Values;
++
++namespace BioFoundry.Next.Desktop.ViewModels.Recipe;
++
++/// <summary>
++/// 一段参数文本里的一小块：要么是字面量，要么是一个变量引用。
++/// </summary>
++/// <remarks>
++/// 原型里 <c>{反应温度}</c> 是一枚蓝色胶囊，代入预览后变成绿色胶囊，
++/// 引用了不存在的变量则是红色。<b>三种颜色对应三件不同的事</b>，
++/// 不能合并成一个"高亮"：蓝色是"这里会被批次填值"，绿色是"填完长这样"，
++/// 红色是"这个引用是坏的"。
++///
++/// 拆成一串小段而不是一整条富文本，是因为 Avalonia 里
++/// 富文本内联样式要走 <c>Inlines</c>，而 <c>Inlines</c> 不能数据绑定成集合。
++/// 拆开之后用 ItemsControl + WrapPanel 就能排，样式也走正常的 Classes。
++/// </remarks>
++public sealed class TemplateSegmentViewModel
++{
++    private TemplateSegmentViewModel(string text, string kind, string? tooltip)
++    {
++        Text = text;
++        Kind = kind;
++        Tooltip = tooltip;
++    }
++
++    /// <summary>显示出来的字。引用段带着花括号，好让人看出它是引用。</summary>
++    public string Text { get; }
++
++    /// <summary>
++    /// <c>Literal</c> / <c>Reference</c> / <c>Resolved</c> / <c>Missing</c>。
++    /// 界面拼成 <c>Segment.{0}</c> 取样式。
++    /// </summary>
++    public string Kind { get; }
++
++    public string? Tooltip { get; }
++
++    public bool IsLiteral => Kind == "Literal";
++
++    public bool IsChip => !IsLiteral;
++
++    public static TemplateSegmentViewModel Literal(string text)
++        => new(text, "Literal", null);
++
++    /// <summary>还没代入的引用。</summary>
++    public static TemplateSegmentViewModel Reference(string key, string? note)
++        => new("{" + key + "}", "Reference", string.IsNullOrWhiteSpace(note) ? $"变量 {key}" : note);
++
++    /// <summary>代入之后的值。</summary>
++    public static TemplateSegmentViewModel Resolved(string key, string value)
++        => new(string.IsNullOrWhiteSpace(value) ? "（空）" : value, "Resolved", $"变量 {{{key}}} 的取值");
++
++    /// <summary>引用了配方里没有的变量。</summary>
++    public static TemplateSegmentViewModel Missing(string key)
++        => new("{" + key + "}", "Missing", $"配方里没有名为「{key}」的变量");
++
++    /// <summary>
++    /// 把一段模板拆成可显示的小块。
++    /// </summary>
++    /// <param name="text">模板文本。</param>
++    /// <param name="lookup">按变量名取变量。返回 null 表示不存在。</param>
++    /// <param name="values">代入用的取值。为 null 表示不代入，只显示引用。</param>
++    public static IReadOnlyList<TemplateSegmentViewModel> Split(
++        string text,
++        Func<string, Core.Recipes.RecipeVariable?> lookup,
++        IReadOnlyDictionary<string, string>? values)
++    {
++        var result = new List<TemplateSegmentViewModel>();
++
++        foreach (var segment in new ValueTemplate(text).Segments)
++        {
++            if (!segment.IsReference)
++            {
++                result.Add(Literal(segment.Text));
++                continue;
++            }
++
++            var variable = lookup(segment.Text);
++
++            if (variable is null)
++            {
++                result.Add(Missing(segment.Text));
++            }
++            else if (values is not null && values.TryGetValue(segment.Text, out var value))
++            {
++                result.Add(Resolved(segment.Text, value));
++            }
++            else
++            {
++                result.Add(Reference(segment.Text, variable.Note));
++            }
++        }
++
++        return result;
++    }
++}
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/VariableEditorViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/VariableEditorViewModel.cs
+new file mode 100644
+index 0000000..37cd6db
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/VariableEditorViewModel.cs
+@@ -0,0 +1,293 @@
++using System.Globalization;
++using BioFoundry.Next.Core.Recipes;
++using BioFoundry.Next.Core.Values;
++using BioFoundry.Next.Desktop.Mvvm;
++using CoreRecipe = BioFoundry.Next.Core.Recipes.Recipe;
++
++namespace BioFoundry.Next.Desktop.ViewModels.Recipe;
++
++/// <summary>
++/// 右栏下半部分的变量编辑器。
++/// </summary>
++/// <remarks>
++/// 做成常驻面板而不是弹窗。编配方时改变量是高频动作——
++/// 每改一次弹一次窗，等于每改一次就把步骤表遮住一次，
++/// 而"改完变量马上看步骤里的引用变了没有"正是这里最需要的反馈。
++///
++/// <b>「批次可覆盖」勾上之后，上下限就变成必填。</b>
++/// 这一条不在这里拦，交给校验器报错误——界面上勾选框自己会动、
++/// 或者弹出"请先填范围"的对话框，都会让人不再相信这个勾选框。
++/// 规矩是：界面负责说明白，校验器负责挡住。
++/// </remarks>
++public sealed class VariableEditorViewModel : ObservableObject
++{
++    private readonly CoreRecipe _recipe;
++    private readonly RecipeVariable _model;
++    private readonly Action _changed;
++
++    private string _key;
++    private string? _keyError;
++
++    public VariableEditorViewModel(CoreRecipe recipe, RecipeVariable model, Action changed)
++    {
++        _recipe = recipe;
++        _model = model;
++        _changed = changed;
++        _key = model.Key;
++
++        RenameCommand = new RelayCommand(Rename, () => _key != _model.Key);
++    }
++
++    public RecipeVariable Model => _model;
++
++    /// <summary>
++    /// 变量名。改名要按一下按钮才生效。
++    /// </summary>
++    /// <remarks>
++    /// 不做成"输入即改名"：改名会重写所有步骤模板里的引用，
++    /// 边打字边改的话，打到一半的名字会被写进几十个步骤里。
++    /// </remarks>
++    public string Key
++    {
++        get => _key;
++        set
++        {
++            if (Set(ref _key, value))
++            {
++                KeyError = Validate(value);
++                RenameCommand.RaiseCanExecuteChanged();
++            }
++        }
++    }
++
++    public string? KeyError
++    {
++        get => _keyError;
++        private set
++        {
++            if (Set(ref _keyError, value))
++            {
++                RaisePropertyChanged(nameof(HasKeyError));
++            }
++        }
++    }
++
++    public bool HasKeyError => _keyError is not null;
++
++    public RelayCommand RenameCommand { get; }
++
++    public string DisplayName
++    {
++        get => _model.DisplayName;
++        set
++        {
++            if (!string.Equals(_model.DisplayName, value, StringComparison.Ordinal))
++            {
++                _model.DisplayName = value ?? string.Empty;
++                RaisePropertyChanged();
++                _changed();
++            }
++        }
++    }
++
++    public IReadOnlyList<string> KindOptions { get; } =
++        Enum.GetValues<ValueKind>().Select(k => k.ToDisplayName()).ToList();
++
++    public string Kind
++    {
++        get => _model.Kind.ToDisplayName();
++        set
++        {
++            var kind = Enum.GetValues<ValueKind>().FirstOrDefault(k => k.ToDisplayName() == value);
++            if (_model.Kind == kind)
++            {
++                return;
++            }
++
++            _model.Kind = kind;
++            RaisePropertyChanged();
++            RaisePropertyChanged(nameof(IsNumeric));
++            RaisePropertyChanged(nameof(HasChoices));
++            RaisePropertyChanged(nameof(KindHint));
++            _changed();
++        }
++    }
++
++    /// <summary>数值和时长才有上下限。</summary>
++    public bool IsNumeric => _model.Kind.IsNumeric();
++
++    /// <summary>选项类才有候选。</summary>
++    public bool HasChoices => _model.Kind.HasChoices();
++
++    /// <summary>这个类型的校验说明。<b>"这里不查"要明说出来</b>，否则用户以为有校验。</summary>
++    public string? KindHint => _model.Kind switch
++    {
++        ValueKind.Zone => "位号真伪由运行前检查对着具体台面查。配方不知道要跑在哪个台面上，这一层只查非空",
++        ValueKind.Material => "物料库还没接进来，这一项填错了软件发现不了。要求写在下面的说明里",
++        _ => null
++    };
++
++    public bool HasKindHint => KindHint is not null;
++
++    public string Unit
++    {
++        get => _model.Unit;
++        set
++        {
++            if (!string.Equals(_model.Unit, value, StringComparison.Ordinal))
++            {
++                _model.Unit = value ?? string.Empty;
++                RaisePropertyChanged();
++                _changed();
++            }
++        }
++    }
++
++    public string DefaultValue
++    {
++        get => _model.DefaultValue;
++        set
++        {
++            if (!string.Equals(_model.DefaultValue, value, StringComparison.Ordinal))
++            {
++                _model.DefaultValue = value ?? string.Empty;
++                RaisePropertyChanged();
++                _changed();
++            }
++        }
++    }
++
++    public string Minimum
++    {
++        get => Number(_model.Minimum);
++        set
++        {
++            _model.Minimum = ParseNumber(value);
++            RaisePropertyChanged();
++            _changed();
++        }
++    }
++
++    public string Maximum
++    {
++        get => Number(_model.Maximum);
++        set
++        {
++            _model.Maximum = ParseNumber(value);
++            RaisePropertyChanged();
++            _changed();
++        }
++    }
++
++    /// <summary>候选值，一行一个。整表替换——审计要拿到完整的前后值。</summary>
++    public string Choices
++    {
++        get => string.Join(Environment.NewLine, _model.Choices);
++        set
++        {
++            var next = (value ?? string.Empty)
++                .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
++                .ToList();
++
++            _model.Choices = next;
++            RaisePropertyChanged();
++            _changed();
++        }
++    }
++
++    /// <summary>安全的修改区域就是这一位。</summary>
++    public bool IsBatchEditable
++    {
++        get => _model.IsBatchEditable;
++        set
++        {
++            if (_model.IsBatchEditable != value)
++            {
++                _model.IsBatchEditable = value;
++                RaisePropertyChanged();
++                RaisePropertyChanged(nameof(BoundsHint));
++                _changed();
++            }
++        }
++    }
++
++    public bool IsRequired
++    {
++        get => _model.IsRequired;
++        set
++        {
++            if (_model.IsRequired != value)
++            {
++                _model.IsRequired = value;
++                RaisePropertyChanged();
++                _changed();
++            }
++        }
++    }
++
++    /// <summary>勾了「批次可覆盖」但没给范围时的提醒。挡住是校验器的事，这里只说明。</summary>
++    public string? BoundsHint
++        => _model.IsBatchEditable && _model.Kind.IsNumeric() && (_model.Minimum is null || _model.Maximum is null)
++            ? "可改的数值必须给出上下限。没有范围的「可改」等于没有安全区"
++            : null;
++
++    public bool HasBoundsHint => BoundsHint is not null;
++
++    public string Note
++    {
++        get => _model.Note;
++        set
++        {
++            if (!string.Equals(_model.Note, value, StringComparison.Ordinal))
++            {
++                _model.Note = value ?? string.Empty;
++                RaisePropertyChanged();
++                _changed();
++            }
++        }
++    }
++
++    private string? Validate(string candidate)
++    {
++        if (string.IsNullOrWhiteSpace(candidate))
++        {
++            return "变量名不能为空";
++        }
++
++        if (candidate.Contains('{') || candidate.Contains('}'))
++        {
++            return "变量名里不能有花括号——那是引用的语法";
++        }
++
++        if (!string.Equals(candidate, _model.Key, StringComparison.Ordinal)
++            && _recipe.FindVariable(candidate) is not null)
++        {
++            return $"已经有一个叫「{candidate}」的变量了";
++        }
++
++        return null;
++    }
++
++    private void Rename()
++    {
++        if (Validate(_key) is not null)
++        {
++            return;
++        }
++
++        // 走 Recipe 的改名入口，它会把所有步骤模板里的 {旧名} 一起改掉。
++        // 直接写字段会留下一堆指向不存在变量的引用，而且展开之前不会有任何症状。
++        _recipe.RenameVariable(_model.Key, _key);
++
++        RenameCommand.RaiseCanExecuteChanged();
++        _changed();
++    }
++
++    private static string Number(double? value)
++        => value?.ToString("0.###", CultureInfo.InvariantCulture) ?? string.Empty;
++
++    private static double? ParseNumber(string? text)
++        => double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
++            ? value
++            : null;
++}
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/StartViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/StartViewModel.cs
+index 62b7485..6622dce 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/StartViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/StartViewModel.cs
+@@ -56,7 +56,8 @@ public sealed class StartViewModel : ObservableObject
+         QuickActions =
+         [
+             Quick("搭建工作站", "把设备拖到台面上，完成硬件映射。", "Layout", AppView.Layout),
+-            Quick("定义流程", "把 SOP 动作串成调度器能跑的工序。", "Process", AppView.Process),
++            Quick("编写配方", "把 SOP 写成带变量的模板，划出留给客户的安全修改区域。", "Process", AppView.Recipe),
++            Quick("建立批次", "选配方、选目标位、填值，展开成一行行确定的活。", "Schedule", AppView.Batch),
+             Quick("安排作业", "选一个开始时间，让调度器把运行排进日历。", "Schedule", AppView.Schedule),
+             Quick("运行与监控", "跟着甘特图和仪器状态看这一批跑到哪了。", "Run", AppView.Run)
+         ];
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/MainWindow.axaml b/src/next/BioFoundry.Next.Desktop/Views/MainWindow.axaml
+index 34c07a8..e7c55fb 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/MainWindow.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/MainWindow.axaml
+@@ -3,7 +3,7 @@
+         xmlns:shell="clr-namespace:BioFoundry.Next.Desktop.Views.Shell"
+         xmlns:start="clr-namespace:BioFoundry.Next.Desktop.Views.Start"
+         xmlns:layout="clr-namespace:BioFoundry.Next.Desktop.Views.Layout"
+-        xmlns:process="clr-namespace:BioFoundry.Next.Desktop.Views.Process"
++        xmlns:recipe="clr-namespace:BioFoundry.Next.Desktop.Views.Recipe"
+         x:Class="BioFoundry.Next.Desktop.Views.MainWindow"
+         Title="{Binding WindowTitle}"
+         Width="1440" Height="900"
+@@ -69,8 +69,8 @@
+         <layout:LayoutView DataContext="{Binding Layout}" />
+       </Panel>
+ 
+-      <Panel IsVisible="{Binding IsProcess}">
+-        <process:ProcessView DataContext="{Binding Process}" />
++      <Panel IsVisible="{Binding IsRecipe}">
++        <recipe:RecipeView DataContext="{Binding Recipe}" />
+       </Panel>
+ 
+       <ContentControl IsVisible="{Binding IsPlaceholderView}">
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Process/ProcessView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Process/ProcessView.axaml
+deleted file mode 100644
+index 1f0cd73..0000000
+--- a/src/next/BioFoundry.Next.Desktop/Views/Process/ProcessView.axaml
++++ /dev/null
+@@ -1,299 +0,0 @@
+-<UserControl xmlns="https://github.com/avaloniaui"
+-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+-             x:Class="BioFoundry.Next.Desktop.Views.Process.ProcessView">
+-
+-  <!--
+-    设计稿 #view-process：左 312 仪器列表 / 中 流程画布 / 右 属性。
+-
+-    这一版（第一刀）做到：三层模型、左侧按台面仪器列出可用操作、
+-    点击追加步骤、选中、上下移动、删除、随方法存盘。
+-    拖拽、操作参数（策略与属性）、启动/收尾工序展开留到后面。
+-
+-    设计稿右侧那块是脚本面板（编辑自动生成的过程），那属于 Advanced 页的职责，
+-    这里先放选中步骤的属性——参数编辑下一刀就落在这个位置。
+-  -->
+-
+-  <Panel>
+-    <Grid ColumnDefinitions="Auto,*,Auto" Background="{StaticResource Page.Background}">
+-
+-      <!-- ============ 左栏：仪器与可用操作 ============ -->
+-      <Border Grid.Column="0" Width="312" IsEnabled="{Binding HasProgram}"
+-              Background="{StaticResource Page.Background}">
+-        <ScrollViewer>
+-          <ItemsControl ItemsSource="{Binding Devices}" Margin="0,2,4,0">
+-            <ItemsControl.ItemTemplate>
+-              <DataTemplate>
+-                <StackPanel Margin="0,0,0,2">
+-
+-                  <!-- 仪器行。点一下展开/收起它的操作列表 -->
+-                  <Button Classes="device"
+-                          Command="{Binding $parent[UserControl].DataContext.ToggleDeviceCommand}"
+-                          CommandParameter="{Binding}"
+-                          ToolTip.Tip="展开这台仪器可用的流程步骤">
+-                    <Grid ColumnDefinitions="Auto,Auto,*">
+-                      <Border Grid.Column="0" Width="14"
+-                              Background="{Binding CategoryKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Category.{0}'}" />
+-
+-                      <Border Grid.Column="1" Width="22" Height="22" CornerRadius="11"
+-                              BorderBrush="{StaticResource Device.RingBorder}" BorderThickness="1.6"
+-                              Margin="14,0,16,0" VerticalAlignment="Center">
+-                        <TextBlock Text="›" FontSize="13"
+-                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+-                                   Foreground="{StaticResource Device.RingBorder}" />
+-                      </Border>
+-
+-                      <TextBlock Grid.Column="2" Text="{Binding DisplayName}"
+-                                 FontSize="23" VerticalAlignment="Center"
+-                                 TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
+-                    </Grid>
+-                  </Button>
+-
+-                  <!-- 展开后的操作。IsVisible 与 DataContext 分两层，别写在同一个元素上 -->
+-                  <StackPanel IsVisible="{Binding IsExpanded}" Margin="0,2,0,6">
+-                    <ItemsControl ItemsSource="{Binding Operations}">
+-                      <ItemsControl.ItemTemplate>
+-                        <DataTemplate>
+-                          <Button Classes="operation" Command="{Binding AddCommand}"
+-                                  HorizontalAlignment="Stretch"
+-                                  Content="{Binding DisplayName}"
+-                                  ToolTip.Tip="{Binding Description}" />
+-                        </DataTemplate>
+-                      </ItemsControl.ItemTemplate>
+-                    </ItemsControl>
+-
+-                    <!-- 一个操作都没有时如实说明，不要留一片空白让人以为没展开 -->
+-                    <TextBlock IsVisible="{Binding HasNoOperations}" Classes="note"
+-                               Margin="52,4,12,4"
+-                               Text="这台仪器还没有可用的流程步骤。驱动接入后会出现在这里。" />
+-                  </StackPanel>
+-
+-                </StackPanel>
+-              </DataTemplate>
+-            </ItemsControl.ItemTemplate>
+-          </ItemsControl>
+-        </ScrollViewer>
+-      </Border>
+-
+-      <!-- ============ 中栏：流程画布 ============ -->
+-      <Grid Grid.Column="1" RowDefinitions="Auto,*">
+-
+-        <!-- 顶部工具条。设计稿 .proctool -->
+-        <Border Grid.Row="0" Height="58" Background="{StaticResource ProcessToolbar.Background}"
+-                IsEnabled="{Binding HasProgram}">
+-          <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="14,0">
+-            <TextBlock Text="流程：" VerticalAlignment="Center" />
+-            <ComboBox Width="246" ItemsSource="{Binding Processes}"
+-                      SelectedItem="{Binding SelectedProcess}">
+-              <ComboBox.ItemTemplate>
+-                <DataTemplate>
+-                  <TextBlock Text="{Binding Name}" />
+-                </DataTemplate>
+-              </ComboBox.ItemTemplate>
+-            </ComboBox>
+-
+-            <Button Classes="tbtn" Command="{Binding AddWorkcellProcessCommand}"
+-                    ToolTip.Tip="新建工作站流程">
+-              <TextBlock Text="+" FontSize="17" Margin="0,-2,0,0" />
+-            </Button>
+-
+-            <Border Width="1" Height="20" Background="{StaticResource Divider}"
+-                    VerticalAlignment="Center" Margin="4,0" />
+-
+-            <Button Classes="std" Command="{Binding AddLaneCommand}" Content="加一列" />
+-            <Button Classes="std" Command="{Binding RemoveLaneCommand}" Content="删除本列" />
+-          </StackPanel>
+-        </Border>
+-
+-        <!-- 画布 -->
+-        <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,*">
+-
+-          <!--
+-            启动 / 收尾工序按设计稿是两条折叠的竖栏。
+-            这一刀只把位置和名字立住，展开留到下一刀——
+-            立在这里是为了让人知道它们存在（手册里它们承载库存配置这类必需的一次性任务）。
+-          -->
+-          <Border Grid.Column="0" Width="64" Background="{StaticResource ProcessSide.Background}"
+-                  BorderBrush="{StaticResource ProcessSide.Border}" BorderThickness="0,0,1,0">
+-            <LayoutTransformControl HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,14,0,0">
+-              <LayoutTransformControl.LayoutTransform>
+-                <RotateTransform Angle="90" />
+-              </LayoutTransformControl.LayoutTransform>
+-              <TextBlock Text="启动工序" FontSize="20"
+-                         Foreground="{StaticResource Device.Foreground}" />
+-            </LayoutTransformControl>
+-          </Border>
+-
+-          <Border Grid.Column="1" Width="64" Background="{StaticResource ProcessSide.Background}"
+-                  BorderBrush="{StaticResource ProcessSide.Border}" BorderThickness="0,0,1,0">
+-            <LayoutTransformControl HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,14,0,0">
+-              <LayoutTransformControl.LayoutTransform>
+-                <RotateTransform Angle="90" />
+-              </LayoutTransformControl.LayoutTransform>
+-              <TextBlock Text="收尾工序" FontSize="20"
+-                         Foreground="{StaticResource Device.Foreground}" />
+-            </LayoutTransformControl>
+-          </Border>
+-
+-          <ScrollViewer Grid.Column="2" HorizontalScrollBarVisibility="Auto">
+-            <ItemsControl ItemsSource="{Binding Lanes}" Margin="8,14,0,40">
+-              <ItemsControl.ItemsPanel>
+-                <ItemsPanelTemplate>
+-                  <StackPanel Orientation="Horizontal" Spacing="14" />
+-                </ItemsPanelTemplate>
+-              </ItemsControl.ItemsPanel>
+-
+-              <ItemsControl.ItemTemplate>
+-                <DataTemplate>
+-                  <StackPanel Width="200" VerticalAlignment="Top">
+-
+-                    <!-- 列头 -->
+-                    <Border Classes="laneHead">
+-                      <StackPanel Spacing="8">
+-                        <Grid ColumnDefinitions="Auto,*">
+-                          <TextBlock Grid.Column="0" Text="名称：" FontSize="12.5"
+-                                     VerticalAlignment="Center" />
+-                          <TextBox Grid.Column="1" Classes="formInput" Height="22"
+-                                   Text="{Binding Name}" />
+-                        </Grid>
+-
+-                        <Grid ColumnDefinitions="Auto,*">
+-                          <TextBlock Grid.Column="0" Text="容器：" FontSize="12.5"
+-                                     VerticalAlignment="Center" />
+-                          <!-- 真正的容器库要等驱动层，现在是自由文本，不做假的下拉 -->
+-                          <TextBox Grid.Column="1" Classes="formInput" Height="22"
+-                                   Text="{Binding VesselSpec}"
+-                                   ToolTip.Tip="容器库要等驱动层接入后才有下拉，暂时手填" />
+-                        </Grid>
+-                      </StackPanel>
+-                    </Border>
+-
+-                    <!-- 步骤 -->
+-                    <ItemsControl ItemsSource="{Binding Steps}">
+-                      <ItemsControl.ItemTemplate>
+-                        <DataTemplate>
+-                          <StackPanel>
+-                            <Border Classes="stepLink" />
+-
+-                            <Button Classes="step" Classes.selected="{Binding IsSelected}"
+-                                    Command="{Binding $parent[UserControl].DataContext.SelectStepCommand}"
+-                                    CommandParameter="{Binding}"
+-                                    ToolTip.Tip="{Binding ToolTipText}">
+-                              <Grid ColumnDefinitions="Auto,Auto,*">
+-                                <Border Grid.Column="0" Width="11"
+-                                        Background="{Binding CategoryKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Category.{0}'}" />
+-
+-                                <!-- 仪器名竖排在色条右侧。工作流步骤没有仪器，整块不显示 -->
+-                                <LayoutTransformControl Grid.Column="1"
+-                                                        IsVisible="{Binding HasInstrument}"
+-                                                        VerticalAlignment="Top"
+-                                                        Margin="3,6,2,0">
+-                                  <LayoutTransformControl.LayoutTransform>
+-                                    <RotateTransform Angle="90" />
+-                                  </LayoutTransformControl.LayoutTransform>
+-                                  <TextBlock Text="{Binding InstrumentName}" FontSize="11.5" />
+-                                </LayoutTransformControl>
+-
+-                                <StackPanel Grid.Column="2" VerticalAlignment="Center"
+-                                            Margin="6,6,10,6">
+-                                  <TextBlock Text="{Binding Label}" FontSize="10.5"
+-                                             TextAlignment="Center" TextWrapping="Wrap"
+-                                             Foreground="{StaticResource Step.Foreground}" />
+-
+-                                  <!-- 操作不在目录里就说出来，不要显示成一张普通卡片 -->
+-                                  <TextBlock IsVisible="{Binding IsUnknown}" Text="缺少对应驱动"
+-                                             FontSize="10" TextAlignment="Center" Margin="0,4,0,0"
+-                                             Foreground="{StaticResource Issue.Error}" />
+-                                </StackPanel>
+-                              </Grid>
+-                            </Button>
+-                          </StackPanel>
+-                        </DataTemplate>
+-                      </ItemsControl.ItemTemplate>
+-                    </ItemsControl>
+-
+-                    <!-- 空列提示。告诉用户下一步该做什么，而不是留一片空白 -->
+-                    <TextBlock IsVisible="{Binding IsEmpty}" Classes="note" Margin="4,12,4,0"
+-                               TextAlignment="Center"
+-                               Text="这一列还是空的。从左边点一个仪器展开，再点一条操作就会追加到这里。" />
+-
+-                    <!-- 没有取板步骤：提示，不拦人。手册说从任意仪器开始也是允许的 -->
+-                    <TextBlock IsVisible="{Binding LacksEntry}" Classes="note" Margin="4,10,4,0"
+-                               TextAlignment="Center"
+-                               Foreground="{StaticResource Issue.Warning}"
+-                               Text="这一列没有取料步骤，物料从哪来需要在别处交代。" />
+-
+-                  </StackPanel>
+-                </DataTemplate>
+-              </ItemsControl.ItemTemplate>
+-            </ItemsControl>
+-          </ScrollViewer>
+-
+-        </Grid>
+-      </Grid>
+-
+-      <!-- ============ 右栏：选中步骤 ============ -->
+-      <Border Grid.Column="2" Width="{StaticResource Size.PropertiesWidth}"
+-              IsEnabled="{Binding HasProgram}"
+-              Background="{StaticResource Panel.Background}"
+-              BorderBrush="{StaticResource Panel.BorderStrong}" BorderThickness="1,0,0,0">
+-        <ScrollViewer>
+-          <StackPanel Margin="18,14,18,12">
+-
+-            <Panel IsVisible="{Binding !HasSelectedStep}">
+-              <StackPanel>
+-                <TextBlock Classes="section" Text="步骤" HorizontalAlignment="Center" Margin="0,0,0,2" />
+-                <TextBlock Classes="note" TextAlignment="Center"
+-                           Text="选中一张步骤卡片，可以在这里调整它的顺序或删除它。参数编辑还没做。" />
+-              </StackPanel>
+-            </Panel>
+-
+-            <Panel IsVisible="{Binding HasSelectedStep}">
+-              <StackPanel>
+-                <StackPanel DataContext="{Binding SelectedStep}">
+-                  <TextBlock Classes="section" Text="{Binding Label}"
+-                             HorizontalAlignment="Center" Margin="0,0,0,2" />
+-                  <TextBlock Classes="note" TextAlignment="Center" Margin="0,0,0,14"
+-                             Text="{Binding ToolTipText}" />
+-                </StackPanel>
+-
+-                <Border Height="1" Background="{StaticResource Divider}" Margin="0,0,0,14" />
+-
+-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="10">
+-                  <Button Classes="std" Command="{Binding MoveStepUpCommand}" Content="上移" />
+-                  <Button Classes="std" Command="{Binding MoveStepDownCommand}" Content="下移" />
+-                  <Button Classes="std danger" Command="{Binding RemoveStepCommand}" Content="删除" />
+-                </StackPanel>
+-
+-                <TextBlock Classes="note" Margin="0,14,0,0"
+-                           Text="顺序就是板子经历的顺序。参数（策略、时长、温度这些）留到下一刀。" />
+-              </StackPanel>
+-            </Panel>
+-
+-          </StackPanel>
+-        </ScrollViewer>
+-      </Border>
+-
+-    </Grid>
+-
+-    <!-- 没打开方法 -->
+-    <Border IsVisible="{Binding !HasProgram}" IsHitTestVisible="False"
+-            HorizontalAlignment="Center" VerticalAlignment="Center">
+-      <StackPanel Spacing="6" MaxWidth="420">
+-        <TextBlock Classes="section" Text="还没有打开方法" HorizontalAlignment="Center" />
+-        <TextBlock Classes="note" TextAlignment="Center"
+-                   Text="流程属于某一个方法。回到 Start 页新建或打开一个方法，再回来编流程。" />
+-      </StackPanel>
+-    </Border>
+-
+-    <!-- 打开了方法但一个工作站流程都还没建 -->
+-    <Border IsVisible="{Binding IsEmpty}" IsHitTestVisible="False"
+-            HorizontalAlignment="Center" VerticalAlignment="Center">
+-      <StackPanel Spacing="6" MaxWidth="440">
+-        <TextBlock Classes="section" Text="还没有工作站流程" HorizontalAlignment="Center" />
+-        <TextBlock Classes="note" TextAlignment="Center"
+-                   Text="点上方的 + 新建一个。一个工作站流程描述一整件事，比如一次完整的复板；它下面的每一列描述一类板子经历的步骤。" />
+-      </StackPanel>
+-    </Border>
+-
+-  </Panel>
+-</UserControl>
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Process/ProcessView.axaml.cs b/src/next/BioFoundry.Next.Desktop/Views/Process/ProcessView.axaml.cs
+deleted file mode 100644
+index d40f074..0000000
+--- a/src/next/BioFoundry.Next.Desktop/Views/Process/ProcessView.axaml.cs
++++ /dev/null
+@@ -1,11 +0,0 @@
+-using Avalonia.Controls;
+-using Avalonia.Markup.Xaml;
+-
+-namespace BioFoundry.Next.Desktop.Views.Process;
+-
+-public partial class ProcessView : UserControl
+-{
+-    public ProcessView() => InitializeComponent();
+-
+-    private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
+-}
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
+new file mode 100644
+index 0000000..d81aac8
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
+@@ -0,0 +1,458 @@
++<UserControl xmlns="https://github.com/avaloniaui"
++             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
++             x:Class="BioFoundry.Next.Desktop.Views.Recipe.RecipeView">
++
++  <!--
++    配方页。三栏，照原型 orrery.html 的 #v-recipe：
++      左 .tbox 298   动词库（全部 SOP 动词，不按台面过滤）
++      中 .pw         工具条 + 步骤表 + 底部面板（参数 / 校验）
++      右 .side 306   变量表 + 变量编辑器
++
++    左栏不按台面过滤是有意的：配方是模板，要能拷到别的工作站去跑。
++    台面上有没有设备能做，是运行前检查那一关的事。
++  -->
++
++  <Grid ColumnDefinitions="298,*,306">
++
++    <!-- ═══════════ 左：动词库 ═══════════ -->
++    <Border Grid.Column="0" Background="{StaticResource Library.Background}"
++            BorderBrush="{StaticResource Panel.Border}" BorderThickness="0,0,1,0">
++      <DockPanel>
++        <Border DockPanel.Dock="Top" Classes="groupBar">
++          <StackPanel Orientation="Horizontal" Spacing="9">
++            <TextBlock Text="SOP 动词库" Classes="groupTitle" />
++            <TextBlock Text="{Binding Tasks.Count}" Classes="groupCount" />
++          </StackPanel>
++        </Border>
++
++        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
++          <ItemsControl ItemsSource="{Binding Tasks}" Margin="6,6,6,16">
++            <ItemsControl.ItemsPanel>
++              <ItemsPanelTemplate>
++                <WrapPanel />
++              </ItemsPanelTemplate>
++            </ItemsControl.ItemsPanel>
++            <ItemsControl.ItemTemplate>
++              <DataTemplate>
++                <Button Classes="taskCard" Command="{Binding AddCommand}"
++                        ToolTip.Tip="{Binding Tooltip}">
++                  <StackPanel>
++                    <Image Width="27" Height="27" HorizontalAlignment="Center"
++                           Source="{Binding IconKey, Converter={StaticResource ResourceLookup}, ConverterParameter='TaskIcon.{0}'}" />
++                    <TextBlock Text="{Binding DisplayName}" Classes="taskCaption" />
++                  </StackPanel>
++                </Button>
++              </DataTemplate>
++            </ItemsControl.ItemTemplate>
++          </ItemsControl>
++        </ScrollViewer>
++      </DockPanel>
++    </Border>
++
++    <!-- ═══════════ 中：步骤表 ═══════════ -->
++    <DockPanel Grid.Column="1">
++
++      <!-- 工具条 .pbar -->
++      <Border DockPanel.Dock="Top" Height="44" Background="{StaticResource Panel.Surface}"
++              BorderBrush="{StaticResource Panel.Border}" BorderThickness="0,0,0,1">
++        <StackPanel Orientation="Horizontal" Spacing="7" Margin="12,0" VerticalAlignment="Center">
++
++          <Button Classes="tbtn" Command="{Binding RemoveStepCommand}" ToolTip.Tip="删除步骤">
++            <Path Data="{StaticResource Icon.Trash.Stroke}" Stroke="{StaticResource Text.Primary}"
++                  StrokeThickness="1.4" StrokeLineJoin="Round" Width="16" Height="16" Stretch="Uniform" />
++          </Button>
++          <Button Classes="tbtn" Command="{Binding MoveStepUpCommand}" ToolTip.Tip="上移">
++            <Path Data="{StaticResource Icon.MoveUp.Stroke}" Stroke="{StaticResource Text.Primary}"
++                  StrokeThickness="1.7" Width="16" Height="16" Stretch="Uniform" />
++          </Button>
++          <Button Classes="tbtn" Command="{Binding MoveStepDownCommand}" ToolTip.Tip="下移">
++            <Path Data="{StaticResource Icon.MoveDown.Stroke}" Stroke="{StaticResource Text.Primary}"
++                  StrokeThickness="1.7" Width="16" Height="16" Stretch="Uniform" />
++          </Button>
++
++          <Border Classes="vdiv" />
++
++          <TextBlock Text="配方" VerticalAlignment="Center" Classes="body" />
++          <ComboBox Width="200" Classes="pick"
++                    ItemsSource="{Binding Recipes}"
++                    SelectedItem="{Binding SelectedRecipe}">
++            <ComboBox.ItemTemplate>
++              <DataTemplate>
++                <TextBlock Text="{Binding DisplayName}" />
++              </DataTemplate>
++            </ComboBox.ItemTemplate>
++          </ComboBox>
++
++          <Button Classes="tbtn" Command="{Binding NewRecipeCommand}" ToolTip.Tip="新建配方">
++            <Path Data="{StaticResource Icon.NewProgram.Stroke}" Stroke="{StaticResource Text.Primary}"
++                  StrokeThickness="2" Width="16" Height="16" Stretch="Uniform" />
++          </Button>
++          <Button Classes="tbtn" Command="{Binding DuplicateRecipeCommand}"
++                  ToolTip.Tip="另存为下一个版本。已批准的配方要改就走这条路">
++            <Path Data="{StaticResource Icon.Duplicate.Stroke}" Stroke="{StaticResource Text.Primary}"
++                  StrokeThickness="1.3" Width="16" Height="16" Stretch="Uniform" />
++          </Button>
++          <Button Classes="tbtn" Command="{Binding DeleteRecipeCommand}"
++                  ToolTip.Tip="{Binding DeleteRecipeHint}">
++            <Path Data="{StaticResource Icon.Trash.Stroke}" Stroke="{StaticResource Issue.Error}"
++                  StrokeThickness="1.4" StrokeLineJoin="Round" Width="16" Height="16" Stretch="Uniform" />
++          </Button>
++
++          <Panel Width="1" />
++
++          <CheckBox IsChecked="{Binding PreviewValues}" Classes="std"
++                    Content="代入默认值预览"
++                    ToolTip.Tip="关着看的是模板里的引用，开着看的是实际会跑成什么样" />
++        </StackPanel>
++      </Border>
++
++      <!-- 底部面板 .pp -->
++      <Border DockPanel.Dock="Bottom" Height="286" Background="{StaticResource Panel.Surface}"
++              BorderBrush="{StaticResource Panel.BorderStrong}" BorderThickness="0,1,0,0">
++        <DockPanel>
++          <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Panel.BorderStrong}"
++                  BorderThickness="0,0,0,1" Padding="14,8,14,0">
++            <StackPanel Orientation="Horizontal">
++              <Button Classes="ptab" Classes.on="{Binding IsParameterTab}" Content="参数"
++                      Command="{Binding SelectTabCommand}" CommandParameter="0" />
++              <Button Classes="ptab" Classes.on="{Binding IsIssueTab}"
++                      Content="{Binding IssueTabText}"
++                      Command="{Binding SelectTabCommand}" CommandParameter="1" />
++            </StackPanel>
++          </Border>
++
++          <Panel>
++            <!-- 参数页签 -->
++            <ScrollViewer IsVisible="{Binding IsParameterTab}">
++              <StackPanel Margin="18,15,18,18" Spacing="13">
++
++                <Panel IsVisible="{Binding !HasSelectedStep}">
++                  <TextBlock Text="选中一个步骤，这里显示它要填的参数。" Classes="note" />
++                </Panel>
++
++                <StackPanel IsVisible="{Binding HasSelectedStep}" Spacing="13">
++
++                  <!-- 这一步是什么、需要什么能力 -->
++                  <Border Classes="fieldset">
++                    <StackPanel Spacing="8">
++                      <TextBlock Text="{Binding SelectedStepTitle}" Classes="cardTitle" />
++                      <Grid ColumnDefinitions="86,*">
++                        <TextBlock Grid.Column="0" Text="所需能力" Classes="formLabel" />
++                        <TextBlock Grid.Column="1" Text="{Binding SelectedCapability}" Classes="capability" />
++                      </Grid>
++                      <TextBlock Classes="note" TextWrapping="Wrap"
++                                 Text="写能力不写设备型号。写死型号的话，换一台设备方法就得重写。" />
++                      <Grid ColumnDefinitions="86,*" Margin="0,4,0,0">
++                        <TextBlock Grid.Column="0" Text="超时后果" Classes="formLabel" />
++                        <ComboBox Grid.Column="1" Width="230" HorizontalAlignment="Left" Classes="pick"
++                                  ItemsSource="{Binding ToleranceOptions}"
++                                  SelectedItem="{Binding SelectedTolerance}" />
++                      </Grid>
++                      <Grid ColumnDefinitions="86,*">
++                        <TextBlock Grid.Column="0" Text="说明" Classes="formLabel" />
++                        <TextBox Grid.Column="1" Classes="formInput" Width="330" HorizontalAlignment="Left"
++                                 Text="{Binding SelectedStepNote}"
++                                 Watermark="给操作和复核的人看的一句话" />
++                      </Grid>
++                    </StackPanel>
++                  </Border>
++
++                  <!-- 参数逐项。内容来自动词的参数声明，不是手写表单 -->
++                  <ItemsControl ItemsSource="{Binding Parameters}">
++                    <ItemsControl.ItemTemplate>
++                      <DataTemplate>
++                        <Grid ColumnDefinitions="120,*" Margin="0,0,0,9">
++                          <StackPanel Grid.Column="0" Margin="0,4,10,0">
++                            <TextBlock Text="{Binding DisplayName}" Classes="formLabel"
++                                       Classes.required="{Binding IsMissingRequired}" />
++                            <TextBlock Text="必填" Classes="micro" IsVisible="{Binding IsRequired}" />
++                          </StackPanel>
++
++                          <StackPanel Grid.Column="1" Spacing="4">
++                            <StackPanel Orientation="Horizontal" Spacing="7">
++                              <!-- 选项类用下拉，其余用输入框（输入框里才能写 {变量}） -->
++                              <ComboBox Width="180" Classes="pick" IsVisible="{Binding IsChoice}"
++                                        ItemsSource="{Binding Choices}"
++                                        SelectedItem="{Binding Value}" />
++                              <TextBox Width="230" Classes="formInput" IsVisible="{Binding IsFreeText}"
++                                       Text="{Binding Value}"
++                                       Watermark="值，或 {变量}" />
++                              <TextBlock Text="{Binding Unit}" Classes="unit" IsVisible="{Binding HasUnit}" />
++
++                              <!-- 「插入变量」不是锦上添花：想让批次能安全地改这一项，
++                                   唯一的办法就是把它提成变量再引用 -->
++                              <Button Classes="std small" Content="变量 ▾"
++                                      IsVisible="{Binding HasVariableOptions}"
++                                      ToolTip.Tip="用一个配方变量代替固定值。想让批次能安全地改这一项，唯一的办法就是把它提成变量">
++                                <Button.Flyout>
++                                  <Flyout Placement="Bottom">
++                                    <ItemsControl ItemsSource="{Binding VariableOptions}" MaxHeight="260">
++                                      <ItemsControl.ItemTemplate>
++                                        <DataTemplate>
++                                          <Button Classes="std small" HorizontalAlignment="Stretch"
++                                                  Margin="0,0,0,3"
++                                                  Content="{Binding Token}"
++                                                  Command="{Binding Command}" />
++                                        </DataTemplate>
++                                      </ItemsControl.ItemTemplate>
++                                    </ItemsControl>
++                                  </Flyout>
++                                </Button.Flyout>
++                              </Button>
++                            </StackPanel>
++
++                            <TextBlock Text="{Binding Note}" Classes="note" TextWrapping="Wrap"
++                                       MaxWidth="420" HorizontalAlignment="Left"
++                                       IsVisible="{Binding HasNote}" />
++                          </StackPanel>
++                        </Grid>
++                      </DataTemplate>
++                    </ItemsControl.ItemTemplate>
++                  </ItemsControl>
++                </StackPanel>
++              </StackPanel>
++            </ScrollViewer>
++
++            <!-- 校验页签 -->
++            <ScrollViewer IsVisible="{Binding IsIssueTab}">
++              <StackPanel Margin="18,15,18,18">
++                <TextBlock Classes="note" IsVisible="{Binding !Issues.Count}"
++                           Text="没有发现问题。" />
++
++                <ItemsControl ItemsSource="{Binding Issues}">
++                  <ItemsControl.ItemTemplate>
++                    <DataTemplate>
++                      <Button Classes="issueItem" Command="{Binding RevealCommand}"
++                              IsEnabled="{Binding CanReveal}" HorizontalAlignment="Stretch">
++                        <Grid ColumnDefinitions="Auto,*,Auto">
++                          <Path Grid.Column="0" Width="15" Height="15" Margin="0,2,10,0" Stretch="Uniform"
++                                Data="{Binding SeverityIconKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Icon.Issue{0}.Stroke'}"
++                                Stroke="{Binding SeverityKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Issue.{0}'}"
++                                StrokeThickness="1.4" StrokeLineJoin="Round" />
++                          <StackPanel Grid.Column="1" Spacing="4">
++                            <TextBlock Text="{Binding Message}" Classes="body" TextWrapping="Wrap" />
++                            <TextBlock Text="{Binding Remedy}" Classes="note" TextWrapping="Wrap" />
++                          </StackPanel>
++                          <TextBlock Grid.Column="2" Classes="reveal" Text="定位"
++                                     IsVisible="{Binding CanReveal}" VerticalAlignment="Top" Margin="10,1,0,0" />
++                        </Grid>
++                      </Button>
++                    </DataTemplate>
++                  </ItemsControl.ItemTemplate>
++                </ItemsControl>
++              </StackPanel>
++            </ScrollViewer>
++          </Panel>
++        </DockPanel>
++      </Border>
++
++      <!-- 表头 .thead -->
++      <Border DockPanel.Dock="Top" Background="{StaticResource Table.HeaderBackground}"
++              BorderBrush="{StaticResource Panel.BorderStrong}" BorderThickness="0,0,0,1">
++        <Grid ColumnDefinitions="150,168,*,140">
++          <TextBlock Grid.Column="0" Text="步骤" Classes="th" />
++          <TextBlock Grid.Column="1" Text="动作" Classes="th" />
++          <TextBlock Grid.Column="2" Text="参数（{} 为配方变量）" Classes="th" />
++          <TextBlock Grid.Column="3" Text="说明" Classes="th" />
++        </Grid>
++      </Border>
++
++      <!-- 空状态 -->
++      <Panel IsVisible="{Binding !HasRecipe}">
++        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10" MaxWidth="420">
++          <TextBlock Text="这个方法里还没有配方" Classes="section" HorizontalAlignment="Center" />
++          <TextBlock Classes="note" TextWrapping="Wrap" TextAlignment="Center"
++                     Text="配方是带变量的工序模板。建好之后，批次只在你划出的安全区里填值，不会碰到步骤本身。" />
++          <Button Classes="std primary" Content="新建配方" HorizontalAlignment="Center"
++                  Command="{Binding NewRecipeCommand}" />
++        </StackPanel>
++      </Panel>
++
++      <!-- 步骤表 .tbody -->
++      <ScrollViewer IsVisible="{Binding HasRecipe}">
++        <ItemsControl ItemsSource="{Binding Steps}">
++          <ItemsControl.ItemTemplate>
++            <DataTemplate>
++              <Button Classes="stepRow" Classes.selected="{Binding IsSelected}"
++                      HorizontalAlignment="Stretch"
++                      Command="{Binding $parent[ItemsControl].DataContext.SelectStepCommand}"
++                      CommandParameter="{Binding}">
++                <Grid ColumnDefinitions="150,168,*,140">
++
++                  <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" Margin="11,0">
++                    <Image Width="17" Height="17" VerticalAlignment="Center"
++                           Source="{Binding IconKey, Converter={StaticResource ResourceLookup}, ConverterParameter='TaskIcon.{0}'}" />
++                    <TextBlock Text="{Binding Number}" Classes="stepNo" VerticalAlignment="Center" />
++                    <Ellipse Width="6" Height="6" VerticalAlignment="Center"
++                             Fill="{StaticResource Issue.Error}"
++                             IsVisible="{Binding HasMissingRequired}"
++                             ToolTip.Tip="这一步还有必填参数没填" />
++                  </StackPanel>
++
++                  <TextBlock Grid.Column="1" Text="{Binding OperationName}" Classes="td"
++                             Classes.missing="{Binding IsUnknownOperation}" />
++
++                  <ItemsControl Grid.Column="2" ItemsSource="{Binding Segments}" Margin="11,4">
++                    <ItemsControl.ItemsPanel>
++                      <ItemsPanelTemplate>
++                        <WrapPanel />
++                      </ItemsPanelTemplate>
++                    </ItemsControl.ItemsPanel>
++                    <ItemsControl.ItemTemplate>
++                      <DataTemplate>
++                        <Panel>
++                          <TextBlock Text="{Binding Text}" Classes="segLiteral"
++                                     IsVisible="{Binding IsLiteral}" />
++                          <Border Classes="segChip" IsVisible="{Binding IsChip}"
++                                  Classes.reference="{Binding Kind, Converter={StaticResource IsEqual}, ConverterParameter=Reference}"
++                                  Classes.resolved="{Binding Kind, Converter={StaticResource IsEqual}, ConverterParameter=Resolved}"
++                                  Classes.missing="{Binding Kind, Converter={StaticResource IsEqual}, ConverterParameter=Missing}"
++                                  ToolTip.Tip="{Binding Tooltip}">
++                            <TextBlock Text="{Binding Text}" />
++                          </Border>
++                        </Panel>
++                      </DataTemplate>
++                    </ItemsControl.ItemTemplate>
++                  </ItemsControl>
++
++                  <TextBlock Grid.Column="3" Text="{Binding Note}" Classes="td dim" />
++                </Grid>
++              </Button>
++            </DataTemplate>
++          </ItemsControl.ItemTemplate>
++        </ItemsControl>
++      </ScrollViewer>
++    </DockPanel>
++
++    <!-- ═══════════ 右：变量 ═══════════ -->
++    <Border Grid.Column="2" Background="{StaticResource Panel.Background}"
++            BorderBrush="{StaticResource Panel.BorderStrong}" BorderThickness="1,0,0,0">
++      <DockPanel>
++
++        <Border DockPanel.Dock="Top" Classes="groupBar">
++          <StackPanel Orientation="Horizontal" Spacing="9">
++            <TextBlock Text="配方变量" Classes="groupTitle" />
++            <TextBlock Text="{Binding VariableSummary}" Classes="groupCount" />
++          </StackPanel>
++        </Border>
++
++        <!-- 底部：新增 + 说明 -->
++        <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Panel.BorderStrong}"
++                BorderThickness="0,1,0,0" Padding="13,11" Background="{StaticResource Panel.Surface}">
++          <StackPanel Spacing="9">
++            <Button Classes="std primary" Content="新增变量" HorizontalAlignment="Stretch"
++                    Command="{Binding AddVariableCommand}" />
++            <TextBlock Classes="note" TextWrapping="Wrap"
++                       Text="勾了「批次可覆盖」的变量会成为批次表格的一列，由每一行各自填值。这就是留给客户工程师的安全修改区域。" />
++          </StackPanel>
++        </Border>
++
++        <!-- 变量编辑器。选中才出现 -->
++        <Border DockPanel.Dock="Bottom" IsVisible="{Binding HasVariableEditor}"
++                BorderBrush="{StaticResource Panel.BorderStrong}" BorderThickness="0,1,0,0"
++                Background="{StaticResource Panel.Surface}" MaxHeight="360">
++          <ScrollViewer>
++            <StackPanel DataContext="{Binding VariableEditor}" Margin="13,11" Spacing="7">
++
++              <Grid ColumnDefinitions="70,*,Auto">
++                <TextBlock Grid.Column="0" Text="变量名" Classes="formLabel" VerticalAlignment="Center" />
++                <TextBox Grid.Column="1" Classes="formInput" Text="{Binding Key}" />
++                <Button Grid.Column="2" Classes="std small" Content="改名" Margin="6,0,0,0"
++                        Command="{Binding RenameCommand}"
++                        ToolTip.Tip="改名会同时重写所有步骤里的引用" />
++              </Grid>
++              <TextBlock Text="{Binding KeyError}" Classes="note error" TextWrapping="Wrap"
++                         IsVisible="{Binding HasKeyError}" />
++
++              <Grid ColumnDefinitions="70,*">
++                <TextBlock Grid.Column="0" Text="显示名" Classes="formLabel" VerticalAlignment="Center" />
++                <TextBox Grid.Column="1" Classes="formInput" Text="{Binding DisplayName}" />
++              </Grid>
++
++              <Grid ColumnDefinitions="70,*">
++                <TextBlock Grid.Column="0" Text="类型" Classes="formLabel" VerticalAlignment="Center" />
++                <ComboBox Grid.Column="1" Classes="pick" HorizontalAlignment="Stretch"
++                          ItemsSource="{Binding KindOptions}" SelectedItem="{Binding Kind}" />
++              </Grid>
++
++              <TextBlock Text="{Binding KindHint}" Classes="note" TextWrapping="Wrap"
++                         IsVisible="{Binding HasKindHint}" />
++
++              <Grid ColumnDefinitions="70,*">
++                <TextBlock Grid.Column="0" Text="单位" Classes="formLabel" VerticalAlignment="Center" />
++                <TextBox Grid.Column="1" Classes="formInput" Text="{Binding Unit}"
++                         Watermark="如 mL / °C / rpm" />
++              </Grid>
++
++              <Grid ColumnDefinitions="70,*">
++                <TextBlock Grid.Column="0" Text="默认值" Classes="formLabel" VerticalAlignment="Center" />
++                <TextBox Grid.Column="1" Classes="formInput" Text="{Binding DefaultValue}" />
++              </Grid>
++
++              <Grid ColumnDefinitions="70,*,20,*" IsVisible="{Binding IsNumeric}">
++                <TextBlock Grid.Column="0" Text="范围" Classes="formLabel" VerticalAlignment="Center" />
++                <TextBox Grid.Column="1" Classes="formInput" Text="{Binding Minimum}" Watermark="下限" />
++                <TextBlock Grid.Column="2" Text="~" HorizontalAlignment="Center" VerticalAlignment="Center"
++                           Classes="note" />
++                <TextBox Grid.Column="3" Classes="formInput" Text="{Binding Maximum}" Watermark="上限" />
++              </Grid>
++
++              <StackPanel IsVisible="{Binding HasChoices}" Spacing="4">
++                <TextBlock Text="候选值（一行一个）" Classes="formLabel" />
++                <TextBox Classes="formInput" AcceptsReturn="True" Height="72"
++                         Text="{Binding Choices}" />
++              </StackPanel>
++
++              <CheckBox Classes="std" IsChecked="{Binding IsBatchEditable}"
++                        Content="批次可覆盖（成为批次表格的一列）" />
++
++              <TextBlock Text="{Binding BoundsHint}" Classes="note error" TextWrapping="Wrap"
++                         IsVisible="{Binding HasBoundsHint}" />
++
++              <CheckBox Classes="std" IsChecked="{Binding IsRequired}"
++                        Content="必填（配方里不给默认值，由批次给出）" />
++
++              <StackPanel Spacing="4">
++                <TextBlock Text="说明" Classes="formLabel" />
++                <TextBox Classes="formInput" AcceptsReturn="True" Height="54"
++                         Text="{Binding Note}"
++                         Watermark="为什么是这个范围。写清楚一次，省掉一次电话" />
++              </StackPanel>
++
++              <Button Classes="std danger" Content="删除变量" HorizontalAlignment="Stretch"
++                      Command="{Binding $parent[UserControl].DataContext.RemoveVariableCommand}"
++                      ToolTip.Tip="{Binding $parent[UserControl].DataContext.RemoveVariableHint}" />
++            </StackPanel>
++          </ScrollViewer>
++        </Border>
++
++        <!-- 变量列表 -->
++        <ScrollViewer>
++          <ItemsControl ItemsSource="{Binding Variables}">
++            <ItemsControl.ItemTemplate>
++              <DataTemplate>
++                <Button Classes="varRow" Classes.selected="{Binding IsSelected}"
++                        HorizontalAlignment="Stretch"
++                        Command="{Binding $parent[ItemsControl].DataContext.SelectVariableCommand}"
++                        CommandParameter="{Binding}">
++                  <StackPanel Spacing="4">
++                    <Grid ColumnDefinitions="*,Auto">
++                      <TextBlock Grid.Column="0" Text="{Binding DisplayName}" Classes="varKey" />
++                      <Border Grid.Column="1" Classes="scopeTag"
++                              Classes.editable="{Binding IsBatchEditable}">
++                        <TextBlock Text="{Binding ScopeText}" />
++                      </Border>
++                    </Grid>
++                    <TextBlock Text="{Binding Summary}" Classes="micro" />
++                    <TextBlock Text="{Binding Note}" Classes="micro dim" TextWrapping="Wrap"
++                               IsVisible="{Binding HasNote}" />
++                  </StackPanel>
++                </Button>
++              </DataTemplate>
++            </ItemsControl.ItemTemplate>
++          </ItemsControl>
++        </ScrollViewer>
++      </DockPanel>
++    </Border>
++  </Grid>
++</UserControl>
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml.cs b/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml.cs
+new file mode 100644
+index 0000000..c2ed3ac
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml.cs
+@@ -0,0 +1,11 @@
++using Avalonia.Controls;
++using Avalonia.Markup.Xaml;
++
++namespace BioFoundry.Next.Desktop.Views.Recipe;
++
++public partial class RecipeView : UserControl
++{
++    public RecipeView() => InitializeComponent();
++
++    private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
++}
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Shell/MenuBarView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Shell/MenuBarView.axaml
+index 3638aef..f0c59fe 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Shell/MenuBarView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Shell/MenuBarView.axaml
+@@ -13,23 +13,27 @@
+ 
+       <!-- 主菜单。顺序由 MainWindowViewModel.Views 决定，与设计稿一致 -->
+       <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+-        <Button Classes="menu" Classes.active="{Binding IsStart}" Content="Start"
++        <Button Classes="menu" Classes.active="{Binding IsStart}" Content="起始"
+                 Command="{Binding NavigateCommand}" CommandParameter="{x:Static nav:AppView.Start}" />
+-        <!-- 没打开方法时台面无从谈起，禁用而不是让人点进一个空页面 -->
+-        <Button Classes="menu" Classes.active="{Binding IsLayout}" Content="Layout"
++        <!-- 没打开方法时后面几页都无从谈起，禁用而不是让人点进一个空页面 -->
++        <Button Classes="menu" Classes.active="{Binding IsLayout}" Content="台面"
+                 IsEnabled="{Binding HasProgram}"
+                 ToolTip.Tip="{Binding LayoutMenuHint}"
+                 Command="{Binding NavigateCommand}" CommandParameter="{x:Static nav:AppView.Layout}" />
+-        <Button Classes="menu" Classes.active="{Binding IsProcess}" Content="Process"
++        <Button Classes="menu" Classes.active="{Binding IsRecipe}" Content="配方"
+                 IsEnabled="{Binding HasProgram}"
+-                ToolTip.Tip="{Binding ProcessMenuHint}"
+-                Command="{Binding NavigateCommand}" CommandParameter="{x:Static nav:AppView.Process}" />
+-        <Button Classes="menu" Classes.active="{Binding IsSchedule}" Content="Schedule"
++                ToolTip.Tip="{Binding RecipeMenuHint}"
++                Command="{Binding NavigateCommand}" CommandParameter="{x:Static nav:AppView.Recipe}" />
++        <Button Classes="menu" Classes.active="{Binding IsBatch}" Content="批次"
++                IsEnabled="{Binding HasProgram}"
++                ToolTip.Tip="{Binding BatchMenuHint}"
++                Command="{Binding NavigateCommand}" CommandParameter="{x:Static nav:AppView.Batch}" />
++        <Button Classes="menu" Classes.active="{Binding IsSchedule}" Content="排程"
+                 Command="{Binding NavigateCommand}" CommandParameter="{x:Static nav:AppView.Schedule}" />
+-        <Button Classes="menu" Classes.active="{Binding IsRun}" Content="Run"
++        <Button Classes="menu" Classes.active="{Binding IsRun}" Content="运行"
+                 Command="{Binding NavigateCommand}" CommandParameter="{x:Static nav:AppView.Run}" />
+-        <Button Classes="menu" Classes.active="{Binding IsAdvanced}" Content="Advanced"
+-                Command="{Binding NavigateCommand}" CommandParameter="{x:Static nav:AppView.Advanced}" />
++        <Button Classes="menu" Classes.active="{Binding IsEngineering}" Content="工程"
++                Command="{Binding NavigateCommand}" CommandParameter="{x:Static nav:AppView.Engineering}" />
+       </StackPanel>
+ 
+       <!--
+-- 
+2.43.0
+

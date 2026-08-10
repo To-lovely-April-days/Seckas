@@ -1,0 +1,119 @@
+From 251d849ba1765e11c60a3105815969e9ea30a8a4 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 9 Aug 2026 07:28:17 +0000
+Subject: [PATCH] =?UTF-8?q?=E6=97=8B=E8=BD=AC=E6=89=8B=E6=9F=84=E6=94=B9?=
+ =?UTF-8?q?=E4=B8=BA=E5=AE=8C=E5=85=A8=E7=BD=AE=E4=BA=8E=E4=BB=AA=E5=99=A8?=
+ =?UTF-8?q?=E5=86=85=E9=83=A8=EF=BC=8C=E5=9B=BE=E6=A0=87=E5=8E=BB=E6=8E=89?=
+ =?UTF-8?q?=E5=A4=9A=E4=BD=99=E7=9A=84=20Canvas=20=E5=8C=85=E8=A3=B9?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+反馈：选中设备后仍然有缺角，旋转图标偏小且显示不全。
+
+"选中之后才出现"这个线索指向旋转手柄本身。之前用 Margin="0,0,0,-14"
+让手柄探出底边一半，这个做法本身就有问题：
+只要任何一层容器有裁剪就会被切掉半个，而且半个白圆压在边框上，
+视觉上就是边框缺了一块。上一版去掉 ClipToBounds 只解决了其中一个成因。
+
+改成完全放在仪器内部（Margin 0,0,0,6），渲染上完全可控，
+不依赖任何一层容器的裁剪行为。尺寸放大到 30px。
+
+图标偏小的真正原因是外面套了一层 1024×1024 的 Canvas：
+Viewbox 缩放的是整个 1024 见方，而图形只占其中一部分，
+所以图标比可用空间小一圈。去掉 Canvas 直接放 Path，
+Viewbox 按图形自身的包围盒缩放，就能填满。
+
+顺带把仪器名称从底部移到顶部——底部中央现在归手柄，
+窄仪器上标签和手柄会撞。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../Themes/Controls.axaml                     | 19 +++++++++-----
+ .../Views/Layout/LayoutView.axaml             | 25 +++++++++++--------
+ 2 files changed, 28 insertions(+), 16 deletions(-)
+
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+index dd59318..5294144 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+@@ -430,13 +430,20 @@
+     <Setter Property="BorderThickness" Value="2" />
+   </Style>
+ 
+-  <!-- 旋转手柄。压在底边上一半，既能看清又不占仪器内部空间。
+-       尺寸要够手指/鼠标好按，28px 是可点击目标的下限附近。 -->
++  <!--
++    旋转手柄。**完全放在仪器内部**，不要用负 Margin 探出边框外。
++
++    探出去会带来两个问题：一是各层容器只要有任何裁剪就会被切掉半个，
++    二是半个白圆压在边框上，视觉上就是边框缺了一块。
++    放在内部虽然少了点"手柄挂在边上"的意味，但渲染上完全可控。
++
++    30px 是舒适的可点击目标尺寸。
++  -->
+   <Style Selector="Border.rotateHandle">
+-    <Setter Property="Width" Value="28" />
+-    <Setter Property="Height" Value="28" />
+-    <Setter Property="CornerRadius" Value="14" />
+-    <Setter Property="Margin" Value="0,0,0,-14" />
++    <Setter Property="Width" Value="30" />
++    <Setter Property="Height" Value="30" />
++    <Setter Property="CornerRadius" Value="15" />
++    <Setter Property="Margin" Value="0,0,0,6" />
+     <Setter Property="Background" Value="{StaticResource RotateHandle.Background}" />
+     <Setter Property="BorderBrush" Value="{StaticResource RotateHandle.Foreground}" />
+     <Setter Property="BorderThickness" Value="1" />
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
+index a26fa7f..7751744 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
+@@ -82,17 +82,18 @@
+                       <RotateTransform Angle="{Binding RotationInDegrees}" />
+                     </Button.RenderTransform>
+ 
+-                    <Grid RowDefinitions="*,Auto">
++                    <!-- 名称放顶部：底部中央要留给旋转手柄，窄仪器上两者会撞 -->
++                    <Grid RowDefinitions="Auto,*">
+                       <!-- 类别色条压在左边，与流程页的节点卡片保持同一套语言 -->
+                       <Border Grid.Row="0" Grid.RowSpan="2" Width="6"
+                               HorizontalAlignment="Left"
+                               Background="{Binding CategoryKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Category.{0}'}" />
+ 
+-                      <Image Grid.Row="0" Margin="10,6,6,2" Stretch="Uniform"
+-                             Source="{Binding ShapeKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Shape.{0}'}" />
++                      <TextBlock Grid.Row="0" Text="{Binding InstanceName}"
++                                 Classes="deckLabel" Margin="10,5,6,0" />
+ 
+-                      <TextBlock Grid.Row="1" Text="{Binding InstanceName}"
+-                                 Classes="deckLabel" Margin="10,0,6,5" />
++                      <Image Grid.Row="1" Margin="10,2,6,6" Stretch="Uniform"
++                             Source="{Binding ShapeKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Shape.{0}'}" />
+ 
+                       <!--
+                         旋转手柄。只在选中时出现，画在底边中央——
+@@ -104,11 +105,15 @@
+                               IsVisible="{Binding IsSelected}"
+                               HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                               ToolTip.Tip="拖动旋转">
+-                        <Viewbox>
+-                          <Canvas Width="1024" Height="1024">
+-                            <Path Data="{StaticResource Icon.Rotate.Fill}"
+-                                  Fill="{StaticResource RotateHandle.Foreground}" />
+-                          </Canvas>
++                        <!--
++                          Path 直接放进 Viewbox，不要再套一层 1024×1024 的 Canvas。
++                          套了的话 Viewbox 缩放的是整个 1024 见方，而图形只占其中一部分，
++                          结果就是图标比可用空间小一圈——这就是"图标有点小"的原因。
++                          直接放 Path，Viewbox 按图形自身的包围盒缩放，能填满。
++                        -->
++                        <Viewbox Stretch="Uniform">
++                          <Path Data="{StaticResource Icon.Rotate.Fill}"
++                                Fill="{StaticResource RotateHandle.Foreground}" />
+                         </Viewbox>
+                       </Border>
+                     </Grid>
+-- 
+2.43.0
+

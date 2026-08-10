@@ -1,0 +1,400 @@
+From 69134f1fbe98a729aea6e7cac2b0e3953eadff1e Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 10 Aug 2026 13:29:24 +0000
+Subject: [PATCH] =?UTF-8?q?=E9=85=8D=E6=96=B9=E6=94=B9=E4=BA=86=E4=B9=8B?=
+ =?UTF-8?q?=E5=90=8E=E6=89=B9=E6=AC=A1=E9=87=8C=E5=A4=9F=E4=B8=8D=E7=9D=80?=
+ =?UTF-8?q?=E7=9A=84=E5=8F=96=E5=80=BC=EF=BC=9A=E6=91=86=E5=87=BA=E6=9D=A5?=
+ =?UTF-8?q?=EF=BC=8C=E7=BB=99=E4=B8=80=E4=B8=AA=E3=80=8C=E6=B8=85=E6=8E=89?=
+ =?UTF-8?q?=E3=80=8D?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+两层模型必然会有的一个缝。方法工程师在配方里删掉一个变量、改了名、
+或者取消它的「批次可改」，而批次文件里那一项的值还在。
+
+批次页的矩阵是按配方当前开放的变量生成列的，所以那些值一改完配方
+就从界面上消失了——用户看不见它们，也就删不掉它们。而展开时
+BatchExpander 会把它们报成错误，处置办法写的是"删掉这一项"。
+一条让人去做界面上做不到的事的提示，比不提示更糟：用户会反复点校核、
+反复看到同一条，然后打电话过来。
+
+BatchDrift 把这些找出来：全批统一值里的和每一行里的都算，同一个变量
+只报一条，说清楚它在哪儿（全批统一值 / N 行）、为什么对不上
+（配方里没有这个变量 / 配方不再把它开放给批次）。变量还在的时候
+用它的显示名，不是只显示键。按键名排序，同一份批次每次打开
+提示条的文字一样。
+
+不自动清。「这一批换用甲苯」被藏起来是麻烦事，但悄悄删掉是数据丢失，
+而且多半发生在配方刚升版、人还没来得及看的时候。改名也认不出来——
+删一个加一个和改名在文件里长得一模一样——所以只报"对不上"，
+由人对照新版本的变量表再决定。已发布的批次上提示照常显示，
+但「清掉」是灰的：参数已经冻结，而"为什么校核一直报错"这个问题
+在已发布的批次上同样要答得出来。
+
+三条校核提示的处置办法跟着改了，指向这个按钮。
+
+顺带记下同一类的另一个洞：取消勾选一个反应位时，它那一行的取值
+记在 _retired 里，重新勾上能回来——但那份记录只活在这一次会话里。
+存盘再打开，那些值就永远够不着了。那一头连着台面而不是配方。
+---
+ .../Batches/BatchDrift.cs                     | 107 ++++++++++++++++++
+ .../Batches/BatchExpander.cs                  |   9 +-
+ .../ViewModels/Batch/BatchViewModel.cs        |  63 +++++++++++
+ .../Views/Batch/BatchView.axaml               |  36 +++++-
+ src/next/ROADMAP.md                           |  22 +++-
+ 5 files changed, 229 insertions(+), 8 deletions(-)
+ create mode 100644 src/next/BioFoundry.Next.Core/Batches/BatchDrift.cs
+
+diff --git a/src/next/BioFoundry.Next.Core/Batches/BatchDrift.cs b/src/next/BioFoundry.Next.Core/Batches/BatchDrift.cs
+new file mode 100644
+index 0000000..2a069b8
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Core/Batches/BatchDrift.cs
+@@ -0,0 +1,107 @@
++using BioFoundry.Next.Core.Recipes;
++
++namespace BioFoundry.Next.Core.Batches;
++
++/// <summary>批次里一项对不上当前配方的取值。</summary>
++/// <param name="Key">变量名。这是批次文件里存着的那个键。</param>
++/// <param name="DisplayName">给人看的名字。变量还在（只是不再开放）时用它的显示名，否则只能是键本身。</param>
++/// <param name="Reason">为什么对不上。</param>
++/// <param name="InShared">全批统一值里有这一项。</param>
++/// <param name="RowCount">有几行单独填了这一项。</param>
++public sealed record OrphanValue(
++    string Key, string DisplayName, string Reason, bool InShared, int RowCount)
++{
++    /// <summary>「溶剂：3 行 + 全批统一值」。</summary>
++    public string Describe()
++    {
++        var where = (InShared, RowCount) switch
++        {
++            (true, 0) => "全批统一值",
++            (true, _) => $"全批统一值 + {RowCount} 行",
++            (_, _) => $"{RowCount} 行"
++        };
++
++        return $"{DisplayName}（{where}）：{Reason}";
++    }
++}
++
++/// <summary>
++/// 配方改了之后，批次里留下了哪些够不着的取值。
++/// </summary>
++/// <remarks>
++/// <b>这是两层模型必然会有的一个缝。</b>方法工程师在配方里删掉一个变量、
++/// 改了名、或者取消它的「批次可改」，而批次文件里那一项的值还在。
++///
++/// 批次页的矩阵是<b>按配方当前开放的变量</b>生成列的，所以这些值
++/// 立刻从界面上消失——用户看不见它们，也就删不掉它们。
++/// 而 <c>BatchExpander</c> 展开时会把它们报成错误，处置办法写的是
++/// "删掉这一项"。<b>一条让人去做界面上做不到的事的提示，比不提示更糟</b>：
++/// 用户会反复点校核，反复看到同一条，然后打电话过来。
++///
++/// 所以这一层单独把它们找出来，界面上摆一条带「清掉」的提示。
++///
++/// <b>不自动清。</b>「换用甲苯」这个值被藏起来了是麻烦事，但悄悄删掉是
++/// 数据丢失——而且多半发生在配方刚升版、人还没来得及看的时候。
++/// 摆出来让人看一眼再决定。
++///
++/// 改名认不出来：删一个加一个，和改名在文件里长得一模一样。
++/// 所以只报"对不上"，由人去对照新版本的变量表。
++/// </remarks>
++public static class BatchDrift
++{
++    public static IReadOnlyList<OrphanValue> Find(Batch batch, Recipe recipe)
++    {
++        var rows = new Dictionary<string, int>(StringComparer.Ordinal);
++
++        foreach (var row in batch.RowOverrides.Values)
++        {
++            foreach (var key in row.Keys)
++            {
++                rows[key] = rows.TryGetValue(key, out var n) ? n + 1 : 1;
++            }
++        }
++
++        var orphans = new List<OrphanValue>();
++
++        foreach (var key in batch.Overrides.Keys.Concat(rows.Keys)
++                     .Distinct(StringComparer.Ordinal)
++                     .OrderBy(k => k, StringComparer.Ordinal))
++        {
++            var variable = recipe.FindVariable(key);
++
++            if (variable is not null && variable.IsBatchEditable)
++            {
++                continue;
++            }
++
++            orphans.Add(new OrphanValue(
++                key,
++                variable?.DisplayName ?? key,
++                variable is null
++                    ? $"配方 {recipe.Name} v{recipe.Version} 里已经没有这个变量"
++                    : "配方不再把它开放给批次",
++                batch.Overrides.ContainsKey(key),
++                rows.TryGetValue(key, out var count) ? count : 0));
++        }
++
++        return orphans;
++    }
++
++    /// <summary>把这些值从批次里删干净：全批统一值和每一行的都删。</summary>
++    /// <remarks>
++    /// 逐个 key 删而不是整表重建：删除本身要进变更流水，
++    /// 而"删掉了溶剂这一项"比"覆盖表整体替换"读得懂得多。
++    /// </remarks>
++    public static void Clear(Batch batch, IEnumerable<OrphanValue> orphans)
++    {
++        foreach (var orphan in orphans)
++        {
++            batch.SetOverride(orphan.Key, null);
++
++            foreach (var targetId in batch.RowOverrides.Keys.ToList())
++            {
++                batch.SetRowOverride(targetId, orphan.Key, null);
++            }
++        }
++    }
++}
+diff --git a/src/next/BioFoundry.Next.Core/Batches/BatchExpander.cs b/src/next/BioFoundry.Next.Core/Batches/BatchExpander.cs
+index e90fe1e..e53b284 100644
+--- a/src/next/BioFoundry.Next.Core/Batches/BatchExpander.cs
++++ b/src/next/BioFoundry.Next.Core/Batches/BatchExpander.cs
+@@ -151,7 +151,8 @@ public static class BatchExpander
+                 issues.Add(new BatchIssue(
+                     IssueSeverity.Error,
+                     $"批次给了「{pair.Key}」的值，但配方 {recipe.Name} v{recipe.Version} 里没有这个变量",
+-                    "删掉这一项。配方升版之后变量可能改过名，对照一下新版本的变量表",
++                    "配方升版之后变量可能改过名，先对照一下新版本的变量表。"
++                        + "确认不要了的话，批次页矩阵上方那条提示里有「清掉这些值」",
+                     null, pair.Key));
+                 continue;
+             }
+@@ -161,7 +162,8 @@ public static class BatchExpander
+                 issues.Add(new BatchIssue(
+                     IssueSeverity.Error,
+                     $"批次试图修改「{variable.DisplayName}」，但配方没有把它开放给批次",
+-                    "这一项只能由方法工程师在配方里改。确实需要每批不同的话，请他把它标成「批次可改」",
++                    "这一项只能由方法工程师在配方里改。确实需要每批不同的话，请他把它标成「批次可改」；"
++                        + "不要了的话，批次页矩阵上方那条提示里有「清掉这些值」",
+                     null, pair.Key));
+                 continue;
+             }
+@@ -372,7 +374,8 @@ public static class BatchExpander
+                 issues.Add(new BatchIssue(
+                     IssueSeverity.Error,
+                     $"{source}里有一{unit}叫「{key}」，配方 {recipe.Name} v{recipe.Version} 里没有这个变量",
+-                    $"把它改成配方里的变量名，或者删掉这一{unit}",
++                    $"把它改成配方里的变量名，或者删掉这一{unit}。"
++                        + "逐位映射的话，批次页矩阵上方那条提示里有「清掉这些值」",
+                     null, key));
+ 
+                 ok = false;
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Batch/BatchViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Batch/BatchViewModel.cs
+index 199aadc..9209922 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Batch/BatchViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Batch/BatchViewModel.cs
+@@ -100,6 +100,10 @@ public sealed class BatchViewModel : ObservableObject
+         DuplicateRowCommand = new RelayCommand(DuplicateRow, () => IsEditable && _selectedRow is not null);
+         ResetRowCommand = new RelayCommand(ResetRow, () => IsEditable && _selectedRow is not null);
+ 
++        // 已发布的批次不许删值（参数已经冻结）。但提示照样显示——
++        // "为什么校核一直报错"这个问题，已发布的批次上同样要答得出来。
++        ClearOrphansCommand = new RelayCommand(ClearOrphans, () => IsEditable && HasOrphans);
++
+         GoToRecipeCommand = new RelayCommand(
+             () => _openRecipe(_batch!.RecipeId), () => _batch is not null);
+ 
+@@ -301,6 +305,60 @@ public sealed class BatchViewModel : ObservableObject
+ 
+     public bool HasColumns => Columns.Count > 0;
+ 
++    // ── 配方改了之后留下的够不着的取值 ────────────────────────────
++
++    /// <summary>
++    /// 批次里存着、但当前配方已经对不上的那些取值。
++    /// </summary>
++    /// <remarks>
++    /// 矩阵的列是按配方<b>当前</b>开放的变量生成的，所以这些值一改完配方
++    /// 就从界面上消失了——看不见，也就删不掉。而校核会把它们报成错误，
++    /// 处置办法写的是"删掉这一项"。
++    /// <b>一条让人去做界面上做不到的事的提示，比不提示更糟。</b>
++    /// </remarks>
++    private IReadOnlyList<OrphanValue> _orphans = Array.Empty<OrphanValue>();
++
++    public bool HasOrphans => _orphans.Count > 0;
++
++    public string OrphanSummary => _orphans.Count switch
++    {
++        0 => string.Empty,
++        1 => "配方改过之后，有 1 项取值在这份批次里够不着了",
++        _ => $"配方改过之后，有 {_orphans.Count} 项取值在这份批次里够不着了"
++    };
++
++    public string OrphanDetail => string.Join("\n", _orphans.Select(o => o.Describe()));
++
++    public RelayCommand ClearOrphansCommand { get; }
++
++    /// <summary>
++    /// 把够不着的那些值删掉。
++    /// </summary>
++    /// <remarks>
++    /// <b>不自动删。</b>「这一批换用甲苯」被藏起来是麻烦事，但悄悄删掉是数据丢失，
++    /// 而且多半发生在配方刚升版、人还没来得及看的时候。
++    /// 摆出来、写清楚是哪几项、按一下再删。
++    /// </remarks>
++    private void ClearOrphans()
++    {
++        if (_batch is null || _orphans.Count == 0)
++        {
++            return;
++        }
++
++        AppLog.Info($"清掉批次「{_batch.Name}」里够不着的取值：{string.Join("、", _orphans.Select(o => o.Key))}");
++
++        BatchDrift.Clear(_batch, _orphans);
++        Rebuild();
++    }
++
++    private void RebuildOrphans()
++    {
++        _orphans = _batch is { } batch && FindRecipe() is { } recipe
++            ? BatchDrift.Find(batch, recipe)
++            : Array.Empty<OrphanValue>();
++    }
++
+     public bool HasRows => Rows.Count > 0;
+ 
+     public RelayCommand AddRowCommand { get; }
+@@ -440,6 +498,7 @@ public sealed class BatchViewModel : ObservableObject
+         RebuildZones();
+         RebuildColumns();
+         RebuildRows();
++        RebuildOrphans();
+         RebuildEstimate();
+ 
+         _syncing = false;
+@@ -459,6 +518,9 @@ public sealed class BatchViewModel : ObservableObject
+         RaisePropertyChanged(nameof(ExecutionHint));
+         RaisePropertyChanged(nameof(ColumnsFromText));
+         RaisePropertyChanged(nameof(HasColumns));
++        RaisePropertyChanged(nameof(HasOrphans));
++        RaisePropertyChanged(nameof(OrphanSummary));
++        RaisePropertyChanged(nameof(OrphanDetail));
+         RaisePropertyChanged(nameof(HasRows));
+         RaisePropertyChanged(nameof(HasEstimate));
+         RaisePropertyChanged(nameof(ExperimentCount));
+@@ -1367,5 +1429,6 @@ public sealed class BatchViewModel : ObservableObject
+         CheckCommand.RaiseCanExecuteChanged();
+         ExportCsvCommand.RaiseCanExecuteChanged();
+         ImportCsvCommand.RaiseCanExecuteChanged();
++        ClearOrphansCommand.RaiseCanExecuteChanged();
+     }
+ }
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Batch/BatchView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Batch/BatchView.axaml
+index 56bc214..7fd1996 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Batch/BatchView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Batch/BatchView.axaml
+@@ -181,7 +181,7 @@
+       </Border>
+ 
+       <!-- ─────── 中：变量矩阵 ─────── -->
+-      <Grid Grid.Column="1" RowDefinitions="Auto,*">
++      <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*">
+ 
+         <Border Grid.Row="0" Classes="btl">
+           <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+@@ -226,7 +226,37 @@
+           </Grid>
+         </Border>
+ 
+-        <ScrollViewer Grid.Row="1" AllowAutoHide="False"
++        <!--
++          配方改过之后够不着的取值。
++
++          矩阵的列是按配方<b>当前</b>开放的变量生成的，所以这些值一改完配方
++          就从界面上消失了——看不见，也就删不掉。而校核会把它们报成错误，
++          处置办法写的是"删掉这一项"。一条让人去做界面上做不到的事的提示，
++          比不提示更糟：用户会反复点校核、反复看到同一条，然后打电话过来。
++
++          <b>不自动删。</b>「这一批换用甲苯」被藏起来是麻烦事，
++          但悄悄删掉是数据丢失，而且多半发生在配方刚升版、人还没看的时候。
++        -->
++        <Border Grid.Row="1" IsVisible="{Binding HasOrphans}"
++                Background="{StaticResource Warning.Wash}"
++                BorderBrush="{StaticResource Warning.Border}" BorderThickness="0,0,0,1"
++                Padding="14,9">
++          <Grid ColumnDefinitions="*,Auto">
++            <StackPanel Grid.Column="0">
++              <TextBlock Text="{Binding OrphanSummary}" FontSize="12"
++                         Foreground="{StaticResource Warning.Foreground}" TextWrapping="Wrap" />
++              <TextBlock Text="{Binding OrphanDetail}" Classes="note" Margin="0,3,0,0"
++                         Foreground="{StaticResource Warning.Foreground}" TextWrapping="Wrap" />
++            </StackPanel>
++
++            <Button Grid.Column="1" Classes="stageTool" Content="清掉这些值" Width="92"
++                    VerticalAlignment="Center" Margin="12,0,0,0"
++                    Command="{Binding ClearOrphansCommand}"
++                    ToolTip.Tip="把这几项从这份批次里删掉。删掉之前先对照一下配方的新版本——变量可能只是改了名，那样的话该做的是重新填一遍，不是删" />
++          </Grid>
++        </Border>
++
++        <ScrollViewer Grid.Row="2" AllowAutoHide="False"
+                       HorizontalScrollBarVisibility="Auto"
+                       IsVisible="{Binding HasRows}">
+           <!--
+@@ -331,7 +361,7 @@
+         </ScrollViewer>
+ 
+         <!-- 空状态。说清楚下一步做什么，不只是说"没有" -->
+-        <StackPanel Grid.Row="1" Margin="24" Spacing="7" VerticalAlignment="Top"
++        <StackPanel Grid.Row="2" Margin="24" Spacing="7" VerticalAlignment="Top"
+                     IsVisible="{Binding !HasRows}">
+           <TextBlock Classes="note" TextWrapping="Wrap" MaxWidth="420"
+                      IsVisible="{Binding HasBatch}"
+diff --git a/src/next/ROADMAP.md b/src/next/ROADMAP.md
+index 3e82b5b..50b93e6 100644
+--- a/src/next/ROADMAP.md
++++ b/src/next/ROADMAP.md
+@@ -6,8 +6,7 @@ README 说为什么这么设计，这里说做到哪儿了。
+ 
+ 状态：✅ 完成 · 🚧 进行中 · ⬜ 未开始 · ❓ 待你确认
+ 
+-最后更新：设备图画得比占地大 1.4 倍（四分之三视角本来就比俯视占地高），
+-拖动时不再画框
++最后更新：配方改了之后批次里够不着的取值——摆出来，给一个「清掉这些值」
+ 
+ ---
+ 
+@@ -139,6 +138,25 @@ README 说为什么这么设计，这里说做到哪儿了。
+ - ✅ 右列三张卡：排程预估、共享设备占用（`ScheduleEstimator`，报的是**下限**不是预测）、
+   物料总需求（`MaterialCalculator`，只算用量）
+ 
++**和配方的联动**：
++- ✅ **配方改了之后够不着的取值**（`BatchDrift`）。方法工程师删掉一个变量、
++  改了名、或者取消它的「批次可改」，批次文件里那一项的值还在；
++  而矩阵的列是按配方<b>当前</b>开放的变量生成的，所以那些值一改完配方
++  就从界面上消失——看不见，也就删不掉。
++  校核会把它们报成错误，处置办法写的是"删掉这一项"——
++  <b>一条让人去做界面上做不到的事的提示，比不提示更糟</b>：
++  用户会反复点校核、反复看到同一条，然后打电话过来。
++  现在矩阵上方一条提示列出是哪几项、在全批统一值里还是在几行里、
++  为什么对不上，右边一个「清掉这些值」。
++- ✅ **不自动清**。「这一批换用甲苯」被藏起来是麻烦事，但悄悄删掉是数据丢失，
++  而且多半发生在配方刚升版、人还没来得及看的时候。改名也认不出来
++  （删一个加一个和改名在文件里长得一样），所以只报"对不上"，
++  由人对照新版本的变量表再决定
++- ⬜ 取消勾选一个反应位时，它那一行的取值被记在 `_retired` 里，重新勾上能回来——
++  但那份记录只活在这一次会话里。存盘再打开，那些值就永远够不着了
++  （`RowOverrides` 里还留着，但没有任何界面能到达）。和上面是同一类洞，
++  只是这一头连着台面而不是配方
++
+ 第一刀里刻意没做的：右栏三张卡要的是排程估算和物料库存，两样 Core 里都还没有。
+ 摆三张写死数字的卡片比空着更糟——黑灯场景下，一个看起来像真的估算会被当成真的用。
+ 
+-- 
+2.43.0
+

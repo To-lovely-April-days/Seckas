@@ -1,0 +1,200 @@
+From 9755b5620cd6e688c97265300a2e157789f7726f Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 10 Aug 2026 07:58:18 +0000
+Subject: [PATCH] =?UTF-8?q?=E5=BC=B9=E7=AA=97=E5=AE=9A=E9=AB=98=E6=94=B9?=
+ =?UTF-8?q?=E6=88=90=E9=97=AD=E7=8E=AF=EF=BC=9A=E5=85=88=E9=92=89=E6=AD=BB?=
+ =?UTF-8?q?=E8=83=BD=E8=A2=AB=E5=8E=8B=E7=BC=A9=E7=9A=84=E9=82=A3=E4=B8=AA?=
+ =?UTF-8?q?=EF=BC=8C=E5=86=8D=E8=A1=A5=E5=B7=AE=E9=A2=9D?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+这是第四刀。前三刀的共同点是每次都在为"客户区为什么矮一截"编一个说法
+（星号行在无限高里量不准 / 垫 34 像素就够 / 问 ScrollViewer 藏了多少），
+然后照那个说法改。差额几像素取决于窗口装饰、DPI、系统主题，
+推不出来也不该推。
+
+这一版一个都不推，两步：
+
+一、把 ScrollViewer 钉死，给它一个明确的 Height。它原本是布局里唯一
+能被压缩的东西——客户区少给多少它就安静吃掉多少，页脚照样对齐，
+只有最后一行被切。正因为它不吭声，前三刀才一直找错地方。
+钉死之后没有东西能被压缩，根容器要多高就是真的要多高。
+
+二、比"想要"和"拿到"：root.DesiredSize.Height 减 ClientSize.Height，
+差多少往 Height 上加多少。不管这个差是装饰、边框还是别的什么带来的。
+一轮不够再来一轮，最多四轮，加到不差为止；不差了就撒手，
+免得跟用户拉窗口打架。
+
+顺带修掉上一版的一个实际错误：那一版在 Opened 里读 Extent / Viewport，
+而那时候布局还没跑完，两个数都是 0，等于白算一场。改到 LayoutUpdated，
+量不出来就等下一轮。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../Views/Dialogs/CheckDialog.axaml           | 26 +++----
+ .../Views/Dialogs/CheckDialog.axaml.cs        | 76 ++++++++++++++-----
+ 2 files changed, 72 insertions(+), 30 deletions(-)
+
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Dialogs/CheckDialog.axaml b/src/next/BioFoundry.Next.Desktop/Views/Dialogs/CheckDialog.axaml
+index 9a2c747..a29879f 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Dialogs/CheckDialog.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Dialogs/CheckDialog.axaml
+@@ -21,24 +21,24 @@
+ 
+   <Border BorderBrush="{StaticResource Dialog.Border}" BorderThickness="1">
+     <!--
+-      高度跟着条数走。SizeToContent 只是<b>头一版猜测</b>，真正定高在
+-      code-behind 的 OnOpened：开窗之后问 ScrollViewer 自己藏了多少
+-      （Extent − Viewport），照这个数把窗口长高。
++      <b>高度在 code-behind 里算，XAML 这边一个高度都不写死。</b>见 FitHeight。
+ 
+-      为什么非要问它：这个窗体开了 ExtendClientAreaToDecorationsHint，
+-      SizeToContent 算出来的客户区比内容要的矮一截。三行里唯一能被压缩的
+-      正是 ScrollViewer——它<b>安静地</b>吃掉这个差额，于是 Grid 那边看起来
+-      一切正常：页脚整整齐齐，中间被切掉半条。ScrollViewer 本来就是干这个的，
+-      所以它不报错，也看不出是谁少给了高度。
++      来由：这个窗体开了 ExtendClientAreaToDecorationsHint，
++      SizeToContent 算出来的客户区比内容要的矮一截，而布局里
++      唯一能被压缩的正是 ScrollViewer——它安静地吃掉差额，
++      于是 Grid 看起来一切正常：页脚整整齐齐，中间被切掉最后一行。
+ 
+-      这个亏空到底几像素，取决于装饰、DPI、字体，猜不准也不该猜——
+-      我已经按"是星号行"和"垫 34 像素"各猜错过一次。
+-      而被藏起来的那部分，ScrollViewer 自己一直是知道的。
++      这个差额几像素取决于装饰、DPI、系统主题。我按"星号行量不准"改过一次、
++      "垫 34 像素"改过一次、"问 ScrollViewer 藏了多少"改过一次，三次都没修好。
++      问题不在哪一次猜错，在于<b>它压根不该靠推理得出</b>。
++      现在的做法是先把 ScrollViewer 钉死（没有东西能被压缩了），
++      再比"根容器想要多高"和"实际拿到多高"，差多少补多少——
++      不管这个差是谁带来的。
+     -->
+     <Grid RowDefinitions="Auto,Auto,Auto">
+ 
+       <!-- 标题栏 -->
+-      <Border Grid.Row="0" Height="30"
++      <Border Grid.Row="0" x:Name="TitleBar" Height="30"
+               Background="{StaticResource Dialog.TitleBackground}"
+               PointerPressed="OnTitleBarPressed">
+         <Grid ColumnDefinitions="*,Auto">
+@@ -103,7 +103,7 @@
+       </ScrollViewer>
+ 
+       <!-- 页脚 -->
+-      <Border Grid.Row="2"
++      <Border Grid.Row="2" x:Name="Footer"
+               BorderBrush="{StaticResource Dialog.FootDivider}" BorderThickness="0,1,0,0"
+               Padding="20,12,20,14">
+         <Grid ColumnDefinitions="*,Auto">
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Dialogs/CheckDialog.axaml.cs b/src/next/BioFoundry.Next.Desktop/Views/Dialogs/CheckDialog.axaml.cs
+index f001211..96d6cdd 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Dialogs/CheckDialog.axaml.cs
++++ b/src/next/BioFoundry.Next.Desktop/Views/Dialogs/CheckDialog.axaml.cs
+@@ -47,7 +47,9 @@ public partial class CheckDialog : Window
+         // 和这里重复触发一次 Close。
+         KeyDown += OnKeyDown;
+ 
+-        Opened += OnOpened;
++        // 布局跑完才有得量。Opened 太早——那会儿 ScrollViewer 的
++        // Extent / Viewport 还是 0，上一版就是这么白算了一场。
++        LayoutUpdated += OnLayoutUpdated;
+     }
+ 
+     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
+@@ -82,36 +84,76 @@ public partial class CheckDialog : Window
+                 : "没有查出问题";
+     }
+ 
++    /// <summary>列表最多这么高，再多就滚。</summary>
++    private const double MaxListHeight = 420;
++
++    private bool _pinned;
++    private int _grows;
++
++    private void OnLayoutUpdated(object? sender, EventArgs e) => FitHeight();
++
+     /// <summary>
+-    /// 开窗之后把被藏起来的那部分补回去。
++    /// 按量出来的数定高。分两步，闭环。
+     /// </summary>
+     /// <remarks>
+-    /// <b>不猜亏空有多少，问 ScrollViewer 要。</b>
++    /// <b>之前三次都没修好，共同点是每次都在为"客户区为什么矮一截"编一个说法</b>
++    /// （星号行量不准 / 垫 34 像素 / 问 ScrollViewer 藏了多少），然后照那个说法改。
++    /// 差额几像素取决于窗口装饰、DPI、系统主题，推不出来也不该推。
+     ///
+-    /// 这个窗体开了 ExtendClientAreaToDecorationsHint，SizeToContent 算出来的
+-    /// 客户区比内容要的矮一截；而布局里唯一能被压缩的正是 ScrollViewer，
+-    /// 它安静地吃掉差额，页脚照样对齐，只有中间被切掉半条。
+-    /// 差额几像素取决于装饰、DPI、字体，猜不准——我已经按"是星号行"
+-    /// 和"垫 34 像素"各猜错过一次。
++    /// 这一版一个都不推：
+     ///
+-    /// 而 <c>Extent − Viewport</c> 正是"有多少没显示出来"，这个数
+-    /// ScrollViewer 一直知道。照它长高，多少都对。
++    /// 第一步，<b>把 ScrollViewer 钉死</b>（给它一个明确的 Height）。
++    /// 它原本是布局里唯一能被压缩的东西，客户区少给多少它就安静吃掉多少，
++    /// 页脚照样对齐，只有最后一行被切——正因为它不吭声，前三次才找错了地方。
++    /// 钉死之后没有东西能被压缩，根容器要多高就是真的要多高。
+     ///
+-    /// 长到 MaxHeight 就停：那时候是内容真的多，本来就该滚。
++    /// 第二步，<b>比"想要"和"拿到"</b>：<c>root.DesiredSize.Height</c> 是想要的，
++    /// <c>ClientSize.Height</c> 是拿到的，差多少就往 Height 上加多少。
++    /// 不管这个差是装饰、边框还是别的什么带来的，加上去就对。
++    /// 一轮不够就再来一轮（最多四轮），加到不差为止。
+     /// </remarks>
+-    private void OnOpened(object? sender, EventArgs e)
++    private void FitHeight()
+     {
+         var scroll = Require<ScrollViewer>("IssueScroll");
+-        var hidden = scroll.Extent.Height - scroll.Viewport.Height;
+ 
+-        if (hidden <= 0.5)
++        if (!_pinned)
++        {
++            var content = Require<ItemsControl>("IssueList").DesiredSize.Height;
++
++            // 还没量出来就等下一轮。布局会跑很多遍，不差这一次。
++            // Opened 里做不了这件事，那会儿这些数还都是 0——上一版就栽在这儿。
++            if (content <= 0)
++            {
++                return;
++            }
++
++            _pinned = true;
++
++            scroll.Height = Math.Min(
++                MaxListHeight, content + scroll.Padding.Top + scroll.Padding.Bottom);
++
++            // 脱开 SizeToContent，否则下一轮又按那套算法把高度覆盖回去。
++            SizeToContent = SizeToContent.Manual;
++
++            return;
++        }
++
++        if (_grows >= 4 || Content is not Control root)
++        {
++            return;
++        }
++
++        var missing = root.DesiredSize.Height - ClientSize.Height;
++
++        if (missing <= 0.5)
+         {
++            // 不差了就别再插手，免得跟用户拉窗口打架。
++            _grows = 4;
+             return;
+         }
+ 
+-        // 先脱开 SizeToContent，否则下一轮布局又把高度按那套算法覆盖回去。
+-        SizeToContent = SizeToContent.Manual;
+-        Height = Math.Min(MaxHeight, Height + hidden);
++        _grows++;
++        Height += missing;
+     }
+ 
+     private void OnTitleBarPressed(object? sender, PointerPressedEventArgs e)
+-- 
+2.43.0
+

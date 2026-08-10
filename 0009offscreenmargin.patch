@@ -1,0 +1,82 @@
+From 5bbc7b04ee91c93b1b8e466bcea3de1dbfcdd3e5 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 9 Aug 2026 06:14:07 +0000
+Subject: [PATCH] =?UTF-8?q?=E7=94=A8=20OffScreenMargin=20=E8=A1=A5?=
+ =?UTF-8?q?=E5=81=BF=E6=9C=80=E5=A4=A7=E5=8C=96=E6=97=B6=E8=A2=AB=E5=88=87?=
+ =?UTF-8?q?=E6=8E=89=E7=9A=84=E7=AA=97=E5=8F=A3=E8=BE=B9=E7=BC=98?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+反馈：最大化后左侧选中指示条整根看不见了。
+
+原因是 Windows 最大化时会把窗口矩形向外扩展一圈缩放边框的宽度
+（100% DPI 下约 7-8px，高 DPI 更多），好让内容铺满显示器。
+开了 ExtendClientAreaToDecorationsHint 之后客户区跟着扩，
+最左边那几像素就跑到屏幕外面。
+
+正确的补偿是把根容器的 Margin 绑到 Window.OffScreenMargin——
+它给出的正是"跑到屏幕外的那圈尺寸"，未最大化时为 0，
+一个绑定同时覆盖两种状态，不需要自己判断 WindowState，
+而且四条边一起解决（右侧状态面板、将来的底部状态栏都受益）。
+
+同时撤掉上一版给导航面板加的 2px 左内缩：它本来就兜不住 7-8px 的偏移，
+而且只缩左边会造成左右不对称。指示条按设计稿贴回 x=0。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../BioFoundry.Next.Desktop/Views/MainWindow.axaml   | 12 +++++++++++-
+ .../Views/Start/StartView.axaml                      | 10 ++++------
+ 2 files changed, 15 insertions(+), 7 deletions(-)
+
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/MainWindow.axaml b/src/next/BioFoundry.Next.Desktop/Views/MainWindow.axaml
+index e6e2125..c7ab4c0 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/MainWindow.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/MainWindow.axaml
+@@ -20,7 +20,17 @@
+     ExtendClientAreaToDecorationsHint。不要退回 SystemDecorations="None" 手写 resize。
+   -->
+ 
+-  <Grid RowDefinitions="Auto,Auto,*">
++  <!--
++    OffScreenMargin 必须绑在根容器上。
++
++    Windows 最大化时会把窗口矩形向外扩展一圈缩放边框的宽度（100% DPI 下约 7-8px，
++    高 DPI 更多），好让内容铺满显示器。开了 ExtendClientAreaToDecorationsHint 之后
++    客户区跟着扩，最左边那几像素就跑到屏幕外——左侧选中指示条会整根消失。
++
++    OffScreenMargin 给出的正是"跑到屏幕外的那圈尺寸"，未最大化时它是 0，
++    所以这一个绑定同时覆盖两种状态，不需要自己判断 WindowState。
++  -->
++  <Grid RowDefinitions="Auto,Auto,*" Margin="{Binding $parent[Window].OffScreenMargin}">
+ 
+     <shell:TitleBarView Grid.Row="0" />
+     <shell:MenuBarView Grid.Row="1" />
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Start/StartView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Start/StartView.axaml
+index 6b5bad8..2b2a848 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Start/StartView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Start/StartView.axaml
+@@ -17,15 +17,13 @@
+ 
+     <!-- ============ 左栏：命令导航 ============ -->
+     <!--
+-      内容左缩 2px。设计稿里指示条是贴着 x=0 的，浏览器里没问题；
+-      但这是自绘窗口（ExtendClientAreaToDecorationsHint），
+-      Windows 会在最外侧留一条缩放边框盖在内容上，贴边的指示条会被吃掉一截。
+-      面板背景仍然铺满到窗口边缘，只把内容推进来。
++      指示条按设计稿贴着 x=0，不要在这里加内缩来躲窗口边框——
++      最大化时被切掉的是 7-8px，2px 内缩根本兜不住，而且只缩左边会左右不对称。
++      正确的补偿在 MainWindow 根容器的 OffScreenMargin 上，那里一次解决所有边。
+     -->
+     <Border Grid.Column="0" Width="{StaticResource Size.StartNavWidth}"
+             Background="{StaticResource Panel.BackgroundSubtle}"
+-            BorderBrush="{StaticResource Panel.Border}" BorderThickness="0,0,1,0"
+-            Padding="2,0,0,0">
++            BorderBrush="{StaticResource Panel.Border}" BorderThickness="0,0,1,0">
+       <ScrollViewer>
+         <ItemsControl ItemsSource="{Binding FileCommands}" Margin="0,10,0,0">
+           <ItemsControl.DataTemplates>
+-- 
+2.43.0
+

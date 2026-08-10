@@ -1,0 +1,295 @@
+From 2834609c9571c8a387c037022d799b5d0171abed Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 9 Aug 2026 16:00:14 +0000
+Subject: [PATCH] =?UTF-8?q?=E8=A1=A8=E5=8D=95=E6=8E=A7=E4=BB=B6=E6=8C=89?=
+ =?UTF-8?q?=E5=8E=9F=E5=9E=8B=E8=BF=98=E5=8E=9F=EF=BC=9A=E5=8B=BE=E9=80=89?=
+ =?UTF-8?q?=E6=A1=86=E3=80=81=E5=8D=95=E9=80=89=E9=92=AE=E3=80=81=E4=B8=8B?=
+ =?UTF-8?q?=E6=8B=89=E9=A1=B9=EF=BC=9B=E4=BF=AE=E8=BE=93=E5=85=A5=E6=A1=86?=
+ =?UTF-8?q?=E6=8F=8F=E8=BE=B9=E8=89=B2?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+1. Input.Border 之前误指到 Palette.Steel(#4a4a4a)，而原型是 c-line3
+   的 #b8b8b8。一屏十几个输入框，描边深了这么多，整个底部面板都发重。
+   加 Palette.Gray450 并改指过去（注释里早就写着 #b8b8b8，是指针错了）。
+
+2. 勾选框整模板重做：13×13 方框、2px 圆角，勾上填绿画白勾。
+   整行可点（模板根 Background=Transparent）——只有 13px 的方块可点的话，
+   它是这一屏最难打中的目标。
+
+3. 单选钮同样重做：13 的圆、选中填蓝画白点。
+   界面上目前还没有单选钮，这套是给「设备绑定」那组
+   （自动 / 优选指定设备 / 锁定到指定设备）备着的，那一段还没做。
+   绿配勾选、蓝配单选跟着原型走，也和这套界面里绿=生效、蓝=当前选中一致。
+
+4. 下拉项改成全局 ComboBoxItem，不再用 "ComboBox.pick ComboBoxItem"
+   后代选择器：下拉内容挂在 Popup 里，那是另一棵视觉树，后代选择器
+   能不能跨过去没有保证——之前 MenuFlyout 里的 $parent 绑定就是这么
+   静悄悄失效的。这也解释了为什么下拉项悬停一直是 Fluent 的灰色。
+
+5. 下拉箭头按类型选中模板里的 PathIcon 换成原型那个 10×10 折角。
+   按类型不按名字，命中率高些；不命中也只是没效果，不会崩。
+
+CheckBox / RadioButton / ComboBoxItem 敢整模板重做，ComboBox 不敢：
+前三个的模板是纯视觉的，状态由控件自己维护，没有必需部件；
+ComboBox 的下拉靠 PART_Popup 才打得开，名字写错就永远打不开，
+而那种错静态查不出来。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../Themes/Controls.axaml                     | 164 +++++++++++++++++-
+ .../Themes/Tokens.axaml                       |  26 ++-
+ 2 files changed, 182 insertions(+), 8 deletions(-)
+
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+index 7fe8c3b..9b5b609 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+@@ -1175,28 +1175,178 @@
+     <Setter Property="BorderBrush" Value="{StaticResource Input.BorderFocus}" />
+   </Style>
+ 
+-  <Style Selector="ComboBox.pick ComboBoxItem">
++  <!--
++    下拉箭头。原型是右侧 7px 处一个 10×10 的 SVG：
++      <path d="M1 3l4 4 4-4" stroke="#555" stroke-width="1.4" fill="none"/>
++    这里画成闭合的填充折角——PathIcon 是用 Foreground 填充的，
++    描边式的三点折线填出来会是一根尖三角，不是箭头。
++
++    <b>按类型选，不按名字选。</b>Fluent 的 ComboBox 模板里只有这一个 PathIcon，
++    按类型命中比赌它叫什么名字稳。万一根本不是 PathIcon，这条选择器
++    就是不命中——不命中的样式不会报错、不会崩，只是没效果。
++    <b>这也是我不整模板重做 ComboBox 的原因</b>：模板里的 PART_Popup
++    名字写错，下拉就永远打不开，而那种错静态查不出来。
++  -->
++  <Style Selector="ComboBox.pick /template/ PathIcon">
++    <Setter Property="Width" Value="10" />
++    <Setter Property="Height" Value="10" />
++    <Setter Property="Foreground" Value="{StaticResource Input.Chevron}" />
++    <Setter Property="Data" Value="M0.7,2.2 L1.7,1.2 L5,4.5 L8.3,1.2 L9.3,2.2 L5,6.5 Z" />
++  </Style>
++
++  <!--
++    下拉项。<b>全局改，不写成 "ComboBox.pick ComboBoxItem" 的后代选择器。</b>
++    下拉内容挂在 Popup 里，那是另一棵视觉树——后代选择器能不能跨过去
++    是没保证的，之前 MenuFlyout 里的 $parent 绑定就是这么静悄悄失效的。
++    全局写法不依赖树的形状，而且这套界面里的下拉本来就该长一个样。
++
++    整模板重做，理由同 CheckBox：ComboBoxItem 是个 ContentControl，
++    没有必需部件，选中态由 ListBox 维护，模板纯粹是外观。
++  -->
++  <Style Selector="ComboBoxItem">
+     <Setter Property="MinHeight" Value="24" />
+     <Setter Property="Padding" Value="9,3" />
+     <Setter Property="FontSize" Value="11.5" />
+-    <Setter Property="CornerRadius" Value="0" />
++    <Setter Property="Foreground" Value="{StaticResource Input.Foreground}" />
+     <Setter Property="Background" Value="Transparent" />
++    <Setter Property="Cursor" Value="Hand" />
++    <Setter Property="Template">
++      <ControlTemplate>
++        <Border Background="{TemplateBinding Background}"
++                Padding="{TemplateBinding Padding}">
++          <ContentPresenter Content="{TemplateBinding Content}"
++                            ContentTemplate="{TemplateBinding ContentTemplate}"
++                            Foreground="{TemplateBinding Foreground}"
++                            FontSize="{TemplateBinding FontSize}"
++                            VerticalAlignment="Center" />
++        </Border>
++      </ControlTemplate>
++    </Setter>
+   </Style>
+ 
+-  <Style Selector="ComboBox.pick ComboBoxItem:pointerover">
+-    <Setter Property="Background" Value="{StaticResource Popup.ItemHover}" />
++  <Style Selector="ComboBoxItem:selected">
++    <Setter Property="Background" Value="{StaticResource Popup.ItemSelected}" />
+   </Style>
+ 
+-  <Style Selector="ComboBox.pick ComboBoxItem:selected">
+-    <Setter Property="Background" Value="{StaticResource Popup.ItemSelected}" />
++  <!-- 悬停写在选中之后：鼠标停在当前选中项上时，要看见的是"鼠标在这儿" -->
++  <Style Selector="ComboBoxItem:pointerover">
++    <Setter Property="Background" Value="{StaticResource Popup.ItemHover}" />
+   </Style>
+ 
+-  <!-- 勾选 .ck -->
++  <!--
++    勾选 .ck —— 13×13 的方框，勾上填绿、白勾。
++
++    <b>这个可以整模板重做，ComboBox 不行。</b>区别在于必需部件：
++    ComboBox 的下拉靠 PART_Popup 才打得开，名字写错就再也打不开；
++    CheckBox / RadioButton / ComboBoxItem 的模板是纯视觉的，
++    勾选状态由控件自己维护，模板里没有任何"必须叫这个名字"的东西。
++    所以这三个重做是安全的，我这边编译不了也敢动。
++  -->
+   <Style Selector="CheckBox.std">
+     <Setter Property="FontSize" Value="{StaticResource Font.Size.Base}" />
+     <Setter Property="Foreground" Value="{StaticResource Text.Body}" />
+     <Setter Property="VerticalAlignment" Value="Center" />
+     <Setter Property="MinHeight" Value="0" />
++    <Setter Property="Padding" Value="0" />
++    <Setter Property="Cursor" Value="Hand" />
++    <Setter Property="Template">
++      <ControlTemplate>
++        <!-- Background=Transparent：让整行（含文字）都能点，
++             只有 13px 的方块可点的话，勾选框是这一屏最难打中的目标 -->
++        <StackPanel Orientation="Horizontal" Spacing="6" Background="Transparent">
++          <Border Name="Box" Width="13" Height="13" CornerRadius="2"
++                  VerticalAlignment="Center"
++                  Background="{StaticResource Input.Background}"
++                  BorderBrush="{StaticResource Check.Border}" BorderThickness="1">
++            <!-- 尺寸写死并居中：Path 默认 Stretch=None，靠对齐去凑位置
++                 会随字体和 DPI 漂，勾就歪在框里了 -->
++            <Path Name="Glyph" IsVisible="False"
++                  Data="M1.2,4.4 L3.4,6.6 L7.8,1.8"
++                  Stroke="{StaticResource Check.Glyph}" StrokeThickness="1.5"
++                  StrokeJoin="Round" Stretch="Uniform"
++                  Width="9" Height="7"
++                  HorizontalAlignment="Center" VerticalAlignment="Center" />
++          </Border>
++          <ContentPresenter Name="PART_ContentPresenter"
++                            Content="{TemplateBinding Content}"
++                            ContentTemplate="{TemplateBinding ContentTemplate}"
++                            Foreground="{TemplateBinding Foreground}"
++                            FontSize="{TemplateBinding FontSize}"
++                            VerticalAlignment="Center" />
++        </StackPanel>
++      </ControlTemplate>
++    </Setter>
++  </Style>
++
++  <Style Selector="CheckBox.std:pointerover /template/ Border#Box">
++    <Setter Property="BorderBrush" Value="{StaticResource Check.BorderHover}" />
++  </Style>
++
++  <Style Selector="CheckBox.std:checked /template/ Border#Box">
++    <Setter Property="Background" Value="{StaticResource Check.Fill}" />
++    <Setter Property="BorderBrush" Value="{StaticResource Check.Fill}" />
++  </Style>
++
++  <Style Selector="CheckBox.std:checked /template/ Path#Glyph">
++    <Setter Property="IsVisible" Value="True" />
++  </Style>
++
++  <!-- 勾上之后悬停不要退回灰边：那看起来像"勾要掉了" -->
++  <Style Selector="CheckBox.std:checked:pointerover /template/ Border#Box">
++    <Setter Property="BorderBrush" Value="{StaticResource Check.Fill}" />
++  </Style>
++
++  <!--
++    单选 .rd —— 13 的圆，选中填蓝、白点。
++
++    目前界面上还没有单选钮；这套样式是给「设备绑定」那一组
++    （自动 / 优选指定设备 / 锁定到指定设备）准备的，那一段还没做。
++    先把样式落下，免得到时候现配一套和别处对不上。
++  -->
++  <Style Selector="RadioButton.std">
++    <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
++    <Setter Property="Foreground" Value="{StaticResource Text.Secondary}" />
++    <Setter Property="MinHeight" Value="0" />
++    <Setter Property="Padding" Value="0,2" />
++    <Setter Property="Cursor" Value="Hand" />
++    <Setter Property="Template">
++      <ControlTemplate>
++        <StackPanel Orientation="Horizontal" Spacing="6" Background="Transparent"
++                    Margin="{TemplateBinding Padding}">
++          <Border Name="Ring" Width="13" Height="13" CornerRadius="7"
++                  VerticalAlignment="Center"
++                  Background="{StaticResource Input.Background}"
++                  BorderBrush="{StaticResource Radio.Border}" BorderThickness="1">
++            <Ellipse Name="Dot" Width="5" Height="5" IsVisible="False"
++                     Fill="{StaticResource Radio.Dot}"
++                     HorizontalAlignment="Center" VerticalAlignment="Center" />
++          </Border>
++          <ContentPresenter Name="PART_ContentPresenter"
++                            Content="{TemplateBinding Content}"
++                            ContentTemplate="{TemplateBinding ContentTemplate}"
++                            Foreground="{TemplateBinding Foreground}"
++                            FontSize="{TemplateBinding FontSize}"
++                            VerticalAlignment="Center" />
++        </StackPanel>
++      </ControlTemplate>
++    </Setter>
++  </Style>
++
++  <Style Selector="RadioButton.std:pointerover /template/ Border#Ring">
++    <Setter Property="BorderBrush" Value="{StaticResource Radio.BorderHover}" />
++  </Style>
++
++  <Style Selector="RadioButton.std:checked /template/ Border#Ring">
++    <Setter Property="Background" Value="{StaticResource Radio.Fill}" />
++    <Setter Property="BorderBrush" Value="{StaticResource Radio.Fill}" />
++  </Style>
++
++  <Style Selector="RadioButton.std:checked /template/ Ellipse#Dot">
++    <Setter Property="IsVisible" Value="True" />
++  </Style>
++
++  <Style Selector="RadioButton.std:checked:pointerover /template/ Border#Ring">
++    <Setter Property="BorderBrush" Value="{StaticResource Radio.Fill}" />
+   </Style>
+ 
+   <!-- 小号按钮 -->
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
+index d8ad577..fe24523 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
+@@ -79,6 +79,8 @@
+   <Color x:Key="Palette.Gray300">#dcdcdc</Color>
+   <Color x:Key="Palette.Gray350">#d2d2d2</Color>
+   <Color x:Key="Palette.Gray400">#c8c8c8</Color>
++  <!-- 原型里的 c-line3。表单控件的边框专用，比 Gray400 深一档、比 Gray500 浅一档 -->
++  <Color x:Key="Palette.Gray450">#b8b8b8</Color>
+   <Color x:Key="Palette.Gray500">#a5a5a5</Color>
+   <Color x:Key="Palette.Border">#e2e4e6</Color>
+   <Color x:Key="Palette.BorderSoft">#edeef0</Color>
+@@ -332,13 +334,17 @@
+ 
+   <!-- 原型 .inp / .sel：1px 描边 #b8b8b8，2px 圆角，聚焦时蓝边 + 2px 淡蓝光晕 -->
+   <SolidColorBrush x:Key="Input.Background" Color="{StaticResource Palette.White}" />
+-  <SolidColorBrush x:Key="Input.Border" Color="{StaticResource Palette.Steel}" />
++  <!-- Gray450 就是原型的 c-line3。之前误指到 Steel(#4a4a4a)，
++       描边比原型深了整整一个数量级，一屏十几个输入框全都重得压人 -->
++  <SolidColorBrush x:Key="Input.Border" Color="{StaticResource Palette.Gray450}" />
+   <SolidColorBrush x:Key="Input.BorderHover" Color="{StaticResource Palette.Gray550}" />
+   <SolidColorBrush x:Key="Input.BorderFocus" Color="{StaticResource Palette.Blue500}" />
+   <SolidColorBrush x:Key="Input.FocusGlow" Color="{StaticResource Palette.BlueWash}" />
+   <SolidColorBrush x:Key="Input.Foreground" Color="{StaticResource Palette.Ink900}" />
+   <SolidColorBrush x:Key="Input.Watermark" Color="{StaticResource Palette.Ink300}" />
+   <SolidColorBrush x:Key="Input.DisabledBackground" Color="{StaticResource Palette.Gray050}" />
++  <!-- 下拉箭头。原型是 10×10 的 SVG，stroke #555 -->
++  <SolidColorBrush x:Key="Input.Chevron" Color="{StaticResource Palette.Ink500}" />
+ 
+   <!-- 下拉弹层 -->
+   <SolidColorBrush x:Key="Popup.Background" Color="{StaticResource Palette.White}" />
+@@ -346,6 +352,24 @@
+   <SolidColorBrush x:Key="Popup.ItemHover" Color="{StaticResource Palette.BlueTintSoft}" />
+   <SolidColorBrush x:Key="Popup.ItemSelected" Color="{StaticResource Palette.BlueTintRow}" />
+ 
++  <!--
++    勾选框与单选钮。原型用的是浏览器原生控件加 accent-color：
++      .ck input{width:13px;height:13px;accent-color:var(c-green)}
++      .rd input{accent-color:var(c-blue)}
++    两者颜色不同不是随手配的——勾选是"我要不要这个"，
++    单选是"三选一走哪条路"，绿色留给前者、蓝色留给后者，
++    和这套界面里绿=生效、蓝=当前选中的用法一致。
++  -->
++  <SolidColorBrush x:Key="Check.Border" Color="{StaticResource Palette.Gray500}" />
++  <SolidColorBrush x:Key="Check.BorderHover" Color="{StaticResource Palette.Gray550}" />
++  <SolidColorBrush x:Key="Check.Fill" Color="{StaticResource Palette.Green600}" />
++  <SolidColorBrush x:Key="Check.Glyph" Color="{StaticResource Palette.White}" />
++
++  <SolidColorBrush x:Key="Radio.Border" Color="{StaticResource Palette.Gray500}" />
++  <SolidColorBrush x:Key="Radio.BorderHover" Color="{StaticResource Palette.Gray550}" />
++  <SolidColorBrush x:Key="Radio.Fill" Color="{StaticResource Palette.Blue500}" />
++  <SolidColorBrush x:Key="Radio.Dot" Color="{StaticResource Palette.White}" />
++
+   <!--
+     滚动条。原型：12 宽，滑块 #d0d0d0，外面留 3px 白边做出"细条"的观感。
+     Avalonia 没有 border-box 的滑块内缩，所以用滑块自身的 Margin 让出那 3px。
+-- 
+2.43.0
+

@@ -1,0 +1,283 @@
+From 844a97069719ef42b5c27fe54e0801b54c807c34 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 10 Aug 2026 05:41:01 +0000
+Subject: [PATCH] =?UTF-8?q?=E5=88=A4=E6=8D=AE=E7=9A=84=E4=B8=94/=E6=88=96?=
+ =?UTF-8?q?=E6=94=B9=E6=88=90=E5=8D=95=E9=80=89=E9=92=AE=EF=BC=9B=E5=8F=98?=
+ =?UTF-8?q?=E9=87=8F=E5=85=A5=E5=8F=A3=E4=B8=8D=E5=86=8D=E5=9B=A0=E4=B8=BA?=
+ =?UTF-8?q?"=E8=BF=98=E6=B2=A1=E6=9C=89=E5=8F=98=E9=87=8F"=E8=80=8C?=
+ =?UTF-8?q?=E6=B6=88=E5=A4=B1?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+「全部满足 / 任一满足」原来是两个按钮加一个高亮类。按钮的语义是
+"做一件事"，单选钮的语义是"当前是哪一个"——这里要表达的是后者。
+改成 RadioButton 之后，撤销、换步骤这些从模型那边反过来改连接词的
+路径，圆点会自己跟着走；挂命令的写法不会。
+
+两个钮放进它们自己的面板里，不给 GroupName。不给的时候 Avalonia 靠
+"同一个父级"来互斥，作用域刚好是一个判据编辑器；GroupName 的作用域
+是整个窗口根，一步上有两个判据参数时同名的组会互相掀掉对方的选中，
+而那种串台从界面上看不出任何原因。
+
+绑的是属性不是命令，属性的 setter 只认 true：单选钮互斥时会往未选中
+的那个写一次 false，照着 false 也去改连接词的话，刚选好的 Any 会被推
+回 All，而两次写入的先后还不由我们决定。
+
+判据每一项的「变量▾」原来按 HasVariableOptions 隐藏，于是配方里一个
+变量都没有的时候，这一行连"能用变量"这件事都看不见——而旁边普通参数
+的同一个钮却在。想让批次能安全地改一条判据的阈值，唯一的办法就是把
+它提成变量再引用，这个入口不该在最需要被发现的时候消失。三处「变量▾」
+统一改成一直显示，空的时候在弹层里说清楚下一步该去哪。
+
+顺带补上 RecipeStepViewModel 缺的 using：它引用了 ValueKind.Condition
+却没引 Core.Values。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../Recipe/ConditionEditorViewModel.cs        |  44 +++++--
+ .../ViewModels/Recipe/RecipeStepViewModel.cs  |   1 +
+ .../Views/Recipe/RecipeView.axaml             | 115 ++++++++++++------
+ 3 files changed, 112 insertions(+), 48 deletions(-)
+
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/ConditionEditorViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/ConditionEditorViewModel.cs
+index 9f653be..a917aee 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/ConditionEditorViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/ConditionEditorViewModel.cs
+@@ -46,8 +46,6 @@ public sealed class ConditionEditorViewModel : ObservableObject
+         QuantityNames = quantities.All.Select(q => q.DisplayName).ToList();
+ 
+         AddTermCommand = new RelayCommand(AddTerm);
+-        UseAllCommand = new RelayCommand(() => Join = ConditionJoin.All);
+-        UseAnyCommand = new RelayCommand(() => Join = ConditionJoin.Any);
+ 
+         Load();
+     }
+@@ -62,10 +60,6 @@ public sealed class ConditionEditorViewModel : ObservableObject
+ 
+     public RelayCommand AddTermCommand { get; }
+ 
+-    public RelayCommand UseAllCommand { get; }
+-
+-    public RelayCommand UseAnyCommand { get; }
+-
+     private ConditionJoin _join = ConditionJoin.All;
+ 
+     public ConditionJoin Join
+@@ -82,9 +76,43 @@ public sealed class ConditionEditorViewModel : ObservableObject
+         }
+     }
+ 
+-    public bool IsAll => _join == ConditionJoin.All;
++    /// <summary>
++    /// 「全部满足 / 任一满足」两个单选钮各绑一个。
++    /// </summary>
++    /// <remarks>
++    /// <b>只认 true，false 一律不理。</b>单选钮是两两互斥的：点中「任一满足」时，
++    /// Avalonia 会顺手把同一个面板里的另一个钮置成未选中，也就是往这里写一次
++    /// <c>IsAll = false</c>。要是照着 false 也去改 <see cref="Join"/>，
++    /// 那一次写入会把刚选好的 Any 又推回 All——两次写入的先后还不由我们决定。
++    /// 未选中的那个钮不表达任何意思，它的 false 就该被丢掉。
++    ///
++    /// 用属性而不是命令，是因为单选钮的语义在 <c>IsChecked</c> 上：
++    /// 挂命令的话，键盘方向键切换、以及模型那边（撤销、换步骤）反过来改 Join，
++    /// 都不会让圆点跟着动。
++    /// </remarks>
++    public bool IsAll
++    {
++        get => _join == ConditionJoin.All;
++        set
++        {
++            if (value)
++            {
++                Join = ConditionJoin.All;
++            }
++        }
++    }
+ 
+-    public bool IsAny => _join == ConditionJoin.Any;
++    public bool IsAny
++    {
++        get => _join == ConditionJoin.Any;
++        set
++        {
++            if (value)
++            {
++                Join = ConditionJoin.Any;
++            }
++        }
++    }
+ 
+     /// <summary>只有一项时不用给「且 / 或」——一项谈不上怎么连。</summary>
+     public bool HasJoin => Terms.Count > 1;
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeStepViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeStepViewModel.cs
+index 20c1368..847ca52 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeStepViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeStepViewModel.cs
+@@ -4,6 +4,7 @@ using BioFoundry.Next.Core.Audit;
+ using BioFoundry.Next.Core.Conditions;
+ using BioFoundry.Next.Core.Processes;
+ using BioFoundry.Next.Core.Recipes;
++using BioFoundry.Next.Core.Values;
+ using BioFoundry.Next.Desktop.Mvvm;
+ 
+ namespace BioFoundry.Next.Desktop.ViewModels.Recipe;
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
+index 7980ddb..88d4851 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
+@@ -322,16 +322,22 @@
+                                         ToolTip.Tip="用一个配方变量代替固定值。想让批次能安全地改这一项，唯一的办法就是把它提成变量">
+                                   <Button.Flyout>
+                                     <Flyout Placement="Bottom">
+-                                      <ItemsControl ItemsSource="{Binding VariableOptions}" MaxHeight="260">
+-                                        <ItemsControl.ItemTemplate>
+-                                          <DataTemplate>
+-                                            <Button Classes="std small" HorizontalAlignment="Stretch"
+-                                                    Margin="0,0,0,3"
+-                                                    Content="{Binding Token}"
+-                                                    Command="{Binding Command}" />
+-                                          </DataTemplate>
+-                                        </ItemsControl.ItemTemplate>
+-                                      </ItemsControl>
++                                      <!-- 一个变量都没有时弹出来是一片空白，看着像坏了。 -->
++                                      <StackPanel MinWidth="140" MaxWidth="230">
++                                        <TextBlock Classes="note" TextWrapping="Wrap"
++                                                   IsVisible="{Binding !HasVariableOptions}"
++                                                   Text="这个配方还没有变量。先在右边「新增变量」建一个，再回来把这一项指过去" />
++                                        <ItemsControl ItemsSource="{Binding VariableOptions}" MaxHeight="260">
++                                          <ItemsControl.ItemTemplate>
++                                            <DataTemplate>
++                                              <Button Classes="std small" HorizontalAlignment="Stretch"
++                                                      Margin="0,0,0,3"
++                                                      Content="{Binding Token}"
++                                                      Command="{Binding Command}" />
++                                            </DataTemplate>
++                                          </ItemsControl.ItemTemplate>
++                                        </ItemsControl>
++                                      </StackPanel>
+                                     </Flyout>
+                                   </Button.Flyout>
+                                 </Button>
+@@ -398,23 +404,33 @@
+                                             想让批次能安全地改一条判据的阈值，唯一的办法
+                                             就是把它提成变量再引用——入口必须就在填值的地方。
+                                             菜单项自带命令，不靠祖先查找（弹出层是独立视觉树）。
++
++                                            <b>没有变量时也照样摆出来</b>。原来按
++                                            HasVariableOptions 隐藏，结果是：配方里还一个变量
++                                            都没有的时候，判据这一行连"能用变量"这件事都看不见，
++                                            而旁边普通参数的同一个钮却在——同一个功能，两种行为。
++                                            空的时候在弹层里说清楚下一步该去哪，比让钮消失有用。
+                                           -->
+                                           <Button Grid.Column="8" Classes="std small" Content="变量 ▾"
+                                                   Margin="7,0,0,0"
+-                                                  IsVisible="{Binding HasVariableOptions}"
+                                                   ToolTip.Tip="用一个配方变量代替固定值">
+                                             <Button.Flyout>
+                                               <Flyout Placement="Bottom">
+-                                                <ItemsControl ItemsSource="{Binding VariableOptions}" MaxHeight="260">
+-                                                  <ItemsControl.ItemTemplate>
+-                                                    <DataTemplate>
+-                                                      <Button Classes="std small" HorizontalAlignment="Stretch"
+-                                                              Margin="0,0,0,3"
+-                                                              Content="{Binding Token}"
+-                                                              Command="{Binding Command}" />
+-                                                    </DataTemplate>
+-                                                  </ItemsControl.ItemTemplate>
+-                                                </ItemsControl>
++                                                <StackPanel MinWidth="140" MaxWidth="230">
++                                                  <TextBlock Classes="note" TextWrapping="Wrap"
++                                                             IsVisible="{Binding !HasVariableOptions}"
++                                                             Text="这个配方还没有变量。先在右边「新增变量」建一个，再回来把这一项的阈值指过去" />
++                                                  <ItemsControl ItemsSource="{Binding VariableOptions}" MaxHeight="260">
++                                                    <ItemsControl.ItemTemplate>
++                                                      <DataTemplate>
++                                                        <Button Classes="std small" HorizontalAlignment="Stretch"
++                                                                Margin="0,0,0,3"
++                                                                Content="{Binding Token}"
++                                                                Command="{Binding Command}" />
++                                                      </DataTemplate>
++                                                    </ItemsControl.ItemTemplate>
++                                                  </ItemsControl>
++                                                </StackPanel>
+                                               </Flyout>
+                                             </Button.Flyout>
+                                           </Button>
+@@ -436,14 +452,28 @@
+                                   <Button Classes="std small" Content="＋ 加一项"
+                                           Command="{Binding AddTermCommand}" />
+                                   <Border Classes="vdiv" IsVisible="{Binding HasJoin}" />
+-                                  <Button Classes="seg" Content="全部满足"
+-                                          Classes.on="{Binding IsAll}"
+-                                          IsVisible="{Binding HasJoin}"
+-                                          Command="{Binding UseAllCommand}" />
+-                                  <Button Classes="seg" Content="任一满足"
+-                                          Classes.on="{Binding IsAny}"
+-                                          IsVisible="{Binding HasJoin}"
+-                                          Command="{Binding UseAnyCommand}" />
++
++                                  <!--
++                                    「且 / 或」是二选一，所以是单选钮，不是两个按钮。
++                                    按钮的语义是"做一件事"，单选钮的语义是"当前是哪一个"；
++                                    用按钮的话，从别的路径（撤销、换步骤）改了连接词，
++                                    高亮不会自己跟着走。
++
++                                    两个钮必须是同一个面板的直接子级：不给 GroupName 时
++                                    Avalonia 靠"同一个父级"来互斥。GroupName 的作用域是
++                                    整个窗口根——一步上有两个判据参数时，同名的组会互相
++                                    掀掉对方的选中，而那种串台从界面上看不出任何原因。
++                                  -->
++                                  <StackPanel Orientation="Horizontal" Spacing="14"
++                                              VerticalAlignment="Center"
++                                              IsVisible="{Binding HasJoin}">
++                                    <RadioButton Classes="std" Content="全部满足"
++                                                 IsChecked="{Binding IsAll}"
++                                                 ToolTip.Tip="每一项都成立，这条判据才算成立" />
++                                    <RadioButton Classes="std" Content="任一满足"
++                                                 IsChecked="{Binding IsAny}"
++                                                 ToolTip.Tip="任意一项成立，这条判据就算成立" />
++                                  </StackPanel>
+                                 </StackPanel>
+                               </StackPanel>
+ 
+@@ -470,19 +500,24 @@
+                                 <TextBox Grid.Column="1" Classes="formInput" Width="150" Text="{Binding Value}"
+                                          Watermark="30 min / 2 h / {变量}" />
+                                 <Button Grid.Column="2" Classes="std small" Content="变量 ▾" Margin="9,0,0,0"
+-                                        IsVisible="{Binding HasVariableOptions}">
++                                        ToolTip.Tip="用一个配方变量代替固定值">
+                                   <Button.Flyout>
+                                     <Flyout Placement="Bottom">
+-                                      <ItemsControl ItemsSource="{Binding VariableOptions}" MaxHeight="260">
+-                                        <ItemsControl.ItemTemplate>
+-                                          <DataTemplate>
+-                                            <Button Classes="std small" HorizontalAlignment="Stretch"
+-                                                    Margin="0,0,0,3"
+-                                                    Content="{Binding Token}"
+-                                                    Command="{Binding Command}" />
+-                                          </DataTemplate>
+-                                        </ItemsControl.ItemTemplate>
+-                                      </ItemsControl>
++                                      <StackPanel MinWidth="140" MaxWidth="230">
++                                        <TextBlock Classes="note" TextWrapping="Wrap"
++                                                   IsVisible="{Binding !HasVariableOptions}"
++                                                   Text="这个配方还没有变量。先在右边「新增变量」建一个，再回来把这一项指过去" />
++                                        <ItemsControl ItemsSource="{Binding VariableOptions}" MaxHeight="260">
++                                          <ItemsControl.ItemTemplate>
++                                            <DataTemplate>
++                                              <Button Classes="std small" HorizontalAlignment="Stretch"
++                                                      Margin="0,0,0,3"
++                                                      Content="{Binding Token}"
++                                                      Command="{Binding Command}" />
++                                            </DataTemplate>
++                                          </ItemsControl.ItemTemplate>
++                                        </ItemsControl>
++                                      </StackPanel>
+                                     </Flyout>
+                                   </Button.Flyout>
+                                 </Button>
+-- 
+2.43.0
+

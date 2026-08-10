@@ -1,0 +1,230 @@
+From c10a306f41918cf0fecb2ae13b0cf8a6221de1e6 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 10 Aug 2026 05:25:13 +0000
+Subject: [PATCH] =?UTF-8?q?=E5=88=A4=E6=8D=AE=E5=9D=97=E5=8D=A0=E6=BB=A1?=
+ =?UTF-8?q?=E5=AE=BD=E5=BA=A6=EF=BC=9B=E3=80=8C=E5=86=85=E6=B8=A9=20?=
+ =?UTF-8?q?=E2=89=A5=20=E3=80=8D=E4=B8=8D=E5=86=8D=E8=A2=AB=E5=BD=93?=
+ =?UTF-8?q?=E6=88=90=E7=9C=8B=E4=B8=8D=E6=87=82?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+一、你截图里那个「本机看不懂」是 bug，不是布局问题。
+   「内温 ≥ 」是选完量还没填值的中间态，编辑过程里最正常不过的一刻，
+   而解析器把它判成了外来判据——几行结构当场塌回一个纯文本框。
+
+   两处原因，都修了：
+   - 解析要求值非空。值没填是<b>校验器</b>的事（必填未填），
+     不是解析器的事：解析只回答"这句话是不是我们的格式"，
+     不回答"填全了没有"。
+   - 比较符按带空格的 " ≥ " 匹配，而解析前先 Trim 把尾空格吃掉了，
+     于是「内温 ≥ 」怎么都匹配不上。改成只认符号本身，
+     写出去仍然带空格。顺带还能读懂手打的「内温≥25」。
+   「不在」仍然排在「在」前面——反过来「浊度 不在 10 ~ 50」
+   会在「不」后面切开，量名变成「浊度 不」。
+
+二、布局：判据块原来跟着参数值那一列缩进 85、值框写死 82，
+   五个格子挤在右半边，左边空一大片——而这一列本来就是整个分区里最宽的。
+   现在整块占满分区宽度，值和上限用星号列吃掉剩余空间：
+   判据里最需要写得开的就是值（可能是一个 {变量名}），
+   而量和比较方式的字数是固定的。
+   MinWidth 430 让分区跟着判据长，而不是把判据塞进分区。
+
+   参数行上那句「在下面按量和比较方式填」和行尾的「变量▾」一并去掉：
+   前者是废话，后者每一项自己有——摆在行上会让人以为是给整条判据插变量的。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../Conditions/ConditionText.cs               | 45 +++++++++++++-----
+ .../Views/Recipe/RecipeView.axaml             | 47 ++++++++++++-------
+ 2 files changed, 64 insertions(+), 28 deletions(-)
+
+diff --git a/src/next/BioFoundry.Next.Core/Conditions/ConditionText.cs b/src/next/BioFoundry.Next.Core/Conditions/ConditionText.cs
+index ecb508a..ddfb8d5 100644
+--- a/src/next/BioFoundry.Next.Core/Conditions/ConditionText.cs
++++ b/src/next/BioFoundry.Next.Core/Conditions/ConditionText.cs
+@@ -28,17 +28,29 @@ public static class ConditionText
+ {
+     private const string AllJoin = " 且 ";
+     private const string AnyJoin = " 或 ";
+-    private const string RangeSeparator = " ~ ";
+-    private const string BetweenWord = " 在 ";
+-    private const string OutsideWord = " 不在 ";
++    private const string RangeSeparator = "~";
++    private const string BetweenWord = "在";
++    private const string OutsideWord = "不在";
+ 
+-    /// <summary>比较符。<b>长的排在前面</b>，否则 ≥ 会先被 = 匹配掉半个。</summary>
++    /// <summary>
++    /// 比较符。<b>写出去带空格，读回来只认符号本身。</b>
++    /// </summary>
++    /// <remarks>
++    /// 带空格去匹配的话，「内温 ≥ 」这种"选完量还没填值"的中间态
++    /// 会先被 Trim 掉尾空格，于是匹配不上、整条判据塌回纯文本框——
++    /// 用户刚挑完量，几行结构就没了。
++    /// 只认符号本身，顺带还能读懂手打的「内温≥25」。
++    ///
++    /// 「不在」必须排在「在」前面：反过来的话，「浊度 不在 10 ~ 50」
++    /// 会在「不」后面切开，量名变成「浊度 不」。
++    /// 四个比较符互不为前缀，它们之间的顺序无所谓。
++    /// </remarks>
+     private static readonly (string Text, ConditionComparison Comparison)[] Comparisons =
+     [
+-        (" ≥ ", ConditionComparison.AtLeast),
+-        (" ≤ ", ConditionComparison.AtMost),
+-        (" ≠ ", ConditionComparison.NotEqualTo),
+-        (" = ", ConditionComparison.EqualTo)
++        ("≥", ConditionComparison.AtLeast),
++        ("≤", ConditionComparison.AtMost),
++        ("≠", ConditionComparison.NotEqualTo),
++        ("=", ConditionComparison.EqualTo)
+     ];
+ 
+     public static string Symbol(ConditionComparison comparison) => comparison switch
+@@ -81,14 +93,16 @@ public static class ConditionText
+         if (term.NeedsSecondValue)
+         {
+             var word = term.Comparison == ConditionComparison.Between ? BetweenWord : OutsideWord;
+-            return term.QuantityName + word + term.Value + RangeSeparator + (term.SecondValue ?? string.Empty);
++
++            return term.QuantityName + " " + word + " " + term.Value
++                + " " + RangeSeparator + " " + (term.SecondValue ?? string.Empty);
+         }
+ 
+         foreach (var (text, comparison) in Comparisons)
+         {
+             if (comparison == term.Comparison)
+             {
+-                return term.QuantityName + text + term.Value;
++                return term.QuantityName + " " + text + " " + term.Value;
+             }
+         }
+ 
+@@ -98,6 +112,13 @@ public static class ConditionText
+     /// <summary>
+     /// 把那句话读回判据。读不出来返回 false，调用方应当把原文当自由文本留着。
+     /// </summary>
++    /// <remarks>
++    /// <b>值可以是空的。</b>「内温 ≥ 」是选完量还没填值的中间态，
++    /// 那是编辑过程里最正常不过的一刻——要是把它判成"看不懂"，
++    /// 用户刚挑完量，结构化的几行就会当场塌回一个纯文本框。
++    /// 值没填是<b>校验器</b>的事（必填未填），不是解析器的事：
++    /// 解析只回答"这句话是不是我们的格式"，不回答"填全了没有"。
++    /// </remarks>
+     public static bool TryParse(string? text, out Condition condition)
+     {
+         condition = Condition.Empty;
+@@ -162,7 +183,7 @@ public static class ConditionText
+                 rest[..split].Trim(),
+                 rest[(split + RangeSeparator.Length)..].Trim());
+ 
+-            return term.QuantityName.Length > 0 && term.Value.Length > 0 && term.SecondValue?.Length > 0;
++            return term.QuantityName.Length > 0;
+         }
+ 
+         foreach (var (symbol, comparison) in Comparisons)
+@@ -178,7 +199,7 @@ public static class ConditionText
+                 comparison,
+                 text[(at + symbol.Length)..].Trim());
+ 
+-            return term.QuantityName.Length > 0 && term.Value.Length > 0;
++            return term.QuantityName.Length > 0;
+         }
+ 
+         return false;
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
+index 0f56ba0..03edace 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
+@@ -312,15 +312,13 @@
+                                          IsVisible="{Binding IsFreeText}"
+                                          Text="{Binding Value}"
+                                          Watermark="值，或 {变量}" />
+-                                <TextBlock Grid.Column="1" Classes="note" VerticalAlignment="Center"
+-                                           IsVisible="{Binding IsCondition}"
+-                                           Text="在下面按量和比较方式填" />
++
+ 
+                                 <TextBlock Grid.Column="2" Text="{Binding Unit}" Classes="unit"
+                                            IsVisible="{Binding HasUnit}" />
+ 
+                                 <Button Grid.Column="3" Classes="std small" Content="变量 ▾" Margin="9,0,0,0"
+-                                        IsVisible="{Binding HasVariableOptions}"
++                                        IsVisible="{Binding !IsCondition}"
+                                         ToolTip.Tip="用一个配方变量代替固定值。想让批次能安全地改这一项，唯一的办法就是把它提成变量">
+                                   <Button.Flyout>
+                                     <Flyout Placement="Bottom">
+@@ -349,13 +347,20 @@
+                                 下拉是空的，却没有任何报错。
+                                 这一条在变量胶囊和 MenuFlyout 上已经各踩过一次。
+                               -->
+-                              <StackPanel Margin="85,2,0,0" Spacing="4"
++                              <!--
++                                判据块<b>占满分区宽度，不跟着参数值那一列缩进</b>。
++                                原来缩 85、值框写死 82，一行五个格子挤在右半边，
++                                左边空一大片——而这一列本来就是整个分区里最宽的。
++                                MinWidth 让分区跟着判据长，而不是把判据塞进分区。
++                              -->
++                              <StackPanel Margin="0,4,0,2" Spacing="5" MinWidth="430"
+                                           IsVisible="{Binding IsCondition}"
+                                           DataContext="{Binding Condition}">
+ 
+                                 <StackPanel Spacing="3" IsVisible="{Binding IsRaw}">
+-                                  <TextBox Classes="formInput" Width="330" Text="{Binding RawText}" />
+-                                  <TextBlock Classes="note" TextWrapping="Wrap" MaxWidth="330"
++                                  <TextBox Classes="formInput" HorizontalAlignment="Stretch"
++                                           Text="{Binding RawText}" />
++                                  <TextBlock Classes="note" TextWrapping="Wrap"
+                                              Text="这条判据本机看不懂，原样留着交给驱动。想改成结构化的，点下面「加一项」" />
+                                 </StackPanel>
+ 
+@@ -363,26 +368,36 @@
+                                   <ItemsControl.ItemTemplate>
+                                     <DataTemplate>
+                                       <StackPanel Spacing="2" Margin="0,0,0,3">
+-                                        <StackPanel Orientation="Horizontal" Spacing="6">
+-                                          <ComboBox Classes="pick" Width="118"
++                                        <!--
++                                          值和上限用星号列吃掉剩余宽度：判据里最需要
++                                          写得开的就是值（可能是一个 {变量名}），
++                                          而量和比较方式的字数是固定的。
++                                        -->
++                                        <Grid ColumnDefinitions="122,Auto,96,Auto,*,Auto,*,Auto,Auto"
++                                              VerticalAlignment="Center">
++                                          <ComboBox Grid.Column="0" Classes="pick"
++                                                    HorizontalAlignment="Stretch"
+                                                     ItemsSource="{Binding QuantityOptions}"
+                                                     SelectedItem="{Binding QuantityName}" />
+-                                          <ComboBox Classes="pick" Width="88"
++                                          <ComboBox Grid.Column="2" Classes="pick"
++                                                    HorizontalAlignment="Stretch"
+                                                     ItemsSource="{Binding ComparisonOptions}"
+                                                     SelectedItem="{Binding Comparison}" />
+-                                          <TextBox Classes="formInput" Width="82"
++                                          <TextBox Grid.Column="4" Classes="formInput" MinWidth="76"
+                                                    Text="{Binding Value}" Watermark="值 / {变量}" />
+-                                          <TextBlock Text="~" Classes="unit"
++                                          <TextBlock Grid.Column="5" Text="~" Classes="unit" Margin="6,0"
+                                                      IsVisible="{Binding HasSecondValue}" />
+-                                          <TextBox Classes="formInput" Width="82"
++                                          <TextBox Grid.Column="6" Classes="formInput" MinWidth="76"
+                                                    IsVisible="{Binding HasSecondValue}"
+                                                    Text="{Binding SecondValue}" Watermark="上限" />
+-                                          <TextBlock Text="{Binding Unit}" Classes="unit"
++                                          <TextBlock Grid.Column="7" Text="{Binding Unit}" Classes="unit"
++                                                     Margin="7,0,0,0"
+                                                      IsVisible="{Binding HasUnit}" />
+-                                          <Button Classes="std small" Content="×"
++                                          <Button Grid.Column="8" Classes="std small" Content="×"
++                                                  Margin="7,0,0,0"
+                                                   Command="{Binding RemoveCommand}"
+                                                   ToolTip.Tip="删掉这一项" />
+-                                        </StackPanel>
++                                        </Grid>
+                                         <TextBlock Classes="note" Text="{Binding SourceHint}"
+                                                    IsVisible="{Binding HasSourceHint}" />
+                                         <TextBlock Classes="note error" IsVisible="{Binding IsUnknownQuantity}"
+-- 
+2.43.0
+

@@ -1,0 +1,2337 @@
+From 5a418793c033566aeabd5d6eee2ec5d4565dcbe2 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 9 Aug 2026 07:56:53 +0000
+Subject: [PATCH] =?UTF-8?q?Layout=20=E7=AC=AC=E4=B8=89=E5=88=80=EF=BC=9A?=
+ =?UTF-8?q?=E5=8F=B0=E9=9D=A2=E9=9A=8F=E6=96=B9=E6=B3=95=E5=AD=98=E7=9B=98?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+台面之前是凭空存在的——改了没地方存，关掉就没了。这一刀把它挂到方法上。
+
+新增
+- WorkcellProgram：运行时模型，目前只承载台面
+- ProgramDocument / JsonProgramStore：磁盘格式，.pro 里放 JSON
+  与运行时模型刻意分成两套类型。老格式把 CLR 类名当 XML 元素名，
+  重命名任何一个类都会让历史文件读不出来。现在没有客户，是唯一能换格式的窗口。
+  读到老 XML 或更高 schemaVersion 时给人话提示，不崩也不读一半。
+  先写临时文件再 File.Move 替换，写到一半断电不会毁掉原来那份。
+
+Start 页
+- 新建 / 打开 / 保存 / 另存为接通，Ctrl+N / O / S / Shift+S，快捷键写在命令行右端
+- 最近方法卡片原本是没有 Command 的空壳，现在点了真的打开
+- 保存失败弹框报告。老代码把保存错误静默吞掉，用户以为存上了、实际没存
+- 有未保存修改时，新建/打开/关窗口都会先问一句
+
+标脏改成从模型往外冒
+- Deck 任何改动（尺寸、增删仪器、改名称/位置/角度）触发 Deck.Changed，
+  WorkcellProgram 订阅后自己 MarkDirty
+- 之前靠 ViewModel 各处手动调 MarkDirty，属性面板里改名字那条路径就漏了——
+  改完关窗口不会提示，改动被无声吞掉
+
+会话事件拆成两个
+- Changed 连"内容变脏了"也触发，ProgramChanged 只在换方法时触发
+- Layout 只订阅后者。订阅 Changed 的话，拖动仪器的第一下就会把画布
+  清空重建，拖动对象半路消失
+
+其他
+- PlacedInstrumentViewModel.Detach：重建前断开与模型的订阅。
+  不断开的话每来回切一次页面就在每台仪器上多挂一个处理器
+- 没打开方法时 Layout 给出单独的空状态，仪器库和属性面板整栏禁用，
+  主菜单 Layout 项禁用并说明原因——不留能点但点了没反应的壳
+- 标题栏未保存时显示 *
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../Programs/IProgramStore.cs                 |  23 +
+ .../Programs/JsonProgramStore.cs              | 134 ++++++
+ .../Programs/ProgramDocument.cs               |  58 +++
+ .../Programs/WorkcellProgram.cs               |  74 +++
+ .../Session/IWorkcellSession.cs               |  20 +-
+ .../Session/WorkcellSession.cs                |  53 ++-
+ .../BioFoundry.Next.Core/Workcell/Deck.cs     |  74 ++-
+ src/next/BioFoundry.Next.Desktop/App.axaml.cs |   4 +
+ .../Services/IFileDialogService.cs            |   9 +
+ .../StorageProviderFileDialogService.cs       | 143 +++++-
+ .../ViewModels/Layout/LayoutViewModel.cs      | 445 +++++++++---------
+ .../Layout/PlacedInstrumentViewModel.cs       |  25 +-
+ .../ViewModels/MainWindowViewModel.cs         |  52 +-
+ .../ViewModels/RecentProgramViewModel.cs      |   7 +-
+ .../ViewModels/StartCommandViewModel.cs       |  41 +-
+ .../ViewModels/StartViewModel.cs              | 258 ++++++++--
+ .../Views/Layout/LayoutView.axaml             |  26 +-
+ .../Views/Layout/LayoutView.axaml.cs          |   2 +-
+ .../Views/MainWindow.axaml                    |  12 +
+ .../Views/MainWindow.axaml.cs                 |  33 +-
+ .../Views/Shell/MenuBarView.axaml             |   3 +
+ .../Views/Start/StartView.axaml               |  17 +-
+ src/next/README.md                            |  51 +-
+ 23 files changed, 1245 insertions(+), 319 deletions(-)
+ create mode 100644 src/next/BioFoundry.Next.Core/Programs/IProgramStore.cs
+ create mode 100644 src/next/BioFoundry.Next.Core/Programs/JsonProgramStore.cs
+ create mode 100644 src/next/BioFoundry.Next.Core/Programs/ProgramDocument.cs
+ create mode 100644 src/next/BioFoundry.Next.Core/Programs/WorkcellProgram.cs
+
+diff --git a/src/next/BioFoundry.Next.Core/Programs/IProgramStore.cs b/src/next/BioFoundry.Next.Core/Programs/IProgramStore.cs
+new file mode 100644
+index 0000000..d9bdac9
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Core/Programs/IProgramStore.cs
+@@ -0,0 +1,23 @@
++namespace BioFoundry.Next.Core.Programs;
++
++/// <summary>方法文件的读写。</summary>
++public interface IProgramStore
++{
++    /// <summary>读取一个方法文件。</summary>
++    /// <exception cref="ProgramFormatException">文件不是本程序的方法文件，或格式版本不支持。</exception>
++    Task<WorkcellProgram> LoadAsync(string path, CancellationToken ct = default);
++
++    /// <summary>写入一个方法文件。成功后方法会被标记为已保存。</summary>
++    Task SaveAsync(WorkcellProgram program, string path, CancellationToken ct = default);
++}
++
++/// <summary>方法文件格式不对。</summary>
++/// <remarks>
++/// 单独一个异常类型是为了让界面能给出人话提示，而不是把 JsonException 原样抛给用户。
++/// </remarks>
++public sealed class ProgramFormatException : Exception
++{
++    public ProgramFormatException(string message, Exception? inner = null) : base(message, inner)
++    {
++    }
++}
+diff --git a/src/next/BioFoundry.Next.Core/Programs/JsonProgramStore.cs b/src/next/BioFoundry.Next.Core/Programs/JsonProgramStore.cs
+new file mode 100644
+index 0000000..c2175e7
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Core/Programs/JsonProgramStore.cs
+@@ -0,0 +1,134 @@
++using System.Text.Json;
++using BioFoundry.Next.Core.Workcell;
++
++namespace BioFoundry.Next.Core.Programs;
++
++/// <summary>
++/// 以 JSON 存方法文件。
++/// </summary>
++/// <remarks>
++/// 沿用 <c>.pro</c> 扩展名（团队和目录扫描都已经习惯了），但内容是 JSON，
++/// 与老版本 XmlSerializer 产物完全不同。老文件打开时会给出明确提示而不是崩溃。
++///
++/// 选 JSON 而不是继续用 XML 序列化：现在还没有客户，是唯一能自由定格式的窗口。
++/// </remarks>
++public sealed class JsonProgramStore : IProgramStore
++{
++    private static readonly JsonSerializerOptions Options = new()
++    {
++        WriteIndented = true,
++        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
++    };
++
++    public async Task<WorkcellProgram> LoadAsync(string path, CancellationToken ct = default)
++    {
++        string json;
++        try
++        {
++            json = await File.ReadAllTextAsync(path, ct).ConfigureAwait(false);
++        }
++        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
++        {
++            throw new ProgramFormatException($"读取失败：{Path.GetFileName(path)}", ex);
++        }
++
++        ProgramDocument? document;
++        try
++        {
++            document = JsonSerializer.Deserialize<ProgramDocument>(json, Options);
++        }
++        catch (JsonException ex)
++        {
++            // 大概率是老版本的 XML 方法文件。说清楚，不要让人以为文件坏了。
++            throw new ProgramFormatException(
++                $"{Path.GetFileName(path)} 不是本版本的方法文件。" +
++                "老版本的 .pro 是 XML 格式，本版本用 JSON，两者不通用。", ex);
++        }
++
++        if (document is null || document.Kind != ProgramDocument.DocumentKind)
++        {
++            throw new ProgramFormatException(
++                $"{Path.GetFileName(path)} 不是本版本的方法文件。");
++        }
++
++        if (document.SchemaVersion > ProgramDocument.CurrentSchemaVersion)
++        {
++            throw new ProgramFormatException(
++                $"{Path.GetFileName(path)} 由更新版本的软件保存（格式版本 {document.SchemaVersion}），" +
++                $"当前版本最高支持 {ProgramDocument.CurrentSchemaVersion}。");
++        }
++
++        return ToRuntime(document, path);
++    }
++
++    public async Task SaveAsync(WorkcellProgram program, string path, CancellationToken ct = default)
++    {
++        var document = ToDocument(program);
++        var json = JsonSerializer.Serialize(document, Options);
++
++        var directory = Path.GetDirectoryName(path);
++        if (!string.IsNullOrEmpty(directory))
++        {
++            AppPaths.EnsureDirectory(directory);
++        }
++
++        // 先写临时文件再替换：写到一半断电不会毁掉原来那份。
++        var temp = path + ".tmp";
++        await File.WriteAllTextAsync(temp, json, ct).ConfigureAwait(false);
++        File.Move(temp, path, overwrite: true);
++
++        program.MarkClean();
++    }
++
++    private static WorkcellProgram ToRuntime(ProgramDocument document, string path)
++    {
++        var program = new WorkcellProgram
++        {
++            Name = string.IsNullOrWhiteSpace(document.Name)
++                ? Path.GetFileNameWithoutExtension(path)
++                : document.Name
++        };
++
++        program.Deck.WidthInMillimeters = document.Deck.WidthInMillimeters;
++        program.Deck.DepthInMillimeters = document.Deck.DepthInMillimeters;
++
++        foreach (var item in document.Deck.Instruments)
++        {
++            // Id 为空的老数据补一个，但正常情况下不该发生——补了就意味着
++            // 这台仪器和它原有的示教点、库存表失去了关联。
++            var id = item.Id == Guid.Empty ? Guid.NewGuid() : item.Id;
++
++            program.Deck.Instruments.Add(new PlacedInstrument(id, item.DefinitionId)
++            {
++                InstanceName = item.InstanceName,
++                LeftInMillimeters = item.LeftInMillimeters,
++                TopInMillimeters = item.TopInMillimeters,
++                RotationInDegrees = item.RotationInDegrees
++            });
++        }
++
++        program.MarkClean();
++        return program;
++    }
++
++    private static ProgramDocument ToDocument(WorkcellProgram program) => new()
++    {
++        SchemaVersion = ProgramDocument.CurrentSchemaVersion,
++        Kind = ProgramDocument.DocumentKind,
++        Name = program.Name,
++        Deck = new DeckDocument
++        {
++            WidthInMillimeters = program.Deck.WidthInMillimeters,
++            DepthInMillimeters = program.Deck.DepthInMillimeters,
++            Instruments = program.Deck.Instruments.Select(i => new PlacedInstrumentDocument
++            {
++                Id = i.Id,
++                DefinitionId = i.DefinitionId,
++                InstanceName = i.InstanceName,
++                LeftInMillimeters = i.LeftInMillimeters,
++                TopInMillimeters = i.TopInMillimeters,
++                RotationInDegrees = i.RotationInDegrees
++            }).ToList()
++        }
++    };
++}
+diff --git a/src/next/BioFoundry.Next.Core/Programs/ProgramDocument.cs b/src/next/BioFoundry.Next.Core/Programs/ProgramDocument.cs
+new file mode 100644
+index 0000000..98cf22b
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Core/Programs/ProgramDocument.cs
+@@ -0,0 +1,58 @@
++namespace BioFoundry.Next.Core.Programs;
++
++/// <summary>
++/// 方法文件的磁盘格式。
++/// </summary>
++/// <remarks>
++/// <b>这一层刻意与运行时模型分开。</b>
++///
++/// 老代码用 XmlSerializer 直接序列化领域对象，结果是 CLR 类名即元素名、
++/// 属性名即字段名——反编译产生的 <c>IsSelectedPrivate</c> 这类名字直接写进了用户文件，
++/// 之后想改类名就会让老文件打不开，改属性名则会静默丢数据
++/// （比如 IsInSimulationMode 丢了会变成 false，直接跑真机）。
++///
++/// 有了这一层，运行时模型怎么重构都不影响文件格式；
++/// 文件格式要变时，改的是这里的映射，而且看得见。
++/// </remarks>
++public sealed class ProgramDocument
++{
++    /// <summary>格式版本。老代码三种文件都没有版本号也没有迁移代码，不要重蹈。</summary>
++    public int SchemaVersion { get; set; } = CurrentSchemaVersion;
++
++    /// <summary>标记这是本程序的方法文件，用于把它和同扩展名的别的文件区分开。</summary>
++    public string Kind { get; set; } = DocumentKind;
++
++    public string Name { get; set; } = string.Empty;
++
++    public DeckDocument Deck { get; set; } = new();
++
++    public const int CurrentSchemaVersion = 1;
++
++    public const string DocumentKind = "biofoundry.program";
++}
++
++public sealed class DeckDocument
++{
++    public double WidthInMillimeters { get; set; } = 3000;
++
++    public double DepthInMillimeters { get; set; } = 1800;
++
++    public List<PlacedInstrumentDocument> Instruments { get; set; } = new();
++}
++
++public sealed class PlacedInstrumentDocument
++{
++    /// <summary>实例的稳定标识。示教点、库存表等一切引用都指向它，不能重新生成。</summary>
++    public Guid Id { get; set; }
++
++    /// <summary>型号定义 Id，对应仪器目录里的条目。</summary>
++    public string DefinitionId { get; set; } = string.Empty;
++
++    public string InstanceName { get; set; } = string.Empty;
++
++    public double LeftInMillimeters { get; set; }
++
++    public double TopInMillimeters { get; set; }
++
++    public double RotationInDegrees { get; set; }
++}
+diff --git a/src/next/BioFoundry.Next.Core/Programs/WorkcellProgram.cs b/src/next/BioFoundry.Next.Core/Programs/WorkcellProgram.cs
+new file mode 100644
+index 0000000..be20034
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Core/Programs/WorkcellProgram.cs
+@@ -0,0 +1,74 @@
++using BioFoundry.Next.Core.Workcell;
++
++namespace BioFoundry.Next.Core.Programs;
++
++/// <summary>
++/// 一个方法（工作站程序）。
++/// </summary>
++/// <remarks>
++/// 目前只承载台面。流程、过程、变量会在各自的界面做起来时加进来。
++/// 这是运行时模型，**不是**磁盘格式——磁盘格式见 ProgramDocument，两者刻意分开。
++/// </remarks>
++public sealed class WorkcellProgram
++{
++    private string _name = "新建方法";
++
++    public WorkcellProgram()
++    {
++        // 标脏由模型自己冒出来，不靠调用点记得调。
++        // 后面加流程、变量这些子模型时，照这个样子接上去就行。
++        Deck.Changed += (_, _) => MarkDirty();
++    }
++
++    /// <summary>方法名。默认取文件名，可以单独改。</summary>
++    public string Name
++    {
++        get => _name;
++        set
++        {
++            if (_name == value)
++            {
++                return;
++            }
++
++            _name = value;
++            MarkDirty();
++        }
++    }
++
++    public Deck Deck { get; } = new();
++
++    /// <summary>有未保存的修改。</summary>
++    public bool IsDirty { get; private set; }
++
++    /// <summary>内容变化时触发，界面据此更新标题栏的未保存标记。</summary>
++    public event EventHandler? DirtyChanged;
++
++    /// <summary>标记为已修改。</summary>
++    /// <remarks>
++    /// 正常路径不需要手动调——台面的改动会自己冒上来。
++    /// 留成 public 是给还没接上事件的子模型用的过渡手段。
++    /// </remarks>
++    public void MarkDirty()
++    {
++        if (IsDirty)
++        {
++            return;
++        }
++
++        IsDirty = true;
++        DirtyChanged?.Invoke(this, EventArgs.Empty);
++    }
++
++    /// <summary>保存成功后调用。</summary>
++    public void MarkClean()
++    {
++        if (!IsDirty)
++        {
++            return;
++        }
++
++        IsDirty = false;
++        DirtyChanged?.Invoke(this, EventArgs.Empty);
++    }
++}
+diff --git a/src/next/BioFoundry.Next.Core/Session/IWorkcellSession.cs b/src/next/BioFoundry.Next.Core/Session/IWorkcellSession.cs
+index 61394ea..6aa3acc 100644
+--- a/src/next/BioFoundry.Next.Core/Session/IWorkcellSession.cs
++++ b/src/next/BioFoundry.Next.Core/Session/IWorkcellSession.cs
+@@ -12,12 +12,20 @@ namespace BioFoundry.Next.Core.Session;
+ /// </remarks>
+ public interface IWorkcellSession
+ {
++    /// <summary>当前打开的方法。没打开时为 null。</summary>
++    Programs.WorkcellProgram? Program { get; }
++
+     /// <summary>当前打开的方法名。没打开时为 null。</summary>
+     string? ProgramName { get; }
+ 
+-    /// <summary>当前打开的方法完整路径。没打开时为 null。</summary>
++    /// <summary>
++    /// 当前方法的文件路径。新建但还没保存过时为 null。
++    /// </summary>
+     string? ProgramPath { get; }
+ 
++    /// <summary>当前方法有未保存的修改。</summary>
++    bool HasUnsavedChanges { get; }
++
+     /// <summary>是否处于仿真模式（不接真实硬件）。</summary>
+     bool IsSimulation { get; }
+ 
+@@ -32,6 +40,16 @@ public interface IWorkcellSession
+ 
+     /// <summary>上述任意一项变化时触发。界面只需订阅这一个事件。</summary>
+     event EventHandler? Changed;
++
++    /// <summary>
++    /// 打开的方法被换掉了（新建、打开、关闭）时触发。
++    /// </summary>
++    /// <remarks>
++    /// 必须和 <see cref="Changed"/> 分开。<see cref="Changed"/> 连"内容改脏了"也会触发，
++    /// 而重建台面这类操作只能在方法**换了**的时候做——
++    /// 否则用户拖动仪器的第一下就会把整个列表清空重建，拖动对象在半路消失。
++    /// </remarks>
++    event EventHandler? ProgramChanged;
+ }
+ 
+ /// <summary>
+diff --git a/src/next/BioFoundry.Next.Core/Session/WorkcellSession.cs b/src/next/BioFoundry.Next.Core/Session/WorkcellSession.cs
+index b78b981..a6b907e 100644
+--- a/src/next/BioFoundry.Next.Core/Session/WorkcellSession.cs
++++ b/src/next/BioFoundry.Next.Core/Session/WorkcellSession.cs
+@@ -14,20 +14,61 @@ namespace BioFoundry.Next.Core.Session;
+ /// </remarks>
+ public sealed class WorkcellSession : IWorkcellSession
+ {
++    private Programs.WorkcellProgram? _program;
+     private string? _programPath;
+     private bool _isSimulation = true;
+     private string? _userDisplayName;
+     private RunState _runState = RunState.Idle;
+     private IReadOnlyList<InstrumentSnapshot> _instruments = Array.Empty<InstrumentSnapshot>();
+ 
+-    public string? ProgramPath
++    public Programs.WorkcellProgram? Program => _program;
++
++    /// <summary>
++    /// 换上一个方法。path 为 null 表示新建但尚未保存。
++    /// </summary>
++    public void SetProgram(Programs.WorkcellProgram? program, string? path)
+     {
+-        get => _programPath;
+-        set => Set(ref _programPath, value);
++        var swapped = !ReferenceEquals(_program, program);
++
++        if (swapped)
++        {
++            if (_program is not null)
++            {
++                _program.DirtyChanged -= OnProgramDirtyChanged;
++            }
++
++            _program = program;
++
++            if (_program is not null)
++            {
++                _program.DirtyChanged += OnProgramDirtyChanged;
++            }
++        }
++
++        _programPath = path;
++
++        Changed?.Invoke(this, EventArgs.Empty);
++
++        // 只在方法真的换了的时候通知重建。另存为会用同一个 program 实例再调一次，
++        // 那种情况下重建台面是纯粹的浪费，还会顺手清掉当前选中项。
++        if (swapped)
++        {
++            ProgramChanged?.Invoke(this, EventArgs.Empty);
++        }
+     }
+ 
+-    public string? ProgramName =>
+-        string.IsNullOrEmpty(_programPath) ? null : Path.GetFileNameWithoutExtension(_programPath);
++    public string? ProgramPath => _programPath;
++
++    /// <summary>方法名优先取方法自身的名字，没有再退回文件名。</summary>
++    public string? ProgramName => _program?.Name
++                                 ?? (string.IsNullOrEmpty(_programPath)
++                                     ? null
++                                     : Path.GetFileNameWithoutExtension(_programPath));
++
++    public bool HasUnsavedChanges => _program?.IsDirty ?? false;
++
++    private void OnProgramDirtyChanged(object? sender, EventArgs e)
++        => Changed?.Invoke(this, EventArgs.Empty);
+ 
+     public bool IsSimulation
+     {
+@@ -55,6 +96,8 @@ public sealed class WorkcellSession : IWorkcellSession
+ 
+     public event EventHandler? Changed;
+ 
++    public event EventHandler? ProgramChanged;
++
+     private void Set<T>(ref T field, T value)
+     {
+         if (EqualityComparer<T>.Default.Equals(field, value))
+diff --git a/src/next/BioFoundry.Next.Core/Workcell/Deck.cs b/src/next/BioFoundry.Next.Core/Workcell/Deck.cs
+index e1c538b..6a933be 100644
+--- a/src/next/BioFoundry.Next.Core/Workcell/Deck.cs
++++ b/src/next/BioFoundry.Next.Core/Workcell/Deck.cs
+@@ -1,4 +1,6 @@
+ using System.Collections.ObjectModel;
++using System.Collections.Specialized;
++using System.ComponentModel;
+ 
+ namespace BioFoundry.Next.Core.Workcell;
+ 
+@@ -12,14 +14,40 @@ namespace BioFoundry.Next.Core.Workcell;
+ /// </remarks>
+ public sealed class Deck
+ {
++    private double _widthInMillimeters = 3000;
++    private double _depthInMillimeters = 1800;
++
++    public Deck()
++    {
++        Instruments.CollectionChanged += OnInstrumentsChanged;
++    }
++
+     /// <summary>台面宽度（毫米）。默认值是一个常见的中型工作站尺寸。</summary>
+-    public double WidthInMillimeters { get; set; } = 3000;
++    public double WidthInMillimeters
++    {
++        get => _widthInMillimeters;
++        set => Set(ref _widthInMillimeters, value);
++    }
+ 
+     /// <summary>台面进深（毫米）。</summary>
+-    public double DepthInMillimeters { get; set; } = 1800;
++    public double DepthInMillimeters
++    {
++        get => _depthInMillimeters;
++        set => Set(ref _depthInMillimeters, value);
++    }
+ 
+     public ObservableCollection<PlacedInstrument> Instruments { get; } = new();
+ 
++    /// <summary>
++    /// 台面上任何东西变了都会触发：尺寸、增删仪器、以及某台仪器的名称/位置/角度。
++    /// </summary>
++    /// <remarks>
++    /// 做成"从模型往外冒"而不是"每个调用点自己记得标脏"，是因为后者一定会漏。
++    /// 属性面板里改个名字、拖动改坐标、键盘微调——只要有一条路忘了标脏，
++    /// 用户就会在关窗口时被无声地吞掉改动。这类静默丢失是最不能接受的。
++    /// </remarks>
++    public event EventHandler? Changed;
++
+     /// <summary>按 ID 找一台仪器。找不到返回 null。</summary>
+     public PlacedInstrument? Find(Guid id) => Instruments.FirstOrDefault(i => i.Id == id);
+ 
+@@ -64,4 +92,46 @@ public sealed class Deck
+             }
+         }
+     }
++
++    private void OnInstrumentsChanged(object? sender, NotifyCollectionChangedEventArgs e)
++    {
++        // Reset 时 OldItems 是空的，拿不到被移走的那些，只能整表重挂。
++        // 重复 -= 是安全的（没订阅过就是空操作），所以先减后加不会累积重复订阅。
++        if (e.Action == NotifyCollectionChangedAction.Reset)
++        {
++            foreach (var instrument in Instruments)
++            {
++                instrument.PropertyChanged -= OnInstrumentPropertyChanged;
++                instrument.PropertyChanged += OnInstrumentPropertyChanged;
++            }
++        }
++        else
++        {
++            foreach (PlacedInstrument instrument in e.OldItems ?? Array.Empty<object>())
++            {
++                instrument.PropertyChanged -= OnInstrumentPropertyChanged;
++            }
++
++            foreach (PlacedInstrument instrument in e.NewItems ?? Array.Empty<object>())
++            {
++                instrument.PropertyChanged += OnInstrumentPropertyChanged;
++            }
++        }
++
++        Changed?.Invoke(this, EventArgs.Empty);
++    }
++
++    private void OnInstrumentPropertyChanged(object? sender, PropertyChangedEventArgs e)
++        => Changed?.Invoke(this, EventArgs.Empty);
++
++    private void Set(ref double field, double value)
++    {
++        if (Math.Abs(field - value) < 1e-9)
++        {
++            return;
++        }
++
++        field = value;
++        Changed?.Invoke(this, EventArgs.Empty);
++    }
+ }
+diff --git a/src/next/BioFoundry.Next.Desktop/App.axaml.cs b/src/next/BioFoundry.Next.Desktop/App.axaml.cs
+index cfa6c6e..de8bbd8 100644
+--- a/src/next/BioFoundry.Next.Desktop/App.axaml.cs
++++ b/src/next/BioFoundry.Next.Desktop/App.axaml.cs
+@@ -32,6 +32,9 @@ public partial class App : Application
+ 
+             var library = new FileSystemProgramLibrary();
+ 
++            // 方法文件读写。JSON 格式，沿用 .pro 扩展名。
++            var store = new JsonProgramStore();
++
+             // 窗口还没建出来，所以文件对话框拿的是延迟求值的 TopLevel。
+             var window = new MainWindow();
+             var fileDialog = new StorageProviderFileDialogService(() => window);
+@@ -44,6 +47,7 @@ public partial class App : Application
+             var viewModel = new MainWindowViewModel(
+                 library,
+                 session,
++                store,
+                 catalog,
+                 fileDialog,
+                 requestExit: () => desktop.Shutdown());
+diff --git a/src/next/BioFoundry.Next.Desktop/Services/IFileDialogService.cs b/src/next/BioFoundry.Next.Desktop/Services/IFileDialogService.cs
+index cf19bd8..6f483df 100644
+--- a/src/next/BioFoundry.Next.Desktop/Services/IFileDialogService.cs
++++ b/src/next/BioFoundry.Next.Desktop/Services/IFileDialogService.cs
+@@ -7,4 +7,13 @@ public interface IFileDialogService
+ {
+     /// <summary>选一个方法文件。取消时返回 null。</summary>
+     Task<string?> PickProgramAsync();
++
++    /// <summary>选一个保存位置。取消时返回 null。</summary>
++    Task<string?> PickSaveProgramAsync(string suggestedName);
++
++    /// <summary>给用户一条提示。用于报告打开/保存失败这类必须让人知道的事。</summary>
++    Task ShowMessageAsync(string title, string message);
++
++    /// <summary>确认对话框。返回 true 表示用户选择继续。</summary>
++    Task<bool> ConfirmAsync(string title, string message);
+ }
+diff --git a/src/next/BioFoundry.Next.Desktop/Services/StorageProviderFileDialogService.cs b/src/next/BioFoundry.Next.Desktop/Services/StorageProviderFileDialogService.cs
+index 40c9fa7..38bfaad 100644
+--- a/src/next/BioFoundry.Next.Desktop/Services/StorageProviderFileDialogService.cs
++++ b/src/next/BioFoundry.Next.Desktop/Services/StorageProviderFileDialogService.cs
+@@ -1,4 +1,5 @@
+ using Avalonia.Controls;
++using Avalonia.Layout;
+ using Avalonia.Platform.Storage;
+ using BioFoundry.Next.Core;
+ using BioFoundry.Next.Desktop.Mvvm;
+@@ -8,48 +9,138 @@ namespace BioFoundry.Next.Desktop.Services;
+ /// <summary>基于 Avalonia StorageProvider 的实现，各平台通用。</summary>
+ public sealed class StorageProviderFileDialogService : IFileDialogService
+ {
+-    private readonly Func<TopLevel?> _topLevelAccessor;
++    private readonly Func<Window?> _windowAccessor;
+ 
+-    public StorageProviderFileDialogService(Func<TopLevel?> topLevelAccessor)
+-        => _topLevelAccessor = topLevelAccessor;
++    public StorageProviderFileDialogService(Func<Window?> windowAccessor)
++        => _windowAccessor = windowAccessor;
++
++    private static FilePickerFileType ProgramFileType => new("BioFoundry 方法")
++    {
++        Patterns = ["*" + AppPaths.ProgramExtension]
++    };
+ 
+     public async Task<string?> PickProgramAsync()
+     {
+-        var topLevel = _topLevelAccessor();
+-        if (topLevel is null)
++        if (_windowAccessor() is not { } window)
+         {
+             AppLog.Warn("没有可用的顶层窗口，无法打开文件对话框");
+             return null;
+         }
+ 
+-        var storage = topLevel.StorageProvider;
++        var files = await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
++        {
++            Title = "打开方法",
++            AllowMultiple = false,
++            SuggestedStartLocation = await TryGetProgramsFolderAsync(window).ConfigureAwait(true),
++            FileTypeFilter = [ProgramFileType, FilePickerFileTypes.All]
++        }).ConfigureAwait(true);
++
++        return files.Count > 0 ? files[0].Path.LocalPath : null;
++    }
+ 
+-        // 默认定位到方法目录。失败不影响打开对话框，只是起始位置不同。
+-        IStorageFolder? startIn = null;
+-        try
++    public async Task<string?> PickSaveProgramAsync(string suggestedName)
++    {
++        if (_windowAccessor() is not { } window)
+         {
+-            startIn = await storage.TryGetFolderFromPathAsync(AppPaths.Programs).ConfigureAwait(true);
++            AppLog.Warn("没有可用的顶层窗口，无法打开保存对话框");
++            return null;
+         }
+-        catch (Exception ex)
++
++        var file = await window.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+         {
+-            AppLog.Warn("无法定位方法目录，使用系统默认起始位置", ex);
++            Title = "保存方法",
++            SuggestedFileName = suggestedName,
++            DefaultExtension = AppPaths.ProgramExtension.TrimStart('.'),
++            SuggestedStartLocation = await TryGetProgramsFolderAsync(window).ConfigureAwait(true),
++            FileTypeChoices = [ProgramFileType]
++        }).ConfigureAwait(true);
++
++        return file?.Path.LocalPath;
++    }
++
++    public Task ShowMessageAsync(string title, string message)
++        => ShowDialogAsync(title, message, confirmText: "知道了", cancelText: null);
++
++    public async Task<bool> ConfirmAsync(string title, string message)
++        => await ShowDialogAsync(title, message, confirmText: "继续", cancelText: "取消").ConfigureAwait(true);
++
++    /// <summary>
++    /// 极简对话框。
++    /// </summary>
++    /// <remarks>
++    /// Avalonia 没有内置的消息框，这里自己搭一个最小实现，
++    /// 目的是<b>不要把失败静默吞掉</b>。样式统一等做设置页时再一并处理。
++    /// </remarks>
++    private async Task<bool> ShowDialogAsync(string title, string message, string confirmText, string? cancelText)
++    {
++        if (_windowAccessor() is not { } owner)
++        {
++            AppLog.Warn($"没有可用的顶层窗口，对话框内容改为记录日志：{title} — {message}");
++            return false;
++        }
++
++        var result = false;
++
++        var buttons = new StackPanel
++        {
++            Orientation = Orientation.Horizontal,
++            HorizontalAlignment = HorizontalAlignment.Right,
++            Spacing = 8
++        };
++
++        var dialog = new Window
++        {
++            Title = title,
++            Width = 420,
++            SizeToContent = SizeToContent.Height,
++            CanResize = false,
++            WindowStartupLocation = WindowStartupLocation.CenterOwner,
++            ShowInTaskbar = false
++        };
++
++        if (cancelText is not null)
++        {
++            var cancel = new Button { Content = cancelText, MinWidth = 76 };
++            cancel.Click += (_, _) => dialog.Close();
++            buttons.Children.Add(cancel);
+         }
+ 
+-        var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
++        var confirm = new Button { Content = confirmText, MinWidth = 76, IsDefault = true };
++        confirm.Click += (_, _) =>
+         {
+-            Title = "打开方法",
+-            AllowMultiple = false,
+-            SuggestedStartLocation = startIn,
+-            FileTypeFilter =
+-            [
+-                new FilePickerFileType("BioFoundry 方法")
+-                {
+-                    Patterns = ["*" + AppPaths.ProgramExtension]
+-                },
+-                FilePickerFileTypes.All
+-            ]
+-        }).ConfigureAwait(true);
++            result = true;
++            dialog.Close();
++        };
++        buttons.Children.Add(confirm);
+ 
+-        return files.Count > 0 ? files[0].Path.LocalPath : null;
++        dialog.Content = new StackPanel
++        {
++            Margin = new Avalonia.Thickness(20),
++            Spacing = 18,
++            Children =
++            {
++                new TextBlock { Text = message, TextWrapping = Avalonia.Media.TextWrapping.Wrap },
++                buttons
++            }
++        };
++
++        await dialog.ShowDialog(owner).ConfigureAwait(true);
++        return result;
++    }
++
++    private static async Task<IStorageFolder?> TryGetProgramsFolderAsync(Window window)
++    {
++        try
++        {
++            return await window.StorageProvider
++                .TryGetFolderFromPathAsync(AppPaths.Programs)
++                .ConfigureAwait(true);
++        }
++        catch (Exception ex)
++        {
++            // 定位失败只影响起始目录，不影响功能。
++            AppLog.Warn("无法定位方法目录，使用系统默认起始位置", ex);
++            return null;
++        }
+     }
+ }
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs
+index 864421c..30584c5 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs
+@@ -1,19 +1,18 @@
+ using System.Collections.ObjectModel;
++using BioFoundry.Next.Core.Session;
+ using BioFoundry.Next.Core.Workcell;
+ using BioFoundry.Next.Desktop.Mvvm;
+ 
+ namespace BioFoundry.Next.Desktop.ViewModels.Layout;
+ 
+ /// <summary>Layout 页——台面布局。</summary>
++/// <remarks>
++/// 台面属于当前打开的方法，不属于这个页面。没打开方法时页面显示空状态，
++/// 而不是给一个凭空存在、保存不了的台面。
++/// </remarks>
+ public sealed class LayoutViewModel : ObservableObject
+ {
+-    /// <summary>
+-    /// 台面四周留白（像素）。
+-    /// </summary>
+-    /// <remarks>
+-    /// 取 0：台面要贴着视口边缘。留白会让人以为"台面就这么大"，
+-    /// 而实际上剩下的空间只是宽高比不同导致的——那部分不属于台面。
+-    /// </remarks>
++    /// <summary>台面四周留白（像素）。取 0：台面要贴住视口边缘。</summary>
+     private const double StagePaddingInPixels = 0;
+ 
+     /// <summary>还不知道视口大小时的兜底缩放，第一次 SetViewport 后就会被替换。</summary>
+@@ -23,22 +22,22 @@ public sealed class LayoutViewModel : ObservableObject
+     public const double MaxZoom = 8.0;
+ 
+     private readonly IInstrumentCatalog _catalog;
++    private readonly IWorkcellSession _session;
+     private readonly Dictionary<string, InstrumentDefinition> _definitionsById = new(StringComparer.Ordinal);
+ 
+     private double _fitScale = FallbackScale;
+     private double _zoom = 1.0;
+     private bool _followViewport = true;
+-
+-    /// <summary>
+-    /// true = 铺满视口（覆盖，长边溢出可滚动）；false = 完整显示台面（适应，会有留白）。
+-    /// </summary>
+     private bool _fillViewport = true;
++    private double _viewportWidth;
++    private double _viewportHeight;
+     private PlacedInstrumentViewModel? _selected;
+-    private bool _hasLoaded;
++    private bool _catalogLoaded;
+ 
+-    public LayoutViewModel(IInstrumentCatalog catalog)
++    public LayoutViewModel(IInstrumentCatalog catalog, IWorkcellSession session)
+     {
+         _catalog = catalog;
++        _session = session;
+ 
+         DeleteSelectedCommand = new RelayCommand(DeleteSelected, () => Selected is not null);
+         ZoomInCommand = new RelayCommand(() => Zoom *= 1.25);
+@@ -46,9 +45,17 @@ public sealed class LayoutViewModel : ObservableObject
+         ZoomResetCommand = new RelayCommand(ResetZoom);
+         ToggleFillModeCommand = new RelayCommand(ToggleFillMode);
+         ClearSelectionCommand = new RelayCommand(() => Selected = null);
++
++        // 只订阅 ProgramChanged，不订阅 Changed。
++        // Changed 连"内容改脏了"也会触发，而拖动过程中每动一下模型就会变脏——
++        // 订阅 Changed 会导致拖第一下就把 PlacedInstruments 清空重建，拖动对象半路消失。
++        _session.ProgramChanged += (_, _) => RebuildFromSession();
+     }
+ 
+-    public Deck Deck { get; } = new();
++    /// <summary>当前方法的台面。没打开方法时为 null。</summary>
++    public Deck? Deck => _session.Program?.Deck;
++
++    public bool HasProgram => _session.Program is not null;
+ 
+     public ObservableCollection<InstrumentLibraryItemViewModel> Library { get; } = new();
+ 
+@@ -62,25 +69,11 @@ public sealed class LayoutViewModel : ObservableObject
+ 
+     public RelayCommand ZoomResetCommand { get; }
+ 
+-    /// <summary>在「铺满」和「完整」之间切换。</summary>
+     public RelayCommand ToggleFillModeCommand { get; }
+ 
+     public RelayCommand ClearSelectionCommand { get; }
+ 
+-    /// <summary>工具条上按钮的文字：显示的是"点了会切到哪个模式"。</summary>
+-    public string FillModeText => _fillViewport ? "完整" : "铺满";
+-
+-    public string FillModeTip => _fillViewport
+-        ? "切换到完整显示：一屏看全整个台面，宽高比不同处会有留白"
+-        : "切换到铺满视口：短边贴边，长边溢出可滚动";
+-
+-    /// <summary>
+-    /// 缩放倍数。1.0 表示台面正好铺满视口——这才是用户心里的「100%」。
+-    /// </summary>
+-    /// <remarks>
+-    /// 不用「1mm = 1px」当 100%：3000mm 的台面会变成 3000px，一屏根本放不下，
+-    /// 那个 100% 对用户没有意义。适应视口才是布局工具里有意义的基准。
+-    /// </remarks>
++    /// <summary>缩放倍数。1.0 表示台面正好铺满视口。</summary>
+     public double Zoom
+     {
+         get => _zoom;
+@@ -98,35 +91,43 @@ public sealed class LayoutViewModel : ObservableObject
+         }
+     }
+ 
+-    /// <summary>像素每毫米。由「适应视口的比例 × 缩放倍数」得出。</summary>
++    /// <summary>像素每毫米。由「铺满视口的比例 × 缩放倍数」得出。</summary>
+     public double Scale => _fitScale * _zoom;
+ 
+-    public double DeckWidth => Deck.WidthInMillimeters * Scale;
++    public double DeckWidth => (Deck?.WidthInMillimeters ?? 0) * Scale;
+ 
+-    public double DeckHeight => Deck.DepthInMillimeters * Scale;
++    public double DeckHeight => (Deck?.DepthInMillimeters ?? 0) * Scale;
+ 
+-    public string DeckSizeText => $"{Deck.WidthInMillimeters:0} × {Deck.DepthInMillimeters:0} mm";
++    public string DeckSizeText => Deck is { } deck
++        ? $"{deck.WidthInMillimeters:0} × {deck.DepthInMillimeters:0} mm"
++        : "—";
+ 
+-    /// <summary>
+-    /// 台面宽度（毫米）。
+-    /// </summary>
+-    /// <remarks>
+-    /// 这是工作站的真实物理尺寸，必须由用户按自己的台子填，默认值只是个占位。
+-    /// 台面在视口里剩多少空白，取决于它的宽深比与视口宽高比的差，
+-    /// <b>不能靠拉伸去铺满</b>——那会让毫米比例失真，台面布局就失去意义了。
+-    /// </remarks>
++    public string ZoomPercentText => $"{_zoom * 100:0}%";
++
++    public string FillModeText => _fillViewport ? "完整" : "铺满";
++
++    public string FillModeTip => _fillViewport
++        ? "切换到完整显示：一屏看全整个台面，宽高比不同处会有留白"
++        : "切换到铺满视口：短边贴边，长边溢出可滚动";
++
++    /// <summary>台面宽度（毫米）。工作站的真实物理尺寸，由用户按自己的台子填。</summary>
+     public double DeckWidthInMillimeters
+     {
+-        get => Deck.WidthInMillimeters;
++        get => Deck?.WidthInMillimeters ?? 0;
+         set
+         {
++            if (Deck is not { } deck)
++            {
++                return;
++            }
++
+             var clamped = Math.Clamp(value, 100, 20000);
+-            if (Math.Abs(Deck.WidthInMillimeters - clamped) < 1e-6)
++            if (Math.Abs(deck.WidthInMillimeters - clamped) < 1e-6)
+             {
+                 return;
+             }
+ 
+-            Deck.WidthInMillimeters = clamped;
++            deck.WidthInMillimeters = clamped;
+             OnDeckSizeChanged();
+         }
+     }
+@@ -134,129 +135,25 @@ public sealed class LayoutViewModel : ObservableObject
+     /// <summary>台面进深（毫米）。</summary>
+     public double DeckDepthInMillimeters
+     {
+-        get => Deck.DepthInMillimeters;
++        get => Deck?.DepthInMillimeters ?? 0;
+         set
+         {
++            if (Deck is not { } deck)
++            {
++                return;
++            }
++
+             var clamped = Math.Clamp(value, 100, 20000);
+-            if (Math.Abs(Deck.DepthInMillimeters - clamped) < 1e-6)
++            if (Math.Abs(deck.DepthInMillimeters - clamped) < 1e-6)
+             {
+                 return;
+             }
+ 
+-            Deck.DepthInMillimeters = clamped;
++            deck.DepthInMillimeters = clamped;
+             OnDeckSizeChanged();
+         }
+     }
+ 
+-    private double _viewportWidth;
+-    private double _viewportHeight;
+-
+-    private void OnDeckSizeChanged()
+-    {
+-        RaisePropertyChanged(nameof(DeckWidthInMillimeters));
+-        RaisePropertyChanged(nameof(DeckDepthInMillimeters));
+-        RaisePropertyChanged(nameof(DeckSizeText));
+-
+-        // 台面尺寸变了，"铺满"对应的比例也得跟着变。
+-        RecomputeFit();
+-    }
+-
+-    public string ZoomPercentText => $"{_zoom * 100:0}%";
+-
+-    /// <summary>
+-    /// 视口尺寸变化时由视图调用，重算「铺满」对应的比例。
+-    /// </summary>
+-    /// <remarks>
+-    /// 用户还没手动缩放过时，窗口变大变小台面跟着重新铺满；
+-    /// 一旦手动缩放过就固定下来，不再被窗口尺寸干扰。
+-    /// </remarks>
+-    public void SetViewport(double widthInPixels, double heightInPixels)
+-    {
+-        _viewportWidth = widthInPixels;
+-        _viewportHeight = heightInPixels;
+-        RecomputeFit();
+-    }
+-
+-    private void RecomputeFit()
+-    {
+-        var usableWidth = _viewportWidth - StagePaddingInPixels * 2;
+-        var usableHeight = _viewportHeight - StagePaddingInPixels * 2;
+-
+-        if (usableWidth <= 0 || usableHeight <= 0
+-            || Deck.WidthInMillimeters <= 0 || Deck.DepthInMillimeters <= 0)
+-        {
+-            return;
+-        }
+-
+-        // 取两个方向缩放比的**较大值**（覆盖），台面上下左右都铺满，
+-        // 短边正好贴边、长边溢出由 ScrollViewer 滚动。
+-        //
+-        // 注意这仍然是等比缩放：毫米比例精确，只是把看不下的部分留给滚动，
+-        // **不是拉伸**——拉伸会让 1200mm 的仪器画成别的形状，摆位就不可信了。
+-        //
+-        // 需要一眼看全整个台面时，用工具条上的「完整」按钮切到"适应"（取较小值）。
+-        var widthRatio = usableWidth / Deck.WidthInMillimeters;
+-        var heightRatio = usableHeight / Deck.DepthInMillimeters;
+-        var fit = _fillViewport
+-            ? Math.Max(widthRatio, heightRatio)
+-            : Math.Min(widthRatio, heightRatio);
+-
+-        if (Math.Abs(fit - _fitScale) < 1e-6 && _followViewport)
+-        {
+-            return;
+-        }
+-
+-        _fitScale = fit;
+-
+-        if (_followViewport)
+-        {
+-            ApplyScale();
+-        }
+-        else
+-        {
+-            // 没跟随视口时缩放倍数不变，但台面像素尺寸仍要按新的基准重算。
+-            ApplyScale();
+-        }
+-    }
+-
+-    private void ResetZoom()
+-    {
+-        _followViewport = true;
+-        Set(ref _zoom, 1.0);
+-
+-        // 即使 zoom 本来就是 1.0，也要重算——手动缩放过之后 _followViewport 是 false，
+-        // 这次要把它恢复成跟随视口。
+-        RecomputeFit();
+-        ApplyScale();
+-    }
+-
+-    private void ToggleFillMode()
+-    {
+-        _fillViewport = !_fillViewport;
+-        _followViewport = true;
+-        Set(ref _zoom, 1.0);
+-
+-        RaisePropertyChanged(nameof(FillModeText));
+-        RaisePropertyChanged(nameof(FillModeTip));
+-
+-        RecomputeFit();
+-        ApplyScale();
+-    }
+-
+-    private void ApplyScale()
+-    {
+-        var scale = Scale;
+-        foreach (var instrument in PlacedInstruments)
+-        {
+-            instrument.ApplyScale(scale);
+-        }
+-
+-        RaisePropertyChanged(nameof(Scale));
+-        RaisePropertyChanged(nameof(DeckWidth));
+-        RaisePropertyChanged(nameof(DeckHeight));
+-        RaisePropertyChanged(nameof(ZoomPercentText));
+-    }
+-
+     public PlacedInstrumentViewModel? Selected
+     {
+         get => _selected;
+@@ -280,60 +177,100 @@ public sealed class LayoutViewModel : ObservableObject
+ 
+             DeleteSelectedCommand.RaiseCanExecuteChanged();
+             RaisePropertyChanged(nameof(HasSelection));
++            RaisePropertyChanged(nameof(ShowDeckProperties));
+         }
+     }
+ 
+     public bool HasSelection => Selected is not null;
+ 
+-    public bool IsEmpty => _hasLoaded && PlacedInstruments.Count == 0;
++    /// <summary>右栏显示台面自身的属性：打开了方法、且没选中任何仪器。</summary>
++    public bool ShowDeckProperties => HasProgram && !HasSelection;
++
++    /// <summary>打开了方法但台面上还没有仪器。</summary>
++    public bool IsEmpty => HasProgram && PlacedInstruments.Count == 0;
+ 
+     public async Task LoadAsync()
+     {
+-        if (_hasLoaded)
++        if (!_catalogLoaded)
+         {
+-            return;
++            try
++            {
++                var definitions = await _catalog.GetAllAsync().ConfigureAwait(true);
++
++                Library.Clear();
++                _definitionsById.Clear();
++
++                foreach (var definition in definitions)
++                {
++                    _definitionsById[definition.Id] = definition;
++                    Library.Add(new InstrumentLibraryItemViewModel(
++                        definition,
++                        new RelayCommand(() => Place(definition))));
++                }
++            }
++            catch (Exception ex)
++            {
++                AppLog.Error("加载仪器目录失败", ex);
++            }
++            finally
++            {
++                _catalogLoaded = true;
++            }
+         }
+ 
+-        try
+-        {
+-            var definitions = await _catalog.GetAllAsync().ConfigureAwait(true);
++        RebuildFromSession();
++    }
+ 
+-            Library.Clear();
+-            _definitionsById.Clear();
++    /// <summary>换了方法之后，按新台面重建画布上的仪器。</summary>
++    private void RebuildFromSession()
++    {
++        Selected = null;
+ 
+-            foreach (var definition in definitions)
+-            {
+-                _definitionsById[definition.Id] = definition;
+-                Library.Add(new InstrumentLibraryItemViewModel(
+-                    definition,
+-                    new RelayCommand(() => Place(definition))));
+-            }
+-        }
+-        catch (Exception ex)
++        // 先断订阅再清空。模型比这些视图模型活得久，不断开就会越切页面挂得越多。
++        foreach (var stale in PlacedInstruments)
+         {
+-            AppLog.Error("加载仪器目录失败", ex);
++            stale.Detach();
+         }
+-        finally
++
++        PlacedInstruments.Clear();
++
++        // 目录还没加载完就先不铺仪器。这时 _definitionsById 是空的，
++        // 硬铺只会给每台仪器刷一条"型号不在目录中"的假警告。
++        // 用户第一次进 Layout 页时 LoadAsync 会再调一次这里，那时才是真的。
++        if (_catalogLoaded && Deck is { } deck)
+         {
+-            _hasLoaded = true;
+-            RaisePropertyChanged(nameof(IsEmpty));
++            foreach (var model in deck.Instruments)
++            {
++                if (_definitionsById.TryGetValue(model.DefinitionId, out var definition))
++                {
++                    PlacedInstruments.Add(new PlacedInstrumentViewModel(model, definition, Scale));
++                }
++                else
++                {
++                    // 目录里没有这个型号——多半是方法来自装了别的驱动的机器。
++                    // 如实记下来，不要静默丢掉一台仪器。
++                    AppLog.Warn($"方法里的仪器型号不在目录中，已跳过: {model.DefinitionId} ({model.InstanceName})");
++                }
++            }
+         }
++
++        RecomputeFit();
++        RaiseDeckPropertiesChanged();
+     }
+ 
+-    /// <summary>
+-    /// 把一个型号放到台面上。
+-    /// </summary>
+-    /// <remarks>
+-    /// 落点从台面中心开始，已被占用就沿对角线错开，避免新放的仪器完全盖住旧的。
+-    /// 这不是自动布局，只是让"放下去看得见"这件事成立；真正的位置由用户拖或改属性决定。
+-    /// </remarks>
++    /// <summary>把一个型号放到台面中心。</summary>
+     public void Place(InstrumentDefinition definition)
+     {
+-        var left = (Deck.WidthInMillimeters - definition.WidthInMillimeters) / 2;
+-        var top = (Deck.DepthInMillimeters - definition.DepthInMillimeters) / 2;
++        if (Deck is not { } deck)
++        {
++            return;
++        }
++
++        var left = (deck.WidthInMillimeters - definition.WidthInMillimeters) / 2;
++        var top = (deck.DepthInMillimeters - definition.DepthInMillimeters) / 2;
+ 
+         const double stepInMillimeters = 40;
+-        while (Deck.Instruments.Any(i =>
++        while (deck.Instruments.Any(i =>
+                    Math.Abs(i.LeftInMillimeters - left) < 1 && Math.Abs(i.TopInMillimeters - top) < 1))
+         {
+             left += stepInMillimeters;
+@@ -343,35 +280,35 @@ public sealed class LayoutViewModel : ObservableObject
+         PlaceAt(definition, left, top);
+     }
+ 
+-    /// <summary>
+-    /// 把一个型号放到指定毫米坐标（拖拽落点走这里）。
+-    /// </summary>
+-    /// <param name="centerOnPoint">
+-    /// true 表示传入的是希望的中心点，会自动换算成左上角——
+-    /// 拖拽时鼠标在仪器中间，用中心对齐才不会跳一下。
+-    /// </param>
+-    public PlacedInstrumentViewModel PlaceAt(
++    /// <summary>把一个型号放到指定毫米坐标（拖拽落点走这里）。</summary>
++    /// <param name="centerOnPoint">true 表示传入的是希望的中心点，会换算成左上角。</param>
++    public PlacedInstrumentViewModel? PlaceAt(
+         InstrumentDefinition definition, double leftInMillimeters, double topInMillimeters,
+         bool centerOnPoint = false)
+     {
++        if (Deck is not { } deck)
++        {
++            return null;
++        }
++
+         if (centerOnPoint)
+         {
+             leftInMillimeters -= definition.WidthInMillimeters / 2;
+             topInMillimeters -= definition.DepthInMillimeters / 2;
+         }
+ 
+-        var (left, top) = Deck.Clamp(
++        var (left, top) = deck.Clamp(
+             leftInMillimeters, topInMillimeters,
+             definition.WidthInMillimeters, definition.DepthInMillimeters);
+ 
+         var model = new PlacedInstrument(Guid.NewGuid(), definition.Id)
+         {
+-            InstanceName = Deck.SuggestInstanceName(definition.Model),
++            InstanceName = deck.SuggestInstanceName(definition.Model),
+             LeftInMillimeters = Math.Round(left),
+             TopInMillimeters = Math.Round(top)
+         };
+ 
+-        Deck.Instruments.Add(model);
++        deck.Instruments.Add(model);
+ 
+         var viewModel = new PlacedInstrumentViewModel(model, definition, Scale);
+         PlacedInstruments.Add(viewModel);
+@@ -383,19 +320,19 @@ public sealed class LayoutViewModel : ObservableObject
+         return viewModel;
+     }
+ 
+-    /// <summary>按 ID 找型号定义。拖放时从数据里拿到的是 Id。</summary>
++    /// <summary>按 Id 找型号定义。拖放时从数据里拿到的是 Id。</summary>
+     public InstrumentDefinition? FindDefinition(string definitionId)
+         => _definitionsById.GetValueOrDefault(definitionId);
+ 
+-    /// <summary>
+-    /// 把一台仪器移到指定毫米坐标，自动约束在台面内。
+-    /// </summary>
+-    /// <remarks>
+-    /// 拖动和属性面板输入最终都走这里，保证约束只有一处实现。
+-    /// </remarks>
++    /// <summary>把一台仪器移到指定毫米坐标，自动约束在台面内。</summary>
+     public void MoveTo(PlacedInstrumentViewModel instrument, double leftInMillimeters, double topInMillimeters)
+     {
+-        var (left, top) = Deck.Clamp(
++        if (Deck is not { } deck)
++        {
++            return;
++        }
++
++        var (left, top) = deck.Clamp(
+             leftInMillimeters, topInMillimeters,
+             instrument.WidthInMillimeters, instrument.DepthInMillimeters);
+ 
+@@ -404,7 +341,7 @@ public sealed class LayoutViewModel : ObservableObject
+     }
+ 
+     /// <summary>设置旋转角，归一化到 [0, 360)。</summary>
+-    public static void Rotate(PlacedInstrumentViewModel instrument, double degrees)
++    public void Rotate(PlacedInstrumentViewModel instrument, double degrees)
+     {
+         var normalized = degrees % 360;
+         if (normalized < 0)
+@@ -418,20 +355,108 @@ public sealed class LayoutViewModel : ObservableObject
+     /// <summary>像素增量换算成毫米增量。拖动时用。</summary>
+     public double PixelsToMillimeters(double pixels) => Scale > 0 ? pixels / Scale : 0;
+ 
++    /// <summary>视口尺寸变化时由视图调用，重算「铺满」对应的比例。</summary>
++    public void SetViewport(double widthInPixels, double heightInPixels)
++    {
++        _viewportWidth = widthInPixels;
++        _viewportHeight = heightInPixels;
++        RecomputeFit();
++    }
++
++    private void RecomputeFit()
++    {
++        if (Deck is not { } deck)
++        {
++            return;
++        }
++
++        var usableWidth = _viewportWidth - StagePaddingInPixels * 2;
++        var usableHeight = _viewportHeight - StagePaddingInPixels * 2;
++
++        if (usableWidth <= 0 || usableHeight <= 0
++            || deck.WidthInMillimeters <= 0 || deck.DepthInMillimeters <= 0)
++        {
++            return;
++        }
++
++        // 覆盖模式取两个方向缩放比的较大值，台面四边都铺满，长边溢出交给滚动。
++        // 仍然是等比缩放：毫米比例精确，不是拉伸。
++        var widthRatio = usableWidth / deck.WidthInMillimeters;
++        var heightRatio = usableHeight / deck.DepthInMillimeters;
++        _fitScale = _fillViewport
++            ? Math.Max(widthRatio, heightRatio)
++            : Math.Min(widthRatio, heightRatio);
++
++        ApplyScale();
++    }
++
++    private void ResetZoom()
++    {
++        _followViewport = true;
++        Set(ref _zoom, 1.0);
++        RecomputeFit();
++    }
++
++    private void ToggleFillMode()
++    {
++        _fillViewport = !_fillViewport;
++        _followViewport = true;
++        Set(ref _zoom, 1.0);
++
++        RaisePropertyChanged(nameof(FillModeText));
++        RaisePropertyChanged(nameof(FillModeTip));
++
++        RecomputeFit();
++    }
++
++    private void ApplyScale()
++    {
++        var scale = Scale;
++        foreach (var instrument in PlacedInstruments)
++        {
++            instrument.ApplyScale(scale);
++        }
++
++        RaisePropertyChanged(nameof(Scale));
++        RaisePropertyChanged(nameof(DeckWidth));
++        RaisePropertyChanged(nameof(DeckHeight));
++        RaisePropertyChanged(nameof(ZoomPercentText));
++    }
++
++    private void OnDeckSizeChanged()
++    {
++        RaiseDeckPropertiesChanged();
++        RecomputeFit();
++    }
++
++    private void RaiseDeckPropertiesChanged()
++    {
++        RaisePropertyChanged(nameof(Deck));
++        RaisePropertyChanged(nameof(HasProgram));
++        RaisePropertyChanged(nameof(ShowDeckProperties));
++        RaisePropertyChanged(nameof(IsEmpty));
++        RaisePropertyChanged(nameof(DeckWidthInMillimeters));
++        RaisePropertyChanged(nameof(DeckDepthInMillimeters));
++        RaisePropertyChanged(nameof(DeckSizeText));
++        RaisePropertyChanged(nameof(DeckWidth));
++        RaisePropertyChanged(nameof(DeckHeight));
++    }
++
+     private void DeleteSelected()
+     {
+-        if (Selected is not { } target)
++        if (Selected is not { } target || Deck is not { } deck)
+         {
+             return;
+         }
+ 
+-        var model = Deck.Find(target.Id);
++        var model = deck.Find(target.Id);
+         if (model is not null)
+         {
+-            Deck.Instruments.Remove(model);
++            deck.Instruments.Remove(model);
+         }
+ 
+         PlacedInstruments.Remove(target);
++        target.Detach();
+         Selected = null;
+ 
+         RaisePropertyChanged(nameof(IsEmpty));
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/PlacedInstrumentViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/PlacedInstrumentViewModel.cs
+index 5c7694c..c666e03 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/PlacedInstrumentViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/PlacedInstrumentViewModel.cs
+@@ -1,3 +1,4 @@
++using System.ComponentModel;
+ using BioFoundry.Next.Core.Workcell;
+ using BioFoundry.Next.Desktop.Mvvm;
+ 
+@@ -21,7 +22,29 @@ public sealed class PlacedInstrumentViewModel : ObservableObject
+         Definition = definition;
+         _scale = scale;
+ 
+-        _model.PropertyChanged += (_, _) => RaiseGeometryChanged();
++        _model.PropertyChanged += OnModelPropertyChanged;
++    }
++
++    /// <summary>
++    /// 断开与模型的订阅。重建画布前必须对旧的每一个都调一次。
++    /// </summary>
++    /// <remarks>
++    /// 模型比视图模型活得久（模型属于方法，视图模型属于当前这次渲染）。
++    /// 不断开的话，每来回切一次页面就在每台仪器上多挂一个处理器，
++    /// 旧视图模型也被事件列表拽着不放——回调次数和内存都会随切换次数线性涨。
++    /// </remarks>
++    public void Detach() => _model.PropertyChanged -= OnModelPropertyChanged;
++
++    private void OnModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
++    {
++        // 名字不参与几何计算，单独转发，免得每改一个字就把四个像素值全刷一遍。
++        if (e.PropertyName == nameof(PlacedInstrument.InstanceName))
++        {
++            RaisePropertyChanged(nameof(InstanceName));
++            return;
++        }
++
++        RaiseGeometryChanged();
+     }
+ 
+     public InstrumentDefinition Definition { get; }
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/MainWindowViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/MainWindowViewModel.cs
+index b16037d..9baa1c0 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/MainWindowViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/MainWindowViewModel.cs
+@@ -15,15 +15,16 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
+ 
+     public MainWindowViewModel(
+         IProgramLibrary library,
+-        IWorkcellSession session,
++        WorkcellSession session,
++        IProgramStore store,
+         IInstrumentCatalog catalog,
+         IFileDialogService fileDialog,
+         Action requestExit)
+     {
+         _session = session;
+ 
+-        Start = new StartViewModel(library, session, this, fileDialog, requestExit);
+-        Layout = new LayoutViewModel(catalog);
++        Start = new StartViewModel(library, session, store, this, fileDialog, requestExit);
++        Layout = new LayoutViewModel(catalog, session);
+ 
+         NavigateCommand = new RelayCommand(
+             parameter =>
+@@ -46,10 +47,23 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
+         _session.Changed += (_, _) =>
+         {
+             RaisePropertyChanged(nameof(WindowTitle));
++            RaisePropertyChanged(nameof(HasProgram));
++            RaisePropertyChanged(nameof(HasUnsavedChanges));
++            RaisePropertyChanged(nameof(LayoutMenuHint));
+             RaisePropertyChanged(nameof(UserDisplayName));
+             RaisePropertyChanged(nameof(IsSimulation));
+             RaisePropertyChanged(nameof(ModeLabel));
+         };
++
++        // 打开/新建方法后自动去布局页——那是新方法唯一能往下走的地方。
++        // 留在 Start 页会让人以为什么都没发生。
++        _session.ProgramChanged += (_, _) =>
++        {
++            if (_session.Program is not null)
++            {
++                NavigateTo(AppView.Layout);
++            }
++        };
+     }
+ 
+     public StartViewModel Start { get; }
+@@ -58,6 +72,16 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
+ 
+     public RelayCommand NavigateCommand { get; }
+ 
++    // 快捷键要绑到这里。转发给 Start 页而不是复制一份实现——
++    // 保存这条路径只能有一个，两份迟早会走岔。
++    public AsyncRelayCommand NewProgramCommand => Start.NewProgramCommand;
++
++    public AsyncRelayCommand OpenProgramCommand => Start.OpenProgramCommand;
++
++    public AsyncRelayCommand SaveCommand => Start.SaveCommand;
++
++    public AsyncRelayCommand SaveAsCommand => Start.SaveAsCommand;
++
+     /// <summary>菜单栏按这个顺序渲染。</summary>
+     public IReadOnlyList<AppView> Views { get; } = Enum.GetValues<AppView>();
+ 
+@@ -91,12 +115,25 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
+         get
+         {
+             var program = _session.ProgramName;
+-            return string.IsNullOrEmpty(program)
+-                ? "BioFoundry Scheduler"
+-                : $"BioFoundry Scheduler — {program}";
++            if (string.IsNullOrEmpty(program))
++            {
++                return "BioFoundry Scheduler";
++            }
++
++            // 未保存标记用星号，和绝大多数编辑器一致，不用额外解释。
++            var marker = _session.HasUnsavedChanges ? "*" : string.Empty;
++            return $"BioFoundry Scheduler — {program}{marker}";
+         }
+     }
+ 
++    /// <summary>有方法打开着。没打开时 Layout 之后的页面都无从谈起。</summary>
++    public bool HasProgram => _session.Program is not null;
++
++    public bool HasUnsavedChanges => _session.HasUnsavedChanges;
++
++    /// <summary>Layout 菜单不可用时的说明。可用时返回 null，那样就不会弹提示。</summary>
++    public string? LayoutMenuHint => HasProgram ? null : "先在 Start 页新建或打开一个方法";
++
+     public string UserDisplayName => _session.UserDisplayName ?? "未登录";
+ 
+     public bool IsSimulation => _session.IsSimulation;
+@@ -115,6 +152,9 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
+         }
+     }
+ 
++    /// <summary>方法未保存时问一句。窗口关闭时由 MainWindow 调。</summary>
++    public Task<bool> ConfirmDiscardAsync() => Start.ConfirmDiscardAsync();
++
+     private static readonly string[] ViewFlagNames =
+     [
+         nameof(Current), nameof(IsStart), nameof(IsLayout), nameof(IsProcess),
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/RecentProgramViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/RecentProgramViewModel.cs
+index b345798..e1a6c97 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/RecentProgramViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/RecentProgramViewModel.cs
+@@ -1,3 +1,4 @@
++using System.Windows.Input;
+ using BioFoundry.Next.Core.Programs;
+ using BioFoundry.Next.Desktop.Mvvm;
+ 
+@@ -10,18 +11,22 @@ public sealed class RecentProgramViewModel : ObservableObject
+     private bool _isPinned;
+     private bool _isSelected;
+ 
+-    public RecentProgramViewModel(ProgramSummary summary, IProgramLibrary library)
++    public RecentProgramViewModel(ProgramSummary summary, IProgramLibrary library, ICommand openCommand)
+     {
+         _library = library;
+         Summary = summary;
+         _isPinned = summary.IsPinned;
+         _isSelected = summary.IsCurrent;
+ 
++        OpenCommand = openCommand;
+         TogglePinCommand = new AsyncRelayCommand(TogglePinAsync);
+     }
+ 
+     public ProgramSummary Summary { get; }
+ 
++    /// <summary>点卡片就打开这个方法。命令由 StartViewModel 提供，路径已经绑好。</summary>
++    public ICommand OpenCommand { get; }
++
+     public string Name => Summary.Name;
+ 
+     /// <summary>缩略图占位用的首字。空名字兜底成 "?"，不要让绑定抛越界。</summary>
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/StartCommandViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/StartCommandViewModel.cs
+index 4ae25d5..352dff8 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/StartCommandViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/StartCommandViewModel.cs
+@@ -11,16 +11,21 @@ namespace BioFoundry.Next.Desktop.ViewModels;
+ public sealed class StartCommandViewModel : ObservableObject
+ {
+     private bool _isActive;
++    private bool _isEnabledOverride = true;
+ 
+-    public StartCommandViewModel(string title, string iconKey, ICommand? command = null)
++    public StartCommandViewModel(string title, string iconKey, ICommand? command = null, string? shortcut = null)
+     {
+         Title = title;
+         IconKey = iconKey;
+         Command = command;
++        Shortcut = shortcut;
+     }
+ 
+     public string Title { get; }
+ 
++    /// <summary>快捷键提示，如 "Ctrl+S"。没有快捷键时为 null，那一格就空着。</summary>
++    public string? Shortcut { get; }
++
+     /// <summary>
+     /// 图标资源键的中间段。模板用 ResourceLookupConverter 拼成
+     /// <c>Icon.{IconKey}.Stroke</c> 和 <c>Icon.{IconKey}.Fill</c>。
+@@ -29,8 +34,29 @@ public sealed class StartCommandViewModel : ObservableObject
+ 
+     public ICommand? Command { get; }
+ 
+-    /// <summary>命令是否已经接通。未接通的项在界面上禁用，而不是做成点了没反应的空壳。</summary>
+-    public bool IsImplemented => Command is not null;
++    /// <summary>
++    /// 这一项当前是否可用。
++    /// </summary>
++    /// <remarks>
++    /// 两种不可用要区分开：命令还没接通（<see cref="Command"/> 为 null），
++    /// 和接通了但当前状态下无意义（比如没打开方法时的「保存」）。
++    /// 两种都禁用，但提示语不一样。
++    /// </remarks>
++    public bool IsImplemented => Command is not null && _isEnabledOverride;
++
++    /// <summary>由外部按当前状态开关这一项。</summary>
++    public bool IsEnabledOverride
++    {
++        get => _isEnabledOverride;
++        set
++        {
++            if (Set(ref _isEnabledOverride, value))
++            {
++                RaisePropertyChanged(nameof(IsImplemented));
++                RaisePropertyChanged(nameof(Hint));
++            }
++        }
++    }
+ 
+     public bool IsActive
+     {
+@@ -38,8 +64,13 @@ public sealed class StartCommandViewModel : ObservableObject
+         set => Set(ref _isActive, value);
+     }
+ 
+-    /// <summary>未接通时给出的说明，避免用户以为是坏了。</summary>
+-    public string? Hint => IsImplemented ? null : "尚未实现";
++    /// <summary>不可用时给出的说明，避免用户以为是坏了。</summary>
++    public string? Hint => (Command, _isEnabledOverride) switch
++    {
++        (null, _) => "尚未实现",
++        (_, false) => "当前没有打开的方法",
++        _ => null
++    };
+ }
+ 
+ /// <summary>命令列表里的一条分隔线。</summary>
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/StartViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/StartViewModel.cs
+index 86580ab..9ae8907 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/StartViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/StartViewModel.cs
+@@ -13,7 +13,8 @@ namespace BioFoundry.Next.Desktop.ViewModels;
+ public sealed class StartViewModel : ObservableObject
+ {
+     private readonly IProgramLibrary _library;
+-    private readonly IWorkcellSession _session;
++    private readonly WorkcellSession _session;
++    private readonly IProgramStore _store;
+     private readonly INavigator _navigator;
+     private readonly IFileDialogService _fileDialog;
+     private readonly Action _requestExit;
+@@ -22,42 +23,49 @@ public sealed class StartViewModel : ObservableObject
+ 
+     public StartViewModel(
+         IProgramLibrary library,
+-        IWorkcellSession session,
++        WorkcellSession session,
++        IProgramStore store,
+         INavigator navigator,
+         IFileDialogService fileDialog,
+         Action requestExit)
+     {
+         _library = library;
+         _session = session;
++        _store = store;
+         _navigator = navigator;
+         _fileDialog = fileDialog;
+         _requestExit = requestExit;
+ 
+         RefreshCommand = new AsyncRelayCommand(LoadAsync);
+ 
+-        QuickActions = new[]
+-        {
++        // 这四个既挂在左侧命令栏上，也挂在主窗口的快捷键上，所以要有名字。
++        NewProgramCommand = new AsyncRelayCommand(NewProgramAsync);
++        OpenProgramCommand = new AsyncRelayCommand(OpenProgramAsync);
++        SaveCommand = new AsyncRelayCommand(SaveAsync);
++        SaveAsCommand = new AsyncRelayCommand(SaveAsAsync);
++
++        QuickActions =
++        [
+             Quick("搭建工作站", "把仪器拖到台面上，设置机械臂的可达范围。", "Layout", AppView.Layout),
+             Quick("定义流程", "把耗材步骤串成调度器能跑的工作站流程。", "Process", AppView.Process),
+             Quick("安排作业", "选一个开始时间，让调度器把运行排进日历。", "Schedule", AppView.Schedule),
+             Quick("运行与监控", "跟着甘特图和仪器状态看这一批跑到哪了。", "Run", AppView.Run)
+-        };
++        ];
+ 
+-        // 已经能真正做到的先接上；做不到的保持 Command 为 null，
+-        // 界面上会禁用并提示"尚未实现"，而不是点了没反应。
+-        OpenProgramItem = new StartCommandViewModel(
+-            "打开方法", "OpenProgram", new AsyncRelayCommand(OpenProgramAsync))
++        OpenProgramItem = new StartCommandViewModel("打开方法", "OpenProgram", OpenProgramCommand, "Ctrl+O")
+         {
+-            // 设计稿默认高亮第一项，作为视觉锚点
+             IsActive = true
+         };
+ 
+-        FileCommands = new object[]
+-        {
++        _saveItem = new StartCommandViewModel("保存", "Save", SaveCommand, "Ctrl+S");
++        _saveAsItem = new StartCommandViewModel("另存为", "SaveAs", SaveAsCommand, "Ctrl+Shift+S");
++
++        FileCommands =
++        [
+             OpenProgramItem,
+-            new StartCommandViewModel("新建方法", "NewProgram"),
+-            new StartCommandViewModel("保存", "Save"),
+-            new StartCommandViewModel("另存为", "SaveAs"),
++            new StartCommandViewModel("新建方法", "NewProgram", NewProgramCommand, "Ctrl+N"),
++            _saveItem,
++            _saveAsItem,
+             new StartCommandSeparator(),
+             new StartCommandViewModel("导入工作站", "ImportWorkcell"),
+             new StartCommandViewModel("导出工作站", "ExportWorkcell"),
+@@ -65,46 +73,30 @@ public sealed class StartViewModel : ObservableObject
+             new StartCommandSeparator(),
+             new StartCommandViewModel("关于", "About"),
+             new StartCommandViewModel("退出", "Exit", new RelayCommand(() => _requestExit()))
+-        };
++        ];
+ 
+         _session.Changed += OnSessionChanged;
++
++        // 先按当前状态刷一次，否则启动时"保存/另存为"会是可点的（构造时默认可用），
++        // 而那时根本没有打开的方法。
++        OnSessionChanged(this, EventArgs.Empty);
+     }
+ 
+-    /// <summary>左侧命令导航。混装 <see cref="StartCommandViewModel"/> 与分隔线。</summary>
+-    public IReadOnlyList<object> FileCommands { get; }
++    private readonly StartCommandViewModel _saveItem;
++    private readonly StartCommandViewModel _saveAsItem;
+ 
+-    /// <summary>「打开方法」项。单独留个引用是为了在打开成功后取消它的选中态。</summary>
+-    private StartCommandViewModel OpenProgramItem { get; }
++    public AsyncRelayCommand NewProgramCommand { get; }
+ 
+-    /// <summary>
+-    /// 打开一个方法文件。
+-    /// </summary>
+-    /// <remarks>
+-    /// 目前只做到"记住打开了哪个文件"——标题栏、工作站状态卡、最近方法列表的当前标记
+-    /// 都会跟着更新。<b>还没有解析 .pro 的内容</b>，所以流程数、仪器数这些仍然是空的。
+-    /// 解析要等领域模型还原到那一步，不要在这里塞一个临时的 XML 读取。
+-    /// </remarks>
+-    private async Task OpenProgramAsync()
+-    {
+-        var path = await _fileDialog.PickProgramAsync().ConfigureAwait(true);
+-        if (path is null)
+-        {
+-            return;
+-        }
++    public AsyncRelayCommand OpenProgramCommand { get; }
+ 
+-        if (_session is WorkcellSession session)
+-        {
+-            session.ProgramPath = path;
+-        }
++    public AsyncRelayCommand SaveCommand { get; }
+ 
+-        if (_library is FileSystemProgramLibrary library)
+-        {
+-            library.CurrentProgramPath = path;
+-        }
++    public AsyncRelayCommand SaveAsCommand { get; }
+ 
+-        AppLog.Info($"打开方法: {path}");
+-        await LoadAsync().ConfigureAwait(true);
+-    }
++    /// <summary>左侧命令导航。混装 <see cref="StartCommandViewModel"/> 与分隔线。</summary>
++    public IReadOnlyList<object> FileCommands { get; }
++
++    private StartCommandViewModel OpenProgramItem { get; }
+ 
+     public ObservableCollection<RecentProgramViewModel> RecentPrograms { get; } = new();
+ 
+@@ -152,15 +144,173 @@ public sealed class StartViewModel : ObservableObject
+         _ => "—"
+     };
+ 
+-    /// <summary>
+-    /// 运行历史要等追溯域建起来才有。在那之前如实显示"—"。
+-    /// </summary>
++    /// <summary>运行历史要等追溯域建起来才有。在那之前如实显示"—"。</summary>
+     public string LastRunText => "—";
+ 
+     public string NextJobText => "—";
+ 
+     public string ProgramsDirectory => AppPaths.Programs;
+ 
++    // ==================== 方法的新建 / 打开 / 保存 ====================
++
++    private async Task NewProgramAsync()
++    {
++        if (!await ConfirmDiscardAsync().ConfigureAwait(true))
++        {
++            return;
++        }
++
++        var program = new WorkcellProgram();
++        _session.SetProgram(program, path: null);
++
++        if (_library is FileSystemProgramLibrary library)
++        {
++            library.CurrentProgramPath = null;
++        }
++
++        AppLog.Info("新建方法");
++
++        // 不在这里导航。打开/新建之后去布局页这件事统一由 MainWindowViewModel
++        // 订阅 ProgramChanged 处理，否则每加一条打开方法的路径都得记着补一次导航。
++        await LoadAsync().ConfigureAwait(true);
++    }
++
++    private async Task OpenProgramAsync()
++    {
++        if (!await ConfirmDiscardAsync().ConfigureAwait(true))
++        {
++            return;
++        }
++
++        var path = await _fileDialog.PickProgramAsync().ConfigureAwait(true);
++        if (path is null)
++        {
++            return;
++        }
++
++        await OpenPathAsync(path, alreadyConfirmed: true).ConfigureAwait(true);
++    }
++
++    /// <summary>按路径打开。文件选择框和最近方法卡片都走这里。</summary>
++    private async Task OpenPathAsync(string path, bool alreadyConfirmed = false)
++    {
++        if (!alreadyConfirmed && !await ConfirmDiscardAsync().ConfigureAwait(true))
++        {
++            return;
++        }
++
++        try
++        {
++            var program = await _store.LoadAsync(path).ConfigureAwait(true);
++            _session.SetProgram(program, path);
++
++            if (_library is FileSystemProgramLibrary library)
++            {
++                library.CurrentProgramPath = path;
++            }
++
++            AppLog.Info($"打开方法 {path}");
++        }
++        catch (ProgramFormatException ex)
++        {
++            // 格式不对是可预期的（比如挑了老版本的 XML 文件），说人话，不要抛技术细节。
++            await _fileDialog.ShowMessageAsync("打不开这个方法", ex.Message).ConfigureAwait(true);
++            AppLog.Warn($"打开方法失败: {path}", ex);
++            return;
++        }
++        catch (Exception ex)
++        {
++            // 文件被删了、盘符掉了、权限没了——最近方法列表里的路径随时可能失效。
++            await _fileDialog.ShowMessageAsync("打不开这个方法", $"{path}\n\n{ex.Message}").ConfigureAwait(true);
++            AppLog.Error($"打开方法失败: {path}", ex);
++            return;
++        }
++
++        await LoadAsync().ConfigureAwait(true);
++    }
++
++    private async Task SaveAsync()
++    {
++        if (_session.Program is null)
++        {
++            return;
++        }
++
++        // 没保存过的方法走另存为，否则不知道往哪写。
++        if (string.IsNullOrEmpty(_session.ProgramPath))
++        {
++            await SaveAsAsync().ConfigureAwait(true);
++            return;
++        }
++
++        await SaveToAsync(_session.ProgramPath).ConfigureAwait(true);
++    }
++
++    private async Task SaveAsAsync()
++    {
++        if (_session.Program is not { } program)
++        {
++            return;
++        }
++
++        var path = await _fileDialog
++            .PickSaveProgramAsync(program.Name + AppPaths.ProgramExtension)
++            .ConfigureAwait(true);
++
++        if (path is null)
++        {
++            return;
++        }
++
++        await SaveToAsync(path).ConfigureAwait(true);
++    }
++
++    private async Task SaveToAsync(string path)
++    {
++        if (_session.Program is not { } program)
++        {
++            return;
++        }
++
++        try
++        {
++            await _store.SaveAsync(program, path).ConfigureAwait(true);
++            _session.SetProgram(program, path);
++
++            if (_library is FileSystemProgramLibrary library)
++            {
++                library.CurrentProgramPath = path;
++            }
++
++            AppLog.Info($"保存方法 {path}");
++        }
++        catch (Exception ex)
++        {
++            // 保存失败必须让人知道。老代码把保存错误静默吞掉，
++            // 用户以为存上了、实际没存——这是最不能容忍的一类静默失败。
++            await _fileDialog.ShowMessageAsync("保存失败", $"{path}\n\n{ex.Message}").ConfigureAwait(true);
++            AppLog.Error($"保存方法失败: {path}", ex);
++            return;
++        }
++
++        await LoadAsync().ConfigureAwait(true);
++    }
++
++    /// <summary>有未保存修改时先问一句。返回 false 表示用户取消了当前操作。</summary>
++    public async Task<bool> ConfirmDiscardAsync()
++    {
++        if (!_session.HasUnsavedChanges)
++        {
++            return true;
++        }
++
++        return await _fileDialog.ConfirmAsync(
++            "有未保存的修改",
++            $"「{_session.ProgramName}」有未保存的修改，继续会丢失这些改动。").ConfigureAwait(true);
++    }
++
++    // ==================== 数据加载 ====================
++
+     public async Task LoadAsync()
+     {
+         IsLoading = true;
+@@ -171,7 +321,9 @@ public sealed class StartViewModel : ObservableObject
+             RecentPrograms.Clear();
+             foreach (var summary in recents)
+             {
+-                RecentPrograms.Add(new RecentProgramViewModel(summary, _library));
++                var path = summary.Path;
++                RecentPrograms.Add(new RecentProgramViewModel(
++                    summary, _library, new AsyncRelayCommand(() => OpenPathAsync(path))));
+             }
+ 
+             RefreshInstruments();
+@@ -206,6 +358,12 @@ public sealed class StartViewModel : ObservableObject
+         RaisePropertyChanged(nameof(WorkcellText));
+         RaisePropertyChanged(nameof(UserText));
+         RaisePropertyChanged(nameof(RunStateText));
++
++        // 没打开方法时保存无意义，禁用掉而不是点了没反应。
++        var hasProgram = _session.Program is not null;
++        _saveItem.IsEnabledOverride = hasProgram;
++        _saveAsItem.IsEnabledOverride = hasProgram;
++
+         RefreshInstruments();
+     }
+ 
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
+index 7751744..8b9d795 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
+@@ -14,7 +14,9 @@
+   <Grid ColumnDefinitions="Auto,*,Auto" Background="{StaticResource Page.Background}">
+ 
+     <!-- ============ 左栏：仪器库 ============ -->
++    <!-- 没打开方法时整栏禁用。留着能点但点了没反应，就是老版本那种"空壳按钮"。 -->
+     <Border Grid.Column="0" Width="{StaticResource Size.LibraryWidth}"
++            IsEnabled="{Binding HasProgram}"
+             Background="{StaticResource Library.Background}"
+             BorderBrush="{StaticResource Panel.Border}" BorderThickness="0,0,1,0">
+       <ScrollViewer>
+@@ -125,18 +127,33 @@
+         </Panel>
+       </ScrollViewer>
+ 
+-      <!-- 空状态 -->
++      <!--
++        两种空状态要分开说。
++        「没打开方法」和「打开了但台面是空的」对用户是完全不同的两件事，
++        合并成一句话会让人在没打开方法时以为拖仪器就能开始干活，
++        结果拖了没反应——台面根本没地方可存。
++      -->
++      <Border IsVisible="{Binding !HasProgram}" IsHitTestVisible="False"
++              HorizontalAlignment="Center" VerticalAlignment="Center">
++        <StackPanel Spacing="6" MaxWidth="420">
++          <TextBlock Classes="section" Text="还没有打开方法" HorizontalAlignment="Center" />
++          <TextBlock Classes="note" TextAlignment="Center"
++                     Text="台面属于某一个方法，不是独立存在的。回到 Start 页新建或打开一个方法，再回来摆仪器。" />
++        </StackPanel>
++      </Border>
++
+       <Border IsVisible="{Binding IsEmpty}" IsHitTestVisible="False"
+               HorizontalAlignment="Center" VerticalAlignment="Center">
+         <StackPanel Spacing="6" MaxWidth="380">
+           <TextBlock Classes="section" Text="台面还是空的" HorizontalAlignment="Center" />
+           <TextBlock Classes="note" TextAlignment="Center"
+-                     Text="从左边仪器库点一个型号，它会落在台面中心。位置和角度可以在右侧面板里改。" />
++                     Text="从左边仪器库拖一个型号到台面上，或者点一下让它落在台面中心。位置和角度可以在右侧面板里改。" />
+         </StackPanel>
+       </Border>
+ 
+       <!-- 左下角浮动工具条。设计稿 .stage-tools -->
+-      <Border Classes="stageTools" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12">
++      <Border Classes="stageTools" IsVisible="{Binding HasProgram}"
++              HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12">
+         <StackPanel Orientation="Horizontal" Spacing="8">
+           <Button Classes="stageTool" Command="{Binding ZoomOutCommand}" Content="−" ToolTip.Tip="缩小" />
+           <Button Classes="stageTool" Command="{Binding ZoomResetCommand}"
+@@ -154,6 +171,7 @@
+ 
+     <!-- ============ 右栏：属性 ============ -->
+     <Border Grid.Column="2" Width="{StaticResource Size.PropertiesWidth}"
++            IsEnabled="{Binding HasProgram}"
+             Background="{StaticResource Panel.Background}"
+             BorderBrush="{StaticResource Panel.BorderStrong}" BorderThickness="1,0,0,0">
+       <Grid RowDefinitions="*,Auto">
+@@ -167,7 +185,7 @@
+               默认的 3000×1800 只是占位。台面在视口里剩多少空白取决于
+               它的宽深比与视口宽高比之差，改尺寸就能看到铺满程度变化。
+             -->
+-            <StackPanel IsVisible="{Binding !HasSelection}">
++            <StackPanel IsVisible="{Binding ShowDeckProperties}">
+               <TextBlock Classes="section" Text="台面" HorizontalAlignment="Center" Margin="0,0,0,2" />
+               <TextBlock Classes="note" TextAlignment="Center" Margin="0,0,0,14"
+                          Text="工作站的实际台面尺寸。选中一台仪器可以改它的名称、位置和角度。" />
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml.cs b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml.cs
+index fc774ca..3ba4952 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml.cs
++++ b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml.cs
+@@ -270,7 +270,7 @@ public partial class LayoutView : UserControl
+             var centerY = (rotating.TopInMillimeters + rotating.DepthInMillimeters / 2) * model.Scale;
+ 
+             var angle = Math.Atan2(point.X - centerX, centerY - point.Y) * 180 / Math.PI;
+-            LayoutViewModel.Rotate(rotating, angle + 180);
++            model.Rotate(rotating, angle + 180);
+             return;
+         }
+ 
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/MainWindow.axaml b/src/next/BioFoundry.Next.Desktop/Views/MainWindow.axaml
+index 558bc00..ac49275 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/MainWindow.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/MainWindow.axaml
+@@ -15,6 +15,18 @@
+         ExtendClientAreaChromeHints="NoChrome"
+         ExtendClientAreaTitleBarHeightHint="-1">
+ 
++  <!--
++    文件快捷键。有"保存"这个功能就必须有 Ctrl+S——
++    没有的话用户会以为改动是自动保存的，然后在关窗口时才发现不是。
++    命令转发到 Start 页，不在这里另写一份实现。
++  -->
++  <Window.KeyBindings>
++    <KeyBinding Gesture="Ctrl+N" Command="{Binding NewProgramCommand}" />
++    <KeyBinding Gesture="Ctrl+O" Command="{Binding OpenProgramCommand}" />
++    <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveCommand}" />
++    <KeyBinding Gesture="Ctrl+Shift+S" Command="{Binding SaveAsCommand}" />
++  </Window.KeyBindings>
++
+   <!--
+     自绘标题栏。老版本用 WPF 的 WindowChrome 做同样的事，那个决定是对的
+     （最大化不遮任务栏、Aero Snap、系统缩放边框都还在），Avalonia 的对应物就是
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/MainWindow.axaml.cs b/src/next/BioFoundry.Next.Desktop/Views/MainWindow.axaml.cs
+index b6383f6..25316cf 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/MainWindow.axaml.cs
++++ b/src/next/BioFoundry.Next.Desktop/Views/MainWindow.axaml.cs
+@@ -1,11 +1,42 @@
+ using Avalonia.Controls;
+ using Avalonia.Markup.Xaml;
++using BioFoundry.Next.Desktop.ViewModels;
+ 
+ namespace BioFoundry.Next.Desktop.Views;
+ 
+ public partial class MainWindow : Window
+ {
+-    public MainWindow() => InitializeComponent();
++    /// <summary>确认过可以丢弃改动之后，第二次 Closing 就直接放行。</summary>
++    private bool _closeConfirmed;
++
++    public MainWindow()
++    {
++        InitializeComponent();
++        Closing += OnClosing;
++    }
+ 
+     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
++
++    /// <summary>
++    /// 有未保存修改时不要直接关掉。
++    /// </summary>
++    /// <remarks>
++    /// Avalonia 的 Closing 是同步的，问不了异步对话框，所以先取消关闭、
++    /// 弹完框拿到答案再决定要不要重新 Close()。<c>_closeConfirmed</c> 防止第二次又问一遍。
++    /// </remarks>
++    private async void OnClosing(object? sender, WindowClosingEventArgs e)
++    {
++        if (_closeConfirmed || DataContext is not MainWindowViewModel model || !model.HasUnsavedChanges)
++        {
++            return;
++        }
++
++        e.Cancel = true;
++
++        if (await model.ConfirmDiscardAsync().ConfigureAwait(true))
++        {
++            _closeConfirmed = true;
++            Close();
++        }
++    }
+ }
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Shell/MenuBarView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Shell/MenuBarView.axaml
+index 75c6987..8c4b1e1 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Shell/MenuBarView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Shell/MenuBarView.axaml
+@@ -15,7 +15,10 @@
+       <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+         <Button Classes="menu" Classes.active="{Binding IsStart}" Content="Start"
+                 Command="{Binding NavigateCommand}" CommandParameter="{x:Static nav:AppView.Start}" />
++        <!-- 没打开方法时台面无从谈起，禁用而不是让人点进一个空页面 -->
+         <Button Classes="menu" Classes.active="{Binding IsLayout}" Content="Layout"
++                IsEnabled="{Binding HasProgram}"
++                ToolTip.Tip="{Binding LayoutMenuHint}"
+                 Command="{Binding NavigateCommand}" CommandParameter="{x:Static nav:AppView.Layout}" />
+         <Button Classes="menu" Classes.active="{Binding IsProcess}" Content="Process"
+                 Command="{Binding NavigateCommand}" CommandParameter="{x:Static nav:AppView.Process}" />
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Start/StartView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Start/StartView.axaml
+index d84ef2e..d0d26b6 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Start/StartView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Start/StartView.axaml
+@@ -37,10 +37,10 @@
+                       IsEnabled="{Binding IsImplemented}"
+                       ToolTip.Tip="{Binding Hint}"
+                       HorizontalAlignment="Stretch">
+-                <StackPanel Orientation="Horizontal" Spacing="14">
++                <Grid ColumnDefinitions="Auto,*,Auto">
+                   <!-- 容器宽 22px 是设计稿 .snav .si 的规格，图标本身 18px 居中放置。
+                        容器宽度决定文字的起始位置，写窄了整列文字会左移。 -->
+-                  <Viewbox Width="22" Height="18" VerticalAlignment="Center" Stretch="Uniform">
++                  <Viewbox Grid.Column="0" Width="22" Height="18" VerticalAlignment="Center" Stretch="Uniform">
+                     <Canvas Width="16" Height="16">
+                       <Path Data="{Binding IconKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Icon.{0}.Stroke'}"
+                             Stroke="{Binding $parent[Button].Foreground}"
+@@ -50,8 +50,15 @@
+                             Fill="{Binding $parent[Button].Foreground}" />
+                     </Canvas>
+                   </Viewbox>
+-                  <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+-                </StackPanel>
++
++                  <TextBlock Grid.Column="1" Text="{Binding Title}"
++                             Margin="14,0,0,0" VerticalAlignment="Center" />
++
++                  <!-- 快捷键写在这一行的右端。不写出来就等于没有——
++                       没人会去猜哪些命令有快捷键。 -->
++                  <TextBlock Grid.Column="2" Text="{Binding Shortcut}"
++                             Classes="micro" VerticalAlignment="Center" Margin="10,0,2,0" />
++                </Grid>
+               </Button>
+             </DataTemplate>
+ 
+@@ -124,6 +131,8 @@
+               <Grid Classes="recentCard" Width="292" Margin="0,0,14,14">
+ 
+                 <Button Classes="card" Classes.active="{Binding IsSelected}"
++                        Command="{Binding OpenCommand}"
++                        ToolTip.Tip="打开这个方法"
+                         HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                   <StackPanel>
+ 
+diff --git a/src/next/README.md b/src/next/README.md
+index 478742b..e86f84a 100644
+--- a/src/next/README.md
++++ b/src/next/README.md
+@@ -40,6 +40,40 @@ BIOFOUNDRY_ROOT=/tmp/bf dotnet run --project BioFoundry.Next.Desktop
+ 
+ 首次运行会自动建目录。往里放几个 `.pro` 文件，Start 页就会列出来。
+ 
++## 方法文件格式
++
++沿用 `.pro` 扩展名，但内容是 **JSON**，与老版本 `XmlSerializer` 的产物不通用。
++打开老文件时会明确提示"这不是本版本的方法文件"，而不是崩溃或读出半个方法。
++
++现在没有客户在用，这是唯一能自由定格式的窗口，所以趁早换掉：
++老格式把 CLR 类名直接当 XML 元素名，重命名任何一个类都会让历史文件读不出来。
++
++```jsonc
++{
++  "schemaVersion": 1,
++  "kind": "biofoundry.program",
++  "name": "示例方法",
++  "deck": {
++    "widthInMillimeters": 3000,
++    "depthInMillimeters": 1800,
++    "instruments": [
++      {
++        "id": "8f1c...",          // 稳定 GUID，所有引用都走它，不许用名字
++        "definitionId": "beckman.biomek-i5",
++        "instanceName": "Biomek i5",
++        "leftInMillimeters": 900,
++        "topInMillimeters": 500,
++        "rotationInDegrees": 0
++      }
++    ]
++  }
++}
++```
++
++磁盘格式（`ProgramDocument`）和运行时模型（`WorkcellProgram`）是两套类型，刻意分开：
++运行时模型可以随便重构，磁盘格式改动必须过 `schemaVersion`。
++读到比自己新的 `schemaVersion` 会拒绝打开并说明原因，不会读一半。
++
+ ## 约定
+ 
+ **颜色。** 视图里禁止出现颜色字面量。所有颜色进 `Themes/Tokens.axaml`，
+@@ -62,12 +96,25 @@ BIOFOUNDRY_ROOT=/tmp/bf dotnet run --project BioFoundry.Next.Desktop
+ **长任务命令用 `AsyncRelayCommand`。** 它执行期间自动禁用自己。
+ 老代码 `RunViewModel.Run` 因反编译遗留的 `goto` 落穿，一次点击触发两条启动路径。
+ 
++**标脏从模型往外冒，不靠调用点自觉。** 改动 `Deck`（尺寸、增删仪器、改某台仪器的
++名称/位置/角度）会触发 `Deck.Changed`，`WorkcellProgram` 订阅它并自己 `MarkDirty()`。
++不要在 ViewModel 里手动调 `MarkDirty()`——那样每加一条修改路径都得记得补一次，
++漏一条用户就会在关窗口时被无声吞掉改动。加新的子模型时照 `Deck` 的样子把事件接上去。
++
++**区分 `IWorkcellSession.Changed` 和 `ProgramChanged`。** 前者连"内容变脏了"都会触发，
++后者只在**换了方法**时触发。重建列表这类操作只能订阅后者——
++订阅前者会导致拖动仪器的第一下就把整个画布清空重建，拖动对象半路消失。
++
++**视图模型订阅模型事件时要能断开。** 模型比视图模型活得久（模型属于方法，
++视图模型属于当前这次渲染）。重建前对旧的每一个调 `Detach()`，
++否则每来回切一次页面就在每台仪器上多挂一个处理器。
++
+ ## 界面推进顺序
+ 
+ | # | 视图 | 状态 |
+ |---|---|---|
+-| 1 | Start | ✅ 已完成 |
+-| 2 | Layout | 待开始 |
++| 1 | Start | ✅ 已完成（含新建/打开/保存/另存为，Ctrl+N/O/S/Shift+S） |
++| 2 | Layout | 🚧 台面布局可用：仪器库拖放、台面内拖动、旋转、缩放、属性编辑、随方法存盘。<br>待做：吸附对齐、机械臂可达范围、连接路径 |
+ | 3 | Process | 待开始 |
+ | 4 | Advanced | 待开始 |
+ | 5 | Run | 待开始 |
+-- 
+2.43.0
+

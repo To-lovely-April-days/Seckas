@@ -1,0 +1,1185 @@
+From 8b51ef953394a9c5d78f43a8ba0a62dbbde0a407 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 10 Aug 2026 08:46:46 +0000
+Subject: [PATCH] =?UTF-8?q?=E8=83=BD=E5=8A=9B=E8=AF=8D=E8=A1=A8=E6=8D=A2?=
+ =?UTF-8?q?=E6=88=90=E5=8E=9F=E5=9E=8B=E9=82=A3=E5=A5=97=EF=BC=9A=E6=8C=89?=
+ =?UTF-8?q?=E9=A9=B1=E5=8A=A8=E6=9A=B4=E9=9C=B2=E7=9A=84=E6=8C=87=E4=BB=A4?=
+ =?UTF-8?q?=E5=88=87=EF=BC=8C=E5=8A=A8=E8=AF=8D=E8=A6=81=E4=B8=80=E7=BB=84?=
+ =?UTF-8?q?=E8=83=BD=E5=8A=9B?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+接设备之前必须先换这个底座，不然后面每一台设备的能力声明都要返工。
+
+原来 18 个能力是按"能做什么"切的（stir 一项顶搅拌全部，thermal.control
+一项顶升温/保温/读温/切热）。原型那 27 个是按驱动实际暴露的指令切的
+（agitation.start / stop / setSpeed，thermal.ramp / hold / read / off）。
+
+按后者切的理由是将来接真驱动时中间不用再翻译一层：SiLA 2 的 Feature、
+flowchem 的端点、Modbus 的功能码，映射过来就是这个粒度。压成粗粒度的话，
+"这台设备能不能只读温度不控温"这类问题就答不了，而那正是排程要问的。
+
+代价是一个动词配不上一项能力了，所以 RequiredCapability 改成
+RequiredCapabilities（一组），20 个要设备的动词逐个重新声明：
+  搅拌     = agitation.start + agitation.setSpeed
+  保温     = thermal.hold + thermal.read     ← 读不到内温的保温是开环加热
+  滴加     = liquid.dispense + flow.setRate   ← 要控速
+  取料     = storage.get + transport.move
+  在线分析 = analysis.inject + analysis.measure
+
+一台设备要把这一组全部提供齐才算能做这一步。差一项就派不出去——
+能加热却读不到温度的设备去跑保温，白天有人守着还能看着办，
+夜里没人时它会一直加下去。
+
+匹配器改成缺的一次全说出来，不是报第一条就走：差两项能力的设备，
+逐条报会让人换一台补上第一项、再回来发现还差第二项。
+
+排程估算里，一步要的每一项能力都记满这段时长，不平摊——保温期间
+那台循环器的 hold 和 read 是同时占着的，平摊会让每一项看起来只占一半。
+
+词表里保留了 atmosphere.inert 和 flow.backpressure，虽然原型那 15 台
+没有设备提供它们：词表是动词和驱动的约定，不是"当前台面上有什么"的清单。
+台面检查会如实报"没有设备提供惰气"，那正是它该说的话。
+
+设备目录这一刀先平移（一项拆成几项时把位组和并发数带上——八位反应块的
+"停搅拌"同样是八路，丢了它排程会把它当单路）。换成原型那 15 台
+是下一刀，连驱动来源、连接参数、遥测通道一起做。
+
+新加一条检查 check-consts：常量类的成员，引用的地方必须还在。
+这一次换词表留下 17 处指向已删常量的引用，而原有九条检查一条都没拦住——
+check-members 认的是实例成员的调用形态，CapabilityIds.Stir 这种
+静态常量访问不在它的模式里。现在 309 处引用、32 个常量类全过。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../BioFoundry.Next.Core/Alarms/SafeAction.cs |   6 +-
+ .../Capabilities/CapabilityIds.cs             | 166 +++++++++++-------
+ .../Capabilities/CapabilityMatcher.cs         |  40 +++--
+ .../Capabilities/DeckCapabilityIndex.cs       |   2 +-
+ .../Capabilities/ReadinessValidator.cs        |   4 +-
+ .../Conditions/BuiltInQuantityCatalog.cs      |  24 +--
+ .../BuiltInProcessOperationCatalog.cs         |  70 ++++----
+ .../Processes/ProcessOperation.cs             |  22 ++-
+ .../Scheduling/ScheduleEstimator.cs           |  16 +-
+ .../Workcell/BuiltInInstrumentCatalog.cs      |  77 +++++---
+ .../ViewModels/Batch/BatchViewModel.cs        |   6 +-
+ .../ViewModels/Recipe/RecipeViewModel.cs      |   4 +-
+ .../Recipe/TaskLibraryItemViewModel.cs        |  13 +-
+ src/next/ROADMAP.md                           |  14 +-
+ 14 files changed, 290 insertions(+), 174 deletions(-)
+
+diff --git a/src/next/BioFoundry.Next.Core/Alarms/SafeAction.cs b/src/next/BioFoundry.Next.Core/Alarms/SafeAction.cs
+index c0d02c2..4569daa 100644
+--- a/src/next/BioFoundry.Next.Core/Alarms/SafeAction.cs
++++ b/src/next/BioFoundry.Next.Core/Alarms/SafeAction.cs
+@@ -118,12 +118,14 @@ public sealed record SafeAction(
+ 
+         if (KeepInert != SafeActionLevel.Off)
+         {
+-            yield return (CapabilityIds.InertAtmosphere, KeepInert, "保持惰气");
++            yield return (CapabilityIds.AtmosphereInert, KeepInert, "保持惰气");
+         }
+ 
+         if (!string.IsNullOrWhiteSpace(CoolTo))
+         {
+-            yield return (CapabilityIds.ThermalControl, SafeActionLevel.Required, $"降温至 {CoolTo}");
++            // 主动降温要的是 ramp（按速率走到设定值），不是 hold——
++            // 只会保持在当前值的设备降不下来。
++            yield return (CapabilityIds.ThermalRamp, SafeActionLevel.Required, $"降温至 {CoolTo}");
+         }
+     }
+ 
+diff --git a/src/next/BioFoundry.Next.Core/Capabilities/CapabilityIds.cs b/src/next/BioFoundry.Next.Core/Capabilities/CapabilityIds.cs
+index 6c52a8f..f4c3ae8 100644
+--- a/src/next/BioFoundry.Next.Core/Capabilities/CapabilityIds.cs
++++ b/src/next/BioFoundry.Next.Core/Capabilities/CapabilityIds.cs
+@@ -1,7 +1,7 @@
+ namespace BioFoundry.Next.Core.Capabilities;
+ 
+ /// <summary>
+-/// 内置动词与内置设备之间约定的能力标识。
++/// 内置动词与内置驱动之间约定的能力标识。
+ /// </summary>
+ /// <remarks>
+ /// <b>能力是开放字符串，不是枚举。</b>这是"任何设备都能以驱动插件接入"
+@@ -13,95 +13,143 @@ namespace BioFoundry.Next.Core.Capabilities;
+ /// 2136 行调度逻辑的每一处特例都建立在那六个值上。接入一台不属于这六类的设备，
+ /// 意味着改调度器。那不是插件架构。
+ ///
++/// <b>粒度按驱动实际暴露的指令切，不按"一个动词一项能力"切。</b>
++/// 一台搅拌器暴露的是 start / stop / setSpeed 三件事，而不是一件叫"搅拌"的事；
++/// 一台循环器暴露的是 ramp / hold / read / off。所以一个动词往往要好几项能力
++/// （见 <c>ProcessOperation.RequiredCapabilities</c>）。
++///
++/// 这么切的理由是<b>将来接真驱动时中间不用再翻译一层</b>：SiLA 2 的
++/// Feature、flowchem 的端点、Modbus 的功能码，映射过来就是这个粒度。
++/// 压成粗粒度的话，"这台设备能不能只读温度不控温"这类问题就答不了，
++/// 而那正是排程要问的。
++///
++/// 常量不是白名单：<see cref="CapabilityGrant.CapabilityId"/> 接受任何字符串。
+ /// 这里的常量只是<b>内置那一套</b>的约定名，为的是让内置动词和内置设备
+ /// 不至于因为打错一个字而对不上——那种错是安静的，跑起来才发现"没有设备能做这一步"。
+-/// 常量不是白名单：<see cref="CapabilityGrant.CapabilityId"/> 接受任何字符串。
+ ///
+-/// 命名沿用动词 Id 的风格：小写、点分、从粗到细。
+-/// <c>dose.liquid.rate</c> 比 <c>dose.liquid</c> 更细——能控速的泵一定也能一次性加，
+-/// 但反过来不成立。<b>粒度要按"设备之间的真实差别"切</b>，
+-/// 不按"听起来该分开"切：切细了匹配不上，切粗了匹配上了跑不了。
++/// 命名：小写、点分、<c>对象.动作</c>。
+ /// </remarks>
+ public static class CapabilityIds
+ {
+-    // ==================== 反应位 ====================
++    // ==================== 液体处理 ====================
+ 
+-    /// <summary>搅拌。</summary>
+-    public const string Stir = "stir";
++    /// <summary>取液。注射泵、移液针。</summary>
++    public const string LiquidAspirate = "liquid.aspirate";
+ 
+-    /// <summary>建立并维持惰性气氛。</summary>
+-    public const string InertAtmosphere = "atmosphere.inert";
++    /// <summary>排液。</summary>
++    public const string LiquidDispense = "liquid.dispense";
+ 
+-    /// <summary>回流。需要冷凝端，不是所有带温控的位子都有。</summary>
+-    public const string Reflux = "reflux";
++    /// <summary>整份转移（取 + 排一体）。多数移液设备直接提供这一项。</summary>
++    public const string LiquidTransfer = "liquid.transfer";
+ 
+-    // ==================== 温控 ====================
++    /// <summary>针头清洗。跨样品时防交叉污染。</summary>
++    public const string LiquidWash = "liquid.wash";
+ 
+-    /// <summary>控温。升降温与保温都靠它，限值给出可达温区。</summary>
+-    public const string ThermalControl = "thermal.control";
++    // ==================== 固体处理 ====================
+ 
+-    // ==================== 加料 ====================
++    /// <summary>称重并读数。</summary>
++    public const string SolidWeigh = "solid.weigh";
+ 
+-    /// <summary>一次性加液。</summary>
+-    public const string DoseLiquid = "dose.liquid";
++    /// <summary>按重量加固体粉末。</summary>
++    public const string SolidDispense = "solid.dispense";
++
++    // ==================== 温控与搅拌 ====================
++
++    /// <summary>按速率升降温到设定值。</summary>
++    public const string ThermalRamp = "thermal.ramp";
++
++    /// <summary>保持在设定温度上。</summary>
++    public const string ThermalHold = "thermal.hold";
+ 
+     /// <summary>
+-    /// 控速加液。滴加与淬灭要求它。
++    /// 读温度。
+     /// </summary>
+     /// <remarks>
+-    /// 和 <see cref="DoseLiquid"/> 分开，是因为这是设备之间的真实差别：
+-    /// 一个能"倒进去"的泵未必能"以 0.2 mL/min 稳定滴 30 分钟"。
+-    /// 合成一个能力的话，调度器会把放热滴加派给一台做不到的泵，
+-    /// 而这件事要到真跑起来才暴露——黑灯场景下那已经太晚了。
++    /// <b>单独列出来是有用的。</b>一支插在反应液里的热电偶能读内温却控不了温；
++    /// 而「保温」这一步既要控也要读——读不到内温的保温等于开环加热。
++    /// 压成一项 <c>thermal.control</c> 的话，这个区别就没了。
+     /// </remarks>
+-    public const string DoseLiquidRate = "dose.liquid.rate";
+-
+-    /// <summary>加固体。和加液是两套机构，限值的单位也不同（g 而不是 mL）。</summary>
+-    public const string DoseSolid = "dose.solid";
++    public const string ThermalRead = "thermal.read";
+ 
+-    // ==================== 后处理与计量 ====================
++    /// <summary>切断热源。安全动作要用。</summary>
++    public const string ThermalOff = "thermal.off";
+ 
+-    /// <summary>称量。</summary>
+-    public const string Weigh = "weigh";
++    /// <summary>开始搅拌。</summary>
++    public const string AgitationStart = "agitation.start";
+ 
+-    /// <summary>过滤。</summary>
+-    public const string Filter = "filter";
++    /// <summary>停止搅拌。</summary>
++    public const string AgitationStop = "agitation.stop";
+ 
+-    /// <summary>蒸发浓缩。</summary>
+-    public const string Evaporate = "evaporate";
++    /// <summary>调转速。</summary>
++    public const string AgitationSetSpeed = "agitation.setSpeed";
+ 
+-    // ==================== 流动 ====================
++    // ==================== 气氛与压力 ====================
+ 
+-    /// <summary>按流量输送物料。</summary>
+-    public const string FlowPump = "flow.pump";
++    /// <summary>
++    /// 惰性气氛：抽换、维持正压。
++    /// </summary>
++    /// <remarks>
++    /// 原型那 15 台里没有惰气歧管，所以现在没有设备提供它——
++    /// 而「置换惰性气氛」这个动词仍然要它。<b>这是对的</b>：
++    /// 词表是动词和驱动的约定，不是"当前台面上有什么"的清单。
++    /// 台面检查会如实报"没有设备提供惰气"，那正是它该说的话。
++    /// </remarks>
++    public const string AtmosphereInert = "atmosphere.inert";
+ 
+-    /// <summary>提供受控温度的停留体积。</summary>
+-    public const string FlowReside = "flow.reside";
++    /// <summary>抽真空。</summary>
++    public const string VacuumApply = "vacuum.apply";
+ 
+-    /// <summary>维持流路背压。</summary>
++    /// <summary>设定背压。带压流动体系要用。同样暂时没有设备提供。</summary>
+     public const string BackPressure = "flow.backpressure";
+ 
+-    /// <summary>切换流路通道。</summary>
+-    public const string FlowSwitch = "flow.switch";
++    // ==================== 流路 ====================
+ 
+-    // ==================== 共用 ====================
++    /// <summary>设定流量。蠕动泵、注射泵、流动化学的输送。</summary>
++    public const string FlowSetRate = "flow.setRate";
+ 
+-    /// <summary>存放容器与试剂。</summary>
+-    public const string Store = "store";
++    /// <summary>切换阀位。</summary>
++    public const string ValveSwitch = "valve.switch";
+ 
+-    /// <summary>按体积转移液体。</summary>
+-    public const string TransferLiquid = "transfer.liquid";
++    // ==================== 后处理 ====================
+ 
+-    /// <summary>分析。</summary>
+-    public const string Analyze = "analyze";
++    /// <summary>旋蒸浓缩。</summary>
++    public const string EvaporationConcentrate = "evaporation.concentrate";
+ 
+-    /// <summary>
+-    /// 在工位之间搬运。
+-    /// </summary>
+-    /// <remarks>
+-    /// 目前没有任何 SOP 动词要求它——搬运是调度器为了满足别的步骤而自己插进去的，
+-    /// 不是化学家会写在 SOP 里的一句话。声明在设备上是为了让调度器
+-    /// （第五刀之后）知道这个工作站有没有搬运手段。
+-    /// </remarks>
+-    public const string Transport = "transport";
++    // ==================== 分析 ====================
++
++    /// <summary>进样。</summary>
++    public const string AnalysisInject = "analysis.inject";
++
++    /// <summary>测量并出谱 / 出数。</summary>
++    public const string AnalysisMeasure = "analysis.measure";
++
++    // ==================== 搬运 ====================
++
++    /// <summary>移动到某个位置。</summary>
++    public const string TransportMove = "transport.move";
++
++    /// <summary>抓取。</summary>
++    public const string TransportPick = "transport.pick";
++
++    /// <summary>放置。</summary>
++    public const string TransportPlace = "transport.place";
++
++    // ==================== 器皿工具 ====================
++
++    /// <summary>压盖。</summary>
++    public const string VesselCap = "vessel.cap";
++
++    /// <summary>开盖。</summary>
++    public const string VesselDecap = "vessel.decap";
++
++    // ==================== 存储 ====================
++
++    /// <summary>存入货位。</summary>
++    public const string StoragePut = "storage.put";
++
++    /// <summary>从货位取出。</summary>
++    public const string StorageGet = "storage.get";
++
++    /// <summary>盘点货位。</summary>
++    public const string StorageInventory = "storage.inventory";
+ }
+diff --git a/src/next/BioFoundry.Next.Core/Capabilities/CapabilityMatcher.cs b/src/next/BioFoundry.Next.Core/Capabilities/CapabilityMatcher.cs
+index 79d17cd..d0fe459 100644
+--- a/src/next/BioFoundry.Next.Core/Capabilities/CapabilityMatcher.cs
++++ b/src/next/BioFoundry.Next.Core/Capabilities/CapabilityMatcher.cs
+@@ -80,37 +80,49 @@ public static class CapabilityMatcher
+     {
+         var mismatches = new List<CapabilityMismatch>();
+ 
+-        if (operation.RequiredCapability is not { } required)
++        if (operation.IsWorkflow)
+         {
+             // 不绑定硬件的流程控制步骤。任何设备都"能"做，因为它根本不需要设备。
+             return mismatches;
+         }
+ 
+-        var grant = definition.Capabilities.FirstOrDefault(
+-            c => string.Equals(c.CapabilityId, required, StringComparison.Ordinal));
++        var grants = operation.RequiredCapabilities
++            .Select(required => (
++                Required: required,
++                Grant: definition.Capabilities.FirstOrDefault(
++                    c => string.Equals(c.CapabilityId, required, StringComparison.Ordinal))))
++            .ToList();
+ 
+-        if (grant is null)
++        // <b>缺的一次全说出来，不是报第一条就走。</b>差两项能力的设备，
++        // 逐条报会让人换一台补上第一项、再回来发现还差第二项。
++        if (grants.Where(g => g.Grant is null).Select(g => g.Required).ToList() is { Count: > 0 } missing)
+         {
+             mismatches.Add(new CapabilityMismatch(
+                 MismatchKind.MissingCapability,
+                 IssueSeverity.Error,
+-                $"「{definition.DisplayName}」不具备「{operation.DisplayName}」需要的能力（{required}）",
+-                $"换一台声明了 {required} 的设备，或者让驱动补上这项能力声明"));
++                $"「{definition.DisplayName}」不具备「{operation.DisplayName}」需要的能力"
++                    + $"（缺 {string.Join("、", missing)}；这一步要 {operation.DescribeCapabilities()}）",
++                $"换一台声明了 {string.Join("、", missing)} 的设备，或者让驱动补上这些能力声明"));
+ 
+             return mismatches;
+         }
+ 
+-        foreach (var parameter in operation.Parameters)
++        // 限值逐项查。同一项参数可能被好几项能力各自设限——
++        // 都要过，取最严的那个不是我们的事，是"每一条都不能违反"。
++        foreach (var (_, grant) in grants)
+         {
+-            if (grant.Find(parameter.Key) is not { } limit)
++            foreach (var parameter in operation.Parameters)
+             {
+-                // 设备没对这一项设限，就是不设限。不报——
+-                // 把"没声明"当成"不支持"会让绝大多数设备匹配不上。
+-                continue;
++                if (grant!.Find(parameter.Key) is not { } limit)
++                {
++                    // 设备没对这一项设限，就是不设限。不报——
++                    // 把"没声明"当成"不支持"会让绝大多数设备匹配不上。
++                    continue;
++                }
++
++                CheckUnit(parameter, limit, definition, mismatches);
++                CheckValue(parameter, limit, arguments, definition, mismatches);
+             }
+-
+-            CheckUnit(parameter, limit, definition, mismatches);
+-            CheckValue(parameter, limit, arguments, definition, mismatches);
+         }
+ 
+         return mismatches;
+diff --git a/src/next/BioFoundry.Next.Core/Capabilities/DeckCapabilityIndex.cs b/src/next/BioFoundry.Next.Core/Capabilities/DeckCapabilityIndex.cs
+index e18a124..dfa86c6 100644
+--- a/src/next/BioFoundry.Next.Core/Capabilities/DeckCapabilityIndex.cs
++++ b/src/next/BioFoundry.Next.Core/Capabilities/DeckCapabilityIndex.cs
+@@ -148,7 +148,7 @@ public sealed class DeckCapabilityIndex
+             .ToHashSet(StringComparer.Ordinal);
+ 
+         return operations
+-            .Where(o => o.RequiredCapability is { } required && granted.Contains(required))
++            .Where(o => !o.IsWorkflow && o.RequiredCapabilities.All(granted.Contains))
+             .ToList();
+     }
+ }
+diff --git a/src/next/BioFoundry.Next.Core/Capabilities/ReadinessValidator.cs b/src/next/BioFoundry.Next.Core/Capabilities/ReadinessValidator.cs
+index e0402d5..71f9446 100644
+--- a/src/next/BioFoundry.Next.Core/Capabilities/ReadinessValidator.cs
++++ b/src/next/BioFoundry.Next.Core/Capabilities/ReadinessValidator.cs
+@@ -186,7 +186,7 @@ public static class ReadinessValidator
+         // 整个方法里唯一明确写着"出事了怎么办"的两处，一次都不会被检查。
+         CheckSafeState(sequence, step, operation, index, issues, bestEffortGaps);
+ 
+-        if (operation.RequiredCapability is null)
++        if (operation.IsWorkflow)
+         {
+             // 不绑定硬件的流程控制步骤，没有可派的设备，也就无所谓派不派得出去。
+             return;
+@@ -481,7 +481,7 @@ public static class ReadinessValidator
+             return specific.Reason + "。" + specific.Remedy;
+         }
+ 
+-        return $"台面上没有一台设备声明了 {operation.RequiredCapability} 能力。"
++        return $"台面上没有一台设备同时具备 {operation.DescribeCapabilities()}。"
+                + "去台面页加一台能做这件事的设备";
+     }
+ }
+diff --git a/src/next/BioFoundry.Next.Core/Conditions/BuiltInQuantityCatalog.cs b/src/next/BioFoundry.Next.Core/Conditions/BuiltInQuantityCatalog.cs
+index b5381de..31374e4 100644
+--- a/src/next/BioFoundry.Next.Core/Conditions/BuiltInQuantityCatalog.cs
++++ b/src/next/BioFoundry.Next.Core/Conditions/BuiltInQuantityCatalog.cs
+@@ -33,51 +33,51 @@ public sealed class BuiltInQuantityCatalog : IQuantityCatalog
+     [
+         // ==================== 传感器：随时可读 ====================
+         new("reactor.temperature", "内温", "°C", ValueKind.Number,
+-            QuantitySource.Sensor, CapabilityIds.ThermalControl,
++            QuantitySource.Sensor, CapabilityIds.ThermalRead,
+             "反应液本身的温度。和夹套温度差得可能很远，放热反应尤其"),
+ 
+         new("reactor.jacket-temperature", "夹套温度", "°C", ValueKind.Number,
+-            QuantitySource.Sensor, CapabilityIds.ThermalControl),
++            QuantitySource.Sensor, CapabilityIds.ThermalRead),
+ 
+         new("reactor.pressure", "压力", "bar", ValueKind.Number,
+             QuantitySource.Sensor, CapabilityIds.BackPressure,
+             "带压体系的安全判据。常压反应用不上"),
+ 
+         new("reactor.stir-speed", "搅拌转速", "rpm", ValueKind.Number,
+-            QuantitySource.Sensor, CapabilityIds.Stir),
++            QuantitySource.Sensor, CapabilityIds.AgitationSetSpeed),
+ 
+         new("reactor.torque", "搅拌扭矩", "N·cm", ValueKind.Number,
+-            QuantitySource.Sensor, CapabilityIds.Stir,
++            QuantitySource.Sensor, CapabilityIds.AgitationSetSpeed,
+             "黏度的间接指示。析晶、结块会让它先涨起来"),
+ 
+         new("reactor.ph", "pH", null, ValueKind.Number,
+-            QuantitySource.Sensor, CapabilityIds.Analyze,
++            QuantitySource.Sensor, CapabilityIds.AnalysisMeasure,
+             "洗到中性、调 pH 这类判据用它"),
+ 
+         new("reactor.level", "液位", "mm", ValueKind.Number,
+-            QuantitySource.Sensor, CapabilityIds.DoseLiquid),
++            QuantitySource.Sensor, CapabilityIds.LiquidTransfer),
+ 
+         new("reactor.turbidity", "浊度", "NTU", ValueKind.Number,
+-            QuantitySource.Sensor, CapabilityIds.Analyze,
++            QuantitySource.Sensor, CapabilityIds.AnalysisMeasure,
+             "看有没有析出、有没有溶清"),
+ 
+         new("balance.weight", "重量", "g", ValueKind.Number,
+-            QuantitySource.Sensor, CapabilityIds.Weigh),
++            QuantitySource.Sensor, CapabilityIds.SolidWeigh),
+ 
+         // ==================== 分析：要先跑一步分析 ====================
+         new("analysis.conversion", "转化率", "%", ValueKind.Number,
+-            QuantitySource.Analysis, CapabilityIds.Analyze,
++            QuantitySource.Analysis, CapabilityIds.AnalysisMeasure,
+             "要先有一步「在线分析」或「分液取样」。没跑过分析，这个量没有值"),
+ 
+         new("analysis.purity", "纯度", "%", ValueKind.Number,
+-            QuantitySource.Analysis, CapabilityIds.Analyze),
++            QuantitySource.Analysis, CapabilityIds.AnalysisMeasure),
+ 
+         new("analysis.water", "含水量", "ppm", ValueKind.Number,
+-            QuantitySource.Analysis, CapabilityIds.Analyze,
++            QuantitySource.Analysis, CapabilityIds.AnalysisMeasure,
+             "无水操作的放行判据。卡氏水分仪一类"),
+ 
+         new("analysis.assay", "含量", "%", ValueKind.Number,
+-            QuantitySource.Analysis, CapabilityIds.Analyze),
++            QuantitySource.Analysis, CapabilityIds.AnalysisMeasure),
+ 
+         // ==================== 累计：调度器自己知道，不占设备 ====================
+         new("tally.elapsed", "已用时长", "min", ValueKind.Duration,
+diff --git a/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs b/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs
+index f5ffac2..007ad14 100644
+--- a/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs
++++ b/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs
+@@ -35,7 +35,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Id = "reactor.stir",
+             DisplayName = "搅拌",
+             Category = InstrumentCategory.Reactor,
+-            RequiredCapability = CapabilityIds.Stir,
++            RequiredCapabilities = [CapabilityIds.AgitationStart, CapabilityIds.AgitationSetSpeed],
+             Description = "按设定转速搅拌一段时间",
+             Shape = OperationShape.Hold,
+             Parameters =
+@@ -49,7 +49,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Id = "reactor.inert",
+             DisplayName = "置换惰性气氛",
+             Category = InstrumentCategory.Reactor,
+-            RequiredCapability = CapabilityIds.InertAtmosphere,
++            RequiredCapabilities = [CapabilityIds.AtmosphereInert, CapabilityIds.VacuumApply],
+             Description = "抽真空—充惰气循环，把容器内的空气换掉",
+             Shape = OperationShape.Discrete,
+             // 惰性气氛没建立起来就往下走，后面的步骤可能直接是事故。
+@@ -70,7 +70,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Id = "reactor.reflux",
+             DisplayName = "回流",
+             Category = InstrumentCategory.Reactor,
+-            RequiredCapability = CapabilityIds.Reflux,
++            RequiredCapabilities = [CapabilityIds.ThermalHold, CapabilityIds.ThermalRead],
+             Description = "在溶剂沸点维持回流一段时间",
+             Shape = OperationShape.Hold,
+             SafeStateOnFault = SafeAction.Standard,
+@@ -88,7 +88,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Id = "thermal.ramp",
+             DisplayName = "升降温",
+             Category = InstrumentCategory.Thermal,
+-            RequiredCapability = CapabilityIds.ThermalControl,
++            RequiredCapabilities = [CapabilityIds.ThermalRamp, CapabilityIds.ThermalRead],
+             Description = "按设定速率把反应位调到目标温度",
+             Shape = OperationShape.Ramp,
+             SafeStateOnFault = SafeAction.Standard,
+@@ -104,7 +104,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Id = "thermal.hold",
+             DisplayName = "保温",
+             Category = InstrumentCategory.Thermal,
+-            RequiredCapability = CapabilityIds.ThermalControl,
++            RequiredCapabilities = [CapabilityIds.ThermalHold, CapabilityIds.ThermalRead],
+             Description = "在目标温度维持一段时间",
+             Shape = OperationShape.Hold,
+             SafeStateOnFault = SafeAction.Standard,
+@@ -122,7 +122,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Consumes = new MaterialUse("物料", "加入量"),
+             DisplayName = "加液",
+             Category = InstrumentCategory.Dosing,
+-            RequiredCapability = CapabilityIds.DoseLiquid,
++            RequiredCapabilities = [CapabilityIds.LiquidTransfer],
+             Description = "一次性加入设定体积的液体",
+             Shape = OperationShape.Discrete,
+             Parameters =
+@@ -142,7 +142,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Consumes = new MaterialUse("物料", "加入量"),
+             DisplayName = "加固体",
+             Category = InstrumentCategory.Dosing,
+-            RequiredCapability = CapabilityIds.DoseSolid,
++            RequiredCapabilities = [CapabilityIds.SolidDispense],
+             Description = "按重量加入设定量的固体粉末",
+             Shape = OperationShape.Discrete,
+             Parameters =
+@@ -159,7 +159,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Consumes = new MaterialUse("物料", "加入量"),
+             DisplayName = "滴加",
+             Category = InstrumentCategory.Dosing,
+-            RequiredCapability = CapabilityIds.DoseLiquidRate,
++            RequiredCapabilities = [CapabilityIds.LiquidDispense, CapabilityIds.FlowSetRate],
+             Description = "按设定速率缓慢加入。速率可以由温度反馈调节",
+             Shape = OperationShape.Ramp,
+             // 「0°C 下 30 分钟滴完」这类要求超时不是慢一点，是放热失控。
+@@ -184,7 +184,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Consumes = new MaterialUse("淬灭剂", "加入量"),
+             DisplayName = "淬灭",
+             Category = InstrumentCategory.Dosing,
+-            RequiredCapability = CapabilityIds.DoseLiquidRate,
++            RequiredCapabilities = [CapabilityIds.LiquidDispense, CapabilityIds.FlowSetRate],
+             Description = "加入淬灭剂终止反应",
+             Shape = OperationShape.Ramp,
+             DefaultTolerance = TimingTolerance.Critical,
+@@ -205,7 +205,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Consumes = new MaterialUse("物料", "目标重量"),
+             DisplayName = "称量",
+             Category = InstrumentCategory.Balance,
+-            RequiredCapability = CapabilityIds.Weigh,
++            RequiredCapabilities = [CapabilityIds.SolidWeigh],
+             Description = "称重并记录，用于重量法配料与物料衡算",
+             Shape = OperationShape.Discrete,
+             DefaultTolerance = TimingTolerance.Flexible,
+@@ -224,7 +224,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Consumes = new MaterialUse("洗涤溶剂", "每次用量", "洗涤次数"),
+             DisplayName = "过滤",
+             Category = InstrumentCategory.Filtration,
+-            RequiredCapability = CapabilityIds.Filter,
++            RequiredCapabilities = [CapabilityIds.VacuumApply, CapabilityIds.LiquidDispense],
+             Description = "过滤并按需洗涤滤饼",
+             Shape = OperationShape.Hold,
+             Parameters =
+@@ -242,7 +242,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Id = "evaporation.concentrate",
+             DisplayName = "浓缩",
+             Category = InstrumentCategory.Evaporation,
+-            RequiredCapability = CapabilityIds.Evaporate,
++            RequiredCapabilities = [CapabilityIds.EvaporationConcentrate, CapabilityIds.VacuumApply],
+             Description = "减压蒸除溶剂至设定条件",
+             Shape = OperationShape.Hold,
+             Parameters =
+@@ -260,7 +260,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Id = "flow.pump",
+             DisplayName = "泵送",
+             Category = InstrumentCategory.FlowPump,
+-            RequiredCapability = CapabilityIds.FlowPump,
++            RequiredCapabilities = [CapabilityIds.FlowSetRate],
+             IsFlowOnly = true,
+             Description = "按设定流量输送物料。流量可以爬坡",
+             Shape = OperationShape.Ramp,
+@@ -278,7 +278,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Id = "flow.residence",
+             DisplayName = "停留反应",
+             Category = InstrumentCategory.FlowReactor,
+-            RequiredCapability = CapabilityIds.FlowReside,
++            RequiredCapabilities = [CapabilityIds.FlowSetRate, CapabilityIds.ThermalHold],
+             IsFlowOnly = true,
+             Description = "在设定温度下维持停留时间。停留时间由流量与反应器体积决定",
+             Shape = OperationShape.Hold,
+@@ -296,7 +296,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Id = "flow.backpressure",
+             DisplayName = "设定背压",
+             Category = InstrumentCategory.BackPressure,
+-            RequiredCapability = CapabilityIds.BackPressure,
++            RequiredCapabilities = [CapabilityIds.BackPressure],
+             IsFlowOnly = true,
+             Description = "维持流路压力，决定溶剂能否过热运行",
+             Shape = OperationShape.Hold,
+@@ -312,7 +312,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Id = "flow.switch",
+             DisplayName = "切换流路",
+             Category = InstrumentCategory.Valve,
+-            RequiredCapability = CapabilityIds.FlowSwitch,
++            RequiredCapabilities = [CapabilityIds.ValveSwitch],
+             IsFlowOnly = true,
+             Description = "把流路切到指定通道，例如从放空切到收集",
+             Shape = OperationShape.Discrete,
+@@ -332,7 +332,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Id = "storage.take",
+             DisplayName = "取料",
+             Category = InstrumentCategory.Storage,
+-            RequiredCapability = CapabilityIds.Store,
++            RequiredCapabilities = [CapabilityIds.StorageGet, CapabilityIds.TransportMove],
+             Description = "从料架取一个容器或一份试剂，作为这条工序的起点",
+             Shape = OperationShape.Discrete,
+             DefaultTolerance = TimingTolerance.Flexible,
+@@ -348,7 +348,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Id = "storage.store",
+             DisplayName = "存回",
+             Category = InstrumentCategory.Storage,
+-            RequiredCapability = CapabilityIds.Store,
++            RequiredCapabilities = [CapabilityIds.StoragePut, CapabilityIds.TransportMove],
+             Description = "把容器放回料架，作为这条工序的终点",
+             Shape = OperationShape.Discrete,
+             DefaultTolerance = TimingTolerance.Flexible,
+@@ -365,7 +365,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Id = "transfer.aliquot",
+             DisplayName = "分液取样",
+             Category = InstrumentCategory.LiquidTransfer,
+-            RequiredCapability = CapabilityIds.TransferLiquid,
++            RequiredCapabilities = [CapabilityIds.LiquidAspirate, CapabilityIds.LiquidDispense],
+             Description = "按体积转移一份液体，常用于取样送分析",
+             Shape = OperationShape.Discrete,
+             Parameters =
+@@ -384,7 +384,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Id = "analytical.sample",
+             DisplayName = "在线分析",
+             Category = InstrumentCategory.Analytical,
+-            RequiredCapability = CapabilityIds.Analyze,
++            RequiredCapabilities = [CapabilityIds.AnalysisInject, CapabilityIds.AnalysisMeasure],
+             Description = "取样并送分析仪，结果可用于判断反应是否到终点",
+             Shape = OperationShape.Discrete,
+             Parameters =
+@@ -399,7 +399,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+ 
+         // ==================== 逻辑指令 ====================
+         //
+-        // 不绑定硬件，RequiredCapability 一律为 null。界面按这一位把它们
++        // 不绑定硬件，RequiredCapabilities 一律为空。界面按这一位把它们
+         // 单列成「逻辑指令」组——它们回答的是"接下来做什么"，
+         // 而 SOP 动词回答的是"对物料做什么"，两类东西混在一个库里很难找。
+         //
+@@ -412,7 +412,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Id = "workflow.wait-until",
+             DisplayName = "等待条件",
+             Category = InstrumentCategory.Misc,
+-            RequiredCapability = null,
++            RequiredCapabilities = [],
+             Description = "等到某个条件满足再往下走，例如分析结果达标或温度回落",
+             Shape = OperationShape.Hold,
+             Parameters =
+@@ -431,7 +431,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Id = "logic.label",
+             DisplayName = "标记",
+             Category = InstrumentCategory.Misc,
+-            RequiredCapability = null,
++            RequiredCapabilities = [],
+             Description = "给这个位置起个名，供条件跳转和重复回到这里",
+             Shape = OperationShape.Discrete,
+             DefaultTolerance = TimingTolerance.Flexible,
+@@ -446,7 +446,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Id = "logic.goto-if",
+             DisplayName = "条件跳转",
+             Category = InstrumentCategory.Misc,
+-            RequiredCapability = null,
++            RequiredCapabilities = [],
+             Description = "条件满足时跳到同一层的某个标记。"
+                 + "往前多做几步用「条件分支」，反复做用「重复」，这条只留给不规则的回跳",
+             Shape = OperationShape.Discrete,
+@@ -479,7 +479,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Id = "logic.repeat",
+             DisplayName = "重复",
+             Category = InstrumentCategory.Misc,
+-            RequiredCapability = null,
++            RequiredCapabilities = [],
+             Description = "把块里面的步骤重复做若干轮",
+             Shape = OperationShape.Discrete,
+             DefaultTolerance = TimingTolerance.Flexible,
+@@ -533,7 +533,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Id = "logic.branch",
+             DisplayName = "条件分支",
+             Category = InstrumentCategory.Misc,
+-            RequiredCapability = null,
++            RequiredCapabilities = [],
+             Description = "条件成立时执行块里的步骤",
+             Shape = OperationShape.Discrete,
+             DefaultTolerance = TimingTolerance.Flexible,
+@@ -555,7 +555,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Id = "logic.otherwise",
+             DisplayName = "否则",
+             Category = InstrumentCategory.Misc,
+-            RequiredCapability = null,
++            RequiredCapabilities = [],
+             Description = "条件分支里的分隔线：上面是成立时走的，下面是不成立时走的。"
+                 + "由分支块的「否则」自动增删，不用手动插",
+             Shape = OperationShape.Discrete,
+@@ -573,7 +573,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Id = "logic.guard",
+             DisplayName = "失败保护",
+             Category = InstrumentCategory.Misc,
+-            RequiredCapability = null,
++            RequiredCapabilities = [],
+             Description = "块里的步骤出错时，按这里写的办法处置",
+             Shape = OperationShape.Discrete,
+             DefaultTolerance = TimingTolerance.Critical,
+@@ -597,7 +597,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Id = "logic.safe-state",
+             DisplayName = "进入安全态",
+             Category = InstrumentCategory.Misc,
+-            RequiredCapability = null,
++            RequiredCapabilities = [],
+             Description = "把这条工序立刻带到安全状态：切热、停加料、泄压、保惰气",
+             Shape = OperationShape.Discrete,
+             DefaultTolerance = TimingTolerance.Critical,
+@@ -617,7 +617,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Id = "logic.alarm",
+             DisplayName = "报警",
+             Category = InstrumentCategory.Misc,
+-            RequiredCapability = null,
++            RequiredCapabilities = [],
+             Description = "发一条告警。可以选择继续跑还是停下",
+             Shape = OperationShape.Discrete,
+             DefaultTolerance = TimingTolerance.Flexible,
+@@ -637,7 +637,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Id = "logic.raise",
+             DisplayName = "抛出异常",
+             Category = InstrumentCategory.Misc,
+-            RequiredCapability = null,
++            RequiredCapabilities = [],
+             Description = "中断这条工序并进入安全态",
+             Shape = OperationShape.Discrete,
+             DefaultTolerance = TimingTolerance.Critical,
+@@ -654,7 +654,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Id = "logic.hold",
+             DisplayName = "等待放行",
+             Category = InstrumentCategory.Misc,
+-            RequiredCapability = null,
++            RequiredCapabilities = [],
+             Description = "停下来等人确认再往下走",
+             Shape = OperationShape.Hold,
+             Parameters =
+@@ -672,7 +672,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Id = "logic.checkpoint",
+             DisplayName = "记录检查点",
+             Category = InstrumentCategory.Misc,
+-            RequiredCapability = null,
++            RequiredCapabilities = [],
+             Description = "往批记录里写一条，供事后追溯",
+             Shape = OperationShape.Discrete,
+             DefaultTolerance = TimingTolerance.Flexible,
+@@ -689,7 +689,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Id = "workflow.run-procedure",
+             DisplayName = "运行过程",
+             Category = InstrumentCategory.Misc,
+-            RequiredCapability = null,
++            RequiredCapabilities = [],
+             Description = "调用另一份配方作为子过程",
+             Shape = OperationShape.Discrete,
+             Parameters =
+@@ -703,7 +703,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Id = "logic.end",
+             DisplayName = "结束程序",
+             Category = InstrumentCategory.Misc,
+-            RequiredCapability = null,
++            RequiredCapabilities = [],
+             Description = "正常结束这条工序，后面的步骤不再执行",
+             Shape = OperationShape.Discrete,
+             DefaultTolerance = TimingTolerance.Flexible,
+diff --git a/src/next/BioFoundry.Next.Core/Processes/ProcessOperation.cs b/src/next/BioFoundry.Next.Core/Processes/ProcessOperation.cs
+index 83169ef..6570bcc 100644
+--- a/src/next/BioFoundry.Next.Core/Processes/ProcessOperation.cs
++++ b/src/next/BioFoundry.Next.Core/Processes/ProcessOperation.cs
+@@ -129,7 +129,7 @@ public sealed record ProcessOperation
+     /// </summary>
+     /// <remarks>
+     /// <b>不许拿它做任何调度或匹配判断。</b>"谁能做这件事"由
+-    /// <see cref="RequiredCapability"/> 回答，那是唯一的依据。
++    /// <see cref="RequiredCapabilities"/> 回答，那是唯一的依据。
+     ///
+     /// 老代码把整个调度世界压进 <c>ProcessCategory</c> 的六个值，
+     /// 2136 行调度逻辑的每一处特例都建立在那六个值上。
+@@ -138,14 +138,24 @@ public sealed record ProcessOperation
+     public required InstrumentCategory Category { get; init; }
+ 
+     /// <summary>
+-    /// 承担这个动词需要的能力。<c>null</c> 表示不绑定硬件的流程控制步骤。
++    /// 承担这个动词需要的能力。空表示不绑定硬件的流程控制步骤。
+     /// </summary>
+     /// <remarks>
++    /// <b>是一组，不是一项。</b>能力按驱动实际暴露的指令切
++    /// （见 <see cref="CapabilityIds"/>），所以一个动词往往要好几项：
++    /// 「搅拌」要 <c>agitation.start</c> + <c>agitation.setSpeed</c>，
++    /// 「保温」要 <c>thermal.hold</c> + <c>thermal.read</c>——
++    /// 读不到内温的保温是开环加热，那不是保温。
++    ///
++    /// <b>一台设备要把这一组<i>全部</i>提供齐才算能做这一步。</b>
++    /// 差一项就派不出去：能加热却读不到温度的设备去跑保温，
++    /// 白天有人守着还能看着办，夜里没人时它会一直加下去。
++    ///
+     /// 标成 <c>required</c> 而不是给一个缺省值：<b>每个动词都必须表态</b>。
+     /// 忘了填就默认成"不需要设备"的话，一个真正要设备的动词会被
+     /// 静默当成流程控制步骤——排程时不占用任何资源，运行时才发现没人执行它。
+     /// </remarks>
+-    public required string? RequiredCapability { get; init; }
++    public required IReadOnlyList<string> RequiredCapabilities { get; init; }
+ 
+     /// <summary>一句话说明它干什么。</summary>
+     public required string Description { get; init; }
+@@ -224,7 +234,11 @@ public sealed record ProcessOperation
+     public bool IsFlowOnly { get; init; }
+ 
+     /// <summary>不绑定硬件的流程控制步骤。</summary>
+-    public bool IsWorkflow => RequiredCapability is null;
++    public bool IsWorkflow => RequiredCapabilities.Count == 0;
++
++    /// <summary>要哪几项能力，写成一行给人看。</summary>
++    public string DescribeCapabilities()
++        => RequiredCapabilities.Count == 0 ? "不绑定硬件" : string.Join(" + ", RequiredCapabilities);
+ 
+     /// <summary>
+     /// 这一步失败时预先备好的安全动作。<c>null</c> 表示停下来等人就行。
+diff --git a/src/next/BioFoundry.Next.Core/Scheduling/ScheduleEstimator.cs b/src/next/BioFoundry.Next.Core/Scheduling/ScheduleEstimator.cs
+index b794076..46d52db 100644
+--- a/src/next/BioFoundry.Next.Core/Scheduling/ScheduleEstimator.cs
++++ b/src/next/BioFoundry.Next.Core/Scheduling/ScheduleEstimator.cs
+@@ -65,16 +65,24 @@ public static class ScheduleEstimator
+                 span += duration;
+                 used = true;
+ 
+-                if (catalog.Find(step.OperationId)?.RequiredCapability is not { } capability)
++                var operation = catalog.Find(step.OperationId);
++
++                if (operation is null || operation.IsWorkflow)
+                 {
+                     // 不绑定硬件的流程控制步骤。它占时间，但不占任何一台设备，
+                     // 所以进总时长、不进能力负载。
+                     continue;
+                 }
+ 
+-                busy[capability] = (busy.TryGetValue(capability, out var had) ? had : TimeSpan.Zero)
+-                    + duration;
+-                counts[capability] = (counts.TryGetValue(capability, out var n) ? n : 0) + 1;
++                // <b>这一步要的每一项能力都记满这段时长，不平摊。</b>
++                // 保温期间那台循环器的 hold 和 read 是同时占着的，
++                // 平摊会让每一项看起来只占一半，而它实际上一刻没闲。
++                foreach (var capability in operation.RequiredCapabilities)
++                {
++                    busy[capability] =
++                        (busy.TryGetValue(capability, out var had) ? had : TimeSpan.Zero) + duration;
++                    counts[capability] = (counts.TryGetValue(capability, out var n) ? n : 0) + 1;
++                }
+             }
+ 
+             serial += span;
+diff --git a/src/next/BioFoundry.Next.Core/Workcell/BuiltInInstrumentCatalog.cs b/src/next/BioFoundry.Next.Core/Workcell/BuiltInInstrumentCatalog.cs
+index 3ea7565..54ec12d 100644
+--- a/src/next/BioFoundry.Next.Core/Workcell/BuiltInInstrumentCatalog.cs
++++ b/src/next/BioFoundry.Next.Core/Workcell/BuiltInInstrumentCatalog.cs
+@@ -34,13 +34,18 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
+             ZoneGroups = [ZoneGroup.Linear("positions", "反应位", 8)],
+             Capabilities =
+             [
+-                new(CapabilityIds.Stir, [new("转速", 100, 1200, "rpm", 10)],
++                new(CapabilityIds.AgitationStart, [new("转速", 100, 1200, "rpm", 10)],
+                     ZoneGroupId: "positions"),
+-                new(CapabilityIds.ThermalControl,
++                new(CapabilityIds.AgitationStop, ZoneGroupId: "positions"),
++                new(CapabilityIds.AgitationSetSpeed, ZoneGroupId: "positions"),
++                new(CapabilityIds.ThermalRamp,
+                     [new("目标温度", -20, 180, "°C", 0.5), new("温度", -20, 180, "°C", 0.5)],
+                     ZoneGroupId: "positions",
+                     Note: "整块共用一路温控，八个位子只能同温"),
+-                new(CapabilityIds.InertAtmosphere, ZoneGroupId: "positions")
++                new(CapabilityIds.ThermalHold, ZoneGroupId: "positions"),
++                new(CapabilityIds.ThermalRead, ZoneGroupId: "positions"),
++                new(CapabilityIds.ThermalOff, ZoneGroupId: "positions"),
++                new(CapabilityIds.AtmosphereInert, ZoneGroupId: "positions")
+             ]
+         },
+         new()
+@@ -55,13 +60,19 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
+             ZoneGroups = [ZoneGroup.Linear("positions", "反应位", 1)],
+             Capabilities =
+             [
+-                new(CapabilityIds.Stir, [new("转速", 30, 800, "rpm", 5)], ZoneGroupId: "positions"),
+-                new(CapabilityIds.ThermalControl,
++                new(CapabilityIds.AgitationStart, [new("转速", 30, 800, "rpm", 5)], ZoneGroupId: "positions"),
++                new(CapabilityIds.AgitationStop, ZoneGroupId: "positions"),
++                new(CapabilityIds.AgitationSetSpeed, ZoneGroupId: "positions"),
++                new(CapabilityIds.ThermalRamp,
+                     [new("目标温度", -40, 200, "°C", 0.1), new("温度", -40, 200, "°C", 0.1)],
+                     ZoneGroupId: "positions"),
+-                new(CapabilityIds.InertAtmosphere, ZoneGroupId: "positions"),
+-                new(CapabilityIds.Reflux, [new("冷凝温度", -20, 20, "°C", 1)],
+-                    ZoneGroupId: "positions")
++                new(CapabilityIds.ThermalHold, ZoneGroupId: "positions"),
++                new(CapabilityIds.ThermalRead, ZoneGroupId: "positions"),
++                new(CapabilityIds.ThermalOff, ZoneGroupId: "positions"),
++                new(CapabilityIds.AtmosphereInert, ZoneGroupId: "positions"),
++                new(CapabilityIds.ThermalHold, [new("冷凝温度", -20, 20, "°C", 1)],
++                    ZoneGroupId: "positions"),
++                new(CapabilityIds.ThermalRead, ZoneGroupId: "positions")
+             ]
+         },
+         new()
+@@ -75,9 +86,12 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
+             ShapeKey = "Thermal",
+             Capabilities =
+             [
+-                new(CapabilityIds.ThermalControl,
++                new(CapabilityIds.ThermalRamp,
+                     [new("目标温度", -40, 200, "°C", 0.1), new("温度", -40, 200, "°C", 0.1)],
+-                    Note: "低于 −25 °C 需要外接冷阱，制冷功率会明显下降")
++                    Note: "低于 −25 °C 需要外接冷阱，制冷功率会明显下降"),
++                new(CapabilityIds.ThermalHold),
++                new(CapabilityIds.ThermalRead),
++                new(CapabilityIds.ThermalOff)
+             ]
+         },
+         new()
+@@ -91,10 +105,13 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
+             ShapeKey = "Pump",
+             Capabilities =
+             [
+-                new(CapabilityIds.DoseLiquid, [new("加入量", 0.01, 50, "mL", 0.001)]),
+-                new(CapabilityIds.DoseLiquidRate,
++                new(CapabilityIds.LiquidTransfer, [new("加入量", 0.01, 50, "mL", 0.001)]),
++                new(CapabilityIds.LiquidAspirate),
++                new(CapabilityIds.LiquidDispense),
++                new(CapabilityIds.LiquidDispense,
+                     [new("加入量", 0.01, 50, "mL", 0.001), new("速率", 0.001, 10, "mL/min", 0.001)],
+-                    Note: "低于 0.01 mL/min 时脉动明显，放热滴加要留意")
++                    Note: "低于 0.01 mL/min 时脉动明显，放热滴加要留意"),
++                new(CapabilityIds.FlowSetRate)
+             ]
+         },
+         new()
+@@ -110,7 +127,7 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
+             // 匹配器发现单位对不上会直接判不通过，不会拿 5 g 去和 5 mL 比大小。
+             Capabilities =
+             [
+-                new(CapabilityIds.DoseSolid, [new("加入量", 0.001, 5, "g", 0.0005)])
++                new(CapabilityIds.SolidDispense, [new("加入量", 0.001, 5, "g", 0.0005)])
+             ]
+         },
+         new()
+@@ -125,7 +142,7 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
+             ZoneGroups = [ZoneGroup.Linear("pan", "称量位", 1)],
+             Capabilities =
+             [
+-                new(CapabilityIds.Weigh, [new("目标重量", 0.0001, 220, "g", 0.0001)],
++                new(CapabilityIds.SolidWeigh, [new("目标重量", 0.0001, 220, "g", 0.0001)],
+                     ZoneGroupId: "pan")
+             ]
+         },
+@@ -147,7 +164,7 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
+             ],
+             Capabilities =
+             [
+-                new(CapabilityIds.Filter, [new("每次用量", 1, 500, "mL")],
++                new(CapabilityIds.VacuumApply, [new("每次用量", 1, 500, "mL")],
+                     ZoneGroupId: "feed")
+             ]
+         },
+@@ -163,9 +180,10 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
+             ZoneGroups = [ZoneGroup.Linear("flasks", "蒸馏瓶位", 4)],
+             Capabilities =
+             [
+-                new(CapabilityIds.Evaporate,
++                new(CapabilityIds.EvaporationConcentrate,
+                     [new("水浴温度", 20, 95, "°C", 1), new("真空度", 1, 1013, "mbar", 1)],
+-                    ZoneGroupId: "flasks")
++                    ZoneGroupId: "flasks"),
++                new(CapabilityIds.VacuumApply, ZoneGroupId: "flasks")
+             ]
+         },
+ 
+@@ -181,7 +199,7 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
+             ShapeKey = "Pump",
+             Capabilities =
+             [
+-                new(CapabilityIds.FlowPump,
++                new(CapabilityIds.FlowSetRate,
+                     [new("流量", 0.01, 25, "mL/min", 0.01), new("起始流量", 0.01, 25, "mL/min", 0.01)])
+             ]
+         },
+@@ -196,7 +214,7 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
+             ShapeKey = "Coil",
+             Capabilities =
+             [
+-                new(CapabilityIds.FlowReside,
++                new(CapabilityIds.ThermalHold,
+                     [new("温度", -10, 250, "°C", 1)],
+                     Note: "停留时间由盘管体积与总流量决定，不能单独设定")
+             ]
+@@ -227,7 +245,7 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
+             ZoneGroups = [ZoneGroup.Linear("channels", "通道", 6, prefix: "CH")],
+             Capabilities =
+             [
+-                new(CapabilityIds.FlowSwitch, ZoneGroupId: "channels")
++                new(CapabilityIds.ValveSwitch, ZoneGroupId: "channels")
+             ]
+         },
+ 
+@@ -244,7 +262,9 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
+             ZoneGroups = [ZoneGroup.Grid("vials", "瓶位", 4, 6)],
+             Capabilities =
+             [
+-                new(CapabilityIds.Store, ZoneGroupId: "vials")
++                new(CapabilityIds.StoragePut, ZoneGroupId: "vials"),
++                new(CapabilityIds.StorageGet, ZoneGroupId: "vials"),
++                new(CapabilityIds.StorageInventory, ZoneGroupId: "vials")
+             ]
+         },
+         new()
+@@ -258,7 +278,8 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
+             ShapeKey = "Analytical",
+             Capabilities =
+             [
+-                new(CapabilityIds.Analyze, [new("取样体积", 1, 100, "µL", 0.5)])
++                new(CapabilityIds.AnalysisInject, [new("取样体积", 1, 100, "µL", 0.5)]),
++                new(CapabilityIds.AnalysisMeasure)
+             ]
+         },
+         new()
+@@ -275,7 +296,9 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
+             // 声明在这里，是为了让调度器知道这个工作站有没有搬运手段。
+             Capabilities =
+             [
+-                new(CapabilityIds.Transport)
++                new(CapabilityIds.TransportMove),
++                new(CapabilityIds.TransportPick),
++                new(CapabilityIds.TransportPlace)
+             ]
+         },
+         new()
+@@ -290,9 +313,11 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
+             ZoneGroups = [ZoneGroup.Grid("targets", "目标位", 2, 6)],
+             Capabilities =
+             [
+-                new(CapabilityIds.TransferLiquid,
++                new(CapabilityIds.LiquidTransfer,
+                     [new("体积", 0.005, 25, "mL", 0.001), new("稀释倍数", 1, 1000)],
+-                    ZoneGroupId: "targets")
++                    ZoneGroupId: "targets"),
++                new(CapabilityIds.LiquidAspirate, ZoneGroupId: "targets"),
++                new(CapabilityIds.LiquidDispense, ZoneGroupId: "targets")
+             ]
+         }
+     ];
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Batch/BatchViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Batch/BatchViewModel.cs
+index bb8d8d7..199aadc 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Batch/BatchViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Batch/BatchViewModel.cs
+@@ -687,7 +687,7 @@ public sealed class BatchViewModel : ObservableObject
+     private string LabelOf(string capabilityId)
+     {
+         var names = _operations.All
+-            .Where(o => string.Equals(o.RequiredCapability, capabilityId, StringComparison.Ordinal))
++            .Where(o => o.RequiredCapabilities.Contains(capabilityId, StringComparer.Ordinal))
+             .Select(o => o.DisplayName)
+             .Distinct(StringComparer.Ordinal)
+             .Take(2)
+@@ -971,8 +971,8 @@ public sealed class BatchViewModel : ObservableObject
+         if (issues.All(i => i.Level != DialogIssueLevel.Error))
+         {
+             var capabilities = recipe.AllSteps
+-                .Select(s => _operations.Find(s.OperationId)?.RequiredCapability)
+-                .Where(c => c is not null)
++                .SelectMany(s => _operations.Find(s.OperationId)?.RequiredCapabilities
++                    ?? Array.Empty<string>())
+                 .Distinct(StringComparer.Ordinal)
+                 .Count();
+ 
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeViewModel.cs
+index 4faf71b..6b31d60 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeViewModel.cs
+@@ -63,7 +63,7 @@ public sealed class RecipeViewModel : ObservableObject
+ 
+         // 按"要不要设备"分成两组。SOP 动词回答"对物料做什么"，
+         // 逻辑指令回答"接下来做什么"——混在一个库里很难找。
+-        // 判据用现成的 IsWorkflow（RequiredCapability 为空），不另设标志位。
++        // 判据用现成的 IsWorkflow（RequiredCapabilities 为空），不另设标志位。
+         foreach (var operation in _operations.All)
+         {
+             var captured = operation;
+@@ -436,7 +436,7 @@ public sealed class RecipeViewModel : ObservableObject
+     }
+ 
+     /// <summary>这一步需要什么能力。<b>写能力，不写设备型号</b>——写死型号，换一台设备方法就得重写。</summary>
+-    public string SelectedCapability => _selectedStep?.Operation?.RequiredCapability ?? "不绑定硬件";
++    public string SelectedCapability => _selectedStep?.Operation?.DescribeCapabilities() ?? "不绑定硬件";
+ 
+     public IReadOnlyList<string> ToleranceOptions { get; } = ["可随调度器安排", "有上下限，超了报警", "硬约束，排不进就不许开跑"];
+ 
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/TaskLibraryItemViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/TaskLibraryItemViewModel.cs
+index 535156b..054b786 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/TaskLibraryItemViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/TaskLibraryItemViewModel.cs
+@@ -34,14 +34,11 @@ public sealed class TaskLibraryItemViewModel
+         {
+             var lines = new List<string> { Operation.Description };
+ 
+-            if (Operation.RequiredCapability is { } capability)
+-            {
+-                lines.Add($"需要能力：{capability}");
+-            }
+-            else
+-            {
+-                lines.Add("不绑定硬件");
+-            }
++            // 一步往往要好几项能力，全列出来。只报第一项的话，
++            // 用户换了台设备补上那一项，回来发现还是派不出去。
++            lines.Add(Operation.IsWorkflow
++                ? "不绑定硬件"
++                : $"需要能力：{Operation.DescribeCapabilities()}");
+ 
+             if (Operation.IsFlowOnly)
+             {
+diff --git a/src/next/ROADMAP.md b/src/next/ROADMAP.md
+index acc6ddf..d408767 100644
+--- a/src/next/ROADMAP.md
++++ b/src/next/ROADMAP.md
+@@ -6,7 +6,7 @@ README 说为什么这么设计，这里说做到哪儿了。
+ 
+ 状态：✅ 完成 · 🚧 进行中 · ⬜ 未开始 · ❓ 待你确认
+ 
+-最后更新：批次页右栏三张卡齐了。物料只算用量，库存还没接上
++最后更新：能力词表换成原型那套（按驱动指令粒度），动词改成要多项能力
+ 
+ ---
+ 
+@@ -16,7 +16,17 @@ README 说为什么这么设计，这里说做到哪儿了。
+ 
+ 新建 / 打开 / 保存 / 另存为，Ctrl+N/O/S/Shift+S。
+ 
+-### 2. 台面页 🚧
++### 2. 台面页 🚧 ← **现在在这儿**
++
++**真正接入设备**（原型 `#v-layout`，15 台驱动设备 + 4 件器皿）：
++- ✅ 能力词表换成原型那套 27 个（按驱动实际暴露的指令切），
++  `RequiredCapabilities` 从单项改成一组，20 个动词逐个重新声明
++- ⬜ **15 台设备的目录**：厂商、型号、驱动来源（SiLA 2 / flowchem / 自研）、
++  版本、能力限值、遥测通道、图标 ← **下一步**
++- ⬜ **驱动接入层**：连接参数（IP / 端口 / TLS / 串口 / 波特率 / 从站号）、
++  在线状态、仿真开关。这些属于台面上那一台，不属于型号
++- ⬜ 台面页界面：按驱动来源分组的设备库、属性面板、台面检查（能力覆盖）
++
+ 
+ 已有：仪器库拖放、台面内拖动、旋转、缩放、属性编辑、随方法存盘、吸附对齐、
+ 键盘微调、重叠 / 超界校验。
+-- 
+2.43.0
+

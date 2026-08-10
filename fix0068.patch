@@ -1,0 +1,97 @@
+From 0e4f050f70147ceac8623fe34887d53441e88573 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 10 Aug 2026 05:58:46 +0000
+Subject: [PATCH] =?UTF-8?q?=E5=88=A4=E6=8D=AE=E7=BC=96=E8=BE=91=E5=99=A8?=
+ =?UTF-8?q?=E5=8F=AA=E6=8C=82=E5=9C=A8=E5=88=A4=E6=8D=AE=E5=8F=82=E6=95=B0?=
+ =?UTF-8?q?=E4=B8=8B=E9=9D=A2=EF=BC=9B=E9=80=89=E9=A1=B9=E7=B1=BB=E4=B8=8D?=
+ =?UTF-8?q?=E7=BB=99=E3=80=8C=E5=8F=98=E9=87=8F=E2=96=BE=E3=80=8D?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+截图里「否则」下面又冒出一整块判据编辑器——空文本框、"本机看不懂"
+那句话、一个变灰的「加一项」、外加两个单选钮。那一块根本不该存在。
+
+坑在这里：
+
+    <StackPanel IsVisible="{Binding IsCondition}"
+                DataContext="{Binding Condition}">
+
+DataContext 写在同一个元素上，这个元素上其余的绑定就都按**新的**上下文
+解析了。IsCondition 是拿去 ConditionEditorViewModel 上找的，那上面没有，
+绑定失败——而 Avalonia 的绑定失败是静默的，IsVisible 退回默认值 true。
+于是每一个参数下面都挂一块。
+
+选项类参数的 Condition 是 null，DataContext 被设成 null，里面的绑定跟着
+全失效：IsRaw 退回 true 冒出纯文本框，AddTermCommand 取不到于是按钮变灰，
+HasJoin 退回 true 于是单选钮也出来。截图里那一块的每一处怪相都是这么来的。
+
+拆成两层：外层只管显不显示，上下文的切换留给里层。
+
+另一处：「变量 ▾」原来按 !IsCondition 显示，于是选项类参数旁边也挂一个。
+可选项类的值必须是候选之一，插进一个 {变量} 之后下拉选不中，而「否则」
+还要按字面值去增删块里的分隔线，那一下会把块的形状弄坏。改成跟着
+IsFreeText 走——有输入框的地方才有它。
+
+check-xaml.py 加了第 5 条：同一个元素上 DataContext 和别的绑定同框就报错。
+这类错的共同点是不报错、只是"本该藏起来的东西全露出来了"，
+靠看是看不出来的。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../Views/Recipe/RecipeView.axaml             | 22 +++++++++++++++++--
+ 1 file changed, 20 insertions(+), 2 deletions(-)
+
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
+index 88d4851..267f7d6 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
+@@ -317,8 +317,15 @@
+                                 <TextBlock Grid.Column="2" Text="{Binding Unit}" Classes="unit"
+                                            IsVisible="{Binding HasUnit}" />
+ 
++                                <!--
++                                  只有输入框那一路才给「变量 ▾」，跟着 IsFreeText 走。
++                                  原来是 !IsCondition，于是选项类参数旁边也挂一个——
++                                  可选项类的值必须是候选之一，插进一个 {变量} 之后
++                                  下拉选不中（SelectedItem 落空），而「否则」这种
++                                  还要按字面值去增删块里的分隔线，那一下会把块的形状弄坏。
++                                -->
+                                 <Button Grid.Column="3" Classes="std small" Content="变量 ▾" Margin="9,0,0,0"
+-                                        IsVisible="{Binding !IsCondition}"
++                                        IsVisible="{Binding IsFreeText}"
+                                         ToolTip.Tip="用一个配方变量代替固定值。想让批次能安全地改这一项，唯一的办法就是把它提成变量">
+                                   <Button.Flyout>
+                                     <Flyout Placement="Bottom">
+@@ -359,8 +366,18 @@
+                                 左边空一大片——而这一列本来就是整个分区里最宽的。
+                                 MinWidth 让分区跟着判据长，而不是把判据塞进分区。
+                               -->
++                              <!--
++                                <b>IsVisible 和 DataContext 不能写在同一个元素上。</b>
++                                DataContext 一换，这个元素上其余的绑定就都按新的上下文解析：
++                                IsCondition 会被拿去 ConditionEditorViewModel 上找，找不到，
++                                绑定静默失败，IsVisible 退回默认的 true——于是<b>每一个参数</b>
++                                下面都挂一块判据编辑器。选项类参数的 Condition 是 null，
++                                DataContext 被设成 null，里面的绑定跟着全失效：
++                                纯文本框冒出来、「加一项」没有命令变灰、单选钮也跟着出来。
++                                外面这层只管显不显示，上下文的切换留给里面那层。
++                              -->
++                              <StackPanel IsVisible="{Binding IsCondition}">
+                               <StackPanel Margin="0,4,0,2" Spacing="5" MinWidth="430"
+-                                          IsVisible="{Binding IsCondition}"
+                                           DataContext="{Binding Condition}">
+ 
+                                 <StackPanel Spacing="3" IsVisible="{Binding IsRaw}">
+@@ -476,6 +493,7 @@
+                                   </StackPanel>
+                                 </StackPanel>
+                               </StackPanel>
++                              </StackPanel>
+ 
+                               <TextBlock Text="{Binding Note}" Classes="note" TextWrapping="Wrap"
+                                          MaxWidth="290" Margin="85,0,0,0"
+-- 
+2.43.0
+

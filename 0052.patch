@@ -1,0 +1,42 @@
+From 8afdfab0be43aab75fe8f19cc8a2d632cd97fbbf Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 9 Aug 2026 16:28:02 +0000
+Subject: [PATCH] =?UTF-8?q?=E4=BF=AE=E6=B3=A8=E9=87=8A=E6=B2=A1=E9=97=AD?=
+ =?UTF-8?q?=E5=90=88=E2=80=94=E2=80=94=E5=8D=8A=E6=AE=B5=E8=AF=B4=E6=98=8E?=
+ =?UTF-8?q?=E6=BC=8F=E6=88=90=E4=BA=86=E7=9C=9F=E6=AD=A3=E7=9A=84=E6=A0=87?=
+ =?UTF-8?q?=E8=AE=B0?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+0050 改注释时把 --> 留在了中间，后半段说明就成了标记，
+里面的 <b> 被当成控件类型去解析：Unable to resolve type b。
+
+XML 格式检查放行了它，因为 <b>…</b> 本身是合法 XML——
+只有 XAML 的类型解析才会炸。检查脚本补两条：
+  1. XAML 类型一律大写开头，出现小写标签就是注释漏了
+  2. 容器元素里不该有裸文字
+拿这次的错误反证过，能抓到。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+index 1339a83..c689aeb 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+@@ -1268,7 +1268,7 @@
+ 
+     整模板重做，理由同 CheckBox：ComboBoxItem 是个 ContentControl，
+     没有必需部件，选中态由 ListBox 维护，模板纯粹是外观。
+-  -->
++
+     <b>底色不走 TemplateBinding Background。</b>上一版走了，结果是一个弹层里
+     同时出现两种高亮色——灰的和蓝的。原因是 Fluent 自己的 ComboBoxItem 主题
+     也在往这个控件的 Background 上写值（悬停一套、选中一套），
+-- 
+2.43.0
+

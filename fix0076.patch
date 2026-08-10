@@ -1,0 +1,92 @@
+From fe17bebef3de374be13314a0e06881dadba3ffea Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 10 Aug 2026 07:45:24 +0000
+Subject: [PATCH] =?UTF-8?q?=E6=A0=A1=E6=A0=B8=E5=BC=B9=E7=AA=97=E6=94=B9?=
+ =?UTF-8?q?=E6=88=90=E5=9B=BA=E5=AE=9A=E9=AB=98=E5=BA=A6=EF=BC=9AScrollVie?=
+ =?UTF-8?q?wer=20=E4=BC=9A=E5=AE=89=E9=9D=99=E5=9C=B0=E5=90=83=E6=8E=89?=
+ =?UTF-8?q?=E5=AE=A2=E6=88=B7=E5=8C=BA=E7=9A=84=E4=BA=8F=E7=A9=BA?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+上一刀没修对，一条内容的弹窗照样被切，说明问题不在星号行。
+
+真正的机制：这个窗体开了 ExtendClientAreaToDecorationsHint，
+SizeToContent 算出来的客户区比内容要的矮一截（那圈装饰的高度）。
+而三行里唯一能被压缩的正是 ScrollViewer——它安静地吃掉这个差额，
+于是 Grid 那边看起来一切正常：页脚整整齐齐，中间被切掉半条。
+ScrollViewer 本来就是干这个的，所以它不报错，也看不出是谁少给了高度。
+
+上一刀我以为是星号行在无限高里量不准，把星号改成了 Auto。
+亏空在客户区那一层，改行的定义解决不了。
+
+不跟这个测量绕了：高度写死 440，星号行吃掉剩余，谁也不用猜。
+条目少时下面会空一片，认了——看得全比贴得紧要紧。
+另外把 CanResize 打开：条目多时能拉大，也是万一还有别的测量坑时的活口。
+
+MessageDialog 用的是同一套扩展客户区 + SizeToContent，理论上有同样的亏空，
+只是它三行都是不可压缩的文本，亏空会落在最后一行（页脚）上。
+没有实际观察到，暂不动它。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../Views/Dialogs/CheckDialog.axaml           | 27 ++++++++++++-------
+ 1 file changed, 18 insertions(+), 9 deletions(-)
+
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Dialogs/CheckDialog.axaml b/src/next/BioFoundry.Next.Desktop/Views/Dialogs/CheckDialog.axaml
+index 5cf69cc..9e8dd25 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Dialogs/CheckDialog.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Dialogs/CheckDialog.axaml
+@@ -1,7 +1,7 @@
+ <Window xmlns="https://github.com/avaloniaui"
+         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+         x:Class="BioFoundry.Next.Desktop.Views.Dialogs.CheckDialog"
+-        Width="520" SizeToContent="Height" MaxHeight="640" CanResize="False"
++        Width="520" Height="440" MinWidth="420" MinHeight="240" CanResize="True"
+         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+         FontFamily="{StaticResource Font.Ui}"
+         FontSize="{StaticResource Font.Size.Base}"
+@@ -21,13 +21,22 @@
+ 
+   <Border BorderBrush="{StaticResource Dialog.Border}" BorderThickness="1">
+     <!--
+-      三行都是 Auto，<b>不能有星号行</b>。窗体是 SizeToContent="Height"，
+-      量高度时给的是无限高——星号行在无限高里分不到确定的份额，
+-      量出来偏小，于是列表被页脚切掉半条。
+-      限高交给 ScrollViewer 自己（下面那个 MaxHeight），
+-      条数少时按内容收，条数多时在框里滚。MessageDialog 也是这个形状。
++      <b>固定高度 + 星号行，不用 SizeToContent。</b>
++
++      被切的机制是这样的：这个窗体开了 ExtendClientAreaToDecorationsHint，
++      SizeToContent 算出来的客户区比内容要的矮一截（那圈装饰的高度）。
++      三行里唯一能被压缩的正是 ScrollViewer——它<b>安静地</b>吃掉这个差额，
++      于是 Grid 那边看起来一切正常：页脚整整齐齐，中间被切掉半条。
++      ScrollViewer 本来就是干这个的，所以它不报错，也看不出是谁少给了高度。
++
++      第一次我以为是星号行在无限高里量不准，把星号改成了 Auto——没用，
++      因为亏空在客户区那一层，改行的定义解决不了。
++      索性不跟这个测量绕：高度写死，星号行吃掉剩余，谁也不用猜。
++
++      条目少时下面会空一片，认了：<b>看得全比贴得紧要紧</b>。
++      条目多时窗口可以拉大（CanResize），这是万一还有别的测量坑时的活口。
+     -->
+-    <Grid RowDefinitions="Auto,Auto,Auto">
++    <Grid RowDefinitions="Auto,*,Auto">
+ 
+       <!-- 标题栏 -->
+       <Border Grid.Row="0" Height="30"
+@@ -52,8 +61,8 @@
+         </Grid>
+       </Border>
+ 
+-      <!-- 结果列表。条数不定，所以自己限高、自己滚，不占星号行（理由见上） -->
+-      <ScrollViewer Grid.Row="1" AllowAutoHide="False" Padding="22,14,22,6" MaxHeight="440">
++      <!-- 结果列表。条数不定，占星号行，多了在框里滚 -->
++      <ScrollViewer Grid.Row="1" AllowAutoHide="False" Padding="22,14,22,6">
+         <ItemsControl x:Name="IssueList">
+           <ItemsControl.ItemTemplate>
+             <DataTemplate>
+-- 
+2.43.0
+

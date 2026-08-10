@@ -1,0 +1,184 @@
+From 7c54620aa1e39eba2ee89b01b76a324eb7258854 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 9 Aug 2026 09:05:50 +0000
+Subject: [PATCH] =?UTF-8?q?=E8=A1=A5=E4=B8=8A=E7=BD=91=E6=A0=BC=E5=90=B8?=
+ =?UTF-8?q?=E9=99=84=EF=BC=8C=E5=90=B8=E9=99=84=E4=B9=8B=E5=89=8D=E5=87=A0?=
+ =?UTF-8?q?=E4=B9=8E=E4=B8=8D=E4=BC=9A=E8=A7=A6=E5=8F=91?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+反馈是"点吸附没什么作用"。代码路径是通的，问题是我只做了对齐吸附、
+漏了网格吸附——而后者才是这个功能天天生效的那一半。
+
+算了一下：3000×1800 台面、最大化窗口下缩放约 0.42 px/mm，6px 容差合 14mm。
+基准线只有台面的 3 条加每台仪器的 3 条，台面上只有一两台仪器时，
+横向随手拖能吸上的位置只占 3~6%。所以体感就是没反应。
+
+改动
+- DeckSnapper.Snap 增加 gridInMillimeters：两个方向各自判断，
+  吸上基准线就用基准线并画参考线，没吸上才退到网格。
+  基准线优先——对齐到另一台仪器的边比对齐到看不见的网格点有意义
+- 网格取 10mm，不画参考线（满屏的线比没有线还难看）
+- 容差从 6px 提到 10px，对齐更容易够上
+- 开关加"开"态样式（底色 + 边框 + 文字用主色）。只靠文字在吸附/自由
+  之间换字不够——用户点一下看到字变了，仍然不确定现在是开还是关
+- 提示语改成说清楚实际行为：坐标落在 10mm 网格上，靠近基准线时改为对齐
+
+现在随手拖完坐标一定是 10 的整数倍（1247.3 → 1250），靠近另一台仪器的边
+或台面中线时会锁上去并画出参考线。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../Workcell/DeckSnapper.cs                   | 30 ++++++++++++++++---
+ .../Themes/Controls.axaml                     | 11 +++++++
+ .../ViewModels/Layout/LayoutViewModel.cs      | 20 ++++++++++---
+ .../Views/Layout/LayoutView.axaml             |  3 +-
+ 4 files changed, 55 insertions(+), 9 deletions(-)
+
+diff --git a/src/next/BioFoundry.Next.Core/Workcell/DeckSnapper.cs b/src/next/BioFoundry.Next.Core/Workcell/DeckSnapper.cs
+index 37ac73a..52bb180 100644
+--- a/src/next/BioFoundry.Next.Core/Workcell/DeckSnapper.cs
++++ b/src/next/BioFoundry.Next.Core/Workcell/DeckSnapper.cs
+@@ -37,16 +37,29 @@ public readonly record struct SnapOutcome(
+ /// </remarks>
+ public static class DeckSnapper
+ {
++    /// <param name="gridInMillimeters">
++    /// 网格步长。没吸上任何基准线时，坐标退到最近的网格点上；传 0 表示不用网格。
++    /// </param>
++    /// <remarks>
++    /// <b>网格是吸附的主体，对齐是点缀。</b>
++    /// 基准线只有台面的 3 条加每台仪器的 3 条——台面上只有一两台仪器时，
++    /// 3000mm 宽的台面上能吸的位置不到 6%，用户的体感就是"点了没用"。
++    /// 网格覆盖每一个位置，才让"拖完坐标一定是整数"这件事成立。
++    /// </remarks>
+     public static SnapOutcome Snap(
+         FootprintRect moving,
+         IReadOnlyList<FootprintRect> others,
+         double deckWidthInMillimeters,
+         double deckDepthInMillimeters,
+-        double toleranceInMillimeters)
++        double toleranceInMillimeters,
++        double gridInMillimeters = 0)
+     {
+         if (toleranceInMillimeters <= 0)
+         {
+-            return new SnapOutcome(moving.Left, moving.Top, null, null);
++            return new SnapOutcome(
++                SnapToGrid(moving.Left, gridInMillimeters),
++                SnapToGrid(moving.Top, gridInMillimeters),
++                null, null);
+         }
+ 
+         // 台面本身的三条基准线：左边缘、中线、右边缘（纵向同理）。
+@@ -76,13 +89,22 @@ public static class DeckSnapper
+         var x = FindBest([moving.Left, moving.CenterX, moving.Right], targetsX, toleranceInMillimeters);
+         var y = FindBest([moving.Top, moving.CenterY, moving.Bottom], targetsY, toleranceInMillimeters);
+ 
++        // 两个方向各自决定：吸上了基准线就用基准线（并画参考线），
++        // 没吸上才退到网格。基准线优先——对齐到另一台仪器的边，
++        // 比对齐到一个看不见的网格点有意义得多。
+         return new SnapOutcome(
+-            moving.Left + (x?.Delta ?? 0),
+-            moving.Top + (y?.Delta ?? 0),
++            x is { } vx ? moving.Left + vx.Delta : SnapToGrid(moving.Left, gridInMillimeters),
++            y is { } vy ? moving.Top + vy.Delta : SnapToGrid(moving.Top, gridInMillimeters),
+             x?.Guide,
+             y?.Guide);
+     }
+ 
++    /// <summary>退到最近的网格点。网格不画参考线——满屏的线比没有线还难看。</summary>
++    private static double SnapToGrid(double value, double gridInMillimeters)
++        => gridInMillimeters > 0
++            ? Math.Round(value / gridInMillimeters) * gridInMillimeters
++            : value;
++
+     /// <summary>
+     /// 在容差内找最近的一对「移动边 ↔ 目标线」。
+     /// </summary>
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+index c76be9b..470289d 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+@@ -517,6 +517,17 @@
+     <Setter Property="Opacity" Value="0.5" />
+   </Style>
+ 
++  <!--
++    开关型工具按钮的"开"态。
++    只靠文字换字（吸附/自由）不足以表达开关状态——用户点一下看到字变了，
++    也不确定现在是开还是关。加上底色和边框，"开"就是一眼能认的。
++  -->
++  <Style Selector="Button.stageTool.active">
++    <Setter Property="Background" Value="{StaticResource Accent.Wash}" />
++    <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
++    <Setter Property="Foreground" Value="{StaticResource Accent}" />
++  </Style>
++
+   <!--
+     布局问题列表里的一条。
+     做成按钮是因为多数条目点一下能选中对应仪器；台面级问题没有可选对象，
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs
+index 7c8b092..335f96f 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs
+@@ -29,7 +29,17 @@ public sealed class LayoutViewModel : ObservableObject
+     /// 这个距离在屏幕上应该恒定。定成毫米的话，放大到 400% 时容差会大得
+     /// 满台面乱吸，缩小到 25% 时又几乎吸不上。
+     /// </remarks>
+-    private const double SnapToleranceInPixels = 6;
++    private const double SnapToleranceInPixels = 10;
++
++    /// <summary>
++    /// 网格步长（毫米）。没吸上基准线时坐标退到网格上。
++    /// </summary>
++    /// <remarks>
++    /// 这才是吸附里真正天天生效的那一半。基准线（台面边、中线、其他仪器的边）
++    /// 在台面上只有寥寥十几条，只有一两台仪器时随手拖能吸上的位置不到 6%，
++    /// 用户的体感就是"点了没用"。有网格之后，拖完的坐标一定是 10 的整数倍。
++    /// </remarks>
++    private const double SnapGridInMillimeters = 10;
+ 
+     /// <summary>方向键单步（毫米）。</summary>
+     public const double FineStepInMillimeters = 1;
+@@ -123,8 +133,9 @@ public sealed class LayoutViewModel : ObservableObject
+     public string SnapModeText => _snapEnabled ? "吸附" : "自由";
+ 
+     public string SnapModeTip => _snapEnabled
+-        ? "已开启吸附：拖动时自动对齐台面边缘、中线和其他仪器。按住 Alt 可临时关闭"
+-        : "已关闭吸附：拖动时不做任何对齐";
++        ? $"已开启吸附：坐标落在 {SnapGridInMillimeters:0} mm 网格上；" +
++          "靠近台面边缘、中线或其他仪器时改为对齐它们并画出参考线。按住 Alt 可临时关闭"
++        : "已关闭吸附：拖到哪就是哪，坐标不取整";
+ 
+     public RelayCommand ToggleIssuePanelCommand { get; }
+ 
+@@ -600,7 +611,8 @@ public sealed class LayoutViewModel : ObservableObject
+             others,
+             deck.WidthInMillimeters,
+             deck.DepthInMillimeters,
+-            SnapToleranceInPixels / Scale);
++            SnapToleranceInPixels / Scale,
++            SnapGridInMillimeters);
+ 
+         var deckWidthInPixels = deck.WidthInMillimeters * Scale;
+         var deckDepthInPixels = deck.DepthInMillimeters * Scale;
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
+index bc4cd84..aa0ff8b 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
+@@ -190,7 +190,8 @@
+           <Button Classes="stageTool" Command="{Binding ToggleFillModeCommand}"
+                   Content="{Binding FillModeText}" Width="52"
+                   ToolTip.Tip="{Binding FillModeTip}" />
+-          <Button Classes="stageTool" Command="{Binding ToggleSnapCommand}"
++          <Button Classes="stageTool" Classes.active="{Binding SnapEnabled}"
++                  Command="{Binding ToggleSnapCommand}"
+                   Content="{Binding SnapModeText}" Width="52"
+                   ToolTip.Tip="{Binding SnapModeTip}" />
+           <TextBlock Text="{Binding DeckSizeText}" Classes="micro" VerticalAlignment="Center"
+-- 
+2.43.0
+

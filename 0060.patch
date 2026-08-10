@@ -1,0 +1,237 @@
+From 18fa910c571ddfc301a1975e870893d901e6f78a Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 10 Aug 2026 04:24:58 +0000
+Subject: [PATCH] =?UTF-8?q?=E6=9D=A1=E4=BB=B6=E5=88=86=E6=94=AF=E7=9A=84?=
+ =?UTF-8?q?=E4=B8=A4=E6=94=AF=E8=87=AA=E5=8A=A8=E7=94=9F=E6=88=90=EF=BC=8C?=
+ =?UTF-8?q?=E4=B8=8D=E7=94=A8=E6=89=8B=E5=8A=A8=E5=8E=BB=E5=BA=93=E9=87=8C?=
+ =?UTF-8?q?=E6=89=BE=E5=88=86=E9=9A=94=E7=BA=BF?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+原来的流程是：插入分支 → 把「否则」改成走另一支 → 收到一条校验错误
+→ 才知道还得去库里找一个叫「否则」的东西塞进块里。
+<b>用一条错误消息当说明书，正是这个产品要消掉的那种体验。</b>
+
+现在「否则」这个参数一改，分隔线跟着增删：
+  - 选「走另一支」：分隔线加在块的<b>末尾</b>。已经写好的那些步骤本来
+    就是"条件成立时做的"，新开的这一支从这里往下；加在开头会把它们
+    整段变成另一支。
+  - 改回「跳过」：只在另一支<b>是空的</b>才收掉分隔线。下面还有步骤的话
+    不动结构——删掉分隔线等于把那几步悄悄并进"成立"那一支，
+    它们会从"条件不成立时做"变成"条件成立时做"，语义正好反过来，
+    而屏幕上只是少了一根线。这种情况留给校验器出声，由人来决定。
+
+分隔线和参数值进同一条撤销记录，并且不与上一次编辑合并——
+合并之后撤销只退回参数值，分隔线还留在块里，两者对不上。
+
+「否则」同时退出动词库：它不是"做一件事"，而是分支块的形状的一部分。
+摆在库里，用户会把它拖到分支外面去，然后收到一条自己也不知道
+怎么惹来的错误。校验器的几条处置办法也跟着改了措辞——
+不能再叫人"去库里插一条"，那条路已经没有了。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../BuiltInProcessOperationCatalog.cs         |   6 +-
+ .../Recipes/RecipeValidator.cs                |  10 +-
+ .../ViewModels/Recipe/RecipeViewModel.cs      | 106 +++++++++++++++++-
+ 3 files changed, 113 insertions(+), 9 deletions(-)
+
+diff --git a/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs b/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs
+index 421492c..2da7c38 100644
+--- a/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs
++++ b/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs
+@@ -540,7 +540,8 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+                 new("否则", "否则", ValueKind.Choice, IsRequired: true,
+                     DefaultValue: BranchModes.Skip,
+                     Choices: [BranchModes.Skip, BranchModes.OtherArm],
+-                    Note: "选「走另一支」之后，在块里插一条「否则」把两支分开")
++                    Note: "选「走另一支」会自动在块里加一条分隔线，线以下就是不成立时走的。"
++                        + "改回「跳过」时，那一支是空的才会自动收掉")
+             ]
+         },
+         new()
+@@ -549,7 +550,8 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             DisplayName = "否则",
+             Category = InstrumentCategory.Misc,
+             RequiredCapability = null,
+-            Description = "条件分支里的分隔线：它上面是成立时走的，下面是不成立时走的",
++            Description = "条件分支里的分隔线：上面是成立时走的，下面是不成立时走的。"
++                + "由分支块的「否则」自动增删，不用手动插",
+             Shape = OperationShape.Discrete,
+             DefaultTolerance = TimingTolerance.Flexible,
+             Parameters = []
+diff --git a/src/next/BioFoundry.Next.Core/Recipes/RecipeValidator.cs b/src/next/BioFoundry.Next.Core/Recipes/RecipeValidator.cs
+index 96bd6d9..33eb915 100644
+--- a/src/next/BioFoundry.Next.Core/Recipes/RecipeValidator.cs
++++ b/src/next/BioFoundry.Next.Core/Recipes/RecipeValidator.cs
+@@ -373,7 +373,8 @@ public static class RecipeValidator
+                 issues.Add(new RecipeIssue(
+                     IssueSeverity.Error,
+                     $"「否则」只能放在「条件分支」块里面",
+-                    "把它拖进一个条件分支块，或者删掉。分支外面的「否则」什么也不分隔",
++                    "分隔线由分支块自己管，正常不会跑到外面来——多半是拖出来的。"
++                    + "拖回那个分支块里，或者删掉",
+                     null, step.Id));
+             }
+ 
+@@ -484,8 +485,8 @@ public static class RecipeValidator
+             issues.Add(new RecipeIssue(
+                 IssueSeverity.Error,
+                 $"「{Label(step, operation)}」说要走另一支，但块里没有「否则」",
+-                "在块里插一条「否则」，把成立时走的和不成立时走的分开。"
+-                    + "不需要另一支的话，把「否则」这一项改回「跳过」",
++                "把「否则」这一项改回「跳过」再改成「走另一支」，分隔线会自动补上。"
++                    + "不需要另一支就保持「跳过」",
+                 null, step.Id));
+         }
+ 
+@@ -494,7 +495,8 @@ public static class RecipeValidator
+             issues.Add(new RecipeIssue(
+                 IssueSeverity.Error,
+                 $"「{Label(step, operation)}」里有 {dividers} 条「否则」",
+-                "一个分支只能分成两支。多出来的删掉，或者拆成嵌套的分支",
++                "一个分支只能分成两支。多出来的删掉——多半是从别的分支拖进来的，"
++                    + "或者把这一段拆成嵌套的分支",
+                 null, step.Id));
+         }
+ 
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeViewModel.cs
+index 50ada9e..4596080 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeViewModel.cs
+@@ -68,6 +68,14 @@ public sealed class RecipeViewModel : ObservableObject
+             var item = new TaskLibraryItemViewModel(
+                 captured, new RelayCommand(() => AddStep(captured), () => _recipe is not null));
+ 
++            // 「否则」不摆进库里：它不是"做一件事"，而是分支块的形状的一部分，
++            // 由「否则」那个参数自动增删。摆出来的话，用户会把它拖到分支外面去，
++            // 然后收到一条自己也不知道怎么惹来的错误。
++            if (string.Equals(captured.Id, BlockOperations.Otherwise, StringComparison.Ordinal))
++            {
++                continue;
++            }
++
+             (captured.IsWorkflow ? LogicTasks : Tasks).Add(item);
+         }
+ 
+@@ -629,13 +637,41 @@ public sealed class RecipeViewModel : ObservableObject
+                     var before = step.Arguments.TryGetValue(key, out var old) ? old : string.Empty;
+                     step.SetArgument(key, value);
+ 
++                    // 选「走另一支」就把那条分隔线一并放进去，不让用户自己去库里找。
++                    var arms = SyncBranchArms(step, key);
++
++                    if (arms is not null)
++                    {
++                        // 结构变了就不和上一次编辑合并：合并之后撤销只会退回参数值，
++                        // 而那条分隔线还留在块里，两者对不上。
++                        _edits.Break();
++                    }
++
+                     _edits.Push($"改「{parameter.DisplayName}」",
+-                        () => { step.SetArgument(key, before); ReloadAfterUndo(); },
+-                        () => { step.SetArgument(key, value); ReloadAfterUndo(); },
+-                        $"arg:{step.Id}:{key}");
++                        () =>
++                        {
++                            arms?.Undo();
++                            step.SetArgument(key, before);
++                            ReloadAfterUndo();
++                            if (arms is not null) { RenumberSteps(); }
++                        },
++                        () =>
++                        {
++                            step.SetArgument(key, value);
++                            arms?.Redo();
++                            ReloadAfterUndo();
++                            if (arms is not null) { RenumberSteps(); }
++                        },
++                        arms is null ? $"arg:{step.Id}:{key}" : null);
+ 
+                     OnStepEdited();
+ 
++                    if (arms is not null)
++                    {
++                        RenumberSteps();
++                        SelectedStep = Steps.FirstOrDefault(s => s.Model == step);
++                    }
++
+                     // 有别的参数依赖这一项的取值（「重复」的方式决定摆哪几个格子），
+                     // 就把不再适用的那些值清掉，再把面板重新摆一遍。
+                     //
+@@ -1130,6 +1166,70 @@ public sealed class RecipeViewModel : ObservableObject
+         }
+     }
+ 
++    /// <summary>一次结构性改动的互逆动作。</summary>
++    private sealed record ArmChange(Action Undo, Action Redo);
++
++    /// <summary>
++    /// 「条件分支」的两支跟着「否则」这个参数走，分隔线自动增删。
++    /// </summary>
++    /// <remarks>
++    /// <b>不让用户自己去库里找那条分隔线。</b>手动放的话，流程是：
++    /// 插入分支 → 把「否则」改成走另一支 → 收到一条校验错误 → 才知道
++    /// 还得去库里找一个叫「否则」的东西塞进块里。
++    /// 用一条错误消息当说明书，正是这个产品要消掉的那种体验。
++    ///
++    /// 反过来改回「跳过」时，<b>只在另一支是空的才收掉分隔线</b>：
++    /// 下面还有步骤的话，删掉分隔线等于把那几步悄悄并进"成立"那一支——
++    /// 它们会从"条件不成立时做"变成"条件成立时做"，语义正好反过来，
++    /// 而屏幕上只是少了一根线。这种情况留给校验器出声，由人来决定怎么办。
++    /// </remarks>
++    private ArmChange? SyncBranchArms(CoreRecipeStep step, string key)
++    {
++        if (!string.Equals(step.OperationId, BlockOperations.Branch, StringComparison.Ordinal)
++            || !string.Equals(key, BranchModes.Keys.Otherwise, StringComparison.Ordinal))
++        {
++            return null;
++        }
++
++        step.Arguments.TryGetValue(BranchModes.Keys.Otherwise, out var mode);
++        var wantsArm = string.Equals(mode, BranchModes.OtherArm, StringComparison.Ordinal);
++
++        var divider = step.Children.FirstOrDefault(c =>
++            string.Equals(c.OperationId, BlockOperations.Otherwise, StringComparison.Ordinal));
++
++        if (wantsArm && divider is null)
++        {
++            // 放在末尾：已经写好的那些步骤本来就是"条件成立时做的"，
++            // 新开的这一支从这里往下。放在开头会把它们整段变成另一支。
++            var added = new CoreRecipeStep(Guid.NewGuid(), BlockOperations.Otherwise);
++            var at = step.Children.Count;
++
++            step.Children.Add(added);
++
++            return new ArmChange(
++                () => step.Children.Remove(added),
++                () => step.Children.Insert(Math.Min(at, step.Children.Count), added));
++        }
++
++        if (!wantsArm && divider is not null)
++        {
++            var at = step.Children.IndexOf(divider);
++
++            if (at < step.Children.Count - 1)
++            {
++                return null;
++            }
++
++            step.Children.Remove(divider);
++
++            return new ArmChange(
++                () => step.Children.Insert(Math.Min(at, step.Children.Count), divider),
++                () => step.Children.Remove(divider));
++        }
++
++        return null;
++    }
++
+     /// <summary>拖动松手时，落到目标行的哪一侧。</summary>
+     public enum StepDrop
+     {
+-- 
+2.43.0
+

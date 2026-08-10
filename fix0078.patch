@@ -1,0 +1,135 @@
+From 428d6adfefc187b97892a5b19a8bed10df3022d4 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 10 Aug 2026 07:53:09 +0000
+Subject: [PATCH] =?UTF-8?q?=E4=B8=8D=E7=8C=9C=E4=BA=8F=E7=A9=BA=E6=9C=89?=
+ =?UTF-8?q?=E5=A4=9A=E5=B0=91=EF=BC=8C=E9=97=AE=20ScrollViewer=20=E8=A6=81?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+第三次改这一处了。前两次都是猜：先猜"星号行在无限高里量不准"，
+再猜"垫 34 像素就够"。两次都没修好，因为猜的对象本来就不该猜——
+那个亏空取决于窗口装饰、DPI、字体，换台机器就是另一个数。
+
+而"有多少没显示出来"这件事，ScrollViewer 自己一直知道：
+Extent − Viewport。开窗之后（Opened）问它一句，照这个数把窗口长高，
+多少都对。长到 MaxHeight 就停，那时候是内容真的多，本来就该滚。
+
+长高之前要先把 SizeToContent 脱开，否则下一轮布局又按那套算法
+把高度覆盖回去。
+
+SizeToContent 留着当头一版猜测，省得开窗瞬间跳一大截。
+列表底下留 14 是纯粹的排版，不再兼职当垫子。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../Views/Dialogs/CheckDialog.axaml           | 30 ++++++++--------
+ .../Views/Dialogs/CheckDialog.axaml.cs        | 34 +++++++++++++++++++
+ 2 files changed, 49 insertions(+), 15 deletions(-)
+
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Dialogs/CheckDialog.axaml b/src/next/BioFoundry.Next.Desktop/Views/Dialogs/CheckDialog.axaml
+index 2724168..9a2c747 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Dialogs/CheckDialog.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Dialogs/CheckDialog.axaml
+@@ -21,20 +21,19 @@
+ 
+   <Border BorderBrush="{StaticResource Dialog.Border}" BorderThickness="1">
+     <!--
+-      高度跟着条数走（SizeToContent），但列表底下垫一块空白。
++      高度跟着条数走。SizeToContent 只是<b>头一版猜测</b>，真正定高在
++      code-behind 的 OnOpened：开窗之后问 ScrollViewer 自己藏了多少
++      （Extent − Viewport），照这个数把窗口长高。
+ 
+-      垫子是有用途的，不只是好看：这个窗体开了
+-      ExtendClientAreaToDecorationsHint，SizeToContent 算出来的客户区
+-      比内容要的<b>矮一截</b>（那圈装饰的高度）。三行里唯一能被压缩的
+-      正是 ScrollViewer——它<b>安静地</b>吃掉这个差额，于是 Grid 那边
+-      看起来一切正常：页脚整整齐齐，中间被切掉半条。
+-      ScrollViewer 本来就是干这个的，所以它不报错，也看不出是谁少给了高度。
++      为什么非要问它：这个窗体开了 ExtendClientAreaToDecorationsHint，
++      SizeToContent 算出来的客户区比内容要的矮一截。三行里唯一能被压缩的
++      正是 ScrollViewer——它<b>安静地</b>吃掉这个差额，于是 Grid 那边看起来
++      一切正常：页脚整整齐齐，中间被切掉半条。ScrollViewer 本来就是干这个的，
++      所以它不报错，也看不出是谁少给了高度。
+ 
+-      垫在列表下面之后，被吃掉的是垫子而不是字。剩下的垫子就是底部那点空。
+-      写死高度也能躲开这件事，但那样一条内容的弹窗要占大半屏。
+-
+-      条数多到超过 MaxHeight 时，同一个 ScrollViewer 接着干它本行的活——
+-      在框里滚。窗口还能拉大（CanResize），万一还有别的测量坑，那是活口。
++      这个亏空到底几像素，取决于装饰、DPI、字体，猜不准也不该猜——
++      我已经按"是星号行"和"垫 34 像素"各猜错过一次。
++      而被藏起来的那部分，ScrollViewer 自己一直是知道的。
+     -->
+     <Grid RowDefinitions="Auto,Auto,Auto">
+ 
+@@ -62,9 +61,10 @@
+       </Border>
+ 
+       <!-- 结果列表。条数不定，多了在框里滚 -->
+-      <ScrollViewer Grid.Row="1" AllowAutoHide="False" Padding="22,14,22,6">
+-        <!-- 下面这 34 是那块垫子。理由见上，不是随手加的间距 -->
+-        <ItemsControl x:Name="IssueList" Margin="0,0,0,34">
++      <ScrollViewer Grid.Row="1" x:Name="IssueScroll" AllowAutoHide="False"
++                    Padding="22,14,22,6">
++        <!-- 底下留一点空，纯粹是为了不让最后一条贴着页脚 -->
++        <ItemsControl x:Name="IssueList" Margin="0,0,0,14">
+           <ItemsControl.ItemTemplate>
+             <DataTemplate>
+               <Border Classes="checkRow">
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Dialogs/CheckDialog.axaml.cs b/src/next/BioFoundry.Next.Desktop/Views/Dialogs/CheckDialog.axaml.cs
+index b4d52a0..f001211 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Dialogs/CheckDialog.axaml.cs
++++ b/src/next/BioFoundry.Next.Desktop/Views/Dialogs/CheckDialog.axaml.cs
+@@ -46,6 +46,8 @@ public partial class CheckDialog : Window
+         // Esc 等同于关闭。不用 IsCancel：那样 Esc 会走按钮的 Click，
+         // 和这里重复触发一次 Close。
+         KeyDown += OnKeyDown;
++
++        Opened += OnOpened;
+     }
+ 
+     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
+@@ -80,6 +82,38 @@ public partial class CheckDialog : Window
+                 : "没有查出问题";
+     }
+ 
++    /// <summary>
++    /// 开窗之后把被藏起来的那部分补回去。
++    /// </summary>
++    /// <remarks>
++    /// <b>不猜亏空有多少，问 ScrollViewer 要。</b>
++    ///
++    /// 这个窗体开了 ExtendClientAreaToDecorationsHint，SizeToContent 算出来的
++    /// 客户区比内容要的矮一截；而布局里唯一能被压缩的正是 ScrollViewer，
++    /// 它安静地吃掉差额，页脚照样对齐，只有中间被切掉半条。
++    /// 差额几像素取决于装饰、DPI、字体，猜不准——我已经按"是星号行"
++    /// 和"垫 34 像素"各猜错过一次。
++    ///
++    /// 而 <c>Extent − Viewport</c> 正是"有多少没显示出来"，这个数
++    /// ScrollViewer 一直知道。照它长高，多少都对。
++    ///
++    /// 长到 MaxHeight 就停：那时候是内容真的多，本来就该滚。
++    /// </remarks>
++    private void OnOpened(object? sender, EventArgs e)
++    {
++        var scroll = Require<ScrollViewer>("IssueScroll");
++        var hidden = scroll.Extent.Height - scroll.Viewport.Height;
++
++        if (hidden <= 0.5)
++        {
++            return;
++        }
++
++        // 先脱开 SizeToContent，否则下一轮布局又把高度按那套算法覆盖回去。
++        SizeToContent = SizeToContent.Manual;
++        Height = Math.Min(MaxHeight, Height + hidden);
++    }
++
+     private void OnTitleBarPressed(object? sender, PointerPressedEventArgs e)
+     {
+         if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+-- 
+2.43.0
+

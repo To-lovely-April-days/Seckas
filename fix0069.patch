@@ -1,0 +1,746 @@
+From a4c127c93e539b5924d595cca21900704d6df00d Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 10 Aug 2026 06:13:26 +0000
+Subject: [PATCH] =?UTF-8?q?=E6=8A=A5=E8=AD=A6=E7=8A=B6=E6=80=81=E6=9C=BA?=
+ =?UTF-8?q?=EF=BC=9A=E4=BA=94=E7=BA=A7=E5=A4=84=E7=BD=AE=20+=20=E5=AE=89?=
+ =?UTF-8?q?=E5=85=A8=E5=8A=A8=E4=BD=9C=E4=BB=8E=E4=B8=80=E4=B8=AA=20bool?=
+ =?UTF-8?q?=20=E5=8F=98=E6=88=90=E5=BC=80=E8=B7=91=E5=89=8D=E6=9F=A5?=
+ =?UTF-8?q?=E5=BE=97=E5=88=B0=E7=9A=84=E4=B8=9C=E8=A5=BF?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+模型 track 的最后一项。原来「失败时进安全态」只有 ProcessOperation 上
+一个 bool，十一个动词标着 true——而**没有任何地方读它**。一个没人读的
+安全标志比没有更糟：它让人以为这件事已经有人管了。
+
+AlarmLevel 五级：提示 / 警告 / 故障 / 安全停车 / 急停。和 IssueSeverity
+只有两级不矛盾，因为问的不是同一件事：IssueSeverity 是编辑期给人看的，
+人只分"挡不挡我干活"，多于两级一定退化成两级；这五级是运行期给机器看的，
+每一级对应一组不同的动作——跑不跑、停哪一条、进不进安全态、叫不叫人。
+级别之间的差别不是程度问题，是"接下来做什么"这种事实问题。
+
+处置写成一张表（AlarmResponse），不散成 switch。这张表至少四个下游：
+运行层、校验器、界面色块、审计文字。分开写四份的话，加一级要改四处，
+而漏掉的那处不报错，只会在某一级上悄悄按另一级处置。
+
+急停那一行 ArmsSafeState 是 false，不是疏漏：急停的前提正是
+「软件已经不可信」，这时候还去执行一串软件动作是自欺。
+
+安全动作换成 SafeAction，每一项三态：不做 / 做得到就做 / 必须做到。
+三态而不是 bool，是因为"台面上没有泄压能力算不算错"对带压流动体系
+算、对常压批式反应不算，而这个判断只有写动词的人做得了——一条通用规则
+两个方向都会错。
+
+RequiredCapabilities 只算"做"不算"停"：切热是把加热关掉、停加料是把泵
+停掉，台面上没有加热或加料设备时根本没有东西需要关。把"停"也算进去的
+话，一个纯搅拌台面会因为"没有加料能力所以停不了加料"被判不能跑。
+
+ReadinessValidator.CheckSafeState 是这一刀的落点，放在
+「RequiredCapability 为空就早退」**之前**——带安全动作的「失败保护」
+「抛出异常」恰恰都不绑定硬件，放到早退后面的话，整份方法里唯一写着
+"出事怎么办"的两处一次都不会被检查。
+
+「必须做到」的缺口一步一条，指得到那一步；「做得到就做」的缺口整份方法
+合成一条。逐步说的话，一份七步的流动方法会打出七条一模一样的黄字——
+先按逐步的写法算过一遍，确实是七条。人对重复黄字只有一种反应：学会不看
+这个面板，连同里面的红字一起。
+
+用户手写的「进入安全态」查他自己勾的那几项（SafeAction.FromArguments），
+不查动词声明。手写的那份更该查：动词声明是审过的，用户勾的没人看过，
+而它同样会在半夜被执行。
+
+「报警」的级别候选改成从级别表来，不手打。手打的那份会和表分头演化，
+之后界面上选得出来的级别，运行层未必认。
+
+check-enums 顺带扩了两处：按内容找枚举而不是按文件名（SafeActionLevel
+住在 SafeAction.cs 里，按文件名找会"找不到文件"，那条报错看着像配置写错
+于是真正的检查被当成配置问题跳过），并盯住 AlarmLevel 的表行和
+SafeActionLevel 的三个分支。反向测试过：多加一个枚举成员能抓到。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../BioFoundry.Next.Core/Alarms/AlarmLevel.cs | 139 +++++++++++++
+ .../BioFoundry.Next.Core/Alarms/SafeAction.cs | 188 ++++++++++++++++++
+ .../Capabilities/ReadinessValidator.cs        |  95 ++++++++-
+ .../BuiltInProcessOperationCatalog.cs         |  26 +--
+ .../Processes/ProcessOperation.cs             |  26 ++-
+ src/next/README.md                            |  13 +-
+ 6 files changed, 467 insertions(+), 20 deletions(-)
+ create mode 100644 src/next/BioFoundry.Next.Core/Alarms/AlarmLevel.cs
+ create mode 100644 src/next/BioFoundry.Next.Core/Alarms/SafeAction.cs
+
+diff --git a/src/next/BioFoundry.Next.Core/Alarms/AlarmLevel.cs b/src/next/BioFoundry.Next.Core/Alarms/AlarmLevel.cs
+new file mode 100644
+index 0000000..426d412
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Core/Alarms/AlarmLevel.cs
+@@ -0,0 +1,139 @@
++namespace BioFoundry.Next.Core.Alarms;
++
++/// <summary>
++/// 报警级别。
++/// </summary>
++/// <remarks>
++/// <b>这五级和 <see cref="Diagnostics.IssueSeverity"/> 的两级不矛盾，因为问的不是同一件事。</b>
++///
++/// IssueSeverity 是编辑期给<b>人</b>看的：人只分"挡不挡我干活"，
++/// 所以多于两级一定退化成两级，多出来的级别只教会人无视整个提示区。
++///
++/// 这里五级是运行期给<b>机器</b>看的：每一级对应一组**不同的动作**——
++/// 跑不跑、停哪一条、要不要进安全态、叫不叫人。级别之间的差别不是
++/// "有多严重"这种程度问题，是"接下来做什么"这种事实问题，
++/// 合并任意两级都会丢掉一个真实存在的处置方式。
++/// </remarks>
++public enum AlarmLevel
++{
++    /// <summary>提示。照常跑，只落账。</summary>
++    Notice,
++
++    /// <summary>警告。照常跑，但要有人知道。</summary>
++    Warning,
++
++    /// <summary>故障。这一条工序中断并进安全态，别的工序不受影响。</summary>
++    Fault,
++
++    /// <summary>安全停车。全台面不再派新活，在跑的各自走到安全点。</summary>
++    SafeStop,
++
++    /// <summary>急停。硬件级切断，不等软件。</summary>
++    EmergencyStop
++}
++
++/// <summary>
++/// 一个级别到底意味着什么。
++/// </summary>
++/// <remarks>
++/// <b>做成一张表，不做成散在各处的 switch。</b>这张表至少有四个下游：
++/// 运行层决定怎么处置、校验器判断方法写得对不对、界面画那个色块、
++/// 审计记录写成什么字。分开写四份的话，加一级就要改四处，
++/// 而漏掉的那一处不会报错——只会在某一级上悄悄按另一级的方式处置。
++/// </remarks>
++/// <param name="Level">级别本身。</param>
++/// <param name="DisplayName">界面和方法文件里的写法。</param>
++/// <param name="KeepsRunning">出了这一级之后，当前这条工序还继续往下走吗。</param>
++/// <param name="StopsWorkcell">整个台面停不停。</param>
++/// <param name="ArmsSafeState">要不要执行预先备好的安全动作。</param>
++/// <param name="WakesSomeone">要不要在半夜把人叫起来。</param>
++/// <param name="Meaning">一句人话，给界面当悬停说明。</param>
++public sealed record AlarmResponse(
++    AlarmLevel Level,
++    string DisplayName,
++    bool KeepsRunning,
++    bool StopsWorkcell,
++    bool ArmsSafeState,
++    bool WakesSomeone,
++    string Meaning);
++
++/// <summary>级别表。</summary>
++public static class AlarmLevels
++{
++    private static readonly AlarmResponse[] Table =
++    [
++        new(AlarmLevel.Notice, "提示",
++            KeepsRunning: true, StopsWorkcell: false, ArmsSafeState: false, WakesSomeone: false,
++            "照常跑，只写进流水。第二天复盘时能查到"),
++
++        new(AlarmLevel.Warning, "警告",
++            KeepsRunning: true, StopsWorkcell: false, ArmsSafeState: false, WakesSomeone: true,
++            "照常跑，但推一条消息出去。不催——半夜每一次催都是一次信任消耗"),
++
++        new(AlarmLevel.Fault, "故障",
++            KeepsRunning: false, StopsWorkcell: false, ArmsSafeState: true, WakesSomeone: true,
++            "这一条工序停下并进安全态。台面上别的工序继续跑"),
++
++        new(AlarmLevel.SafeStop, "安全停车",
++            KeepsRunning: false, StopsWorkcell: true, ArmsSafeState: true, WakesSomeone: true,
++            "不再派新活，已经开始的各自走到安全点再停。不是急停——"
++            + "一个滴加到一半的反应，立刻断电比让它加完更危险"),
++
++        new(AlarmLevel.EmergencyStop, "急停",
++            KeepsRunning: false, StopsWorkcell: true, ArmsSafeState: false, WakesSomeone: true,
++            "硬件级切断，不等软件。ArmsSafeState 是 false 不是疏漏——"
++            + "急停的前提正是「软件已经不可信」，这时候还去执行一串软件动作是自欺")
++    ];
++
++    public static IReadOnlyList<AlarmResponse> All => Table;
++
++    /// <summary>
++    /// 方法作者可以自己写的那几级。
++    /// </summary>
++    /// <remarks>
++    /// 安全停车和急停不在里面：它们是<b>系统</b>对局面的判断，不是某一步的声明。
++    /// 让一步直接声明"我失败了就急停"，等于把整台设备的处置权交给
++    /// 一个不知道台面上还有谁在跑的人。
++    /// </remarks>
++    public static IReadOnlyList<string> AuthorableNames { get; } =
++        Table.Where(r => r.Level <= AlarmLevel.Fault).Select(r => r.DisplayName).ToList();
++
++    public static AlarmResponse Of(AlarmLevel level)
++    {
++        foreach (var response in Table)
++        {
++            if (response.Level == level)
++            {
++                return response;
++            }
++        }
++
++        // 表里没有这一级，说明有人加了枚举成员没加表行。
++        // 往严的那边靠：处置方式不明的时候，当故障处理比当提示处理安全。
++        // 不按下标取——下标对上纯属两处顺序碰巧一致，而那正是会先变的东西。
++        return Table.First(r => r.Level == AlarmLevel.Fault);
++    }
++
++    public static string NameOf(AlarmLevel level) => Of(level).DisplayName;
++
++    /// <summary>按显示名找。认不出来返回 null，调用方自己决定怎么办。</summary>
++    public static AlarmLevel? Find(string? displayName)
++    {
++        if (string.IsNullOrWhiteSpace(displayName))
++        {
++            return null;
++        }
++
++        var text = displayName.Trim();
++
++        foreach (var response in Table)
++        {
++            if (string.Equals(response.DisplayName, text, StringComparison.Ordinal))
++            {
++                return response.Level;
++            }
++        }
++
++        return null;
++    }
++}
+diff --git a/src/next/BioFoundry.Next.Core/Alarms/SafeAction.cs b/src/next/BioFoundry.Next.Core/Alarms/SafeAction.cs
+new file mode 100644
+index 0000000..c0d02c2
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Core/Alarms/SafeAction.cs
+@@ -0,0 +1,188 @@
++using BioFoundry.Next.Core.Capabilities;
++
++namespace BioFoundry.Next.Core.Alarms;
++
++/// <summary>报警和安全动作相关的动词 Id。</summary>
++/// <remarks>
++/// 和 <c>BlockOperations</c> 同一个道理：这些 Id 有多个下游，
++/// 散成字符串字面量的话，改一个名字要靠全文搜索，而搜漏的那一处
++/// 不会报错——只会安静地不再匹配。
++/// </remarks>
++public static class SafetyOperations
++{
++    /// <summary>用户手写的「进入安全态」。动作由他自己勾。</summary>
++    public const string SafeState = "logic.safe-state";
++
++    /// <summary>「报警」。级别取自 <see cref="AlarmLevels.AuthorableNames"/>。</summary>
++    public const string Alarm = "logic.alarm";
++
++    /// <summary>「抛出异常」：中断这条工序并进安全态。</summary>
++    public const string Raise = "logic.raise";
++}
++
++/// <summary>一项安全动作要不要做、做不到算不算错。</summary>
++/// <remarks>
++/// <b>三态而不是 bool，是为了不把判断留给一条通用规则。</b>
++///
++/// 台面上没有能泄压的设备，而某一步备好的动作里有泄压——这算错吗？
++/// 对带压流动体系算，对常压批式反应不算。这个判断只有<b>写动词的人</b>
++/// 做得了，一条"缺能力就报错"或者"缺能力只提示"的通用规则，
++/// 两个方向都会错：一律报错会逼人无视整个提示区，一律提示会让
++/// 真正备不上的动作一路混到半夜。
++/// </remarks>
++public enum SafeActionLevel
++{
++    /// <summary>不做这一项。</summary>
++    Off,
++
++    /// <summary>做得到就做。台面上没有对应能力时提示一句，不拦人。</summary>
++    IfAvailable,
++
++    /// <summary>必须做得到。台面上没有对应能力就是错，方法不能这么跑。</summary>
++    Required
++}
++
++/// <summary>
++/// 一步失败时预先备好的安全动作。
++/// </summary>
++/// <remarks>
++/// <b>黑灯场景下安全动作必须在危险步骤开始之前就备好。</b>
++/// 故障时才去想该怎么办是不成立的——会坏的那部分正是"想"这件事本身：
++/// 通讯断了、驱动挂了、程序自己进了死循环，这些恰恰是最需要处置的时刻，
++/// 也恰恰是最不可能现算出一套处置方案的时刻。
++///
++/// 所以这些字段不是"出事之后查表决定做什么"，而是"开跑之前就检查过、
++/// 确认这个台面做得到"。<see cref="RequiredCapabilities"/> 就是那次检查的依据。
++///
++/// 原来这件事只有 <c>RequiresSafeStateOnFault</c> 一个 bool。那个 bool
++/// <b>没有任何读它的地方</b>——十一个动词上标着 true，谁也不做什么。
++/// 一个没人读的安全标志比没有更糟：它让人以为这件事已经有人管了。
++/// </remarks>
++/// <param name="CutHeat">切断热源。</param>
++/// <param name="StopDosing">停止一切加料。</param>
++/// <param name="Vent">泄压。</param>
++/// <param name="KeepInert">保持惰性气氛。</param>
++/// <param name="CoolTo">主动降温到多少度。null 表示只切热、不主动降温。</param>
++public sealed record SafeAction(
++    SafeActionLevel CutHeat = SafeActionLevel.Off,
++    SafeActionLevel StopDosing = SafeActionLevel.Off,
++    SafeActionLevel Vent = SafeActionLevel.Off,
++    SafeActionLevel KeepInert = SafeActionLevel.Off,
++    string? CoolTo = null)
++{
++    /// <summary>
++    /// 通用的一套：切热、停加料、保惰气。
++    /// </summary>
++    /// <remarks>
++    /// 和 <c>logic.safe-state</c> 那个动词的参数缺省值一致（泄压默认否——
++    /// 常压反应泄压反而会把溶剂抽走）。两处必须一致，所以只写这一份。
++    ///
++    /// 切热和停加料是 Required 但不需要任何能力：它们是"停"不是"做"，
++    /// 见 <see cref="RequiredCapabilities"/>。保惰气是 IfAvailable——
++    /// 一个本来就不在惰气下的反应，谈不上"保持"。
++    /// </remarks>
++    public static SafeAction Standard { get; } = new(
++        CutHeat: SafeActionLevel.Required,
++        StopDosing: SafeActionLevel.Required,
++        KeepInert: SafeActionLevel.IfAvailable);
++
++    /// <summary>带压体系：在通用那套之上，泄压是必须的。</summary>
++    public static SafeAction Pressurised { get; } =
++        Standard with { Vent = SafeActionLevel.Required };
++
++    public bool IsEmpty
++        => CutHeat == SafeActionLevel.Off
++           && StopDosing == SafeActionLevel.Off
++           && Vent == SafeActionLevel.Off
++           && KeepInert == SafeActionLevel.Off
++           && string.IsNullOrWhiteSpace(CoolTo);
++
++    /// <summary>
++    /// 这些动作要台面具备哪些能力。
++    /// </summary>
++    /// <remarks>
++    /// <b>只有"做"需要能力，"停"不需要。</b>切热是把加热关掉，停加料是把泵停掉——
++    /// 台面上要是根本没有加热或者加料的设备，那就没有东西需要关，
++    /// 说它"做不到"是荒唐的。而泄压要开阀、保惰气要供气、降温要制冷，
++    /// 这三样是真的要有一台设备去做，没有就是真的做不到。
++    ///
++    /// 把"停"也算进来的话，一个纯搅拌的台面会因为"没有加料能力所以停不了加料"
++    /// 被判不能跑——这种错误一旦出现过一次，后面所有安全提示都会被跳过。
++    /// </remarks>
++    public IEnumerable<(string Capability, SafeActionLevel Level, string Action)> RequiredCapabilities()
++    {
++        if (Vent != SafeActionLevel.Off)
++        {
++            yield return (CapabilityIds.BackPressure, Vent, "泄压");
++        }
++
++        if (KeepInert != SafeActionLevel.Off)
++        {
++            yield return (CapabilityIds.InertAtmosphere, KeepInert, "保持惰气");
++        }
++
++        if (!string.IsNullOrWhiteSpace(CoolTo))
++        {
++            yield return (CapabilityIds.ThermalControl, SafeActionLevel.Required, $"降温至 {CoolTo}");
++        }
++    }
++
++    /// <summary>写成一句话。审计流水和界面共用。</summary>
++    public string Describe()
++    {
++        var parts = new List<string>(5);
++
++        Append(parts, CutHeat, "切断热源");
++        Append(parts, StopDosing, "停止加料");
++        Append(parts, Vent, "泄压");
++        Append(parts, KeepInert, "保持惰气");
++
++        if (!string.IsNullOrWhiteSpace(CoolTo))
++        {
++            parts.Add($"降温至 {CoolTo}°C");
++        }
++
++        return parts.Count == 0 ? "不做任何处置" : string.Join("、", parts);
++    }
++
++    private static void Append(List<string> parts, SafeActionLevel level, string name)
++    {
++        if (level == SafeActionLevel.Off)
++        {
++            return;
++        }
++
++        // 「尽量」两个字必须写出来。备好的动作和尽力而为的动作，
++        // 在事故复盘时是完全不同的两件事，而复盘时唯一能看的就是这句话。
++        parts.Add(level == SafeActionLevel.Required ? name : "尽量" + name);
++    }
++
++    /// <summary>
++    /// 从 <c>logic.safe-state</c> 那一步填的参数读出同一个形状。
++    /// </summary>
++    /// <remarks>
++    /// 动词声明的那套（预先备好）和用户手写的那一步（显式执行）
++    /// 落到同一个类型上。不这么做的话，"这次进的安全态包含什么"
++    /// 会有两个来源、两套字段名，而运行层要同时认两套。
++    ///
++    /// 手写的那一步一律按 Required 读：用户明确勾了「是」，
++    /// 就不该被降级成"尽量"。
++    /// </remarks>
++    public static SafeAction FromArguments(IReadOnlyDictionary<string, string> arguments)
++    {
++        return new SafeAction(
++            Read("切断热源"),
++            Read("停止加料"),
++            Read("泄压"),
++            Read("保持惰气"),
++            arguments.TryGetValue("降温至", out var cool) && !string.IsNullOrWhiteSpace(cool)
++                ? cool.Trim()
++                : null);
++
++        SafeActionLevel Read(string key)
++            => arguments.TryGetValue(key, out var value)
++               && string.Equals(value?.Trim(), "是", StringComparison.Ordinal)
++                ? SafeActionLevel.Required
++                : SafeActionLevel.Off;
++    }
++}
+diff --git a/src/next/BioFoundry.Next.Core/Capabilities/ReadinessValidator.cs b/src/next/BioFoundry.Next.Core/Capabilities/ReadinessValidator.cs
+index 7056e9b..e0402d5 100644
+--- a/src/next/BioFoundry.Next.Core/Capabilities/ReadinessValidator.cs
++++ b/src/next/BioFoundry.Next.Core/Capabilities/ReadinessValidator.cs
+@@ -1,3 +1,4 @@
++using BioFoundry.Next.Core.Alarms;
+ using BioFoundry.Next.Core.Conditions;
+ using BioFoundry.Next.Core.Diagnostics;
+ using BioFoundry.Next.Core.Processes;
+@@ -60,16 +61,31 @@ public static class ReadinessValidator
+             return issues;
+         }
+ 
++        // 「做得到就做」的那些动作缺了能力，整份方法只说一次。
++        // 逐步说的话，一份七步的流动方法会打出七条一模一样的黄字——
++        // 而人对重复的黄字只有一种反应：学会不看这个面板。
++        // 真正致命的红字就在同一个面板里。
++        var bestEffortGaps = new Dictionary<string, (string Action, int Steps)>(StringComparer.Ordinal);
++
+         foreach (var sequence in Sequences(process))
+         {
+             CheckSequenceTarget(sequence, index, issues);
+ 
+             foreach (var step in sequence.Steps)
+             {
+-                CheckStep(sequence, step, index, catalog, issues);
++                CheckStep(sequence, step, index, catalog, issues, bestEffortGaps);
+             }
+         }
+ 
++        foreach (var (_, gap) in bestEffortGaps)
++        {
++            issues.Add(new ReadinessIssue(
++                IssueSeverity.Warning,
++                $"有 {gap.Steps} 步在失败时会尽量{gap.Action}，台面上没有任何设备做得到",
++                "这些步骤照常能跑，只是失败处置里少这一项。"
++                    + "要是这个体系确实离不开它，现在换设备还来得及"));
++        }
++
+         return issues;
+     }
+ 
+@@ -144,7 +160,8 @@ public static class ReadinessValidator
+         ProcessStep step,
+         DeckCapabilityIndex index,
+         IProcessOperationCatalog catalog,
+-        List<ReadinessIssue> issues)
++        List<ReadinessIssue> issues,
++        Dictionary<string, (string Action, int Steps)> bestEffortGaps)
+     {
+         var operation = catalog.Find(step.OperationId);
+ 
+@@ -164,6 +181,11 @@ public static class ReadinessValidator
+         // 放到下面去，这条检查永远不会执行。
+         CheckConditionArguments(sequence, step, operation, index, issues);
+ 
++        // 安全动作同理，而且理由更硬：「失败保护」「抛出异常」这两个
++        // 带安全动作的动词恰恰都不绑定硬件。放到早退下面去的话，
++        // 整个方法里唯一明确写着"出事了怎么办"的两处，一次都不会被检查。
++        CheckSafeState(sequence, step, operation, index, issues, bestEffortGaps);
++
+         if (operation.RequiredCapability is null)
+         {
+             // 不绑定硬件的流程控制步骤，没有可派的设备，也就无所谓派不派得出去。
+@@ -219,6 +241,75 @@ public static class ReadinessValidator
+         }
+     }
+ 
++    /// <summary>
++    /// 这一步失败时备好的动作，这个台面做不做得到。
++    /// </summary>
++    /// <remarks>
++    /// <b>这是"安全动作必须在危险步骤开始之前就备好"落到代码上的那一处。</b>
++    ///
++    /// 一个滴加步骤声明了"失败就泄压"，而台面上没有任何设备能泄压——
++    /// 这件事今天不会有任何症状：编辑器不报、批次能发、排程排得开，
++    /// 一直到某个凌晨三点真的失控，运行层去找泄压的设备，找不到。
++    /// 那一刻没有第二个方案，因为想方案这件事本身已经来不及了。
++    ///
++    /// 分两档报，依据是动词自己声明的 <see cref="SafeActionLevel"/>，
++    /// 不是这里定一条通用规则：带压流动体系没有泄压能力是错，
++    /// 常压批式反应没有则不是——这个判断只有写动词的人做得了。
++    /// </remarks>
++    private static void CheckSafeState(
++        ProcessSequence sequence,
++        ProcessStep step,
++        ProcessOperation operation,
++        DeckCapabilityIndex index,
++        List<ReadinessIssue> issues,
++        Dictionary<string, (string Action, int Steps)> bestEffortGaps)
++    {
++        // 用户手写的「进入安全态」查的是他自己勾的那几项，不是动词的声明。
++        // <b>手写的那份更该查</b>：动词声明是我们写的、审过的，
++        // 用户勾的没有任何人看过，而它同样会在半夜被执行。
++        var authored = string.Equals(
++            operation.Id, SafetyOperations.SafeState, StringComparison.Ordinal);
++
++        var plan = authored ? SafeAction.FromArguments(step.Arguments) : operation.SafeStateOnFault;
++
++        if (plan is null || plan.IsEmpty)
++        {
++            return;
++        }
++
++        foreach (var (capability, level, action) in plan.RequiredCapabilities())
++        {
++            if (index.Supports(capability))
++            {
++                continue;
++            }
++
++            // 「做得到就做」的缺口攒起来，整份方法末尾合成一条。
++            if (level != SafeActionLevel.Required)
++            {
++                var seen = bestEffortGaps.TryGetValue(capability, out var gap) ? gap.Steps : 0;
++                bestEffortGaps[capability] = (action, seen + 1);
++
++                continue;
++            }
++
++            // 「必须做到」的缺口一步一条，而且要指得到那一步：
++            // 这是要改的地方，不是要知道的事。
++            issues.Add(new ReadinessIssue(
++                IssueSeverity.Error,
++                authored
++                    ? $"「{sequence.Name}」的「{step.DisplayName}」要求{action}，"
++                        + "台面上没有任何设备做得到"
++                    : $"「{sequence.Name}」的「{step.DisplayName}」失败时必须{action}，"
++                        + "台面上没有任何设备做得到",
++                authored
++                    ? $"换一台能{action}的设备，或者把这一步里这一项去掉"
++                    : $"换一台能{action}的设备。这一步的失败处置少了这一项就不成立——"
++                        + "真出事的时候没有第二个方案，而那时候多半也没有人在",
++                sequence.Id, step.Id));
++        }
++    }
++
+     private static void CheckFixedAssignment(
+         ProcessSequence sequence,
+         ProcessStep step,
+diff --git a/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs b/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs
+index 4674a54..7b4dc41 100644
+--- a/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs
++++ b/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs
+@@ -1,3 +1,4 @@
++using BioFoundry.Next.Core.Alarms;
+ using BioFoundry.Next.Core.Capabilities;
+ using BioFoundry.Next.Core.Values;
+ using BioFoundry.Next.Core.Workcell;
+@@ -53,7 +54,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Shape = OperationShape.Discrete,
+             // 惰性气氛没建立起来就往下走，后面的步骤可能直接是事故。
+             DefaultTolerance = TimingTolerance.Critical,
+-            RequiresSafeStateOnFault = true,
++            SafeStateOnFault = SafeAction.Standard with { KeepInert = SafeActionLevel.Required },
+             Parameters =
+             [
+                 new("气体", "惰性气体", ValueKind.Choice, IsRequired: true,
+@@ -72,7 +73,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             RequiredCapability = CapabilityIds.Reflux,
+             Description = "在溶剂沸点维持回流一段时间",
+             Shape = OperationShape.Hold,
+-            RequiresSafeStateOnFault = true,
++            SafeStateOnFault = SafeAction.Standard,
+             Parameters =
+             [
+                 new("溶剂", "回流溶剂", ValueKind.Material, IsRequired: true),
+@@ -90,7 +91,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             RequiredCapability = CapabilityIds.ThermalControl,
+             Description = "按设定速率把反应位调到目标温度",
+             Shape = OperationShape.Ramp,
+-            RequiresSafeStateOnFault = true,
++            SafeStateOnFault = SafeAction.Standard,
+             Parameters =
+             [
+                 new("目标温度", "目标温度", ValueKind.Number, Unit: "°C", IsRequired: true),
+@@ -106,7 +107,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             RequiredCapability = CapabilityIds.ThermalControl,
+             Description = "在目标温度维持一段时间",
+             Shape = OperationShape.Hold,
+-            RequiresSafeStateOnFault = true,
++            SafeStateOnFault = SafeAction.Standard,
+             Parameters =
+             [
+                 new("温度", "保持温度", ValueKind.Number, Unit: "°C", IsRequired: true),
+@@ -160,7 +161,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Shape = OperationShape.Ramp,
+             // 「0°C 下 30 分钟滴完」这类要求超时不是慢一点，是放热失控。
+             DefaultTolerance = TimingTolerance.Critical,
+-            RequiresSafeStateOnFault = true,
++            SafeStateOnFault = SafeAction.Standard,
+             Parameters =
+             [
+                 new("物料", "加什么", ValueKind.Material, IsRequired: true),
+@@ -183,7 +184,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Description = "加入淬灭剂终止反应",
+             Shape = OperationShape.Ramp,
+             DefaultTolerance = TimingTolerance.Critical,
+-            RequiresSafeStateOnFault = true,
++            SafeStateOnFault = SafeAction.Standard with { Vent = SafeActionLevel.IfAvailable },
+             Parameters =
+             [
+                 new("淬灭剂", "用什么淬灭", ValueKind.Material, IsRequired: true),
+@@ -257,7 +258,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             IsFlowOnly = true,
+             Description = "按设定流量输送物料。流量可以爬坡",
+             Shape = OperationShape.Ramp,
+-            RequiresSafeStateOnFault = true,
++            SafeStateOnFault = SafeAction.Pressurised,
+             Parameters =
+             [
+                 new("物料", "送什么", ValueKind.Material, IsRequired: true),
+@@ -276,7 +277,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Description = "在设定温度下维持停留时间。停留时间由流量与反应器体积决定",
+             Shape = OperationShape.Hold,
+             DefaultTolerance = TimingTolerance.Critical,
+-            RequiresSafeStateOnFault = true,
++            SafeStateOnFault = SafeAction.Pressurised,
+             Parameters =
+             [
+                 new("温度", "反应器温度", ValueKind.Number, Unit: "°C", IsRequired: true),
+@@ -293,7 +294,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             IsFlowOnly = true,
+             Description = "维持流路压力，决定溶剂能否过热运行",
+             Shape = OperationShape.Hold,
+-            RequiresSafeStateOnFault = true,
++            SafeStateOnFault = SafeAction.Pressurised,
+             Parameters =
+             [
+                 new("背压", "背压", ValueKind.Number, Unit: "bar", IsRequired: true,
+@@ -570,7 +571,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Description = "块里的步骤出错时，按这里写的办法处置",
+             Shape = OperationShape.Discrete,
+             DefaultTolerance = TimingTolerance.Critical,
+-            RequiresSafeStateOnFault = true,
++            SafeStateOnFault = SafeAction.Standard,
+             IsContainer = true,
+             Parameters =
+             [
+@@ -617,7 +618,8 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Parameters =
+             [
+                 new("级别", "级别", ValueKind.Choice, IsRequired: true,
+-                    DefaultValue: "警告", Choices: ["提示", "警告", "故障"]),
++                    DefaultValue: "警告", Choices: AlarmLevels.AuthorableNames,
++                    Note: "「安全停车」「急停」不在这里：那是系统对整个台面的判断，不该由某一步自己声明——写这一步的人不知道台面上还有谁在跑"),
+                 new("消息", "写什么", ValueKind.Text, IsRequired: true,
+                     Note: "写给半夜收到推送的人看。「异常」这种词等于什么都没说"),
+                 new("是否中断", "报完还继续吗", ValueKind.Choice,
+@@ -633,7 +635,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Description = "中断这条工序并进入安全态",
+             Shape = OperationShape.Discrete,
+             DefaultTolerance = TimingTolerance.Critical,
+-            RequiresSafeStateOnFault = true,
++            SafeStateOnFault = SafeAction.Standard,
+             Parameters =
+             [
+                 new("消息", "为什么中断", ValueKind.Text, IsRequired: true),
+diff --git a/src/next/BioFoundry.Next.Core/Processes/ProcessOperation.cs b/src/next/BioFoundry.Next.Core/Processes/ProcessOperation.cs
+index 173e454..9511ff9 100644
+--- a/src/next/BioFoundry.Next.Core/Processes/ProcessOperation.cs
++++ b/src/next/BioFoundry.Next.Core/Processes/ProcessOperation.cs
+@@ -1,3 +1,4 @@
++using BioFoundry.Next.Core.Alarms;
+ using BioFoundry.Next.Core.Values;
+ using BioFoundry.Next.Core.Workcell;
+ 
+@@ -209,15 +210,32 @@ public sealed record ProcessOperation
+     public bool IsWorkflow => RequiredCapability is null;
+ 
+     /// <summary>
+-    /// 这一步失败时是否需要立刻进入安全态，而不是停下来等人。
++    /// 这一步失败时预先备好的安全动作。<c>null</c> 表示停下来等人就行。
+     /// </summary>
+     /// <remarks>
+     /// 放热失控、超压、失去惰性气氛，都不能"暂停并弹窗问操作员"——
+-    /// 等人来看的那几十秒就是事故。这一位标出哪些操作的失败必须触发
+-    /// 自动的切热 / 停加料 / 泄压。GBG 的错误处理全是"暂停并询问"，
++    /// 等人来看的那几十秒就是事故。GBG 的错误处理全是"暂停并询问"，
+     /// 那套模型在化学里不够用。
++    ///
++    /// <b>原来这里是一个 bool，而那个 bool 没有任何读它的地方。</b>
++    /// 十一个动词上标着 true，谁也不做什么——一个没人读的安全标志
++    /// 比没有更糟，它让人以为这件事已经有人管了。
++    /// 换成动作集之后，<c>ReadinessValidator</c> 会在开跑之前
++    /// 逐项核对这个台面做不做得到。
+     /// </remarks>
+-    public bool RequiresSafeStateOnFault { get; init; }
++    public SafeAction? SafeStateOnFault { get; init; }
++
++    /// <summary>
++    /// 这一步失败时报到哪一级。
++    /// </summary>
++    /// <remarks>
++    /// 缺省是<b>故障</b>：这一条工序停下，台面上别的工序继续。
++    /// 调到「安全停车」的门槛应当很高——那会连累所有不相干的活。
++    /// </remarks>
++    public AlarmLevel FaultLevel { get; init; } = AlarmLevel.Fault;
++
++    /// <summary>失败时有备好的动作要执行。</summary>
++    public bool RequiresSafeStateOnFault => SafeStateOnFault is { IsEmpty: false };
+ }
+ 
+ /// <summary>流程操作目录。</summary>
+diff --git a/src/next/README.md b/src/next/README.md
+index bd8e49c..de6043e 100644
+--- a/src/next/README.md
++++ b/src/next/README.md
+@@ -421,11 +421,20 @@ stack），在仪器配置窗口里设，也不是台面上的东西。
+ | 2 | 配方 / 批次 两层 | ✅ `Recipe`（变量 + 步骤模板 + 版本 + 签名）、`Batch`（逐位映射 / 全因子 / 工作单）、`BatchExpander`、`BatchMaterializer`、操作参数声明 |
+ | 3 | 能力绑定 | ✅ `CapabilityGrant` + `CapabilityLimit`（范围、单位、分度、并发）、`CapabilityMatcher`（带原因分类）、`DeckCapabilityIndex`、`ReadinessValidator`；22 个动词各自声明所需能力，16 台内置设备各自声明限值；`InstrumentCategory` 降为纯显示 |
+ | 4 | Zone / 可寻址位 | ✅ `Zone` + `ZoneGroup`（`Linear` / `Grid` 两种工厂）；`BatchTarget` 与 `ProcessSequence` 都带三段地址；并发数由位数决定；位号存在性、目标位重复、位号类参数三项校验 |
+-| 5 | 报警状态机 | 待做：提示 / 警告 / 故障 / 安全停车 / 急停；`RequiresSafeStateOnFault` 从一个 bool 变成一组预先备好的安全动作 |
++| 5 | 报警状态机 | ✅ `AlarmLevel` 五级（提示 / 警告 / 故障 / 安全停车 / 急停）+ `AlarmResponse` 一张表定义每一级的处置；`RequiresSafeStateOnFault` 由 bool 换成 `SafeAction`（三态：不做 / 做得到就做 / 必须做到）；`ReadinessValidator` 开跑前逐项核对台面做不做得到 |
+ 
+-第 5 条的要点先记在这里：黑灯场景下**安全动作必须在危险步骤开始<i>之前</i>就备好**。
++第 5 条的要点：黑灯场景下**安全动作必须在危险步骤开始<i>之前</i>就备好**。
+ 故障时才去想该怎么办是不成立的——会坏的那部分正是"想"这件事本身。
+ 
++落到代码上就是 `ReadinessValidator.CheckSafeState`：一个滴加步骤声明了"失败就泄压"，
++而台面上没有任何设备能泄压——这件事今天不会有任何症状，编辑器不报、批次能发、排程排得开，
++一直到某个凌晨三点真的失控，运行层去找泄压的设备，找不到。
++
++三态（`SafeActionLevel`）是为了不把这个判断交给一条通用规则：带压流动体系没有泄压能力是错，
++常压批式反应没有则不是，而这个判断只有写动词的人做得了。「做得到就做」的缺口整份方法只说一条——
++逐步说的话一份七步的流动方法会打出七条一模一样的黄字，而人对重复黄字只有一种反应：
++学会不看这个面板，连同里面的红字一起。
++
+ ## 与设计稿的有意偏离
+ 
+ 设计稿 `gbgscheduler.html` 里品牌名是 "Green Button Go"——那是 BioSero 的产品名和商标，
+-- 
+2.43.0
+

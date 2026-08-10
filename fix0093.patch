@@ -1,0 +1,161 @@
+From fe46a0129871df741f8981d636d347ac7b600023 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 10 Aug 2026 12:19:37 +0000
+Subject: [PATCH] =?UTF-8?q?=E6=8B=96=E5=8A=A8=E4=B8=AD=E7=9A=84=E7=BC=A9?=
+ =?UTF-8?q?=E7=95=A5=E5=9B=BE=E4=B9=9F=E5=8E=BB=E6=8E=89=E5=BA=95=E8=89=B2?=
+ =?UTF-8?q?=EF=BC=8C=E5=92=8C=E8=90=BD=E5=88=B0=E5=8F=B0=E9=9D=A2=E4=B8=8A?=
+ =?UTF-8?q?=E4=B9=8B=E5=90=8E=E9=95=BF=E5=BE=97=E4=B8=80=E6=A0=B7?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+拖着的时候是一块淡绿底 + 2px 绿框的"预览块"，松手之后变成一台没有
+底色的设备——中途换了一套视觉语言。人对位置靠的正是拖动时看到的
+那个形状，松手那一瞬间东西变了样，前面对的位置就白对了。
+
+现在拖的就是设备图本身，只留一圈占地线，颜色用台面悬停时同一个
+Accent.Bright，厚度也一样是 1（2px 的框在小设备上会把图挤掉一圈）。
+图的 Margin 从 6 改成 1，和落好之后那一台一致，否则松手时图会"胀"一下。
+
+尺寸不再设 48 × 36 的下限。原来那个下限的理由是"太小了看不清是什么"，
+但那圈线画的是这台设备占多大地方，撑到下限之后它就在说谎，
+而"放不放得下"正是拖动过程中唯一要回答的问题。缩得太小的时候，
+台面上已经放着的那些也一样小——看不清是缩放的事，该去解决的是缩放。
+
+DragGhost.Background / DragGhost.Border 两个色值随之删掉。
+---
+ .../Themes/Controls.axaml                     | 21 +++++++++++++------
+ .../Themes/Tokens.axaml                       |  7 +++++--
+ .../Views/Layout/LayoutView.axaml             |  9 +++++---
+ .../Views/Layout/LayoutView.axaml.cs          | 11 +++++++---
+ src/next/ROADMAP.md                           | 11 ++++++----
+ 5 files changed, 41 insertions(+), 18 deletions(-)
+
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+index d10816c..60f9ca5 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+@@ -480,13 +480,22 @@
+     <Setter Property="Background" Value="{StaticResource Accent.Wash}" />
+   </Style>
+ 
+-  <!-- 拖动时跟随指针的仪器缩略图。按台面当前缩放显示真实占地大小，
+-       这样松手之前就能看出它有多大、放不放得下。 -->
++  <!--
++    拖动时跟随指针的设备缩略图。
++
++    <b>和落到台面上之后长得一样：设备图本身，没有底色。</b>
++    原来是一块淡绿底 + 2px 绿框的"预览块"，那是在拖动过程中临时换一套
++    视觉语言——松手的一瞬间东西就变了样，而人本来是照着拖动时看到的
++    那个形状在对位置的。
++
++    只留一圈线，用的是台面上悬停时那一圈同样的颜色（Accent.Bright）：
++    它画的是这台设备的实际占地，松手前就能看出放不放得下。
++    厚度也和那一圈一样是 1——2px 的框在小设备上会把图挤掉一圈。
++  -->
+   <Style Selector="Border.dragGhost">
+-    <Setter Property="Background" Value="{StaticResource DragGhost.Background}" />
+-    <Setter Property="BorderBrush" Value="{StaticResource DragGhost.Border}" />
+-    <Setter Property="BorderThickness" Value="2" />
+-    <Setter Property="Opacity" Value="0.85" />
++    <Setter Property="Background" Value="Transparent" />
++    <Setter Property="BorderBrush" Value="{StaticResource Accent.Bright}" />
++    <Setter Property="BorderThickness" Value="1" />
+     <Setter Property="IsHitTestVisible" Value="False" />
+   </Style>
+ 
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
+index c50a21b..303eed2 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
+@@ -310,8 +310,11 @@
+   <SolidColorBrush x:Key="Issue.BadgeForeground" Color="{StaticResource Palette.White}" />
+ 
+   <!-- 拖动时跟随指针的仪器缩略图 -->
+-  <SolidColorBrush x:Key="DragGhost.Background" Color="#f2fbf4" />
+-  <SolidColorBrush x:Key="DragGhost.Border" Color="{StaticResource Palette.Green400}" />
++  <!--
++    DragGhost.Background / DragGhost.Border 都删了：拖动中的缩略图
++    不再是一块带底色的预览块，而就是设备图本身 + 一圈占地线，
++    那圈线用台面悬停时同一个 Accent.Bright，不另开颜色。
++  -->
+ 
+   <!-- 警示。用于"尺寸未核实"这类必须说出来但不阻断操作的提示 -->
+   <SolidColorBrush x:Key="Warning.Wash" Color="#fdf6e3" />
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
+index 29054af..5d53ed1 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
+@@ -716,12 +716,15 @@
+   </Grid>
+ 
+   <!--
+-    拖动浮层。盖在整页之上、不参与命中测试，只负责显示跟随指针的仪器缩略图。
+-    缩略图按台面当前缩放显示真实占地大小——松手之前就能看出它有多大、放不放得下。
++    拖动浮层。盖在整页之上、不参与命中测试，只负责显示跟随指针的设备缩略图。
++    按台面当前缩放显示真实占地大小——松手之前就能看出它有多大、放不放得下。
++
++    Margin 取 1，和台面上落好之后那一台一致：拖着的时候看到多大，
++    松手之后就是多大。原来是 6，松手的一瞬间图会"胀"一下。
+   -->
+   <Canvas x:Name="DragOverlay" IsHitTestVisible="False">
+     <Border x:Name="DragGhost" Classes="dragGhost" IsVisible="False">
+-      <Image x:Name="DragGhostImage" Stretch="Uniform" Margin="6" />
++      <Image x:Name="DragGhostImage" Stretch="Uniform" Margin="1" />
+     </Border>
+   </Canvas>
+ 
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml.cs b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml.cs
+index dce89b1..9df7081 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml.cs
++++ b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml.cs
+@@ -197,9 +197,14 @@ public partial class LayoutView : UserControl
+ 
+         _dragGhostImage.Source = (IImage?)item.Photo ?? FindShape(definition.ShapeKey);
+ 
+-        // 按台面当前缩放给出真实占地大小。太小时给个下限，否则看不清是什么。
+-        _dragGhost.Width = Math.Max(48, definition.WidthInMillimeters * scale);
+-        _dragGhost.Height = Math.Max(36, definition.DepthInMillimeters * scale);
++        // 就是真实占地乘当前缩放，<b>不设下限</b>。
++        //
++        // 原来有个 48 × 36 的下限，理由是"太小了看不清是什么"。但那圈线画的是
++        // 这台设备占多大地方，撑到下限之后它就在说谎——而"放不放得下"正是
++        // 拖动过程中唯一要回答的问题。缩得太小的时候台面上已经放着的那些
++        // 也一样小，看不清是缩放的事，该去解决的是缩放。
++        _dragGhost.Width = definition.WidthInMillimeters * scale;
++        _dragGhost.Height = definition.DepthInMillimeters * scale;
+         _dragGhost.IsVisible = true;
+     }
+ 
+diff --git a/src/next/ROADMAP.md b/src/next/ROADMAP.md
+index a4dc787..90c889a 100644
+--- a/src/next/ROADMAP.md
++++ b/src/next/ROADMAP.md
+@@ -6,8 +6,7 @@ README 说为什么这么设计，这里说做到哪儿了。
+ 
+ 状态：✅ 完成 · 🚧 进行中 · ⬜ 未开始 · ❓ 待你确认
+ 
+-最后更新：配方页动词库和台面联动——做不了的打记号不禁用、「只看台面」筛选、
+-切页不再丢掉正在编的配方和撤销栈
++最后更新：拖动中的缩略图也去掉底色，和落到台面上之后长得一样
+ 
+ ---
+ 
+@@ -58,8 +57,12 @@ README 说为什么这么设计，这里说做到哪儿了。
+   占地那圈线改成悬停 / 选中时才出现的一层 `.deckRing`——
+   **叠在图上、不占布局**，否则线一出现内容区就缩一圈，
+   鼠标扫过台面时每台设备都会抖一下
+-- ✅ **拖动缩略图用设备照片**，缺图才回落矢量。外面那个淡绿框保留——
+-  台面上的仪器现在没有底色了，"还没落下"和"已经落下"要能一眼分开
++- ✅ **拖动缩略图和落到台面上之后长得一样**：设备照片本身，没有底色，
++  只留一圈占地线，颜色用台面悬停时同一个 Accent.Bright。
++  拖动中途换一套视觉语言的话，松手那一瞬间东西就变了样，
++  而人本来是照着拖动时看到的形状在对位置。
++  尺寸<b>不设下限</b>——那圈线画的是实际占地，撑到下限之后它就在说谎，
++  而"放不放得下"正是拖动过程中唯一要回答的问题
+ - ⬜ 设备库还是按功能分组（反应与温控 / 加料与转移 …）。按驱动来源看
+   （自研 8 / SiLA 3 / flowchem 4）是接驱动时才需要的另一个视角，
+   等真接驱动时再决定是换分组还是加一个筛选
+-- 
+2.43.0
+

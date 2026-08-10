@@ -1,0 +1,952 @@
+From 421e4e6b52da10bcec1a893b62bad46eee152b29 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 9 Aug 2026 08:30:12 +0000
+Subject: [PATCH] =?UTF-8?q?Layout=20=E7=AC=AC=E5=9B=9B=E5=88=80=EF=BC=9A?=
+ =?UTF-8?q?=E5=90=B8=E9=99=84=E5=AF=B9=E9=BD=90=20+=20=E9=94=AE=E7=9B=98?=
+ =?UTF-8?q?=E5=BE=AE=E8=B0=83?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+摆位现在不需要手算毫米了。这一刀直接冲着"降低方法编辑门槛"去——
+客户工程师挪一台仪器时，不该被迫去属性面板里填坐标。
+
+吸附对齐
+- 拖动时自动对齐：台面左/中/右、上/中/下，以及其他每台仪器的
+  左边缘/中线/右边缘、上边缘/中线/下边缘
+- 命中的那条线用品红参考线画出来，松手即消失
+- 容差定在屏幕像素（6px），用的时候按当前缩放换算成毫米。
+  定成毫米的话放大到 400% 会满台面乱吸，缩小到 25% 又几乎吸不上
+- 取容差内最近的一对，不是取第一个命中的——取第一个会让结果
+  依赖遍历顺序，看起来就是随机跳
+- 左下角工具条可整体开关，拖动时按住 Alt 临时关闭
+- 算法放在 Core 的 DeckSnapper，纯函数、不碰 UI
+
+键盘微调
+- 方向键 1mm，Shift + 方向键 10mm，Delete 删除，Esc 取消选中
+- 微调刻意不走吸附：要的就是精确步长，被吸附拽走就没法做精细调整
+- 键盘走隧道路由。方向键默认被拿去做焦点导航，冒泡阶段再处理已经晚了
+- 焦点在输入框里时让给输入框，改坐标时按左右不能顺带把仪器挪走
+- 快捷键写在属性面板里——台面上没有任何视觉线索能让人猜到方向键可用
+
+其他
+- 从仪器库拖进来的落点也吸附；但点击放置那条路径不吸附，
+  因为它靠 40mm 递增来错开已有仪器，吸附会把它们又拉回中心叠在一起
+- 放置坐标从取整改成保留 0.1mm，否则吸附到别人中线时会被取整推开
+- 参考线在缩放变化、换方法、松手时都清掉——它只在拖动过程中有意义
+
+吸附口径与 Deck.Clamp 一致，都按未旋转的占地矩形算。两处必须一致，
+否则会出现"吸到边缘又被 Clamp 推回来"的抖动。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../Workcell/DeckSnapper.cs                   | 116 ++++++++
+ .../Themes/Tokens.axaml                       |   8 +
+ .../Layout/AlignmentGuideViewModel.cs         |  41 +++
+ .../ViewModels/Layout/LayoutViewModel.cs      | 182 +++++++++++-
+ .../Views/Layout/LayoutView.axaml             | 262 ++++++++++--------
+ .../Views/Layout/LayoutView.axaml.cs          |  62 ++++-
+ src/next/README.md                            |   6 +-
+ 7 files changed, 556 insertions(+), 121 deletions(-)
+ create mode 100644 src/next/BioFoundry.Next.Core/Workcell/DeckSnapper.cs
+ create mode 100644 src/next/BioFoundry.Next.Desktop/ViewModels/Layout/AlignmentGuideViewModel.cs
+
+diff --git a/src/next/BioFoundry.Next.Core/Workcell/DeckSnapper.cs b/src/next/BioFoundry.Next.Core/Workcell/DeckSnapper.cs
+new file mode 100644
+index 0000000..37ac73a
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Core/Workcell/DeckSnapper.cs
+@@ -0,0 +1,116 @@
++namespace BioFoundry.Next.Core.Workcell;
++
++/// <summary>台面上的一块占地矩形（毫米）。</summary>
++/// <remarks>
++/// 按**未旋转**的占地算，和 <see cref="Deck.Clamp"/> 保持同一套口径。
++/// 旋转后的真实包围盒更大，这里不追求精确——吸附是为了让人不用手算毫米，
++/// 不是碰撞检测。两处口径必须一致，否则会出现"吸附到边缘却被 Clamp 推回来"的抖动。
++/// </remarks>
++public readonly record struct FootprintRect(double Left, double Top, double Width, double Depth)
++{
++    public double Right => Left + Width;
++
++    public double Bottom => Top + Depth;
++
++    public double CenterX => Left + Width / 2;
++
++    public double CenterY => Top + Depth / 2;
++}
++
++/// <summary>吸附结果。两条参考线各自可能没有。</summary>
++/// <param name="LeftInMillimeters">吸附后的左上角横坐标。</param>
++/// <param name="TopInMillimeters">吸附后的左上角纵坐标。</param>
++/// <param name="VerticalGuideInMillimeters">命中的竖直参考线位置，没吸上则为 null。</param>
++/// <param name="HorizontalGuideInMillimeters">命中的水平参考线位置，没吸上则为 null。</param>
++public readonly record struct SnapOutcome(
++    double LeftInMillimeters,
++    double TopInMillimeters,
++    double? VerticalGuideInMillimeters,
++    double? HorizontalGuideInMillimeters);
++
++/// <summary>
++/// 拖动时的对齐吸附。
++/// </summary>
++/// <remarks>
++/// 做成纯函数（无状态、不碰 UI）是因为这是最容易算错、也最需要单独验证的一块。
++/// 两个方向完全独立：横向吸左边/中线/右边，纵向吸上边/中线/下边，互不影响。
++/// </remarks>
++public static class DeckSnapper
++{
++    public static SnapOutcome Snap(
++        FootprintRect moving,
++        IReadOnlyList<FootprintRect> others,
++        double deckWidthInMillimeters,
++        double deckDepthInMillimeters,
++        double toleranceInMillimeters)
++    {
++        if (toleranceInMillimeters <= 0)
++        {
++            return new SnapOutcome(moving.Left, moving.Top, null, null);
++        }
++
++        // 台面本身的三条基准线：左边缘、中线、右边缘（纵向同理）。
++        // 台面中线单列出来，是因为"把这台仪器摆正中间"是个高频意图，
++        // 靠手填毫米很难对准。
++        var targetsX = new List<double>(3 + others.Count * 3)
++        {
++            0, deckWidthInMillimeters / 2, deckWidthInMillimeters
++        };
++
++        var targetsY = new List<double>(3 + others.Count * 3)
++        {
++            0, deckDepthInMillimeters / 2, deckDepthInMillimeters
++        };
++
++        foreach (var other in others)
++        {
++            targetsX.Add(other.Left);
++            targetsX.Add(other.CenterX);
++            targetsX.Add(other.Right);
++
++            targetsY.Add(other.Top);
++            targetsY.Add(other.CenterY);
++            targetsY.Add(other.Bottom);
++        }
++
++        var x = FindBest([moving.Left, moving.CenterX, moving.Right], targetsX, toleranceInMillimeters);
++        var y = FindBest([moving.Top, moving.CenterY, moving.Bottom], targetsY, toleranceInMillimeters);
++
++        return new SnapOutcome(
++            moving.Left + (x?.Delta ?? 0),
++            moving.Top + (y?.Delta ?? 0),
++            x?.Guide,
++            y?.Guide);
++    }
++
++    /// <summary>
++    /// 在容差内找最近的一对「移动边 ↔ 目标线」。
++    /// </summary>
++    /// <remarks>
++    /// 取最近而不是取第一个命中：仪器挨得近的时候，左边缘和中线可能同时落在容差内，
++    /// 取第一个会让吸附结果取决于遍历顺序，看起来就是"随机跳"。
++    /// </remarks>
++    private static (double Delta, double Guide)? FindBest(
++        double[] movingEdges, IReadOnlyList<double> targets, double tolerance)
++    {
++        var bestDistance = double.MaxValue;
++        (double Delta, double Guide) best = default;
++
++        foreach (var target in targets)
++        {
++            foreach (var edge in movingEdges)
++            {
++                var delta = target - edge;
++                var distance = Math.Abs(delta);
++
++                if (distance <= tolerance && distance < bestDistance)
++                {
++                    bestDistance = distance;
++                    best = (delta, target);
++                }
++            }
++        }
++
++        return bestDistance <= tolerance ? best : null;
++    }
++}
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
+index 69e1f8d..ca1bb93 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
+@@ -28,6 +28,11 @@
+   <Color x:Key="Palette.Blue500">#1a91d6</Color>
+   <Color x:Key="Palette.BlueWash">#eef7fc</Color>
+ 
++  <!-- 对齐参考线专用。刻意选一个界面上别处都不用的色相：
++       参考线要一眼可辨、且不能被误认成选中态（绿）或窗体色（紫）。
++       各家设计工具用品红做参考线也是这个理由。 -->
++  <Color x:Key="Palette.Magenta500">#e0179b</Color>
++
+   <Color x:Key="Palette.Amber500">#dba32c</Color>
+   <Color x:Key="Palette.Amber700">#b5851f</Color>
+   <Color x:Key="Palette.Red600">#e02020</Color>
+@@ -199,6 +204,9 @@
+   <SolidColorBrush x:Key="RotateHandle.Foreground" Color="{StaticResource Palette.Purple700}" />
+   <SolidColorBrush x:Key="RotateHandle.Background" Color="{StaticResource Palette.White}" />
+ 
++  <!-- 拖动时的对齐参考线 -->
++  <SolidColorBrush x:Key="Guide.Stroke" Color="{StaticResource Palette.Magenta500}" />
++
+   <!-- 拖动时跟随指针的仪器缩略图 -->
+   <SolidColorBrush x:Key="DragGhost.Background" Color="#f2fbf4" />
+   <SolidColorBrush x:Key="DragGhost.Border" Color="{StaticResource Palette.Green400}" />
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/AlignmentGuideViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/AlignmentGuideViewModel.cs
+new file mode 100644
+index 0000000..94579fc
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/AlignmentGuideViewModel.cs
+@@ -0,0 +1,41 @@
++namespace BioFoundry.Next.Desktop.ViewModels.Layout;
++
++/// <summary>拖动时显示的一条对齐参考线。</summary>
++/// <remarks>
++/// 直接给像素矩形，视图只负责摆——和台面上的仪器一个路子，
++/// 不在 XAML 里挂转换器算坐标。
++///
++/// 线画满整个台面宽/高，而不是只连接对齐的两台仪器。
++/// 后者更精致，但需要算出参与对齐的所有对象的包围范围；
++/// 画满一条在这个尺度下已经足够看清"对上了"，先取简单可靠的那个。
++/// </remarks>
++public sealed class AlignmentGuideViewModel
++{
++    private const double ThicknessInPixels = 1;
++
++    public AlignmentGuideViewModel(bool isVertical, double positionInPixels, double lengthInPixels)
++    {
++        if (isVertical)
++        {
++            Left = positionInPixels;
++            Top = 0;
++            Width = ThicknessInPixels;
++            Height = lengthInPixels;
++        }
++        else
++        {
++            Left = 0;
++            Top = positionInPixels;
++            Width = lengthInPixels;
++            Height = ThicknessInPixels;
++        }
++    }
++
++    public double Left { get; }
++
++    public double Top { get; }
++
++    public double Width { get; }
++
++    public double Height { get; }
++}
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs
+index 30584c5..d210213 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs
+@@ -21,6 +21,22 @@ public sealed class LayoutViewModel : ObservableObject
+     public const double MinZoom = 0.25;
+     public const double MaxZoom = 8.0;
+ 
++    /// <summary>
++    /// 吸附容差，单位是**屏幕像素**。
++    /// </summary>
++    /// <remarks>
++    /// 定在像素而不是毫米：用户感知的是"指针离那条线还有多远"，
++    /// 这个距离在屏幕上应该恒定。定成毫米的话，放大到 400% 时容差会大得
++    /// 满台面乱吸，缩小到 25% 时又几乎吸不上。
++    /// </remarks>
++    private const double SnapToleranceInPixels = 6;
++
++    /// <summary>方向键单步（毫米）。</summary>
++    public const double FineStepInMillimeters = 1;
++
++    /// <summary>Shift + 方向键的粗调步长（毫米）。</summary>
++    public const double CoarseStepInMillimeters = 10;
++
+     private readonly IInstrumentCatalog _catalog;
+     private readonly IWorkcellSession _session;
+     private readonly Dictionary<string, InstrumentDefinition> _definitionsById = new(StringComparer.Ordinal);
+@@ -29,6 +45,7 @@ public sealed class LayoutViewModel : ObservableObject
+     private double _zoom = 1.0;
+     private bool _followViewport = true;
+     private bool _fillViewport = true;
++    private bool _snapEnabled = true;
+     private double _viewportWidth;
+     private double _viewportHeight;
+     private PlacedInstrumentViewModel? _selected;
+@@ -44,6 +61,7 @@ public sealed class LayoutViewModel : ObservableObject
+         ZoomOutCommand = new RelayCommand(() => Zoom /= 1.25);
+         ZoomResetCommand = new RelayCommand(ResetZoom);
+         ToggleFillModeCommand = new RelayCommand(ToggleFillMode);
++        ToggleSnapCommand = new RelayCommand(() => SnapEnabled = !SnapEnabled);
+         ClearSelectionCommand = new RelayCommand(() => Selected = null);
+ 
+         // 只订阅 ProgramChanged，不订阅 Changed。
+@@ -61,6 +79,9 @@ public sealed class LayoutViewModel : ObservableObject
+ 
+     public ObservableCollection<PlacedInstrumentViewModel> PlacedInstruments { get; } = new();
+ 
++    /// <summary>拖动过程中命中的对齐参考线。松手即清空。</summary>
++    public ObservableCollection<AlignmentGuideViewModel> Guides { get; } = new();
++
+     public RelayCommand DeleteSelectedCommand { get; }
+ 
+     public RelayCommand ZoomInCommand { get; }
+@@ -71,8 +92,33 @@ public sealed class LayoutViewModel : ObservableObject
+ 
+     public RelayCommand ToggleFillModeCommand { get; }
+ 
++    public RelayCommand ToggleSnapCommand { get; }
++
+     public RelayCommand ClearSelectionCommand { get; }
+ 
++    /// <summary>拖动时是否吸附对齐。</summary>
++    public bool SnapEnabled
++    {
++        get => _snapEnabled;
++        set
++        {
++            if (!Set(ref _snapEnabled, value))
++            {
++                return;
++            }
++
++            ClearGuides();
++            RaisePropertyChanged(nameof(SnapModeText));
++            RaisePropertyChanged(nameof(SnapModeTip));
++        }
++    }
++
++    public string SnapModeText => _snapEnabled ? "吸附" : "自由";
++
++    public string SnapModeTip => _snapEnabled
++        ? "已开启吸附：拖动时自动对齐台面边缘、中线和其他仪器。按住 Alt 可临时关闭"
++        : "已关闭吸附：拖动时不做任何对齐";
++
+     /// <summary>缩放倍数。1.0 表示台面正好铺满视口。</summary>
+     public double Zoom
+     {
+@@ -225,6 +271,7 @@ public sealed class LayoutViewModel : ObservableObject
+     private void RebuildFromSession()
+     {
+         Selected = null;
++        ClearGuides();
+ 
+         // 先断订阅再清空。模型比这些视图模型活得久，不断开就会越切页面挂得越多。
+         foreach (var stale in PlacedInstruments)
+@@ -277,14 +324,17 @@ public sealed class LayoutViewModel : ObservableObject
+             top += stepInMillimeters;
+         }
+ 
+-        PlaceAt(definition, left, top);
++        // 这里刻意不吸附：上面那个 while 就是为了错开已有仪器，
++        // 吸附会把它又拉回中心，变成一堆仪器叠在一起。
++        PlaceAt(definition, left, top, allowSnap: false);
+     }
+ 
+     /// <summary>把一个型号放到指定毫米坐标（拖拽落点走这里）。</summary>
+     /// <param name="centerOnPoint">true 表示传入的是希望的中心点，会换算成左上角。</param>
++    /// <param name="allowSnap">落点是否吸附对齐。</param>
+     public PlacedInstrumentViewModel? PlaceAt(
+         InstrumentDefinition definition, double leftInMillimeters, double topInMillimeters,
+-        bool centerOnPoint = false)
++        bool centerOnPoint = false, bool allowSnap = true)
+     {
+         if (Deck is not { } deck)
+         {
+@@ -297,6 +347,15 @@ public sealed class LayoutViewModel : ObservableObject
+             topInMillimeters -= definition.DepthInMillimeters / 2;
+         }
+ 
++        if (allowSnap && _snapEnabled)
++        {
++            // 新仪器还不在列表里，用 Guid.Empty 当"排除谁都不排除"。
++            // Guid.NewGuid 不会产出 Empty，不会误伤已有仪器。
++            (leftInMillimeters, topInMillimeters) = ApplySnap(
++                Guid.Empty, leftInMillimeters, topInMillimeters,
++                definition.WidthInMillimeters, definition.DepthInMillimeters);
++        }
++
+         var (left, top) = deck.Clamp(
+             leftInMillimeters, topInMillimeters,
+             definition.WidthInMillimeters, definition.DepthInMillimeters);
+@@ -304,8 +363,11 @@ public sealed class LayoutViewModel : ObservableObject
+         var model = new PlacedInstrument(Guid.NewGuid(), definition.Id)
+         {
+             InstanceName = deck.SuggestInstanceName(definition.Model),
+-            LeftInMillimeters = Math.Round(left),
+-            TopInMillimeters = Math.Round(top)
++
++            // 保留 0.1mm：吸附到别人的中线时落点可能是半毫米，
++            // 取整会把刚对齐上的边又推开一点点。
++            LeftInMillimeters = Math.Round(left, 1),
++            TopInMillimeters = Math.Round(top, 1)
+         };
+ 
+         deck.Instruments.Add(model);
+@@ -314,6 +376,9 @@ public sealed class LayoutViewModel : ObservableObject
+         PlacedInstruments.Add(viewModel);
+         Selected = viewModel;
+ 
++        // 放完就把参考线收掉：它是拖动过程中的反馈，不是放置结果的一部分。
++        ClearGuides();
++
+         RaisePropertyChanged(nameof(IsEmpty));
+         AppLog.Info($"放置仪器 {model.InstanceName} ({definition.Id}) @ {model.LeftInMillimeters},{model.TopInMillimeters} mm");
+ 
+@@ -325,13 +390,29 @@ public sealed class LayoutViewModel : ObservableObject
+         => _definitionsById.GetValueOrDefault(definitionId);
+ 
+     /// <summary>把一台仪器移到指定毫米坐标，自动约束在台面内。</summary>
+-    public void MoveTo(PlacedInstrumentViewModel instrument, double leftInMillimeters, double topInMillimeters)
++    /// <param name="allowSnap">
++    /// 拖动时传 true（吸附对齐），键盘微调传 false——
++    /// 微调要的就是精确的 1mm/10mm，被吸附拽走就没法用它做精细调整了。
++    /// </param>
++    public void MoveTo(PlacedInstrumentViewModel instrument, double leftInMillimeters, double topInMillimeters,
++        bool allowSnap = true)
+     {
+         if (Deck is not { } deck)
+         {
+             return;
+         }
+ 
++        if (allowSnap && _snapEnabled)
++        {
++            (leftInMillimeters, topInMillimeters) = ApplySnap(
++                instrument.Id, leftInMillimeters, topInMillimeters,
++                instrument.WidthInMillimeters, instrument.DepthInMillimeters);
++        }
++        else
++        {
++            ClearGuides();
++        }
++
+         var (left, top) = deck.Clamp(
+             leftInMillimeters, topInMillimeters,
+             instrument.WidthInMillimeters, instrument.DepthInMillimeters);
+@@ -340,6 +421,93 @@ public sealed class LayoutViewModel : ObservableObject
+         instrument.TopInMillimeters = Math.Round(top, 1);
+     }
+ 
++    /// <summary>键盘微调选中的仪器。</summary>
++    public void NudgeSelected(double deltaXInMillimeters, double deltaYInMillimeters)
++    {
++        if (Selected is not { } target)
++        {
++            return;
++        }
++
++        MoveTo(
++            target,
++            target.LeftInMillimeters + deltaXInMillimeters,
++            target.TopInMillimeters + deltaYInMillimeters,
++            allowSnap: false);
++    }
++
++    /// <summary>拖动结束时由视图调用。</summary>
++    public void ClearGuides()
++    {
++        if (Guides.Count > 0)
++        {
++            Guides.Clear();
++        }
++    }
++
++    /// <summary>算出吸附后的落点，并把命中的参考线放进 <see cref="Guides"/>。</summary>
++    private (double Left, double Top) ApplySnap(
++        Guid movingId, double left, double top, double width, double depth)
++    {
++        ClearGuides();
++
++        if (Deck is not { } deck || Scale <= 0)
++        {
++            return (left, top);
++        }
++
++        var others = new List<FootprintRect>(PlacedInstruments.Count);
++        foreach (var item in PlacedInstruments)
++        {
++            if (item.Id == movingId)
++            {
++                continue;
++            }
++
++            others.Add(new FootprintRect(
++                item.LeftInMillimeters, item.TopInMillimeters,
++                item.WidthInMillimeters, item.DepthInMillimeters));
++        }
++
++        var outcome = DeckSnapper.Snap(
++            new FootprintRect(left, top, width, depth),
++            others,
++            deck.WidthInMillimeters,
++            deck.DepthInMillimeters,
++            SnapToleranceInPixels / Scale);
++
++        var deckWidthInPixels = deck.WidthInMillimeters * Scale;
++        var deckDepthInPixels = deck.DepthInMillimeters * Scale;
++
++        if (outcome.VerticalGuideInMillimeters is { } verticalGuide)
++        {
++            Guides.Add(new AlignmentGuideViewModel(
++                isVertical: true,
++                InsideDeck(verticalGuide * Scale, deckWidthInPixels),
++                deckDepthInPixels));
++        }
++
++        if (outcome.HorizontalGuideInMillimeters is { } horizontalGuide)
++        {
++            Guides.Add(new AlignmentGuideViewModel(
++                isVertical: false,
++                InsideDeck(horizontalGuide * Scale, deckDepthInPixels),
++                deckWidthInPixels));
++        }
++
++        return (outcome.LeftInMillimeters, outcome.TopInMillimeters);
++    }
++
++    /// <summary>
++    /// 把参考线的像素位置收进台面范围内。
++    /// </summary>
++    /// <remarks>
++    /// 吸附到台面右边缘/下边缘时，线正好落在 extent 处——那已经在台面矩形之外，
++    /// 一条 1px 的线会整根看不见。往回收 1px 让它贴着边框内侧。
++    /// </remarks>
++    private static double InsideDeck(double positionInPixels, double extentInPixels)
++        => Math.Clamp(positionInPixels, 0, Math.Max(0, extentInPixels - 1));
++
+     /// <summary>设置旋转角，归一化到 [0, 360)。</summary>
+     public void Rotate(PlacedInstrumentViewModel instrument, double degrees)
+     {
+@@ -411,6 +579,10 @@ public sealed class LayoutViewModel : ObservableObject
+ 
+     private void ApplyScale()
+     {
++        // 参考线存的是算好的像素坐标，缩放一变就不对了。
++        // 它只在拖动过程中有意义，直接收掉，不去重算。
++        ClearGuides();
++
+         var scale = Scale;
+         foreach (var instrument in PlacedInstruments)
+         {
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
+index 8b9d795..1198ef3 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
+@@ -10,122 +10,149 @@
+   -->
+ 
+   <Panel>
+-
+-  <Grid ColumnDefinitions="Auto,*,Auto" Background="{StaticResource Page.Background}">
+-
+-    <!-- ============ 左栏：仪器库 ============ -->
+-    <!-- 没打开方法时整栏禁用。留着能点但点了没反应，就是老版本那种"空壳按钮"。 -->
+-    <Border Grid.Column="0" Width="{StaticResource Size.LibraryWidth}"
+-            IsEnabled="{Binding HasProgram}"
+-            Background="{StaticResource Library.Background}"
+-            BorderBrush="{StaticResource Panel.Border}" BorderThickness="0,0,1,0">
+-      <ScrollViewer>
+-        <ItemsControl x:Name="LibraryList" ItemsSource="{Binding Library}" Margin="0,6,0,40">
+-          <ItemsControl.ItemTemplate>
+-            <DataTemplate>
+-              <!-- 拖到台面上放到落点；直接点一下则放到台面中心。设计稿 .lib-item{cursor:grab} -->
+-              <Button Classes="libItem" Command="{Binding PlaceCommand}"
+-                      ToolTip.Tip="{Binding ToolTipText}">
+-                <StackPanel Width="88">
+-                  <Border Classes="libThumb">
+-                    <Image Width="76" Height="44"
+-                           Source="{Binding ShapeKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Shape.{0}'}" />
+-                  </Border>
+-                  <TextBlock Text="{Binding Vendor}" Classes="libCaption" />
+-                  <TextBlock Text="{Binding Model}" Classes="libCaption" FontWeight="Medium" />
+-                </StackPanel>
+-              </Button>
+-            </DataTemplate>
+-          </ItemsControl.ItemTemplate>
+-        </ItemsControl>
+-      </ScrollViewer>
+-    </Border>
+-
+-    <!-- ============ 中栏：台面 ============ -->
+-    <Grid Grid.Column="1">
+-
+-      <!-- SizeChanged 把视口尺寸告诉 ViewModel，由它算出"铺满"对应的比例 -->
+-      <ScrollViewer x:Name="Stage"
+-                    HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+-                    Background="{StaticResource Stage.Background}"
+-                    SizeChanged="OnStageSizeChanged">
+-        <!--
+-          指针交互统一在台面层处理：按下时靠 e.Source 往上找 DataContext
+-          判断点中了仪器、旋转手柄还是空白。这样不用和仪器按钮自身的点击处理抢事件，
+-          也不用把仪器换成 Border（换了就丢掉键盘焦点和无障碍支持）。
+-        -->
+-        <Panel x:Name="DeckSurface" Background="Transparent">
+-          <!-- 台面与外围同为白底，边界用极淡虚线。与设计稿一致：
+-               那边 stage 是纯白且不画台面矩形，所以等比留白看不出来。 -->
+-          <Border x:Name="DeckBounds" Classes="deck"
+-                  Width="{Binding DeckWidth}" Height="{Binding DeckHeight}">
+-
+-            <ItemsControl ItemsSource="{Binding PlacedInstruments}">
+-              <ItemsControl.ItemsPanel>
+-                <ItemsPanelTemplate>
+-                  <Canvas />
+-                </ItemsPanelTemplate>
+-              </ItemsControl.ItemsPanel>
+-
+-              <ItemsControl.Styles>
+-                <!-- 位置由毫米×缩放算好后直接给像素，这里只负责摆 -->
+-                <Style Selector="ItemsControl > ContentPresenter">
+-                  <Setter Property="Canvas.Left" Value="{Binding Left}" />
+-                  <Setter Property="Canvas.Top" Value="{Binding Top}" />
+-                </Style>
+-              </ItemsControl.Styles>
+-
+-              <ItemsControl.ItemTemplate>
+-                <DataTemplate>
+-                  <Button Classes="deckItem" Classes.selected="{Binding IsSelected}"
+-                          Width="{Binding Width}" Height="{Binding Height}"
+-                          ToolTip.Tip="{Binding FootprintText}">
+-                    <Button.RenderTransform>
+-                      <RotateTransform Angle="{Binding RotationInDegrees}" />
+-                    </Button.RenderTransform>
+-
+-                    <!-- 名称放顶部：底部中央要留给旋转手柄，窄仪器上两者会撞 -->
+-                    <Grid RowDefinitions="Auto,*">
+-                      <!-- 类别色条压在左边，与流程页的节点卡片保持同一套语言 -->
+-                      <Border Grid.Row="0" Grid.RowSpan="2" Width="6"
+-                              HorizontalAlignment="Left"
+-                              Background="{Binding CategoryKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Category.{0}'}" />
+-
+-                      <TextBlock Grid.Row="0" Text="{Binding InstanceName}"
+-                                 Classes="deckLabel" Margin="10,5,6,0" />
+-
+-                      <Image Grid.Row="1" Margin="10,2,6,6" Stretch="Uniform"
++    <Grid ColumnDefinitions="Auto,*,Auto" Background="{StaticResource Page.Background}">
++
++      <!-- ============ 左栏：仪器库 ============ -->
++      <!-- 没打开方法时整栏禁用。留着能点但点了没反应，就是老版本那种"空壳按钮"。 -->
++      <Border Grid.Column="0" Width="{StaticResource Size.LibraryWidth}"
++              IsEnabled="{Binding HasProgram}"
++              Background="{StaticResource Library.Background}"
++              BorderBrush="{StaticResource Panel.Border}" BorderThickness="0,0,1,0">
++        <ScrollViewer>
++          <ItemsControl x:Name="LibraryList" ItemsSource="{Binding Library}" Margin="0,6,0,40">
++            <ItemsControl.ItemTemplate>
++              <DataTemplate>
++                <!-- 拖到台面上放到落点；直接点一下则放到台面中心。设计稿 .lib-item{cursor:grab} -->
++                <Button Classes="libItem" Command="{Binding PlaceCommand}"
++                        ToolTip.Tip="{Binding ToolTipText}">
++                  <StackPanel Width="88">
++                    <Border Classes="libThumb">
++                      <Image Width="76" Height="44"
+                              Source="{Binding ShapeKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Shape.{0}'}" />
++                    </Border>
++                    <TextBlock Text="{Binding Vendor}" Classes="libCaption" />
++                    <TextBlock Text="{Binding Model}" Classes="libCaption" FontWeight="Medium" />
++                  </StackPanel>
++                </Button>
++              </DataTemplate>
++            </ItemsControl.ItemTemplate>
++          </ItemsControl>
++        </ScrollViewer>
++      </Border>
+ 
+-                      <!--
+-                        旋转手柄。只在选中时出现，画在底边中央——
+-                        它跟着仪器一起转，所以"手柄指向哪，仪器就朝向哪"这件事是直观的。
+-                        名字 RotateHandle 会被 code-behind 用来区分"点在仪器上"和"点在手柄上"。
+-                      -->
+-                      <Border x:Name="RotateHandle" Classes="rotateHandle"
+-                              Grid.Row="0" Grid.RowSpan="2"
+-                              IsVisible="{Binding IsSelected}"
+-                              HorizontalAlignment="Center" VerticalAlignment="Bottom"
+-                              ToolTip.Tip="拖动旋转">
+-                        <!--
+-                          Path 直接放进 Viewbox，不要再套一层 1024×1024 的 Canvas。
+-                          套了的话 Viewbox 缩放的是整个 1024 见方，而图形只占其中一部分，
+-                          结果就是图标比可用空间小一圈——这就是"图标有点小"的原因。
+-                          直接放 Path，Viewbox 按图形自身的包围盒缩放，能填满。
+-                        -->
+-                        <Viewbox Stretch="Uniform">
+-                          <Path Data="{StaticResource Icon.Rotate.Fill}"
+-                                Fill="{StaticResource RotateHandle.Foreground}" />
+-                        </Viewbox>
+-                      </Border>
+-                    </Grid>
+-                  </Button>
+-                </DataTemplate>
+-              </ItemsControl.ItemTemplate>
+-            </ItemsControl>
+-          </Border>
+-        </Panel>
+-      </ScrollViewer>
++      <!-- ============ 中栏：台面 ============ -->
++      <Grid Grid.Column="1">
++
++        <!-- SizeChanged 把视口尺寸告诉 ViewModel，由它算出"铺满"对应的比例 -->
++        <ScrollViewer x:Name="Stage"
++                      HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
++                      Background="{StaticResource Stage.Background}"
++                      SizeChanged="OnStageSizeChanged">
++          <!--
++            指针交互统一在台面层处理：按下时靠 e.Source 往上找 DataContext
++            判断点中了仪器、旋转手柄还是空白。这样不用和仪器按钮自身的点击处理抢事件，
++            也不用把仪器换成 Border（换了就丢掉键盘焦点和无障碍支持）。
++          -->
++          <Panel x:Name="DeckSurface" Background="Transparent">
++            <!-- 台面与外围同为白底，边界用极淡虚线。与设计稿一致：
++                 那边 stage 是纯白且不画台面矩形，所以等比留白看不出来。 -->
++            <Border x:Name="DeckBounds" Classes="deck"
++                    Width="{Binding DeckWidth}" Height="{Binding DeckHeight}">
++
++              <Panel>
++                <ItemsControl ItemsSource="{Binding PlacedInstruments}">
++                  <ItemsControl.ItemsPanel>
++                    <ItemsPanelTemplate>
++                      <Canvas />
++                    </ItemsPanelTemplate>
++                  </ItemsControl.ItemsPanel>
++
++                  <ItemsControl.Styles>
++                    <!-- 位置由毫米×缩放算好后直接给像素，这里只负责摆 -->
++                    <Style Selector="ItemsControl > ContentPresenter">
++                      <Setter Property="Canvas.Left" Value="{Binding Left}" />
++                      <Setter Property="Canvas.Top" Value="{Binding Top}" />
++                    </Style>
++                  </ItemsControl.Styles>
++
++                  <ItemsControl.ItemTemplate>
++                    <DataTemplate>
++                      <Button Classes="deckItem" Classes.selected="{Binding IsSelected}"
++                              Width="{Binding Width}" Height="{Binding Height}"
++                              ToolTip.Tip="{Binding FootprintText}">
++                        <Button.RenderTransform>
++                          <RotateTransform Angle="{Binding RotationInDegrees}" />
++                        </Button.RenderTransform>
++
++                        <!-- 名称放顶部：底部中央要留给旋转手柄，窄仪器上两者会撞 -->
++                        <Grid RowDefinitions="Auto,*">
++                          <!-- 类别色条压在左边，与流程页的节点卡片保持同一套语言 -->
++                          <Border Grid.Row="0" Grid.RowSpan="2" Width="6"
++                                  HorizontalAlignment="Left"
++                                  Background="{Binding CategoryKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Category.{0}'}" />
++
++                          <TextBlock Grid.Row="0" Text="{Binding InstanceName}"
++                                     Classes="deckLabel" Margin="10,5,6,0" />
++
++                          <Image Grid.Row="1" Margin="10,2,6,6" Stretch="Uniform"
++                                 Source="{Binding ShapeKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Shape.{0}'}" />
++
++                          <!--
++                            旋转手柄。只在选中时出现，画在底边中央——
++                            它跟着仪器一起转，所以"手柄指向哪，仪器就朝向哪"这件事是直观的。
++                            名字 RotateHandle 会被 code-behind 用来区分"点在仪器上"和"点在手柄上"。
++                          -->
++                          <Border x:Name="RotateHandle" Classes="rotateHandle"
++                                  Grid.Row="0" Grid.RowSpan="2"
++                                  IsVisible="{Binding IsSelected}"
++                                  HorizontalAlignment="Center" VerticalAlignment="Bottom"
++                                  ToolTip.Tip="拖动旋转">
++                            <!--
++                              Path 直接放进 Viewbox，不要再套一层 1024×1024 的 Canvas。
++                              套了的话 Viewbox 缩放的是整个 1024 见方，而图形只占其中一部分，
++                              结果就是图标比可用空间小一圈——这就是"图标有点小"的原因。
++                              直接放 Path，Viewbox 按图形自身的包围盒缩放，能填满。
++                            -->
++                            <Viewbox Stretch="Uniform">
++                              <Path Data="{StaticResource Icon.Rotate.Fill}"
++                                    Fill="{StaticResource RotateHandle.Foreground}" />
++                            </Viewbox>
++                          </Border>
++                        </Grid>
++                      </Button>
++                    </DataTemplate>
++                  </ItemsControl.ItemTemplate>
++                </ItemsControl>
++
++                <!--
++                  对齐参考线。画在仪器之上（否则会被仪器的白底盖住），
++                  不参与命中测试。位置由 ViewModel 算成像素后直接给，这里只负责摆。
++                -->
++                <ItemsControl ItemsSource="{Binding Guides}" IsHitTestVisible="False">
++                  <ItemsControl.ItemsPanel>
++                    <ItemsPanelTemplate>
++                      <Canvas />
++                    </ItemsPanelTemplate>
++                  </ItemsControl.ItemsPanel>
++
++                  <ItemsControl.Styles>
++                    <Style Selector="ItemsControl > ContentPresenter">
++                      <Setter Property="Canvas.Left" Value="{Binding Left}" />
++                      <Setter Property="Canvas.Top" Value="{Binding Top}" />
++                    </Style>
++                  </ItemsControl.Styles>
++
++                  <ItemsControl.ItemTemplate>
++                    <DataTemplate>
++                      <Rectangle Width="{Binding Width}" Height="{Binding Height}"
++                                 Fill="{StaticResource Guide.Stroke}" />
++                    </DataTemplate>
++                  </ItemsControl.ItemTemplate>
++                </ItemsControl>
++              </Panel>
++            </Border>
++          </Panel>
++        </ScrollViewer>
+ 
+       <!--
+         两种空状态要分开说。
+@@ -162,6 +189,9 @@
+           <Button Classes="stageTool" Command="{Binding ToggleFillModeCommand}"
+                   Content="{Binding FillModeText}" Width="52"
+                   ToolTip.Tip="{Binding FillModeTip}" />
++          <Button Classes="stageTool" Command="{Binding ToggleSnapCommand}"
++                  Content="{Binding SnapModeText}" Width="52"
++                  ToolTip.Tip="{Binding SnapModeTip}" />
+           <TextBlock Text="{Binding DeckSizeText}" Classes="micro" VerticalAlignment="Center"
+                      Margin="8,0,4,0" />
+         </StackPanel>
+@@ -242,6 +272,10 @@
+                 <TextBox Grid.Column="1" Classes="formInput" Text="{Binding RotationInDegrees}" />
+               </Grid>
+ 
++              <!-- 快捷键要写出来。台面上没有任何视觉线索能让人猜到方向键可以微调。 -->
++              <TextBlock Classes="note" Margin="0,2,0,0"
++                         Text="方向键微调 1mm，Shift + 方向键 10mm。拖动时按住 Alt 临时关闭吸附。" />
++
+               <Border Height="1" Background="{StaticResource Divider}" Margin="0,10,0,14" />
+ 
+               <Grid Classes="formRow" ColumnDefinitions="118,*">
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml.cs b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml.cs
+index 3ba4952..fb1316a 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml.cs
++++ b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml.cs
+@@ -61,6 +61,10 @@ public partial class LayoutView : UserControl
+         _deckSurface.AddHandler(PointerPressedEvent, OnDeckPointerPressed, RoutingStrategies.Tunnel);
+         _deckSurface.AddHandler(PointerMovedEvent, OnDeckPointerMoved, RoutingStrategies.Tunnel);
+         _deckSurface.AddHandler(PointerReleasedEvent, OnDeckPointerReleased, RoutingStrategies.Tunnel);
++
++        // 键盘同样走隧道：方向键默认会被拿去做焦点导航，
++        // 冒泡阶段再处理就已经晚了——焦点已经从这台仪器跳到下一个控件上。
++        AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
+     }
+ 
+     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
+@@ -291,10 +295,15 @@ public partial class LayoutView : UserControl
+             _dragExceededThreshold = true;
+         }
+ 
++        // 按住 Alt 临时关闭吸附。摆位偶尔就是需要一个"不对齐"的位置，
++        // 那时候不该逼用户去左下角把吸附整个关掉再开回来。
++        var allowSnap = !e.KeyModifiers.HasFlag(KeyModifiers.Alt);
++
+         model.MoveTo(
+             dragging,
+             _dragOriginLeftInMillimeters + model.PixelsToMillimeters(delta.X),
+-            _dragOriginTopInMillimeters + model.PixelsToMillimeters(delta.Y));
++            _dragOriginTopInMillimeters + model.PixelsToMillimeters(delta.Y),
++            allowSnap);
+     }
+ 
+     private void OnDeckPointerReleased(object? sender, PointerReleasedEventArgs e)
+@@ -308,12 +317,63 @@ public partial class LayoutView : UserControl
+         _rotatingInstrument = null;
+         _dragExceededThreshold = false;
+         e.Pointer.Capture(null);
++
++        // 参考线是拖动过程中的反馈，松手就该消失。
++        Model?.ClearGuides();
+     }
+ 
+     /// <summary>视口尺寸变化时重算「铺满」基准。</summary>
+     private void OnStageSizeChanged(object? sender, SizeChangedEventArgs e)
+         => Model?.SetViewport(e.NewSize.Width, e.NewSize.Height);
+ 
++    // ==================== 键盘 ====================
++
++    private void OnKeyDown(object? sender, KeyEventArgs e)
++    {
++        if (Model is not { } model || model.Selected is null)
++        {
++            return;
++        }
++
++        // 焦点在输入框里时方向键归输入框——右侧属性面板正在改坐标时，
++        // 按左右移动光标不能顺带把仪器挪走。
++        if (e.Source is TextBox)
++        {
++            return;
++        }
++
++        var step = e.KeyModifiers.HasFlag(KeyModifiers.Shift)
++            ? LayoutViewModel.CoarseStepInMillimeters
++            : LayoutViewModel.FineStepInMillimeters;
++
++        switch (e.Key)
++        {
++            case Key.Left:
++                model.NudgeSelected(-step, 0);
++                break;
++            case Key.Right:
++                model.NudgeSelected(step, 0);
++                break;
++            case Key.Up:
++                model.NudgeSelected(0, -step);
++                break;
++            case Key.Down:
++                model.NudgeSelected(0, step);
++                break;
++            case Key.Delete:
++                model.DeleteSelectedCommand.Execute(null);
++                break;
++            case Key.Escape:
++                model.Selected = null;
++                break;
++            default:
++                return;
++        }
++
++        // 吃掉事件，否则方向键会继续去做焦点导航、Delete 会传给别的控件。
++        e.Handled = true;
++    }
++
+     // ==================== 视觉树辅助 ====================
+ 
+     /// <summary>从命中的元素往上找承载指定类型 DataContext 的祖先。</summary>
+diff --git a/src/next/README.md b/src/next/README.md
+index e86f84a..fb5ecb7 100644
+--- a/src/next/README.md
++++ b/src/next/README.md
+@@ -105,6 +105,10 @@ BIOFOUNDRY_ROOT=/tmp/bf dotnet run --project BioFoundry.Next.Desktop
+ 后者只在**换了方法**时触发。重建列表这类操作只能订阅后者——
+ 订阅前者会导致拖动仪器的第一下就把整个画布清空重建，拖动对象半路消失。
+ 
++**容差、阈值这类"手感"参数定在像素，不要定在毫米。** 用户感知的是屏幕距离。
++吸附容差如果定成毫米，放大到 400% 会大得满台面乱吸，缩小到 25% 又几乎吸不上。
++换算成毫米是在用的那一刻做（`像素 / Scale`）。
++
+ **视图模型订阅模型事件时要能断开。** 模型比视图模型活得久（模型属于方法，
+ 视图模型属于当前这次渲染）。重建前对旧的每一个调 `Detach()`，
+ 否则每来回切一次页面就在每台仪器上多挂一个处理器。
+@@ -114,7 +118,7 @@ BIOFOUNDRY_ROOT=/tmp/bf dotnet run --project BioFoundry.Next.Desktop
+ | # | 视图 | 状态 |
+ |---|---|---|
+ | 1 | Start | ✅ 已完成（含新建/打开/保存/另存为，Ctrl+N/O/S/Shift+S） |
+-| 2 | Layout | 🚧 台面布局可用：仪器库拖放、台面内拖动、旋转、缩放、属性编辑、随方法存盘。<br>待做：吸附对齐、机械臂可达范围、连接路径 |
++| 2 | Layout | 🚧 台面布局可用：仪器库拖放、台面内拖动、旋转、缩放、属性编辑、随方法存盘、吸附对齐、键盘微调。<br>待做：机械臂可达范围、连接路径 |
+ | 3 | Process | 待开始 |
+ | 4 | Advanced | 待开始 |
+ | 5 | Run | 待开始 |
+-- 
+2.43.0
+

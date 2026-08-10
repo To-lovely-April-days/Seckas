@@ -1,0 +1,583 @@
+From 095dfa7446da30a282a1322b3311da4ce46bf97e Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 10 Aug 2026 08:29:36 +0000
+Subject: [PATCH] =?UTF-8?q?=E7=89=A9=E6=96=99=E6=80=BB=E9=9C=80=E6=B1=82?=
+ =?UTF-8?q?=EF=BC=9A=E5=93=AA=E4=B8=80=E9=A1=B9=E6=98=AF=E6=96=99=E3=80=81?=
+ =?UTF-8?q?=E5=93=AA=E4=B8=80=E9=A1=B9=E6=98=AF=E9=87=8F=EF=BC=8C=E7=94=B1?=
+ =?UTF-8?q?=E5=8A=A8=E8=AF=8D=E8=87=AA=E5=B7=B1=E5=A3=B0=E6=98=8E?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+批次页右栏第三张卡。
+
+「哪一项参数说的是用什么」本来就有——ValueKind.Material。缺的是
+「哪一项说的是用掉多少」：滴加有三个数值参数（加入量、速率、控温上限），
+只有加入量是消耗，这件事只有写动词的人知道。
+
+所以加了 MaterialUse 声明在动词上，不在算的人那边按 Id 写一串 if。
+按 Id 写的话，驱动接进来一个我们没听说过的加料动词，它加的料就永远
+不进这张表——而表看起来仍然是完整的。和能力用开放字符串是同一条理由。
+
+六个动词声明了：加液、加固体、滴加、淬灭、称量，以及过滤的洗涤
+（那个是"每次用量 × 洗几次"，所以留了一个可选的次数项）。
+
+泵送没声明：它的用量要靠流量乘时长，而流量还可能爬坡。算不出来就不声明，
+不声明一个凑数的——物料计算那边会把这类动词单独列出来说"用了料但算不出量"。
+一份全靠泵送的流动方法，这张表会几乎是空的，而空表看起来像"不用料"。
+
+按单位分开，不合并。同一种料出现 mL 和 g 就是两行，并且提一句。
+合起来加的话，8 mL 甲苯加 8 g 甲苯会变成 16，而那个数没有任何意义。
+
+数值一律按不变文化解析：跟着当前区域走的话，一台德语系统上「2.5」
+会被读成 25，而方法文件是要在机器之间拷来拷去的。
+
+库存没做，也没假装做。界面上明说"这里只算用量，库存还没接上"——
+库存是全实验室共享的事实，不属于某一份方法文件。一张只有用量没有库存的表
+看着像"够用"，而备料的人正是照着它去称的。
+
+sim-materials.py 验了五条：同料同单位合并、同料不同单位不合并、
+洗涤次数乘上了、用量读不出数的步骤数对、算不出量的动词点了名。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../Materials/MaterialCalculator.cs           | 135 ++++++++++++++++++
+ .../Materials/MaterialPlan.cs                 |  50 +++++++
+ .../BuiltInProcessOperationCatalog.cs         |   6 +
+ .../Processes/ProcessOperation.cs             |  27 ++++
+ .../ViewModels/Batch/BatchRowViewModel.cs     |  22 +++
+ .../ViewModels/Batch/BatchViewModel.cs        |  55 +++++++
+ .../Views/Batch/BatchView.axaml               |  44 +++++-
+ src/next/ROADMAP.md                           |  15 +-
+ 8 files changed, 343 insertions(+), 11 deletions(-)
+ create mode 100644 src/next/BioFoundry.Next.Core/Materials/MaterialCalculator.cs
+ create mode 100644 src/next/BioFoundry.Next.Core/Materials/MaterialPlan.cs
+
+diff --git a/src/next/BioFoundry.Next.Core/Materials/MaterialCalculator.cs b/src/next/BioFoundry.Next.Core/Materials/MaterialCalculator.cs
+new file mode 100644
+index 0000000..9609fde
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Core/Materials/MaterialCalculator.cs
+@@ -0,0 +1,135 @@
++using System.Globalization;
++using BioFoundry.Next.Core.Processes;
++
++namespace BioFoundry.Next.Core.Materials;
++
++/// <summary>
++/// 一批活要用掉多少料。
++/// </summary>
++/// <remarks>
++/// <b>哪一项参数说的是"用什么"、哪一项说的是"用掉多少"，由动词自己声明</b>
++/// （<see cref="ProcessOperation.Consumes"/>），不在这里按动词 Id 写一串 if。
++/// 按 Id 写的话，驱动接进来一个我们没听说过的加料动词，它加的料就永远不进这张表——
++/// 而表看起来仍然是完整的。这和能力用开放字符串是同一条理由。
++///
++/// 走的是<b>物化之后</b>的流程：那时候 <c>{变量}</c> 已经消掉了，
++/// 每一步的料名和用量都是确定的数。拿配方去算的话，
++/// 算出来的是"某个变量"用了多少，没有意义。
++/// </remarks>
++public static class MaterialCalculator
++{
++    public static MaterialPlan Calculate(WorkcellProcess process, IProcessOperationCatalog catalog)
++    {
++        var totals = new Dictionary<(string Material, string Unit), (double Amount, int Steps)>();
++        var missing = 0;
++        var skipped = new List<string>();
++
++        foreach (var sequence in Sequences(process))
++        {
++            foreach (var step in sequence.Steps)
++            {
++                var operation = catalog.Find(step.OperationId);
++
++                if (operation is null)
++                {
++                    continue;
++                }
++
++                if (operation.Consumes is not { } use)
++                {
++                    // 有料名却没声明用量的动词——比如泵送，用量要靠流量乘时长，
++                    // 而流量还可能爬坡。算不出来就说出来，不要假装它不用料。
++                    if (operation.Parameters.Any(p => p.Kind == Values.ValueKind.Material)
++                        && !skipped.Contains(operation.DisplayName, StringComparer.Ordinal))
++                    {
++                        skipped.Add(operation.DisplayName);
++                    }
++
++                    continue;
++                }
++
++                if (!step.Arguments.TryGetValue(use.MaterialKey, out var material)
++                    || string.IsNullOrWhiteSpace(material))
++                {
++                    continue;
++                }
++
++                if (!TryAmount(step, use, operation, out var amount, out var unit))
++                {
++                    missing++;
++                    continue;
++                }
++
++                var key = (material.Trim(), unit);
++                var had = totals.TryGetValue(key, out var seen) ? seen : (0d, 0);
++
++                totals[key] = (had.Item1 + amount, had.Item2 + 1);
++            }
++        }
++
++        var items = totals
++            .Select(p => new MaterialDemand(p.Key.Material, p.Key.Unit, p.Value.Amount, p.Value.Steps))
++            .OrderByDescending(i => i.Amount)
++            .ThenBy(i => i.Material, StringComparer.Ordinal)
++            .ToList();
++
++        return new MaterialPlan(items, missing, skipped);
++    }
++
++    /// <summary>
++    /// 这一步用掉多少。
++    /// </summary>
++    /// <remarks>
++    /// 「洗涤」那种是每次用量 × 洗几次，所以留了一个可选的次数项。
++    /// 次数填不出数就当一次——填不出来多半是留空了，而洗涤默认就是洗一次；
++    /// 当零会把整项抹掉，那比少算更糟。
++    ///
++    /// 单位取<b>用量那一项参数声明的单位</b>，不猜。声明里没有单位的话
++    /// 就留空——一个没有单位的数，界面上照样能显示"用了多少"，
++    /// 而硬安一个单位会让人按那个单位去备料。
++    /// </remarks>
++    private static bool TryAmount(
++        ProcessStep step, MaterialUse use, ProcessOperation operation,
++        out double amount, out string unit)
++    {
++        amount = 0;
++        unit = operation.Parameters
++            .FirstOrDefault(p => string.Equals(p.Key, use.AmountKey, StringComparison.Ordinal))
++            ?.Unit ?? string.Empty;
++
++        if (!step.Arguments.TryGetValue(use.AmountKey, out var text) || !TryNumber(text, out amount))
++        {
++            return false;
++        }
++
++        if (use.TimesKey is { } timesKey
++            && step.Arguments.TryGetValue(timesKey, out var timesText)
++            && TryNumber(timesText, out var times)
++            && times > 0)
++        {
++            amount *= times;
++        }
++
++        return true;
++    }
++
++    /// <remarks>
++    /// 固定按不变文化解析。跟着当前区域走的话，一台德语系统上「2.5」会被
++    /// 读成 25——而方法文件是要在机器之间拷来拷去的。
++    /// </remarks>
++    private static bool TryNumber(string? text, out double value)
++        => double.TryParse(
++            text, NumberStyles.Float, CultureInfo.InvariantCulture, out value) && value > 0;
++
++    private static IEnumerable<ProcessSequence> Sequences(WorkcellProcess process)
++    {
++        yield return process.Startup;
++
++        foreach (var sequence in process.Sequences)
++        {
++            yield return sequence;
++        }
++
++        yield return process.Shutdown;
++    }
++}
+diff --git a/src/next/BioFoundry.Next.Core/Materials/MaterialPlan.cs b/src/next/BioFoundry.Next.Core/Materials/MaterialPlan.cs
+new file mode 100644
+index 0000000..d8f72c0
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Core/Materials/MaterialPlan.cs
+@@ -0,0 +1,50 @@
++namespace BioFoundry.Next.Core.Materials;
++
++/// <summary>
++/// 一种料在这一批里要用掉多少。
++/// </summary>
++/// <param name="Material">料的名字，就是步骤里填的那个。</param>
++/// <param name="Unit">单位。<b>按单位分开，不合并</b>。</param>
++/// <param name="Amount">总量。</param>
++/// <param name="Steps">来自多少步。</param>
++public sealed record MaterialDemand(string Material, string Unit, double Amount, int Steps)
++{
++    /// <summary>「甲苯 20.00 mL」。</summary>
++    public string Describe() => $"{Material} {Amount:F2} {Unit}".TrimEnd();
++}
++
++/// <summary>
++/// 这一批的物料需求。
++/// </summary>
++/// <remarks>
++/// <b>只回答"要用掉多少"，不回答"够不够"。</b>库存是全实验室共享的事实，
++/// 不属于某一份方法文件——真实来源应当是 LIMS 或者一张库存表。
++/// 在那之前，这里给出的是需求，界面上要明说库存还没接上。
++///
++/// 摆一张写死库存的卡比空着更糟：黑灯场景下，一个看起来像真的用量对照表
++/// 会被真的拿去备料，而备错料的后果是半夜停在半路上。
++/// </remarks>
++/// <param name="Items">按用量从多到少。</param>
++/// <param name="StepsWithoutAmount">有料名但用量填不出数的步骤数。</param>
++/// <param name="SkippedOperations">
++/// 认得出用了料、但算不出用量的动词。<b>要说出来</b>——
++/// 一份流动化学的方法如果整批都靠泵送，这张表会几乎是空的，
++/// 而空表看起来像"不用料"。
++/// </param>
++public sealed record MaterialPlan(
++    IReadOnlyList<MaterialDemand> Items,
++    int StepsWithoutAmount,
++    IReadOnlyList<string> SkippedOperations)
++{
++    public static MaterialPlan Empty { get; } =
++        new(Array.Empty<MaterialDemand>(), 0, Array.Empty<string>());
++
++    public bool IsEmpty => Items.Count == 0;
++
++    /// <summary>同一种料出现了两种单位。加不到一起，界面上要提一句。</summary>
++    public IReadOnlyList<string> MixedUnits => Items
++        .GroupBy(i => i.Material, StringComparer.Ordinal)
++        .Where(g => g.Select(i => i.Unit).Distinct(StringComparer.Ordinal).Count() > 1)
++        .Select(g => g.Key)
++        .ToList();
++}
+diff --git a/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs b/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs
+index 7b4dc41..f5ffac2 100644
+--- a/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs
++++ b/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs
+@@ -119,6 +119,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+         new()
+         {
+             Id = "dosing.add",
++            Consumes = new MaterialUse("物料", "加入量"),
+             DisplayName = "加液",
+             Category = InstrumentCategory.Dosing,
+             RequiredCapability = CapabilityIds.DoseLiquid,
+@@ -138,6 +139,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             // 限值校验就只能放弃——放弃之后，把 500 g 派给一台上限 5 g 的加样器
+             // 会一路通过到真机上。
+             Id = "dosing.add-solid",
++            Consumes = new MaterialUse("物料", "加入量"),
+             DisplayName = "加固体",
+             Category = InstrumentCategory.Dosing,
+             RequiredCapability = CapabilityIds.DoseSolid,
+@@ -154,6 +156,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+         new()
+         {
+             Id = "dosing.dropwise",
++            Consumes = new MaterialUse("物料", "加入量"),
+             DisplayName = "滴加",
+             Category = InstrumentCategory.Dosing,
+             RequiredCapability = CapabilityIds.DoseLiquidRate,
+@@ -178,6 +181,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+         new()
+         {
+             Id = "dosing.quench",
++            Consumes = new MaterialUse("淬灭剂", "加入量"),
+             DisplayName = "淬灭",
+             Category = InstrumentCategory.Dosing,
+             RequiredCapability = CapabilityIds.DoseLiquidRate,
+@@ -198,6 +202,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+         new()
+         {
+             Id = "balance.weigh",
++            Consumes = new MaterialUse("物料", "目标重量"),
+             DisplayName = "称量",
+             Category = InstrumentCategory.Balance,
+             RequiredCapability = CapabilityIds.Weigh,
+@@ -216,6 +221,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+         new()
+         {
+             Id = "filtration.filter",
++            Consumes = new MaterialUse("洗涤溶剂", "每次用量", "洗涤次数"),
+             DisplayName = "过滤",
+             Category = InstrumentCategory.Filtration,
+             RequiredCapability = CapabilityIds.Filter,
+diff --git a/src/next/BioFoundry.Next.Core/Processes/ProcessOperation.cs b/src/next/BioFoundry.Next.Core/Processes/ProcessOperation.cs
+index 9511ff9..83169ef 100644
+--- a/src/next/BioFoundry.Next.Core/Processes/ProcessOperation.cs
++++ b/src/next/BioFoundry.Next.Core/Processes/ProcessOperation.cs
+@@ -4,6 +4,23 @@ using BioFoundry.Next.Core.Workcell;
+ 
+ namespace BioFoundry.Next.Core.Processes;
+ 
++/// <summary>
++/// 这个动词从哪一项参数取料、按哪一项参数算量。
++/// </summary>
++/// <remarks>
++/// <b>由动词自己声明，不由算的人按 Id 猜。</b>「滴加」有三个数值参数
++/// （加入量、速率、控温上限），只有加入量是消耗；这件事只有写动词的人知道。
++/// 按 Id 写一串 if 的话，驱动接进来一个我们没听说过的加料动词，
++/// 它加的料就永远不进物料表——而表看起来仍然是完整的。
++/// 和能力用开放字符串是同一条理由。
++/// </remarks>
++/// <param name="MaterialKey">哪一项说的是"用什么"。</param>
++/// <param name="AmountKey">哪一项说的是"用掉多少"。单位取那一项声明的单位。</param>
++/// <param name="TimesKey">
++/// 要乘的次数。洗涤那种是"每次用量 × 洗几次"。<c>null</c> 表示不乘。
++/// </param>
++public sealed record MaterialUse(string MaterialKey, string AmountKey, string? TimesKey = null);
++
+ /// <summary>
+ /// 一个操作需要填的一项参数。
+ /// </summary>
+@@ -236,6 +253,16 @@ public sealed record ProcessOperation
+ 
+     /// <summary>失败时有备好的动作要执行。</summary>
+     public bool RequiresSafeStateOnFault => SafeStateOnFault is { IsEmpty: false };
++
++    /// <summary>
++    /// 这一步会用掉料。<c>null</c> 表示不用，或者用量算不出来。
++    /// </summary>
++    /// <remarks>
++    /// 「泵送」有料名但这里是 null：用量要靠流量乘时长，而流量还可能爬坡。
++    /// <b>算不出来就不声明，别声明一个凑数的。</b>物料计算那边会把
++    /// 这类动词单独列出来说"用了料但算不出量"——比给一个错数强得多。
++    /// </remarks>
++    public MaterialUse? Consumes { get; init; }
+ }
+ 
+ /// <summary>流程操作目录。</summary>
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Batch/BatchRowViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Batch/BatchRowViewModel.cs
+index 13903eb..497ff30 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Batch/BatchRowViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Batch/BatchRowViewModel.cs
+@@ -169,6 +169,28 @@ public sealed class CapabilityLoadViewModel
+     public string Hint => $"{Steps} 步压在这一项上，台面上能同时干 {Capacity} 件";
+ }
+ 
++/// <summary>「物料总需求」卡里的一行。</summary>
++public sealed class MaterialDemandViewModel
++{
++    public MaterialDemandViewModel(string material, string amount, string unit, int steps)
++    {
++        Material = material;
++        Amount = amount;
++        Unit = unit;
++        Steps = steps;
++    }
++
++    public string Material { get; }
++
++    public string Amount { get; }
++
++    public string Unit { get; }
++
++    public int Steps { get; }
++
++    public string Hint => $"来自 {Steps} 步";
++}
++
+ /// <summary>
+ /// 矩阵的一列 = 配方里一个「批次可覆盖」的变量。
+ /// </summary>
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Batch/BatchViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Batch/BatchViewModel.cs
+index 545da28..bb8d8d7 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Batch/BatchViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Batch/BatchViewModel.cs
+@@ -3,6 +3,7 @@ using System.Text;
+ using BioFoundry.Next.Core.Batches;
+ using BioFoundry.Next.Core.Capabilities;
+ using BioFoundry.Next.Core.Diagnostics;
++using BioFoundry.Next.Core.Materials;
+ using BioFoundry.Next.Core.Processes;
+ using BioFoundry.Next.Core.Programs;
+ using BioFoundry.Next.Core.Recipes;
+@@ -69,6 +70,7 @@ public sealed class BatchViewModel : ObservableObject
+     private CoreBatch? _batch;
+     private BatchRowViewModel? _selectedRow;
+     private ScheduleEstimate _estimate = ScheduleEstimate.Empty;
++    private MaterialPlan _materials = MaterialPlan.Empty;
+ 
+     public BatchViewModel(
+         IWorkcellSession session,
+@@ -357,6 +359,46 @@ public sealed class BatchViewModel : ObservableObject
+ 
+     public bool HasLoads => Loads.Count > 0;
+ 
++    /// <summary>物料需求。一种料一行，按用量从多到少。</summary>
++    public ObservableCollection<MaterialDemandViewModel> Materials { get; } = new();
++
++    public bool HasMaterials => Materials.Count > 0;
++
++    /// <summary>
++    /// 物料卡底下那句话。
++    /// </summary>
++    /// <remarks>
++    /// <b>「库存还没接上」必须说出来。</b>一张只有用量没有库存的表，
++    /// 看着像"够用"——而备料的人正是照着这张表去称的。
++    /// 算不出量的动词（泵送那种）也要点名：一份全靠泵送的流动方法，
++    /// 这张表会几乎是空的，而空表看起来像"不用料"。
++    /// </remarks>
++    public string MaterialNote
++    {
++        get
++        {
++            var parts = new List<string> { "这里只算用量，库存还没接上（要等 LIMS 或一张库存表）" };
++
++            if (_materials.SkippedOperations.Count > 0)
++            {
++                parts.Add($"「{string.Join("」「", _materials.SkippedOperations)}」用了料但算不出量，"
++                    + "没有计进来");
++            }
++
++            if (_materials.StepsWithoutAmount > 0)
++            {
++                parts.Add($"另有 {_materials.StepsWithoutAmount} 步填了料名但用量读不出数");
++            }
++
++            if (_materials.MixedUnits.Count > 0)
++            {
++                parts.Add($"「{string.Join("」「", _materials.MixedUnits)}」出现了两种单位，分开列，没有相加");
++            }
++
++            return string.Join("。", parts) + "。";
++        }
++    }
++
+     // ── 加载 ──────────────────────────────────────────────────────
+ 
+     /// <summary>按需加载。自己做幂等，重复导航不会重复加载。</summary>
+@@ -427,6 +469,8 @@ public sealed class BatchViewModel : ObservableObject
+         RaisePropertyChanged(nameof(CompressionPercent));
+         RaisePropertyChanged(nameof(EstimateNote));
+         RaisePropertyChanged(nameof(HasLoads));
++        RaisePropertyChanged(nameof(HasMaterials));
++        RaisePropertyChanged(nameof(MaterialNote));
+ 
+         RaiseCommandStates();
+     }
+@@ -591,7 +635,10 @@ public sealed class BatchViewModel : ObservableObject
+     private void RebuildEstimate()
+     {
+         Loads.Clear();
++        Materials.Clear();
++
+         _estimate = ScheduleEstimate.Empty;
++        _materials = MaterialPlan.Empty;
+ 
+         if (_batch is not { } batch || FindRecipe() is not { } recipe
+             || _session.Program is not { } program)
+@@ -619,6 +666,14 @@ public sealed class BatchViewModel : ObservableObject
+                 load.Capacity,
+                 load.Utilisation(_estimate.Parallel)));
+         }
++
++        _materials = MaterialCalculator.Calculate(process, _operations);
++
++        foreach (var demand in _materials.Items)
++        {
++            Materials.Add(new MaterialDemandViewModel(
++                demand.Material, $"{demand.Amount:F2}", demand.Unit, demand.Steps));
++        }
+     }
+ 
+     /// <summary>
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Batch/BatchView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Batch/BatchView.axaml
+index f5193b0..56bc214 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Batch/BatchView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Batch/BatchView.axaml
+@@ -445,11 +445,45 @@
+               </StackPanel>
+             </Border>
+ 
+-            <!--
+-              第三张卡「物料总需求」还没有：Core 里还没有"料"这个概念。
+-              空着而不是摆一张写死数字的卡——黑灯场景下，
+-              一个看起来像真的用量表会被真的拿去备料。见 ROADMAP。
+-            -->
++            <Border Classes="panelCard">
++              <StackPanel>
++                <Border Classes="panelHead">
++                  <Grid ColumnDefinitions="*,Auto">
++                    <TextBlock Grid.Column="0" Text="物料总需求" />
++                    <TextBlock Grid.Column="1" Classes="aside" Text="只算用量" />
++                  </Grid>
++                </Border>
++                <Border Classes="panelBody">
++                  <StackPanel>
++                    <ItemsControl ItemsSource="{Binding Materials}"
++                                  IsVisible="{Binding HasMaterials}">
++                      <ItemsControl.ItemTemplate>
++                        <DataTemplate>
++                          <Grid Classes="kv" ColumnDefinitions="*,Auto,Auto"
++                                ToolTip.Tip="{Binding Hint}">
++                            <TextBlock Grid.Column="0" Text="{Binding Material}"
++                                       TextTrimming="CharacterEllipsis"
++                                       Foreground="{StaticResource Text.Primary}" />
++                            <TextBlock Grid.Column="1" Text="{Binding Amount}"
++                                       Foreground="{StaticResource Text.Secondary}" />
++                            <!-- 单位单独一格：mL 和 g 加不到一起，这一列就是提醒 -->
++                            <TextBlock Grid.Column="2" Text="{Binding Unit}" Margin="4,0,0,0"
++                                       Foreground="{StaticResource Text.Tertiary}" />
++                          </Grid>
++                        </DataTemplate>
++                      </ItemsControl.ItemTemplate>
++                    </ItemsControl>
++
++                    <TextBlock Classes="note" TextWrapping="Wrap"
++                               IsVisible="{Binding !HasMaterials}"
++                               Text="这一批的步骤里没有填了用量的加料动作。" />
++
++                    <TextBlock Classes="note" TextWrapping="Wrap" Margin="0,10,0,0"
++                               LineHeight="17" Text="{Binding MaterialNote}" />
++                  </StackPanel>
++                </Border>
++              </StackPanel>
++            </Border>
+           </StackPanel>
+         </ScrollViewer>
+       </Border>
+diff --git a/src/next/ROADMAP.md b/src/next/ROADMAP.md
+index 0f86a6a..acc6ddf 100644
+--- a/src/next/ROADMAP.md
++++ b/src/next/ROADMAP.md
+@@ -6,7 +6,7 @@ README 说为什么这么设计，这里说做到哪儿了。
+ 
+ 状态：✅ 完成 · 🚧 进行中 · ⬜ 未开始 · ❓ 待你确认
+ 
+-最后更新：批次页右栏两张卡（排程预估 / 共享设备占用），估算下限公式算过一遍
++最后更新：批次页右栏三张卡齐了。物料只算用量，库存还没接上
+ 
+ ---
+ 
+@@ -56,8 +56,8 @@ README 说为什么这么设计，这里说做到哪儿了。
+ - ✅ 导入 / 导出 CSV。`WorklistText` 补了写出去那个方向；导出写解析后的值，
+   导入时和全批统一值相同的一律不记成单独取值——否则导出再导入一次，
+   整张表就从「跟着全批走」变成「就地钉死」
+-- ✅ 右列：排程预估、共享设备占用（`ScheduleEstimator`，报的是**下限**不是预测）
+-- ⬜ 右列第三张卡「物料总需求」——要先有物料模型，见下
++- ✅ 右列三张卡：排程预估、共享设备占用（`ScheduleEstimator`，报的是**下限**不是预测）、
++  物料总需求（`MaterialCalculator`，只算用量）
+ 
+ 第一刀里刻意没做的：右栏三张卡要的是排程估算和物料库存，两样 Core 里都还没有。
+ 摆三张写死数字的卡片比空着更糟——黑灯场景下，一个看起来像真的估算会被当成真的用。
+@@ -97,9 +97,12 @@ README 说为什么这么设计，这里说做到哪儿了。
+   按 `BatchTarget.Id` 存每行覆盖，不按下标——按下标的话，删掉一个目标位
+   会让后面所有行的值集体串位，而串位之后每一行看起来都还是合法的
+ - ✅ **执行方式（并行 / 串行）**。`Batch.Execution`，随方法存盘
+-- ⬜ **物料 / 试剂库存** ← **下一步**。「物料总需求」那张卡要用。现在整个 Core 里
+-  没有"料"这个概念——原型里的库存数字是写死的。要能回答：这一批要用掉多少、
+-  库里还剩多少、够不够跑完
++- 🚧 **物料**。用量这一半做完了：`MaterialUse` 由动词自己声明"哪一项是料、
++  哪一项是量"，`MaterialCalculator` 走物化后的流程汇总。按单位分开不合并。
++- ⬜ **库存**。「够不够跑完」还答不了。库存是全实验室共享的事实，不属于某一份
++  方法文件——真实来源应当是 LIMS 或一张库存表。界面上已经明说"库存还没接上"
++- ⬜ **泵送类的用量**。流量 × 时长，而流量还可能爬坡。现在这类动词被单独列出来
++  说"用了料但算不出量"，不假装它不用料
+ - ✅ **排程估算**。`ScheduleEstimator`：并行时长 ≥ max(最长的一条工序,
+   各项能力的 活总量 ÷ 并发数)。「保温期间释放共享设备」不需要特例——
+   八位反应块的控温并发是 8、单臂移液是 1，`ConcurrencyOf` 已经表达了这件事
+-- 
+2.43.0
+

@@ -1,0 +1,223 @@
+From d59a8cbeb570603fcdc4f4beb59e8f3a584fe034 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 9 Aug 2026 06:20:35 +0000
+Subject: [PATCH] =?UTF-8?q?=E6=9C=80=E8=BF=91=E6=96=B9=E6=B3=95=E5=8D=A1?=
+ =?UTF-8?q?=E7=89=87=E5=AF=B9=E9=BD=90=E8=AE=BE=E8=AE=A1=E7=A8=BF=EF=BC=9A?=
+ =?UTF-8?q?=E5=8D=A1=E7=89=87=E5=AE=BD=E5=BA=A6=E3=80=81=E7=9C=9F=E5=9B=BE?=
+ =?UTF-8?q?=E9=92=89=E3=80=81=E7=BC=A9=E7=95=A5=E5=9B=BE=E9=80=89=E4=B8=AD?=
+ =?UTF-8?q?=E6=80=81?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+第一次有真实数据渲染，暴露出三处与设计稿的差距：
+
+1. 卡片宽度 248 → 292，间距 12 → 14，容器 MaxWidth 1040。
+   设计稿 .recgrid{repeat(auto-fill,minmax(292px,1fr));gap:14px;max-width:1040px}，
+   1040/(292+14) 正好排 3 列。
+
+2. 置顶图钉从占位圆点换成真正的图钉几何，并补上设计稿的三态行为：
+   平时完全隐藏、悬停卡片淡出到 .55、已置顶常亮变绿。
+   图钉与卡片按钮是兄弟节点（按钮不能套按钮），所以"悬停卡片"靠外层
+   Grid.recentCard:pointerover 往下选。三条样式的先后顺序不能调换——
+   同组样式后写的胜出，pinned 必须排在 hover 之后，
+   否则置顶项一被悬停就掉回半透明。
+
+3. 补上 .rcard.on .rthumb 的绿色缩略图底，之前令牌定义了但没接线。
+
+顺带修一处自己的疏漏：标题栏渐变在视图里直接引了 Palette.Purple700/900，
+绕过了语义层。改成把渐变本身做成 TitleBar.Background 令牌，
+视图只引语义名——这正是 Tokens.axaml 里写的约定。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../Themes/Controls.axaml                     | 27 +++++++++++++++++++
+ .../Themes/Icons.axaml                        |  3 +++
+ .../Themes/Tokens.axaml                       | 17 +++++++-----
+ .../Views/Shell/TitleBarView.axaml            |  9 ++-----
+ .../Views/Start/StartView.axaml               | 22 ++++++++++-----
+ 5 files changed, 59 insertions(+), 19 deletions(-)
+
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+index fa14af9..bb9aeee 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+@@ -223,6 +223,11 @@
+     <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
+   </Style>
+ 
++  <!-- 当前打开的卡片，缩略图区带绿色底。设计稿 .rcard.on .rthumb -->
++  <Style Selector="Button.card.active Border.thumb">
++    <Setter Property="Background" Value="{StaticResource Card.ThumbBackgroundActive}" />
++  </Style>
++
+   <!-- 快捷引导卡 (.qcard)：方角、悬停整体染绿 -->
+   <Style Selector="Button.card.quick">
+     <Setter Property="CornerRadius" Value="3" />
+@@ -236,6 +241,28 @@
+     <Setter Property="Background" Value="{StaticResource Accent.WashSoft}" />
+   </Style>
+ 
++  <!-- ============ 置顶图钉 (.rpin) ============ -->
++  <!--
++    设计稿的行为：平时完全隐藏，悬停卡片时淡出到 .55，已置顶则常亮且变绿。
++    图钉与卡片按钮是兄弟节点（按钮不能套按钮），所以"悬停卡片"这件事
++    要靠外层 Grid 的 :pointerover 往下选，而不是靠卡片自己的伪类。
++    三条规则的先后顺序不能调换——同组样式里后写的胜出，
++    pinned 必须排在 hover 之后，否则置顶项一被悬停就掉回半透明。
++  -->
++  <Style Selector="Button.pin">
++    <Setter Property="Opacity" Value="0" />
++    <Setter Property="Foreground" Value="{StaticResource Pin.Foreground}" />
++  </Style>
++
++  <Style Selector="Grid.recentCard:pointerover Button.pin">
++    <Setter Property="Opacity" Value="0.55" />
++  </Style>
++
++  <Style Selector="Button.pin.pinned">
++    <Setter Property="Opacity" Value="1" />
++    <Setter Property="Foreground" Value="{StaticResource Accent}" />
++  </Style>
++
+   <!-- ============ 文本层级 ============ -->
+   <Style Selector="TextBlock.display">
+     <!-- .hero h1 : 36px / 200 -->
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Icons.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Icons.axaml
+index f8a39cf..a20563d 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Icons.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Icons.axaml
+@@ -63,6 +63,9 @@
+   <!-- 运行与监控：柱状图（甘特/利用率） -->
+   <StreamGeometry x:Key="Icon.Quick.Run.Stroke">M2,22 H24 M4,14 H8 V20 H4 Z M11,9 H15 V20 H11 Z M18,4 H22 V20 H18 Z</StreamGeometry>
+ 
++  <!-- 置顶图钉 (16×16)。钉帽 + 钉针，纯描边 -->
++  <StreamGeometry x:Key="Icon.Pin.Stroke">M6,1.5 H10 L9.4,5.5 L12,8.1 H4 L6.6,5.5 Z M8,8.1 V14.1</StreamGeometry>
++
+   <!-- ============ 机械臂标识 (1150×1024)，多色填充，按图层分开 ============ -->
+   <!--
+     与其他图标不同：这个是彩色填充图标，不跟随 Foreground。
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
+index 8bc7fb0..8c84beb 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
+@@ -60,9 +60,15 @@
+ 
+   <!-- ============ 语义画刷：视图只用这些 ============ -->
+ 
+-  <!-- 标题栏 (.titlebar) -->
+-  <SolidColorBrush x:Key="TitleBar.Background" Color="{StaticResource Palette.Purple700}" />
+-  <SolidColorBrush x:Key="TitleBar.BackgroundEnd" Color="{StaticResource Palette.Purple900}" />
++  <!-- 标题栏 (.titlebar)。渐变直接做成令牌，视图里不要自己拼 GradientStop，
++       否则又会绕过语义层去引 Palette。 -->
++  <LinearGradientBrush x:Key="TitleBar.Background" StartPoint="0%,0%" EndPoint="0%,100%">
++    <GradientStop Offset="0" Color="{StaticResource Palette.Purple700}" />
++    <GradientStop Offset="1" Color="{StaticResource Palette.Purple900}" />
++  </LinearGradientBrush>
++
++  <!-- 标题栏上的"挖空"色，用于应用标里软盘的镂空部分 -->
++  <SolidColorBrush x:Key="TitleBar.Surface" Color="{StaticResource Palette.Purple700}" />
+   <SolidColorBrush x:Key="TitleBar.Foreground" Color="{StaticResource Palette.White}" />
+   <SolidColorBrush x:Key="TitleBar.ForegroundMuted" Color="{StaticResource Palette.PurpleTint}" />
+   <SolidColorBrush x:Key="TitleBar.LinkForeground" Color="{StaticResource Palette.PurpleTintBright}" />
+@@ -133,9 +139,8 @@
+   <SolidColorBrush x:Key="RobotMark.Arm" Color="#8BA2C6" />
+   <SolidColorBrush x:Key="RobotMark.Joint" Color="#003366" />
+ 
+-  <!-- 置顶图钉 (.rpin)。键名对应 bool 的 ToString()，供 ResourceLookupConverter 用 -->
+-  <SolidColorBrush x:Key="Pin.True" Color="{StaticResource Palette.Green600}" />
+-  <SolidColorBrush x:Key="Pin.False" Color="{StaticResource Palette.Gray400}" />
++  <!-- 置顶图钉 (.rpin) 未置顶时的颜色。置顶时用 Accent -->
++  <SolidColorBrush x:Key="Pin.Foreground" Color="#8d8d8d" />
+ 
+   <!-- 仪器类别色条 (.c-*)。与 Core 的 InstrumentCategory 一一对应 -->
+   <SolidColorBrush x:Key="Category.Storage" Color="#8a5a3b" />
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Shell/TitleBarView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Shell/TitleBarView.axaml
+index f050aec..c1444b7 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Shell/TitleBarView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Shell/TitleBarView.axaml
+@@ -4,13 +4,8 @@
+ 
+   <!-- 设计稿 .titlebar：30px 高，紫色渐变，左侧图标 + Basic 页签 + 标题，右侧链接与窗口按钮 -->
+   <Border Height="{StaticResource Size.TitleBarHeight}"
++          Background="{StaticResource TitleBar.Background}"
+           PointerPressed="OnDragAreaPressed">
+-    <Border.Background>
+-      <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+-        <GradientStop Offset="0" Color="{StaticResource Palette.Purple700}" />
+-        <GradientStop Offset="1" Color="{StaticResource Palette.Purple900}" />
+-      </LinearGradientBrush>
+-    </Border.Background>
+ 
+     <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" Margin="8,0,0,0">
+ 
+@@ -24,7 +19,7 @@
+         <Viewbox Width="15" Height="15">
+           <Canvas Width="16" Height="16">
+             <Path Data="M2,2 H11 L14,5 V14 H2 Z" Fill="{StaticResource TitleBar.ForegroundMuted}" />
+-            <Path Data="M5,2 H10 V6 H5 Z M4,9 H12 V14 H4 Z" Fill="{StaticResource TitleBar.Background}" />
++            <Path Data="M5,2 H10 V6 H5 Z M4,9 H12 V14 H4 Z" Fill="{StaticResource TitleBar.Surface}" />
+           </Canvas>
+         </Viewbox>
+       </StackPanel>
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Start/StartView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Start/StartView.axaml
+index 2b2a848..d84ef2e 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Start/StartView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Start/StartView.axaml
+@@ -107,7 +107,9 @@
+           </StackPanel>
+         </Border>
+ 
+-        <ItemsControl ItemsSource="{Binding RecentPrograms}">
++        <!-- 设计稿 .recgrid{minmax(292px,1fr); gap:14px; max-width:1040px}。
++             1040 / (292+14) 正好排 3 列。 -->
++        <ItemsControl ItemsSource="{Binding RecentPrograms}" MaxWidth="1040" HorizontalAlignment="Left">
+           <ItemsControl.ItemsPanel>
+             <ItemsPanelTemplate>
+               <WrapPanel Orientation="Horizontal" />
+@@ -119,7 +121,7 @@
+                 图钉必须与卡片是兄弟节点，不能嵌在卡片按钮里面——
+                 按钮套按钮时点内层会连带触发外层，而且无障碍语义也是错的。
+               -->
+-              <Grid Width="248" Margin="0,0,12,12">
++              <Grid Classes="recentCard" Width="292" Margin="0,0,14,14">
+ 
+                 <Button Classes="card" Classes.active="{Binding IsSelected}"
+                         HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+@@ -127,7 +129,8 @@
+ 
+                     <!-- 缩略图占位。真实缩略图要等台面视图能渲染之后再生成，
+                          在那之前用方法名首字，不要放假的示意图 -->
+-                    <Border Height="132" Background="{StaticResource Card.ThumbBackground}"
++                    <Border Classes="thumb" Height="132"
++                            Background="{StaticResource Card.ThumbBackground}"
+                             BorderBrush="{StaticResource Card.ThumbBorder}" BorderThickness="0,0,0,1">
+                       <Grid>
+                         <TextBlock Text="{Binding Initial}"
+@@ -161,12 +164,19 @@
+                   </StackPanel>
+                 </Button>
+ 
+-                <Button Classes="chrome" HorizontalAlignment="Right" VerticalAlignment="Top"
++                <Button Classes="chrome pin" Classes.pinned="{Binding IsPinned}"
++                        HorizontalAlignment="Right" VerticalAlignment="Top"
+                         Margin="7" Width="24" Height="24" CornerRadius="12"
+                         Command="{Binding TogglePinCommand}"
+                         ToolTip.Tip="置顶">
+-                  <Ellipse Width="9" Height="9"
+-                           Fill="{Binding IsPinned, Converter={StaticResource ResourceLookup}, ConverterParameter='Pin.{0}'}" />
++                  <Viewbox Width="13" Height="13">
++                    <Canvas Width="16" Height="16">
++                      <Path Data="{StaticResource Icon.Pin.Stroke}"
++                            Stroke="{Binding $parent[Button].Foreground}"
++                            StrokeThickness="1.4"
++                            StrokeLineCap="Round" StrokeJoin="Round" />
++                    </Canvas>
++                  </Viewbox>
+                 </Button>
+ 
+               </Grid>
+-- 
+2.43.0
+

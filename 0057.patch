@@ -1,0 +1,799 @@
+From 5dfa9df318f1d1cb5865883dda9add6b1293c9f7 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 10 Aug 2026 01:35:23 +0000
+Subject: [PATCH] =?UTF-8?q?=E6=8F=92=E5=85=A5=E4=B8=8D=E5=86=8D=E4=BC=A0?=
+ =?UTF-8?q?=E6=9F=93=E8=BF=9B=E5=9D=97=E9=87=8C=EF=BC=9B=E9=87=8D=E5=A4=8D?=
+ =?UTF-8?q?=E5=9D=97=E5=8F=AF=E4=BB=A5=E6=8A=98=E5=8F=A0=EF=BC=9B=E5=B9=B6?=
+ =?UTF-8?q?=E4=BF=AE=E6=8E=89=E5=AE=A1=E8=AE=A1=E6=9F=A5=E5=87=BA=E7=9A=84?=
+ =?UTF-8?q?=E4=B8=80=E6=89=B9=E7=BC=BA=E9=99=B7?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+一、加完「重复」之后，后面选什么都掉进那个块里，而且出不来。
+   根因是上一版给了一条会传染的特例："选中的是块就插到块里面"。
+   加完块之后块被选中，下一步插进块里，那一步又被选中，
+   而它的同层就是块内——于是一直往里加。
+   一条会传染的特例，比没有特例更糟。
+   现在只剩一条规矩：插到选中那一步的后面，和它同一层。
+   唯一的例外是空块——建它就是为了往里放东西，这时"里面"是唯一说得通的去处。
+
+二、块可以折叠，默认展开。折叠状态只在界面里，不进配方文件——
+   折叠是"我现在想看什么"，不是方法的属性。
+   折起来的块头写明"3 步（已折叠）"：折着的块和空块长得一模一样。
+
+三、以下是事后审计（五个维度并行找、每条再单独反着验）查出来的，
+    确认 31 条、驳回 3 条，去重后一批：
+
+   丢数据两处：
+   - RenumberSteps 直接写 _selectedStep 字段而不走属性。重建后选不回任何一行时，
+     SelectedStep = null 会被"值没变"挡掉，RebuildParameters 不跑、
+     HasSelectedStep 不发通知——底部参数面板继续挂在一个已经不在配方里的步骤上。
+     在那儿改值会写进孤儿对象、存盘静默丢失，而那次改动还顺手清掉重做分支。
+     撤销"插入步骤"之后立刻改参数，就命中这条。
+   - RebuildVariableRows 同样的写法，同样的后果，落在变量编辑器上。
+
+   判据不一致：
+   - UsageCount 只数顶层步骤，只在块里用到的变量被算成"没人用"，
+     于是从引用它的步骤脚下被删掉。
+   - 步骤行的参数列不认 AppliesTo，每个「重复」块都被判成缺必填参数，
+     而那个格子在界面上根本不存在——用户看着红点找不到要填哪里。
+   - 选项类参数从不校验值是否在候选里。一个认不出来的「方式」会让
+     CheckBlock 里所有按走法分支的判断一条都不触发。
+
+   物化：
+   - 动词认不出来而它又带着子步骤时，块内容被无声丢弃，一条问题都不报。
+   - AddSteps/BuildStep 报的错不参与"Issues 有错误则 Process 为 null"的判断，
+     于是会交出一个安静地少了一整段工序的流程。
+   - 展不开的走法现在在编辑器里就给告警，不用等到发布批次才撞上。
+
+   折叠相关：
+   - _collapsed 从不清理：折叠状态下被清空的块永远展不开（空块没有折叠钮），
+     往它里面插的步骤连行都不生成。
+   - 「定位」按钮在问题落在折起来的块里时点了没反应；现在先展开祖先再定位。
+
+   其它：
+   - 换走法之后，上一个走法填的值留在 Arguments 里。界面上看不见，
+     却照样进 References（那个变量删不掉）、进哈希（签名对不上而看不出哪变了）。
+   - WorstCaseRounds 对「逐个位号」去读上一个走法留下的「次数」死值。
+   - 「位号组」的说明教人写 {当前位号}，而这个名字没有任何地方声明。
+   - 步骤说明和超时后果绕过了撤销栈。部分可撤比不能撤更糟。
+
+   布局：
+   - Margin="{Binding Indent}" 把这一列原有的 11px 内边距一起吃掉了，
+     顶层 Depth=0 于是全 0，所有行的图标贴着表格左边框。
+   - 第一列 150 宽装不下嵌套：按五层算要 189，现在给到 200，
+     多出来的 50 从参数列出，「动作」列不动。
+   - 折叠钮参与 Spacing 链，没有钮的行整体左移，深一层反而更靠左、缩进读反了。
+     改成定宽占位。
+   - 块头那句话用省略号截断，正好把辛苦算出来的轮数和步数裁掉，改成换行两行。
+
+四、修好两个失效的检查脚本。check-members / check-nameof 靠 cwd 找文件，
+   而我一直在别的目录里跑它们——它们扫了零个文件，次次报"通过"。
+   钉死扫描根目录，并且扫到 0 个文件直接退出码 2。
+   一条从不失败的检查比没有检查更糟：没有检查时人知道自己没查过。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../Batches/BatchMaterializer.cs              |  23 ++
+ .../BuiltInProcessOperationCatalog.cs         |   8 +-
+ .../Recipes/RecipeValidator.cs                |  67 +++++-
+ .../Themes/Controls.axaml                     |  48 ++++-
+ .../ViewModels/Recipe/RecipeStepViewModel.cs  |  41 +++-
+ .../ViewModels/Recipe/RecipeViewModel.cs      | 196 ++++++++++++++++--
+ .../Views/Recipe/RecipeView.axaml             |  40 +++-
+ 7 files changed, 389 insertions(+), 34 deletions(-)
+
+diff --git a/src/next/BioFoundry.Next.Core/Batches/BatchMaterializer.cs b/src/next/BioFoundry.Next.Core/Batches/BatchMaterializer.cs
+index 9810943..6317986 100644
+--- a/src/next/BioFoundry.Next.Core/Batches/BatchMaterializer.cs
++++ b/src/next/BioFoundry.Next.Core/Batches/BatchMaterializer.cs
+@@ -65,6 +65,15 @@ public static class BatchMaterializer
+             process.Sequences.Add(sequence);
+         }
+ 
++        // <b>展开过程中报的错也要挡住流程。</b>MaterializedBatch 自己写着
++        // "Issues 里有错误时 Process 为 null"，而上面这一段（认不出的动词、
++        // 展不开的循环、次数不是整数）加的错原本一条都不参与这个判断——
++        // 于是会交出一个安静地少了一整段工序的流程，而它看起来完全正常。
++        if (issues.Any(i => i.Severity == IssueSeverity.Error))
++        {
++            return new MaterializedBatch(null, plan, issues);
++        }
++
+         return new MaterializedBatch(process, plan, issues);
+     }
+ 
+@@ -90,6 +99,20 @@ public static class BatchMaterializer
+     {
+         var operation = catalog.Find(template.OperationId);
+ 
++        // 动词认不出来（配方来自装了别的驱动的机器）时，如果它还带着子步骤，
++        // 那就是一个我们不认识的块——直接当普通一步加进去会把块里的内容
++        // 全部丢掉，而这正是本方法注释里说"绝不能"发生的事。
++        if (operation is null && template.Children.Count > 0)
++        {
++            issues.Add(new BatchIssue(
++                IssueSeverity.Error,
++                $"步骤「{template.DisplayName}」的动词 {template.OperationId} 在本机找不到，"
++                    + $"而它里面还装着 {template.Children.Count} 步",
++                "装上对应驱动再展开。现在展开的话，块里那几步会被丢掉",
++                row.Index));
++            return;
++        }
++
+         if (operation?.IsContainer != true)
+         {
+             sequence.Steps.Add(BuildStep(template, catalog, row, issues));
+diff --git a/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs b/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs
+index 0822de5..308e153 100644
+--- a/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs
++++ b/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs
+@@ -494,7 +494,13 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+ 
+                 new("位号组", "位号组", ValueKind.Zone, IsRequired: true,
+                     OnlyWhenKey: "方式", OnlyWhenValues: [RepeatModes.EachZone],
+-                    Note: "对这一组里的每个位号各做一遍，块里用 {当前位号} 引用轮到的那个"),
++                    // 别在这里教人写 {当前位号}：那个名字没有任何地方声明，
++                    // 照做会直接撞上校验器的"引用了不存在的变量"；
++                    // 而按提示去补一个同名变量，会得到一个每轮都相同的值——
++                    // 比报错更糟，因为它跑得通但结果是错的。
++                    // 逐轮取值要等运行层接进循环，那时再一起给写法。
++                    Note: "对这一组里的每个位号各做一遍。"
++                        + "逐轮位号怎么在块里引用，要等运行层接进循环之后才定"),
+ 
+                 new("最多几轮", "最多几轮", ValueKind.Number, Unit: "轮", IsRequired: true,
+                     DefaultValue: "10",
+diff --git a/src/next/BioFoundry.Next.Core/Recipes/RecipeValidator.cs b/src/next/BioFoundry.Next.Core/Recipes/RecipeValidator.cs
+index 3ff9673..79c0c03 100644
+--- a/src/next/BioFoundry.Next.Core/Recipes/RecipeValidator.cs
++++ b/src/next/BioFoundry.Next.Core/Recipes/RecipeValidator.cs
+@@ -228,6 +228,7 @@ public static class RecipeValidator
+ 
+             CheckDurations(step, operation, issues);
+             CheckMalformed(step, issues);
++            CheckChoices(step, operation, issues);
+             CheckBlock(step, operation, issues);
+         }
+ 
+@@ -314,6 +315,42 @@ public static class RecipeValidator
+         }
+     }
+ 
++    /// <summary>
++    /// 选项类参数填的值得是声明过的候选之一。
++    /// </summary>
++    /// <remarks>
++    /// 不查的话，一个认不出来的「方式」会让整个块的校验静默失效——
++    /// CheckBlock 里那几条判断全是按走法分支的，走法对不上就一条都不触发。
++    /// RepeatModes 的注释写着"字符串对不上就是对不上，不会退化成别的语义"，
++    /// 那句话要成立，就得有人真的去查这件事。
++    ///
++    /// 变量引用放行：<c>{走法}</c> 要到展开时才知道取什么值。
++    /// </remarks>
++    private static void CheckChoices(
++        RecipeStep step, ProcessOperation operation, List<RecipeIssue> issues)
++    {
++        foreach (var parameter in operation.Parameters)
++        {
++            if (parameter.Choices is not { Count: > 0 } choices
++                || !parameter.AppliesTo(step.Arguments)
++                || !step.Arguments.TryGetValue(parameter.Key, out var value)
++                || string.IsNullOrWhiteSpace(value)
++                || new ValueTemplate(value).References.Count > 0)
++            {
++                continue;
++            }
++
++            if (!choices.Contains(value, StringComparer.Ordinal))
++            {
++                issues.Add(new RecipeIssue(
++                    IssueSeverity.Error,
++                    $"步骤「{Label(step, operation)}」的「{parameter.DisplayName}」填了「{value}」，不是可选值",
++                    $"改成：{string.Join(" / ", choices)}",
++                    null, step.Id));
++            }
++        }
++    }
++
+     /// <summary>
+     /// 块本身的毛病。
+     /// </summary>
+@@ -368,6 +405,20 @@ public static class RecipeValidator
+                 "填「最多几轮」。条件一直不满足时，没有上限就是死循环",
+                 null, step.Id));
+         }
++
++        // 展不开的走法要在<b>编辑器里</b>就说出来。
++        // 只有物化那一层拒绝的话，编方法的人这里看到的是全绿，
++        // 等他建好批次、点了发布才撞上——那时候他已经按这个走法编完了整段工序。
++        if (!string.Equals(mode, RepeatModes.FixedCount, StringComparison.Ordinal)
++            && !string.IsNullOrWhiteSpace(mode))
++        {
++            issues.Add(new RecipeIssue(
++                IssueSeverity.Warning,
++                $"「{Label(step, operation)}」按「{mode}」走，现在还展不成批次",
++                "轮数要到运行时才知道，运行层还没接进来。这份配方可以编、可以存，"
++                    + "但发布批次时会被拒绝。要现在就能跑，改成「固定次数」",
++                null, step.Id));
++        }
+     }
+ 
+     /// <summary>
+@@ -435,9 +486,19 @@ public static class RecipeValidator
+ 
+         step.Arguments.TryGetValue(RepeatModes.Keys.Mode, out var mode);
+ 
+-        var key = RepeatModes.IsConditional(mode)
+-            ? RepeatModes.Keys.MaximumRounds
+-            : RepeatModes.Keys.Count;
++        // 每种走法只读它自己那个字段。切换走法时旧字段的值会留在 Arguments 里，
++        // 拿它去算最坏轮数，等于从一个界面上根本看不见的数字编出一条提示。
++        var key = mode switch
++        {
++            RepeatModes.FixedCount => RepeatModes.Keys.Count,
++            RepeatModes.CheckFirst or RepeatModes.CheckAfter => RepeatModes.Keys.MaximumRounds,
++            _ => null            // 逐个位号：位号有几个要看台面，这一层不知道
++        };
++
++        if (key is null)
++        {
++            return 1;
++        }
+ 
+         return step.Arguments.TryGetValue(key, out var text)
+             && long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var rounds)
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+index 196410a..111807f 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+@@ -1616,6 +1616,43 @@
+     <Setter Property="MinWidth" Value="26" />
+   </Style>
+ 
++  <!--
++    折叠钮。三角形指向右边表示折着，转 90 度朝下表示展开——
++    和文件树、代码编辑器一致，不另发明一套。
++    旋转而不是换两个图形：换图形要维护两份路径数据，
++    而这两个形状本来就是同一个三角。
++  -->
++  <Style Selector="Button.fold">
++    <Setter Property="Width" Value="14" />
++    <Setter Property="Height" Value="14" />
++    <Setter Property="Padding" Value="0" />
++    <Setter Property="Background" Value="Transparent" />
++    <Setter Property="BorderThickness" Value="0" />
++    <Setter Property="Cursor" Value="Hand" />
++    <Setter Property="VerticalAlignment" Value="Center" />
++    <Setter Property="Template">
++      <ControlTemplate>
++        <Border Background="{TemplateBinding Background}" CornerRadius="2">
++          <ContentPresenter Content="{TemplateBinding Content}"
++                            HorizontalAlignment="Center" VerticalAlignment="Center" />
++        </Border>
++      </ControlTemplate>
++    </Setter>
++  </Style>
++
++  <Style Selector="Button.fold:pointerover">
++    <Setter Property="Background" Value="{StaticResource TaskCard.HoverBackground}" />
++  </Style>
++
++  <!-- 展开态：三角朝下。折叠态保持朝右，不加变换 -->
++  <Style Selector="Button.fold Path">
++    <Setter Property="RenderTransform" Value="rotate(90deg)" />
++  </Style>
++
++  <Style Selector="Button.fold Path.folded">
++    <Setter Property="RenderTransform" Value="none" />
++  </Style>
++
+   <!-- 块里步骤左边那条竖线。缩进本身已经说明了层级，
+        这条线是给"一眼看出循环体到哪结束"用的 -->
+   <Style Selector="Border.stepGuide">
+@@ -1625,12 +1662,19 @@
+     <Setter Property="Background" Value="{StaticResource Panel.BorderStrong}" />
+   </Style>
+ 
+-  <!-- 块头第二行：这个循环怎么走、走几轮 -->
++  <!--
++    块头第二行：这个循环怎么走、走几轮。
++    换行而不是省略号——这句话辛辛苦苦算出来的轮数和步数
++    正好排在最后，用省略号等于把唯一有信息量的部分裁掉。
++    「动作」那一列只有 168 宽，条件循环那句话必然放不下一行。
++  -->
+   <Style Selector="TextBlock.blockSummary">
+     <Setter Property="FontSize" Value="10.5" />
++    <Setter Property="LineHeight" Value="13" />
+     <Setter Property="Foreground" Value="{StaticResource Text.Tertiary}" />
+     <Setter Property="Margin" Value="11,1,11,0" />
+-    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
++    <Setter Property="TextWrapping" Value="Wrap" />
++    <Setter Property="MaxLines" Value="2" />
+   </Style>
+ 
+   <Style Selector="TextBlock.td">
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeStepViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeStepViewModel.cs
+index bf469e7..181aec4 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeStepViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeStepViewModel.cs
+@@ -22,12 +22,15 @@ public sealed class RecipeStepViewModel : ObservableObject
+     private bool _isSelected;
+ 
+     public RecipeStepViewModel(
+-        RecipeStep model, ProcessOperation? operation, string number, int depth)
++        RecipeStep model, ProcessOperation? operation, string number, int depth,
++        bool isCollapsed, RelayCommand toggleCollapse)
+     {
+         _model = model;
+         _operation = operation;
+         Number = number;
+         Depth = depth;
++        IsCollapsed = isCollapsed;
++        ToggleCollapseCommand = toggleCollapse;
+ 
+         _model.Changed += OnModelChanged;
+     }
+@@ -47,8 +50,18 @@ public sealed class RecipeStepViewModel : ObservableObject
+     /// <summary>嵌了几层。0 是顶层。</summary>
+     public int Depth { get; }
+ 
+-    /// <summary>按层级缩进。每层 18，和左边那条竖导引线对齐。</summary>
+-    public Thickness Indent => new(Depth * 18, 0, 0, 0);
++    /// <summary>
++    /// 行首缩进。
++    /// </summary>
++    /// <remarks>
++    /// <b>11 是这一列本来就有的左右内边距，不能被缩进吃掉。</b>
++    /// 上一版直接写成 <c>Depth * 18</c>，顶层 Depth=0 于是 Margin 变成全 0，
++    /// 整列图标贴着表格左边框——所有行都受影响，而问题是嵌套引入的。
++    ///
++    /// 每层 14 而不是 18：第一列宽 150 是固定的，18 一层到第四层就把
++    /// 编号和红点挤进「动作」列里叠字。14 配上校验器五层的上限刚好放得下。
++    /// </remarks>
++    public Thickness Indent => new(11 + (Depth * 14), 0, 11, 0);
+ 
+     /// <summary>在块里面。界面据此画左边那条竖线。</summary>
+     public bool IsNested => Depth > 0;
+@@ -56,6 +69,14 @@ public sealed class RecipeStepViewModel : ObservableObject
+     /// <summary>这一步能装子步骤。</summary>
+     public bool IsContainer => _operation?.IsContainer == true;
+ 
++    /// <summary>装着东西的块才给折叠钮。空块折起来没有意义，还会让人以为里面有东西。</summary>
++    public bool CanCollapse => IsContainer && _model.Children.Count > 0;
++
++    /// <summary>折起来了。</summary>
++    public bool IsCollapsed { get; }
++
++    public RelayCommand ToggleCollapseCommand { get; }
++
+     /// <summary>
+     /// 块头上那句话：这个循环怎么走、走几轮。
+     /// </summary>
+@@ -88,7 +109,13 @@ public sealed class RecipeStepViewModel : ObservableObject
+                 _ => "走法未选"
+             };
+ 
+-            var body = _model.Children.Count == 0 ? "空块" : $"{_model.Children.Count} 步";
++            // 折起来时必须写明藏了几步。只画一个箭头的话，
++            // 折着的块和空块长得一模一样，而这两件事差得很远。
++            var body = _model.Children.Count == 0
++                ? "空块"
++                : IsCollapsed
++                    ? $"{_model.Children.Count} 步（已折叠）"
++                    : $"{_model.Children.Count} 步";
+ 
+             return string.IsNullOrEmpty(mode)
+                 ? $"{rounds} · {body}"
+@@ -146,7 +173,11 @@ public sealed class RecipeStepViewModel : ObservableObject
+ 
+         var first = true;
+ 
+-        foreach (var parameter in _operation.Parameters)
++        // 只看当前走法下用得上的参数。不过滤的话，「重复」按固定次数走时
++        // 会把「条件」当成漏填的必填项——而那个格子在界面上根本不存在，
++        // 用户看着一个红点却找不到要填哪里。
++        // 校验器已经改用 RequiredParameterKeysFor，这里不跟上就是两处判据打架。
++        foreach (var parameter in _operation.Parameters.Where(p => p.AppliesTo(_model.Arguments)))
+         {
+             _model.Arguments.TryGetValue(parameter.Key, out var raw);
+ 
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeViewModel.cs
+index 6def401..11267a8 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeViewModel.cs
+@@ -41,6 +41,19 @@ public sealed class RecipeViewModel : ObservableObject
+ 
+     private readonly EditStack _edits = new();
+ 
++    /// <summary>
++    /// 折起来的块。
++    /// </summary>
++    /// <remarks>
++    /// <b>只存在于界面，不进配方文件。</b>折叠是"我现在想看什么"，
++    /// 不是方法本身的属性——存进文件的话，另一个人打开会看到一份
++    /// 按我的阅读习惯折好的方法，而他要找的东西恰好被折起来了。
++    ///
++    /// 默认展开。折叠是用户主动要求的动作，不是默认姿势——
++    /// 一份打开就折着的方法，等于把最容易读错的那一半藏起来。
++    /// </remarks>
++    private readonly HashSet<Guid> _collapsed = new();
++
+     public RecipeViewModel(IWorkcellSession session, IProcessOperationCatalog operations)
+     {
+         _session = session;
+@@ -216,6 +229,7 @@ public sealed class RecipeViewModel : ObservableObject
+ 
+             // 换了配方就清栈：跨配方撤销退回去的是另一份配方的状态，那是错的。
+             _edits.Clear();
++            _collapsed.Clear();
+             RebuildRecipe();
+         }
+     }
+@@ -384,9 +398,21 @@ public sealed class RecipeViewModel : ObservableObject
+         {
+             if (_selectedStep is { } step && !string.Equals(step.Model.Note, value, StringComparison.Ordinal))
+             {
+-                step.Model.Note = value ?? string.Empty;
++                // 走撤销栈。<b>部分可撤比不能撤更糟</b>——用户改完说明按 Ctrl+Z，
++                // 退回去的是上一次的参数编辑，而说明纹丝不动。
++                // 连续打字合并成一条，键同参数编辑。
++                var before = step.Model.Note;
++                var after = value ?? string.Empty;
++                var model = step.Model;
++
++                model.Note = after;
+                 RaisePropertyChanged();
+                 Revalidate();
++
++                _edits.Push("改步骤说明",
++                    () => { model.Note = before; ReloadAfterUndo(); },
++                    () => { model.Note = after; ReloadAfterUndo(); },
++                    $"note:{model.Id}");
+             }
+         }
+     }
+@@ -412,9 +438,17 @@ public sealed class RecipeViewModel : ObservableObject
+                 return;
+             }
+ 
+-            step.Model.Tolerance = tolerance;
++            var before = step.Model.Tolerance;
++            var model = step.Model;
++
++            model.Tolerance = tolerance;
+             RaisePropertyChanged();
+             Revalidate();
++
++            // 不合并：换时序等级是一次结构性的决定，不是连续输入。
++            _edits.Push("改超时后果",
++                () => { model.Tolerance = before; ReloadAfterUndo(); },
++                () => { model.Tolerance = tolerance; ReloadAfterUndo(); });
+         }
+     }
+ 
+@@ -595,11 +629,22 @@ public sealed class RecipeViewModel : ObservableObject
+                     OnStepEdited();
+ 
+                     // 有别的参数依赖这一项的取值（「重复」的方式决定摆哪几个格子），
+-                    // 就把面板重新摆一遍。不重摆的话，切到「先判断后做」之后
+-                    // 条件那一格不会出现，人只会以为这个走法没法填条件。
++                    // 就把不再适用的那些值清掉，再把面板重新摆一遍。
++                    //
++                    // <b>清值是必须的，不只是好看。</b>留着的话，上一个走法填的
++                    // 「条件」在界面上彻底看不见，却照样进 References（于是那个变量
++                    // 删不掉）、进 ToCanonicalString（于是签名对不上，而没人看得出
++                    // 哪里变了）。看不见又有效的状态，是最难查的一类问题。
+                     if (operation.Parameters.Any(o =>
+                             string.Equals(o.OnlyWhenKey, key, StringComparison.Ordinal)))
+                     {
++                        foreach (var stale in operation.Parameters.Where(o =>
++                                     string.Equals(o.OnlyWhenKey, key, StringComparison.Ordinal)
++                                     && !o.AppliesTo(step.Arguments)))
++                        {
++                            step.SetArgument(stale.Key, null);
++                        }
++
+                         RebuildParameters();
+                     }
+                 }));
+@@ -709,8 +754,10 @@ public sealed class RecipeViewModel : ObservableObject
+         }
+ 
+         // 重建之后原来那个选中项已经不在列表里了，按 Id 找回来。
++        // 同样走属性清空：变量被删掉时找不回来，写字段会让下面这句被
++        // "值没变"挡掉，右栏编辑器继续读写一个已经从配方里移除的变量。
+         var selectedId = _selectedVariable?.Model.Id;
+-        _selectedVariable = null;
++        SelectedVariable = null;
+         SelectedVariable = Variables.FirstOrDefault(v => v.Model.Id == selectedId);
+ 
+         OnVariableEdited();
+@@ -736,6 +783,24 @@ public sealed class RecipeViewModel : ObservableObject
+         RaisePropertyChanged(nameof(HasErrors));
+     }
+ 
++    /// <summary>把某一步外面折着的块全部展开。展开过就返回 true。</summary>
++    private bool RevealAncestorsOf(Guid stepId)
++    {
++        if (_recipe is not { } recipe || _collapsed.Count == 0)
++        {
++            return false;
++        }
++
++        var opened = false;
++
++        for (var node = recipe.FindStep(stepId); node is not null; node = recipe.FindParent(node))
++        {
++            opened |= _collapsed.Remove(node.Id);
++        }
++
++        return opened;
++    }
++
+     /// <summary>点一条问题就跳到出问题的地方。跳不过去的返回 null，界面上不显示"定位"。</summary>
+     private RelayCommand? RevealCommandFor(RecipeIssue issue)
+     {
+@@ -743,6 +808,15 @@ public sealed class RecipeViewModel : ObservableObject
+         {
+             return new RelayCommand(() =>
+             {
++                // 先把它外面折着的块一层层展开。
++                // 只在可见行里找的话，问题出在折起来的块里时，
++                // 「定位」按钮是亮的、点下去什么也不发生——
++                // 比不给这个按钮更糟：用户会以为软件卡了。
++                if (RevealAncestorsOf(stepId))
++                {
++                    RenumberSteps();
++                }
++
+                 if (Steps.FirstOrDefault(s => s.Model.Id == stepId) is { } step)
+                 {
+                     SelectedStep = step;
+@@ -919,6 +993,14 @@ public sealed class RecipeViewModel : ObservableObject
+         //   选中块里的一步 -> 插到它后面，仍然在块里
+         //   没选中     -> 顶层末尾
+         var (list, at) = InsertTarget(recipe);
++
++        // 插进一个折着的块就把它展开。不展开的话新步骤没有行对象，
++        // 既看不见也选不上，用户只会觉得"点了没反应"。
++        if (_selectedStep is { } target && ReferenceEquals(list, target.Model.Children))
++        {
++            _collapsed.Remove(target.Model.Id);
++        }
++
+         list.Insert(at, step);
+ 
+         _edits.Push($"插入「{operation.DisplayName}」",
+@@ -1006,9 +1088,9 @@ public sealed class RecipeViewModel : ObservableObject
+     /// 把步骤树摊平成一串行，带上层级编号和缩进深度。
+     /// </summary>
+     /// <remarks>
+-    /// <b>界面上仍然是一张平表，不是 TreeView。</b>步骤表要能一眼从头读到尾，
+-    /// 而树控件的默认姿势是"折起来"——把循环体折起来，正是把方法读不懂的那一半藏起来。
+-    /// 层级靠编号和缩进表达，展开与否不给选择。
++    /// <b>界面上仍然是一张平表，不是 TreeView。</b>层级靠编号和缩进表达，
++    /// 折叠是可选的，且默认展开——树控件的默认姿势是折起来，
++    /// 那等于把方法里最容易读错的那一半先藏了。
+     /// </remarks>
+     private void AddStepRows(IEnumerable<CoreRecipeStep> steps, string prefix, int depth)
+     {
+@@ -1019,17 +1101,74 @@ public sealed class RecipeViewModel : ObservableObject
+             var label = prefix.Length == 0 ? number.ToString() : $"{prefix}.{number}";
+             number++;
+ 
++            // 空块不给折叠钮（CanCollapse 要求 Children 非空），所以一个
++            // 在折叠状态下被清空的块会永远展不开，往里插的步骤连行都不生成。
++            // 在这里顺手摘掉，是唯一一处必然会走到的地方。
++            if (step.Children.Count == 0)
++            {
++                _collapsed.Remove(step.Id);
++            }
++
++            var collapsed = _collapsed.Contains(step.Id);
++
+             Steps.Add(new RecipeStepViewModel(
+-                step, _operations.Find(step.OperationId), label, depth));
++                step, _operations.Find(step.OperationId), label, depth,
++                collapsed, new RelayCommand(() => ToggleCollapse(step))));
+ 
+-            if (step.Children.Count > 0)
++            if (step.Children.Count > 0 && !collapsed)
+             {
+                 AddStepRows(step.Children, label, depth + 1);
+             }
+         }
+     }
+ 
+-    /// <summary>新步骤插到哪一层的哪个位置。</summary>
++    /// <summary>
++    /// 折起 / 展开一个块。
++    /// </summary>
++    /// <remarks>
++    /// <b>不进撤销栈。</b>撤销退回的应该是"我改了方法"，
++    /// 折叠没有改任何会被跑出来的东西。混进去的话，用户按 Ctrl+Z
++    /// 想退回上一次编辑，得先按掉好几次展开折叠。
++    ///
++    /// 折起来时，如果当前选中的步骤正好在这个块里面，把选中挪到块本身——
++    /// 否则选中项从表里消失了，而底部的参数面板还显示着它，
++    /// 在那儿改值会改到一步看不见的步骤上。
++    /// </remarks>
++    private void ToggleCollapse(CoreRecipeStep step)
++    {
++        var nowCollapsed = _collapsed.Add(step.Id);
++        if (!nowCollapsed)
++        {
++            _collapsed.Remove(step.Id);
++        }
++
++        var keep = _selectedStep?.Model;
++
++        if (nowCollapsed
++            && keep is not null
++            && step.Children.SelectMany(c => c.SelfAndDescendants()).Contains(keep))
++        {
++            keep = step;
++        }
++
++        RenumberSteps();
++        SelectedStep = keep is null ? null : Steps.FirstOrDefault(s => s.Model == keep);
++    }
++
++    /// <summary>
++    /// 新步骤插到哪一层的哪个位置。
++    /// </summary>
++    /// <remarks>
++    /// 规矩只有一条：<b>插到选中那一步的后面，和它同一层</b>。
++    ///
++    /// 上一版多了一条"选中的是块就插到块里面"，结果是加完一个「重复」之后，
++    /// 后面选什么都掉进那个块里，而且出不来——因为块里的步骤被选中之后，
++    /// 它的同层就是块内，于是一直往里加。<b>一条会传染的特例，比没有特例更糟。</b>
++    ///
++    /// 只留一个例外：<b>空块</b>。空块后面插一步是没有意义的动作——
++    /// 建它就是为了往里面放东西，而这时"里面"是唯一说得通的去处。
++    /// 块里一旦有了步骤，就回到那条唯一的规矩：选中块内某一步，往它后面加。
++    /// </remarks>
+     private (IList<CoreRecipeStep> List, int At) InsertTarget(CoreRecipe recipe)
+     {
+         if (_selectedStep is not { } selected)
+@@ -1037,10 +1176,9 @@ public sealed class RecipeViewModel : ObservableObject
+             return (recipe.Steps, recipe.Steps.Count);
+         }
+ 
+-        // 选中的是块：插到块里面的末尾。这一条就是"在重复里面放一个过滤"。
+-        if (selected.IsContainer)
++        if (selected.IsContainer && selected.Model.Children.Count == 0)
+         {
+-            return (selected.Model.Children, selected.Model.Children.Count);
++            return (selected.Model.Children, 0);
+         }
+ 
+         var siblings = recipe.SiblingsOf(selected.Model);
+@@ -1054,14 +1192,27 @@ public sealed class RecipeViewModel : ObservableObject
+             step.Detach();
+         }
+ 
++        var keep = _selectedStep?.Model;
++
+         Steps.Clear();
+-        _selectedStep = null;
++
++        // <b>走属性，不写字段。</b>直接写字段的话，重建之后如果选不回任何一行
++        // （删掉了最后一步、或者那一步被折进了块里），下面这句
++        // SelectedStep = null 会被"值没变"挡掉直接返回——
++        // 于是 RebuildParameters 不跑、HasSelectedStep 不发通知，
++        // 底部参数面板继续挂在一个已经不在配方里的步骤上。
++        // 在那儿改一个值，会写进一个孤儿对象，存盘时静默丢失；
++        // 而那次改动还会顺手清掉重做分支，连撤都撤不回来。
++        SelectedStep = null;
+ 
+         if (_recipe is { } recipe)
+         {
+             AddStepRows(recipe.Steps, string.Empty, 0);
+         }
+ 
++        // 原来选中的那一步还在树上就选回去。调用方想选别的，随后覆盖即可。
++        SelectedStep = keep is null ? null : Steps.FirstOrDefault(s => s.Model == keep);
++
+         RefreshSteps();
+         Revalidate();
+         RaiseCommandStates();
+@@ -1156,8 +1307,16 @@ public sealed class RecipeViewModel : ObservableObject
+         }
+     }
+ 
++    /// <summary>
++    /// 有几步引用了这个变量。删除保护的唯一判据。
++    /// </summary>
++    /// <remarks>
++    /// <b>必须走 AllSteps。</b>只数顶层的话，只在循环块里用到的变量会被算成
++    /// "没人用"，于是从引用它的步骤脚下被删掉——那些步骤的参数从此指向一个
++    /// 不存在的变量，而症状要到展开批次时才出现。
++    /// </remarks>
+     private static int UsageCount(CoreRecipe recipe, string key)
+-        => recipe.Steps.Count(s => s.References.Contains(key, StringComparer.Ordinal));
++        => recipe.AllSteps.Count(s => s.References.Contains(key, StringComparer.Ordinal));
+ 
+     private static string ToleranceText(TimingTolerance tolerance) => tolerance switch
+     {
+@@ -1184,8 +1343,9 @@ public sealed class RecipeViewModel : ObservableObject
+         AddVariableCommand.RaiseCanExecuteChanged();
+         RemoveVariableCommand.RaiseCanExecuteChanged();
+ 
+-        // 三个库都要刷。拆成三个集合之后只刷 Tasks 的话，
+-        // 新建配方之后逻辑指令和宏任务永远是灰的——CanExecute 从来没被重新问过。
++        // 动词库和逻辑指令库都要刷：它们的插入命令带 CanExecute（要有配方才能插），
++        // 拆成两个集合之后只刷前一个的话，新建配方之后逻辑指令永远是灰的。
++        // 宏任务的命令没有断言、永远可执行，刷它只是为了少一条特例。
+         foreach (var task in Tasks.Concat(LogicTasks))
+         {
+             task.AddCommand.RaiseCanExecuteChanged();
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
+index a51b60e..6f54779 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
+@@ -409,7 +409,7 @@
+       <!-- 表头 .thead -->
+       <Border DockPanel.Dock="Top" Background="{StaticResource Table.HeaderBackground}"
+               BorderBrush="{StaticResource Panel.BorderStrong}" BorderThickness="0,0,0,1">
+-        <Grid ColumnDefinitions="150,168,*,140">
++        <Grid ColumnDefinitions="200,168,*,140">
+           <TextBlock Grid.Column="0" Text="步骤" Classes="th" />
+           <TextBlock Grid.Column="1" Text="动作" Classes="th" />
+           <TextBlock Grid.Column="2" Text="参数（{} 为配方变量）" Classes="th" />
+@@ -432,17 +432,47 @@
+                         HorizontalAlignment="Stretch"
+                         Command="{Binding $parent[ItemsControl].DataContext.SelectStepCommand}"
+                         CommandParameter="{Binding}">
+-                  <Grid ColumnDefinitions="150,168,*,140">
++                  <!--
++                    第一列 200 而不是 150：这一列要装下
++                    缩进(11+14×层) + 导引线2 + 折叠位14 + 图标17 + 编号26 + 红点6 + 四道间距32。
++                    150 只够到第二层，第三层起编号和红点会压到「动作」列的字上。
++                    校验器允许到五层，那就得按五层留：11+70+97 = 189。
++                    多出来的 50 从参数列（星号列）里出，「动作」列不动。
++                  -->
++                  <Grid ColumnDefinitions="200,168,*,140">
+ 
+                     <!--
+                       缩进 + 一条竖导引线表示"这一步在块里面"。
+-                      不做可折叠的树：步骤表要能一眼从头读到尾，
+-                      而树控件的默认姿势是折起来——把循环体折起来，
+-                      正好把方法里最容易读错的那一半藏了起来。
++                      是平表不是 TreeView：步骤表要能一眼从头读到尾。
++                      折叠给了，但默认展开——树控件的默认姿势是折起来，
++                      那等于把方法里最容易读错的那一半先藏了。
++
++                      折叠钮外面套一个定宽 14 的 Panel：让它占位而不是
++                      参与 Spacing 链。不占位的话，没有钮的行会整体左移，
++                      深一层的行反而比浅一层的更靠左，缩进就读反了。
+                     -->
+                     <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8"
+                                 Margin="{Binding Indent}">
+                       <Border Classes="stepGuide" IsVisible="{Binding IsNested}" />
++                      <!--
++                        折叠钮。只有装着东西的块才给——空块折起来没有意义，
++                        还会让人以为里面有东西。
++                        它是行里的一个独立按钮，选中的<b>步骤</b>不变——
++                        但行对象会随整表重建，所以底部参数面板会重新摆一遍。
++                        只有折起来的块里正好装着当前选中项时，选中才会挪到块本身：
++                        否则选中项从表里消失了，而参数面板还挂着它，
++                        在那儿改值会改到一步看不见的步骤上。
++                      -->
++                      <Panel Width="14" VerticalAlignment="Center">
++                        <Button Classes="fold" IsVisible="{Binding CanCollapse}"
++                                Command="{Binding ToggleCollapseCommand}"
++                                ToolTip.Tip="折起 / 展开这个块">
++                          <Path Width="8" Height="8" Stretch="Uniform"
++                                Fill="{StaticResource Text.Tertiary}"
++                                Classes.folded="{Binding IsCollapsed}"
++                                Data="M2,1 L6,4.5 L2,8 Z" />
++                        </Button>
++                      </Panel>
+                       <Image Width="17" Height="17" VerticalAlignment="Center"
+                              Source="{Binding IconKey, Converter={StaticResource ResourceLookup}, ConverterParameter='TaskIcon.{0}'}" />
+                       <TextBlock Text="{Binding Number}" Classes="stepNo" VerticalAlignment="Center" />
+-- 
+2.43.0
+

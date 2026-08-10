@@ -1,0 +1,497 @@
+From 218be902ebf443c0bf145d23b48e5bff5ac1ad86 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 10 Aug 2026 13:48:45 +0000
+Subject: [PATCH] =?UTF-8?q?=E5=8F=96=E6=B6=88=E5=8B=BE=E9=80=89=E7=9A=84?=
+ =?UTF-8?q?=E4=BD=8D=E5=AD=90=E9=9A=8F=E6=96=B9=E6=B3=95=E5=AD=98=E7=9B=98?=
+ =?UTF-8?q?=EF=BC=8C=E5=8F=96=E5=80=BC=E4=B8=8D=E5=86=8D=E5=9C=A8=E5=AD=98?=
+ =?UTF-8?q?=E7=9B=98=E6=97=B6=E6=B6=88=E5=A4=B1?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+原来这份记录只活在界面层的一个字典里。同一次会话内取消再勾回来，
+那一行填过的值原样回来；但存一次盘再打开，字典没了，重新勾选会
+生成新的目标位 Id——而每行取值是按目标位 Id 存的，于是那一行的值
+永远够不着：界面上看不到，也删不掉。用户手滑取消了一下，
+要到保存之后才发现值没了。
+
+Batch.RetiredTargets 连 Id 一起存进方法文件。Retire / Restore 两个
+口子把不变量收在模型里：一个目标位要么在用，要么在取消单上，
+不会同时在两处。
+
+只留确实填过取值的位子。没填过东西的留一条记录，只是让方法文件里
+多一行永远用不上的东西——而"重新勾上能拿回什么"这件事，在没有取值时
+本来就没有区别。所以文件不会随着来回勾选无限长。
+
+读盘时 RowOverrides 认得的 Id 从"在用的"扩到"在用的 + 取消的"。
+不扩的话，存一次盘就把那些取值清光了，那张单子也就白存了。
+读写共用一个 TargetDocument：两张单子形状必须一样，各写一份的话，
+哪天给 BatchTarget 加个字段，多半只会想起改其中一处。
+
+取消勾选的位子在台面上没了的话，也进「找不到的目标位」那条提示，
+标「已取消勾选」——它在界面上本来就不出现，只有"重新勾上"这一条路
+能把取值调回来，那个位子没了这条路也就断了。按钮文字跟着改成
+「移除这几项」：带这个标记的在矩阵上没有行。
+---
+ .../BioFoundry.Next.Core/Batches/Batch.cs     | 107 ++++++++++++++++++
+ .../Batches/BatchDrift.cs                     |  68 ++++++-----
+ .../Programs/JsonProgramStore.cs              |  46 ++++++--
+ .../Programs/ProgramDocument.cs               |  13 +++
+ .../ViewModels/Batch/BatchViewModel.cs        |  32 +++---
+ .../Views/Batch/BatchView.axaml               |   6 +-
+ src/next/ROADMAP.md                           |  17 +--
+ 7 files changed, 226 insertions(+), 63 deletions(-)
+
+diff --git a/src/next/BioFoundry.Next.Core/Batches/Batch.cs b/src/next/BioFoundry.Next.Core/Batches/Batch.cs
+index cdcb7fe..02f7831 100644
+--- a/src/next/BioFoundry.Next.Core/Batches/Batch.cs
++++ b/src/next/BioFoundry.Next.Core/Batches/Batch.cs
+@@ -130,6 +130,10 @@ public sealed class Batch
+ 
+         Targets.CollectionChanged += OnTargetsChanged;
+         Factors.CollectionChanged += OnFactorsChanged;
++
++        // 取消记录也要让方法变脏。不订阅的话，"取消勾了一个位子"这个动作
++        // 在只改动了这张单子的时候不会被标脏，关窗口时会被无声地吞掉。
++        RetiredTargets.CollectionChanged += OnRetiredChanged;
+     }
+ 
+     public Guid Id { get; }
+@@ -180,6 +184,84 @@ public sealed class Batch
+     /// <summary>全因子的因子。只在 <see cref="BatchExpansion.FullFactorial"/> 下用。</summary>
+     public ObservableCollection<BatchFactor> Factors { get; } = new();
+ 
++    /// <summary>
++    /// 取消勾选、但那一行的取值还留着的位子。
++    /// </summary>
++    /// <remarks>
++    /// <b>连 <see cref="BatchTarget.Id"/> 一起留着，不是留一份副本。</b>
++    /// 每行单独填的值按目标位的 Id 存（<see cref="RowOverrides"/>），
++    /// 重新勾上时若换了个新 Id，用户刚才填的那一行就凭空没了——
++    /// 而他做的动作只是"手滑取消了一下又勾回来"。
++    ///
++    /// <b>随方法存盘，不是只活在这一次会话里。</b>只放在界面层的话，
++    /// 存盘再打开，<see cref="RowOverrides"/> 里那条记录还在，而重新勾选
++    /// 会生成新的 Id——于是那一行的取值永远够不着：删不掉，也调不出来。
++    ///
++    /// 里面只放<b>确实有取值</b>的位子，见 <see cref="Retire"/>。
++    /// </remarks>
++    public ObservableCollection<BatchTarget> RetiredTargets { get; } = new();
++
++    /// <summary>
++    /// 取消勾选一个位子。
++    /// </summary>
++    /// <remarks>
++    /// 它那一行的取值留着，重新勾上就回来（<see cref="Restore"/>）。
++    ///
++    /// <b>没填过东西的位子不进这张单子。</b>留下来只会让方法文件里多一条
++    /// 永远用不上的记录，而"重新勾上能拿回什么"这件事，在没有取值时
++    /// 本来就没有区别。
++    /// </remarks>
++    public void Retire(BatchTarget target)
++    {
++        if (!Targets.Remove(target))
++        {
++            return;
++        }
++
++        if (_rowOverrides.ContainsKey(target.Id))
++        {
++            RetiredTargets.Add(target);
++        }
++    }
++
++    /// <summary>
++    /// 把一个取消过的位子原样勾回来——连 Id 一起，它那一行的取值才回得来。
++    /// </summary>
++    /// <remarks>
++    /// 按「哪台设备的哪一组的哪个位号」找，不按 Id 找：用户点的是台面上那个位子，
++    /// 他并不知道有个 Id。三段缺一不可——两台反应块上都有 01 号位。
++    /// </remarks>
++    /// <returns>找回来的那一条；没有取消记录时返回 null，由调用方新建一个。</returns>
++    public BatchTarget? Restore(Guid? instrumentId, string groupId, string address)
++    {
++        var found = RetiredTargets.FirstOrDefault(t =>
++            t.InstrumentId == instrumentId
++            && string.Equals(t.GroupId, groupId, StringComparison.Ordinal)
++            && string.Equals(t.Address, address, StringComparison.Ordinal));
++
++        if (found is null)
++        {
++            return null;
++        }
++
++        RetiredTargets.Remove(found);
++        Targets.Add(found);
++
++        return found;
++    }
++
++    /// <summary>把一条取消记录彻底扔掉，连它那一行的取值一起。</summary>
++    /// <remarks>台面改了、那个位子再也不会回来时用它。</remarks>
++    public void DropRetired(Guid targetId)
++    {
++        ClearRowOverrides(targetId);
++
++        if (RetiredTargets.FirstOrDefault(t => t.Id == targetId) is { } found)
++        {
++            RetiredTargets.Remove(found);
++        }
++    }
++
+     /// <summary>
+     /// 全批统一的取值覆盖。
+     /// </summary>
+@@ -445,6 +527,31 @@ public sealed class Batch
+         }
+     }
+ 
++    /// <remarks>
++    /// 记成「取消勾选」/「重新勾上」，不记成"某张单子加了一条"。
++    /// 审计流水是给人读的，读的人关心的是那个位子还跑不跑。
++    /// </remarks>
++    private void OnRetiredChanged(object? sender, NotifyCollectionChangedEventArgs e)
++    {
++        if (e.Action == NotifyCollectionChangedAction.Reset)
++        {
++            Raise(new ModelChange(AuditKind, Id, _name, "取消勾选的位子", null, "整体替换"));
++            return;
++        }
++
++        foreach (BatchTarget target in e.OldItems ?? Array.Empty<object>())
++        {
++            Raise(new ModelChange(
++                AuditKind, Id, _name, "取消勾选的位子", target.Describe(), null));
++        }
++
++        foreach (BatchTarget target in e.NewItems ?? Array.Empty<object>())
++        {
++            Raise(new ModelChange(
++                AuditKind, Id, _name, "取消勾选的位子", null, target.Describe()));
++        }
++    }
++
+     private void OnFactorsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+     {
+         if (e.Action == NotifyCollectionChangedAction.Reset)
+diff --git a/src/next/BioFoundry.Next.Core/Batches/BatchDrift.cs b/src/next/BioFoundry.Next.Core/Batches/BatchDrift.cs
+index fcf22f0..6aa00b5 100644
+--- a/src/next/BioFoundry.Next.Core/Batches/BatchDrift.cs
++++ b/src/next/BioFoundry.Next.Core/Batches/BatchDrift.cs
+@@ -115,37 +115,49 @@ public static class BatchDrift
+     {
+         var orphans = new List<OrphanTarget>();
+ 
+-        foreach (var target in batch.Targets)
+-        {
+-            // 没绑设备的目标位这里判不了。它本来就该被展开那一关拦住，
+-            // 在这儿再报一遍只会变成两条说法不同的提示。
+-            if (target.InstrumentId is not { } instrumentId)
+-            {
+-                continue;
+-            }
++        Scan(batch.Targets, string.Empty);
+ 
+-            if (index.DefinitionOf(instrumentId) is null)
+-            {
+-                orphans.Add(new OrphanTarget(target.Id, target.Describe(), "这台设备已经不在台面上了"));
+-                continue;
+-            }
++        // 取消勾选的那些也要查，而且更要紧：它们在界面上本来就不出现，
++        // 只有"重新勾上"这一条路能把它们的取值调回来。台面上那个位子没了之后，
++        // 那条路也断了——那份取值就成了谁也够不着的死数据。
++        Scan(batch.RetiredTargets, "（已取消勾选）");
+ 
+-            if (index.FindZoneGroup(instrumentId, target.GroupId) is not { } group)
+-            {
+-                orphans.Add(new OrphanTarget(
+-                    target.Id, target.Describe(), $"这台设备上已经没有位组 {target.GroupId}"));
+-                continue;
+-            }
++        return orphans;
+ 
+-            if (!group.Contains(target.Address))
++        void Scan(IEnumerable<BatchTarget> targets, string suffix)
++        {
++            foreach (var target in targets)
+             {
+-                orphans.Add(new OrphanTarget(
+-                    target.Id, target.Describe(),
+-                    $"这台设备的{group.DisplayName}上已经没有 {target.Address} 号位"));
++                // 没绑设备的目标位这里判不了。它本来就该被展开那一关拦住，
++                // 在这儿再报一遍只会变成两条说法不同的提示。
++                if (target.InstrumentId is not { } instrumentId)
++                {
++                    continue;
++                }
++
++                var label = target.Describe() + suffix;
++
++                if (index.DefinitionOf(instrumentId) is null)
++                {
++                    orphans.Add(new OrphanTarget(target.Id, label, "这台设备已经不在台面上了"));
++                    continue;
++                }
++
++                if (index.FindZoneGroup(instrumentId, target.GroupId) is not { } group)
++                {
++                    orphans.Add(new OrphanTarget(
++                        target.Id, label, $"这台设备上已经没有位组 {target.GroupId}"));
++                    continue;
++                }
++
++                if (!group.Contains(target.Address))
++                {
++                    orphans.Add(new OrphanTarget(
++                        target.Id, label,
++                        $"这台设备的{group.DisplayName}上已经没有 {target.Address} 号位"));
++                }
+             }
+         }
+-
+-        return orphans;
+     }
+ 
+     /// <summary>
+@@ -160,11 +172,15 @@ public static class BatchDrift
+     {
+         foreach (var orphan in orphans)
+         {
+-            batch.ClearRowOverrides(orphan.TargetId);
++            // 取消勾选的那张单子上的也一并扔掉。<c>DropRetired</c> 连取值一起清，
++            // 而"在用的"这一条要先摘掉再清——摘的时候 Retire 不参与，
++            // 因为这台位子已经不存在了，留一条取消记录只会让它下次又被报一遍。
++            batch.DropRetired(orphan.TargetId);
+ 
+             if (batch.Targets.FirstOrDefault(t => t.Id == orphan.TargetId) is { } target)
+             {
+                 batch.Targets.Remove(target);
++                batch.ClearRowOverrides(orphan.TargetId);
+             }
+         }
+     }
+diff --git a/src/next/BioFoundry.Next.Core/Programs/JsonProgramStore.cs b/src/next/BioFoundry.Next.Core/Programs/JsonProgramStore.cs
+index bd7c09a..e19e268 100644
+--- a/src/next/BioFoundry.Next.Core/Programs/JsonProgramStore.cs
++++ b/src/next/BioFoundry.Next.Core/Programs/JsonProgramStore.cs
+@@ -288,6 +288,19 @@ public sealed class JsonProgramStore : IProgramStore
+                 t.Label));
+         }
+ 
++        foreach (var t in document.RetiredTargets)
++        {
++            // Id 为空的取消记录直接丢：它存在的全部意义就是把那个 Id 保住，
++            // 补一个新的等于把它对应的那一行取值判了死刑，还看不出来。
++            if (t.Id == Guid.Empty)
++            {
++                continue;
++            }
++
++            batch.RetiredTargets.Add(new BatchTarget(
++                t.Id, t.InstrumentId, t.GroupId, t.Address, t.Label));
++        }
++
+         foreach (var f in document.Factors)
+         {
+             batch.Factors.Add(new BatchFactor(f.VariableKey, f.Levels));
+@@ -296,7 +309,10 @@ public sealed class JsonProgramStore : IProgramStore
+         // 每行取值要在目标位读完之后再挂，而且只认真实存在的目标位。
+         // 认不出的键是它对应的位子已经不在了——留着不但没有归属，
+         // 还会在展开时以"某个位单独填了值"的名义参与校验。
+-        var known = batch.Targets.Select(t => t.Id).ToHashSet();
++        //
++        // <b>取消勾选的那些也算数。</b>它们的取值正是那张单子要保住的东西；
++        // 不算进来的话，存一次盘就把它们清光了，那张单子也就白存了。
++        var known = batch.Targets.Concat(batch.RetiredTargets).Select(t => t.Id).ToHashSet();
+         var rows = new Dictionary<Guid, IReadOnlyDictionary<string, string>>();
+ 
+         foreach (var pair in document.RowOverrides)
+@@ -432,14 +448,8 @@ public sealed class JsonProgramStore : IProgramStore
+         Execution = DocumentText.From(batch.Execution),
+         Status = DocumentText.From(batch.Status),
+         Note = batch.Note,
+-        Targets = batch.Targets.Select(t => new BatchTargetDocument
+-        {
+-            Id = t.Id,
+-            InstrumentId = t.InstrumentId,
+-            GroupId = t.GroupId,
+-            Address = t.Address,
+-            Label = t.Label
+-        }).ToList(),
++        Targets = batch.Targets.Select(TargetDocument).ToList(),
++        RetiredTargets = batch.RetiredTargets.Select(TargetDocument).ToList(),
+         Factors = batch.Factors.Select(f => new BatchFactorDocument
+         {
+             VariableKey = f.VariableKey,
+@@ -452,6 +462,24 @@ public sealed class JsonProgramStore : IProgramStore
+             .ToDictionary(p => p.Key.ToString(), p => Map(p.Value))
+     };
+ 
++    /// <summary>
++    /// 一个目标位落成文档。
++    /// </summary>
++    /// <remarks>
++    /// 在用的和取消勾选的走同一个口子：两张单子的形状必须一模一样，
++    /// 因为位子会在两者之间来回走。各写一份的话，哪天给 <c>BatchTarget</c>
++    /// 加一个字段，多半只会想起改其中一处——而漏掉的那一处是取消勾选的那张，
++    /// 恰恰最不容易被发现。
++    /// </remarks>
++    private static BatchTargetDocument TargetDocument(BatchTarget target) => new()
++    {
++        Id = target.Id,
++        InstrumentId = target.InstrumentId,
++        GroupId = target.GroupId,
++        Address = target.Address,
++        Label = target.Label
++    };
++
+     /// <summary>只读表转成可序列化的字典。键的顺序按名字排——不排的话每次存盘 diff 都是乱的。</summary>
+     /// <summary>
+     /// 读一步，连同块里的子步骤。
+diff --git a/src/next/BioFoundry.Next.Core/Programs/ProgramDocument.cs b/src/next/BioFoundry.Next.Core/Programs/ProgramDocument.cs
+index 765cd28..ea4d99d 100644
+--- a/src/next/BioFoundry.Next.Core/Programs/ProgramDocument.cs
++++ b/src/next/BioFoundry.Next.Core/Programs/ProgramDocument.cs
+@@ -334,6 +334,19 @@ public sealed class BatchDocument
+ 
+     public List<BatchTargetDocument> Targets { get; set; } = new();
+ 
++    /// <summary>
++    /// 取消勾选、但那一行的取值还留着的位子。
++    /// </summary>
++    /// <remarks>
++    /// <b>连 Id 一起存。</b><see cref="RowOverrides"/> 按目标位的 Id 存，
++    /// 不存这张单子的话，存盘再打开、把位子重新勾上会生成新的 Id——
++    /// 于是那一行的取值永远够不着：界面上看不到，也删不掉。
++    ///
++    /// 只有确实填过取值的位子会进这张单子（见 <c>Batch.Retire</c>），
++    /// 所以它不会随着来回勾选无限增长。
++    /// </remarks>
++    public List<BatchTargetDocument> RetiredTargets { get; set; } = new();
++
+     public List<BatchFactorDocument> Factors { get; set; } = new();
+ 
+     /// <summary>全批统一的取值覆盖。</summary>
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Batch/BatchViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Batch/BatchViewModel.cs
+index a20a1d3..eac2e53 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Batch/BatchViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Batch/BatchViewModel.cs
+@@ -54,15 +54,10 @@ public sealed class BatchViewModel : ObservableObject
+ 
+     private readonly Dictionary<string, InstrumentDefinition> _definitions = new(StringComparer.Ordinal);
+ 
+-    /// <summary>
+-    /// 勾掉的位子留下的目标位记录。
+-    /// </summary>
+-    /// <remarks>
+-    /// <b>连 Id 一起留着，不是留一份副本。</b>每行单独填的值按目标位的 Id 存，
+-    /// 重新勾上时若换了个新 Id，用户刚才填的一行值就凭空没了——
+-    /// 而他做的动作只是"手滑取消了一下又勾回来"。
+-    /// </remarks>
+-    private readonly Dictionary<string, BatchTarget> _retired = new(StringComparer.Ordinal);
++    // 取消勾选的位子原来记在这一层的一个字典里，现在挪到了
++    // Batch.RetiredTargets——那份记录必须随方法存盘。只活在界面层的话，
++    // 存盘再打开、把位子重新勾上会生成新的目标位 Id，于是它那一行的
++    // 取值永远够不着：看不到，也删不掉。
+ 
+     private bool _loaded;
+     private bool _syncing;
+@@ -853,12 +848,11 @@ public sealed class BatchViewModel : ObservableObject
+ 
+             // 之前勾掉过的，把原来那条原样放回去——连 Id 一起。
+             // 换个新 Id 的话，那一行单独填过的值会凭空消失。
+-            var target = _retired.TryGetValue(key, out var retired)
+-                ? retired
+-                : new BatchTarget(Guid.NewGuid(), instrumentId, groupId, address, label);
+-
+-            _retired.Remove(key);
+-            _batch.Targets.Add(target);
++            if (_batch.Restore(instrumentId, groupId, address) is null)
++            {
++                _batch.Targets.Add(
++                    new BatchTarget(Guid.NewGuid(), instrumentId, groupId, address, label));
++            }
+         }
+         else
+         {
+@@ -867,8 +861,9 @@ public sealed class BatchViewModel : ObservableObject
+                 return;
+             }
+ 
+-            _retired[key] = existing;
+-            _batch.Targets.Remove(existing);
++            // Retire 只留下确实填过取值的那些：没填过东西的位子留一条记录，
++            // 只是让方法文件里多一行永远用不上的东西。
++            _batch.Retire(existing);
+         }
+ 
+         Rebuild();
+@@ -1005,9 +1000,10 @@ public sealed class BatchViewModel : ObservableObject
+             return;
+         }
+ 
++        // 取消勾选的位子跟着批次走（存在 Batch.RetiredTargets 上），
++        // 批次删掉它们自然跟着没，这里不用再清一遍。
+         program.Batches.Remove(batch);
+         _batch = null;
+-        _retired.Clear();
+ 
+         Rebuild();
+     }
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Batch/BatchView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Batch/BatchView.axaml
+index 705f6b4..7f1b573 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Batch/BatchView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Batch/BatchView.axaml
+@@ -280,10 +280,12 @@
+                            Foreground="{StaticResource Warning.Foreground}" TextWrapping="Wrap" />
+               </StackPanel>
+ 
+-              <Button Grid.Column="1" Classes="stageTool" Content="移除这几行" Width="92"
++              <!-- 说「这几项」不说「这几行」：带「已取消勾选」的那些在矩阵上
++                   本来就没有行，只是一份等着被重新勾上的取值记录 -->
++              <Button Grid.Column="1" Classes="stageTool" Content="移除这几项" Width="92"
+                       VerticalAlignment="Center" Margin="12,0,0,0"
+                       Command="{Binding ClearOrphanTargetsCommand}"
+-                      ToolTip.Tip="连同这几行单独填过的取值一起删掉。设备只是临时挪走、待会儿要摆回来的话，别按——摆回去这些行就自己好了" />
++                      ToolTip.Tip="连同它们各自填过的取值一起删掉。设备只是临时挪走、待会儿要摆回来的话，别按——摆回去这些位子就自己好了" />
+             </Grid>
+           </Border>
+ 
+diff --git a/src/next/ROADMAP.md b/src/next/ROADMAP.md
+index 6dd53eb..c2c99c5 100644
+--- a/src/next/ROADMAP.md
++++ b/src/next/ROADMAP.md
+@@ -6,8 +6,7 @@ README 说为什么这么设计，这里说做到哪儿了。
+ 
+ 状态：✅ 完成 · 🚧 进行中 · ⬜ 未开始 · ❓ 待你确认
+ 
+-最后更新：台面改了之后批次里找不到的目标位——摆出来，给一个「移除这几行」。
+-台面 / 配方 / 批次三者的联动这下闭环了
++最后更新：取消勾选的位子随方法存盘，那一行填过的取值不再在存盘时消失
+ 
+ ---
+ 
+@@ -165,12 +164,14 @@ README 说为什么这么设计，这里说做到哪儿了。
+   Id 存，目标位没了就再也没有任何界面能到达那一行
+ - ✅ 和取值那条提示<b>分开摆、各给各的钮</b>。删几项藏起来的值和删几行实验
+   不是一个分量的事，合成一个「清理」钮会让人按下去才知道少了什么
+-- ❓ **取消勾选一个反应位时那一行取值的去向**。现在记在 `_retired` 里，
+-  重新勾上能原样回来——但那份记录只活在这一次会话。存盘再打开，
+-  `RowOverrides` 里还留着那条记录，而重新勾选会生成新的目标位 Id，
+-  于是旧记录永远够不着。两条路：把"取消勾选的位子"也存进方法文件
+-  （模型要加一处），或者读盘时把够不到的行直接丢掉并记一条日志。
+-  <b>前者不丢数据，后者文件干净——这个账要你算。</b>
++- ✅ **取消勾选的位子随方法存盘**（`Batch.RetiredTargets`，你选的方案一）。
++  原来那份记录只活在界面层的一个字典里：存盘再打开、把位子重新勾上会
++  生成新的目标位 Id，于是它那一行的取值永远够不着——看不到，也删不掉。
++  现在连 Id 一起存，勾回来取值原样回来。
++  <b>只留确实填过取值的</b>，文件不会随着来回勾选无限长。
++  取消勾选的位子在台面上没了的话，同样进那条提示，标「已取消勾选」——
++  它在界面上本来就不出现，只有"重新勾上"这一条路能把取值调回来，
++  那个位子没了这条路也就断了
+ 
+ 第一刀里刻意没做的：右栏三张卡要的是排程估算和物料库存，两样 Core 里都还没有。
+ 摆三张写死数字的卡片比空着更糟——黑灯场景下，一个看起来像真的估算会被当成真的用。
+-- 
+2.43.0
+

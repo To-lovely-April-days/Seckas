@@ -1,0 +1,2215 @@
+From a2f6bb20c1063034b01f4a6d0de1a9fb0950ba97 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 9 Aug 2026 09:32:34 +0000
+Subject: [PATCH] =?UTF-8?q?Process=20=E7=AC=AC=E4=B8=80=E5=88=80=EF=BC=9A?=
+ =?UTF-8?q?=E4=B8=89=E5=B1=82=E6=B5=81=E7=A8=8B=E6=A8=A1=E5=9E=8B=E4=B8=8E?=
+ =?UTF-8?q?=E7=94=BB=E5=B8=83?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+按 GBG 2015 手册第 6-7 页的方法架构还原：
+
+  程序
+   └─ 工作站流程（一个方法可以有多个，顶部下拉切换）
+       ├─ 启动流程   特殊板流程，运行开始时跑一次
+       ├─ 板流程 ×N  中间那些列，绝大部分工作在这里
+       └─ 收尾流程   特殊板流程，运行结束时跑一次
+            每条板流程由若干"仪器过程"（步骤）组成
+
+Core
+- WorkcellProcess / PlateProcess / ProcessStep，改动逐层往上冒到方法标脏
+- 启动/收尾做成 PlateProcess 加一个种类字段，不是三个类：
+  它们的内容结构完全一样，分三个类会让"往里加一步"写三遍
+- ProcessOperation + BuiltInProcessOperationCatalog：每类仪器提供哪些操作。
+  操作名只取手册和设计稿里出现过的那些，**没出现过的一律不编**——
+  编出来的操作名会让人以为驱动支持，跑起来才发现没有
+- 步骤引用仪器一律用 GUID，不用实例名。和台面同一条规矩
+- 存盘：processes 作为 schemaVersion 1 的追加字段，不升版本。
+  老文件读出来是空列表，语义正确
+
+界面
+- 左栏按**台面上已放置的仪器**列出可用操作，不是整个仪器目录——
+  没摆上台面的仪器不该出现，否则能拖出一个根本不存在的设备的步骤
+- 中间是流程列：列头（名称/耗材）+ 步骤卡片，卡片之间画连接竖线
+- 右栏是选中步骤的属性位，这一刀只有上移/下移/删除，参数留到下一刀
+- 空列、没有工作站流程、没打开方法三种空状态分开说，都指出下一步做什么
+- 操作在目录里找不到时卡片标"缺少对应驱动"，不显示成一张普通卡片
+- 一列没有取板步骤时给提示但不拦人：手册说从任意仪器开始也是允许的
+
+竖排文字用 LayoutTransformControl 而不是 RenderTransform：
+后者不改变布局尺寸，旋转后的文字会压到相邻元素上。
+
+设计稿右侧那块脚本面板属于 Advanced 页的职责（编辑自动生成的过程），
+这一刀不做。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../BuiltInProcessOperationCatalog.cs         | 126 +++++
+ .../Processes/PlateProcess.cs                 | 128 +++++
+ .../Processes/ProcessOperation.cs             |  56 ++
+ .../Processes/ProcessStep.cs                  |  63 +++
+ .../Processes/WorkcellProcess.cs              | 128 +++++
+ .../Programs/JsonProgramStore.cs              |  67 ++-
+ .../Programs/ProgramDocument.cs               |  49 ++
+ .../Programs/WorkcellProgram.cs               |  41 +-
+ src/next/BioFoundry.Next.Desktop/App.axaml.cs |   5 +
+ .../Themes/Controls.axaml                     | 108 ++++
+ .../Themes/Tokens.axaml                       |  21 +
+ .../ViewModels/MainWindowViewModel.cs         |  16 +-
+ .../Process/PlateProcessViewModel.cs          |  79 +++
+ .../Process/ProcessDeviceViewModel.cs         |  65 +++
+ .../Process/ProcessStepViewModel.cs           |  64 +++
+ .../ViewModels/Process/ProcessViewModel.cs    | 479 ++++++++++++++++++
+ .../Views/MainWindow.axaml                    |   5 +
+ .../Views/Process/ProcessView.axaml           | 299 +++++++++++
+ .../Views/Process/ProcessView.axaml.cs        |  11 +
+ .../Views/Shell/MenuBarView.axaml             |   2 +
+ src/next/README.md                            |  31 +-
+ 21 files changed, 1838 insertions(+), 5 deletions(-)
+ create mode 100644 src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs
+ create mode 100644 src/next/BioFoundry.Next.Core/Processes/PlateProcess.cs
+ create mode 100644 src/next/BioFoundry.Next.Core/Processes/ProcessOperation.cs
+ create mode 100644 src/next/BioFoundry.Next.Core/Processes/ProcessStep.cs
+ create mode 100644 src/next/BioFoundry.Next.Core/Processes/WorkcellProcess.cs
+ create mode 100644 src/next/BioFoundry.Next.Desktop/ViewModels/Process/PlateProcessViewModel.cs
+ create mode 100644 src/next/BioFoundry.Next.Desktop/ViewModels/Process/ProcessDeviceViewModel.cs
+ create mode 100644 src/next/BioFoundry.Next.Desktop/ViewModels/Process/ProcessStepViewModel.cs
+ create mode 100644 src/next/BioFoundry.Next.Desktop/ViewModels/Process/ProcessViewModel.cs
+ create mode 100644 src/next/BioFoundry.Next.Desktop/Views/Process/ProcessView.axaml
+ create mode 100644 src/next/BioFoundry.Next.Desktop/Views/Process/ProcessView.axaml.cs
+
+diff --git a/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs b/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs
+new file mode 100644
+index 0000000..aa54488
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs
+@@ -0,0 +1,126 @@
++using BioFoundry.Next.Core.Workcell;
++
++namespace BioFoundry.Next.Core.Processes;
++
++/// <summary>
++/// 内置的流程操作目录。
++/// </summary>
++/// <remarks>
++/// 操作名取自 GBG 2015 用户手册与设计稿里出现过的那些
++/// （Get From Hotel / Peel / Run Sequence / Seal / Put In Hotel / Incubate / Hold /
++/// Run Protocol / Run Procedure）。**没有出现过的一律不编**——
++/// 编出来的操作名会让人以为驱动支持，实际跑起来才发现没有。
++///
++/// 驱动层还原之后这个类整体让位给"从驱动读操作清单"，接口不变。
++/// </remarks>
++public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
++{
++    private static readonly ProcessOperation[] All =
++    [
++        // ---- 板存储（转盘、板架）----
++        new()
++        {
++            Id = "storage.get-from-hotel",
++            DisplayName = "Get From Hotel",
++            Category = InstrumentCategory.Storage,
++            Description = "从板架/转盘取一块板，作为这条流程的起点",
++            IsSource = true
++        },
++        new()
++        {
++            Id = "storage.put-in-hotel",
++            DisplayName = "Put In Hotel",
++            Category = InstrumentCategory.Storage,
++            Description = "把板放回板架/转盘，作为这条流程的终点",
++            IsDestination = true
++        },
++        new()
++        {
++            Id = "storage.hold",
++            DisplayName = "Hold",
++            Category = InstrumentCategory.Storage,
++            Description = "把板暂存在这里，等待某个条件满足后再往下走"
++        },
++
++        // ---- 孵箱 ----
++        new()
++        {
++            Id = "incubator.incubate",
++            DisplayName = "Incubate",
++            Category = InstrumentCategory.Incubator,
++            Description = "在设定温度与时长下孵育"
++        },
++
++        // ---- 移液工作站 ----
++        new()
++        {
++            Id = "liquid-handler.run-sequence",
++            DisplayName = "Run Sequence",
++            Category = InstrumentCategory.LiquidHandler,
++            Description = "运行工作站上的一段既有序列"
++        },
++
++        // ---- 洗板机 ----
++        new()
++        {
++            Id = "washer.run-protocol",
++            DisplayName = "Run Protocol",
++            Category = InstrumentCategory.Washer,
++            Description = "运行洗板机上的一个既有程序"
++        },
++
++        // ---- 揭膜 / 封膜 ----
++        new()
++        {
++            Id = "peeler.peel",
++            DisplayName = "Peel",
++            Category = InstrumentCategory.Peeler,
++            Description = "揭掉封膜"
++        },
++        new()
++        {
++            Id = "sealer.seal",
++            DisplayName = "Seal",
++            Category = InstrumentCategory.Sealer,
++            Description = "给板封膜"
++        },
++
++        // ---- 分液 ----
++        new()
++        {
++            Id = "dispenser.dispense",
++            DisplayName = "Dispense",
++            Category = InstrumentCategory.Dispenser,
++            Description = "按设定体积分液"
++        },
++
++        // ---- 读板 ----
++        new()
++        {
++            Id = "reader.read",
++            DisplayName = "Read",
++            Category = InstrumentCategory.Reader,
++            Description = "读板并输出数据"
++        },
++
++        // ---- 不绑定仪器的工作流步骤 ----
++        new()
++        {
++            Id = "workflow.run-procedure",
++            DisplayName = "Run Procedure",
++            Category = InstrumentCategory.Misc,
++            Description = "运行一段自定义过程。复杂逻辑在 Advanced 页里编辑"
++        }
++    ];
++
++    private static readonly Dictionary<string, ProcessOperation> ById =
++        All.ToDictionary(o => o.Id, StringComparer.Ordinal);
++
++    public IReadOnlyList<ProcessOperation> GetForCategory(InstrumentCategory category)
++        => All.Where(o => o.Category == category).ToList();
++
++    public IReadOnlyList<ProcessOperation> GetWorkflowOperations()
++        => All.Where(o => o.IsWorkflow).ToList();
++
++    public ProcessOperation? Find(string operationId) => ById.GetValueOrDefault(operationId);
++}
+diff --git a/src/next/BioFoundry.Next.Core/Processes/PlateProcess.cs b/src/next/BioFoundry.Next.Core/Processes/PlateProcess.cs
+new file mode 100644
+index 0000000..af2a4f5
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Core/Processes/PlateProcess.cs
+@@ -0,0 +1,128 @@
++using System.Collections.ObjectModel;
++using System.Collections.Specialized;
++using System.ComponentModel;
++
++namespace BioFoundry.Next.Core.Processes;
++
++/// <summary>板流程的种类。</summary>
++/// <remarks>
++/// 手册第 7 页：Startup 和 Shutdown 是「special type of Plate Process」——
++/// 它们是板流程，只是执行时机特殊（一次性，分别在运行开始和结束时跑）。
++/// 做成同一个类加一个种类字段，而不是三个类：它们的内容结构完全一样，
++/// 分成三个类会让"往里加一步"这件事写三遍。
++/// </remarks>
++public enum PlateProcessKind
++{
++    /// <summary>普通板流程。手册：「This is where most of the 'Work' is performed」。</summary>
++    Plate,
++
++    /// <summary>启动流程。初始化、QC 板、库存配置这类一次性任务。</summary>
++    Startup,
++
++    /// <summary>收尾流程。</summary>
++    Shutdown
++}
++
++/// <summary>
++/// 一条板流程——流程页里的一列。
++/// </summary>
++/// <remarks>
++/// 手册的定义：「Defines the broad set of actions taken on each plate.
++/// If two stacks of plates experience a different set of actions,
++/// they should go through two different plate processes.」
++/// 也就是说列数由"板子经历的动作是否相同"决定，不是由板子数量决定。
++/// </remarks>
++public sealed class PlateProcess
++{
++    private string _name;
++    private string _labware = "Default";
++
++    public PlateProcess(Guid id, string name, PlateProcessKind kind = PlateProcessKind.Plate)
++    {
++        Id = id;
++        _name = name;
++        Kind = kind;
++
++        Steps.CollectionChanged += OnStepsChanged;
++    }
++
++    public Guid Id { get; }
++
++    public PlateProcessKind Kind { get; }
++
++    /// <summary>列头显示的名字，例如「384 MTP」「Drug Plate」。</summary>
++    public string Name
++    {
++        get => _name;
++        set
++        {
++            if (_name == value)
++            {
++                return;
++            }
++
++            _name = value;
++            Changed?.Invoke(this, EventArgs.Empty);
++        }
++    }
++
++    /// <summary>
++    /// 耗材类型。
++    /// </summary>
++    /// <remarks>
++    /// 目前只是一个字符串。真正的耗材库（孔数、高度、盖子）要等驱动层还原后才有，
++    /// 在那之前不要编一个假的下拉列表——用户会以为选了就生效。
++    /// </remarks>
++    public string Labware
++    {
++        get => _labware;
++        set
++        {
++            if (_labware == value)
++            {
++                return;
++            }
++
++            _labware = value;
++            Changed?.Invoke(this, EventArgs.Empty);
++        }
++    }
++
++    public ObservableCollection<ProcessStep> Steps { get; } = new();
++
++    /// <summary>这条流程里任何东西变了都会触发。往上一路冒到方法的标脏。</summary>
++    public event EventHandler? Changed;
++
++    /// <summary>启动/收尾流程不能删，也不该显示删除入口。</summary>
++    public bool IsRemovable => Kind == PlateProcessKind.Plate;
++
++    private void OnStepsChanged(object? sender, NotifyCollectionChangedEventArgs e)
++    {
++        // Reset 拿不到被移走的项，只能整表重挂。重复 -= 是安全的，不会累积订阅。
++        if (e.Action == NotifyCollectionChangedAction.Reset)
++        {
++            foreach (var step in Steps)
++            {
++                step.PropertyChanged -= OnStepChanged;
++                step.PropertyChanged += OnStepChanged;
++            }
++        }
++        else
++        {
++            foreach (ProcessStep step in e.OldItems ?? Array.Empty<object>())
++            {
++                step.PropertyChanged -= OnStepChanged;
++            }
++
++            foreach (ProcessStep step in e.NewItems ?? Array.Empty<object>())
++            {
++                step.PropertyChanged += OnStepChanged;
++            }
++        }
++
++        Changed?.Invoke(this, EventArgs.Empty);
++    }
++
++    private void OnStepChanged(object? sender, PropertyChangedEventArgs e)
++        => Changed?.Invoke(this, EventArgs.Empty);
++}
+diff --git a/src/next/BioFoundry.Next.Core/Processes/ProcessOperation.cs b/src/next/BioFoundry.Next.Core/Processes/ProcessOperation.cs
+new file mode 100644
+index 0000000..367ba06
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Core/Processes/ProcessOperation.cs
+@@ -0,0 +1,56 @@
++using BioFoundry.Next.Core.Workcell;
++
++namespace BioFoundry.Next.Core.Processes;
++
++/// <summary>
++/// 一台仪器能提供的一种操作——流程页左侧列表里可以拖出来的一项。
++/// </summary>
++/// <remarks>
++/// 真实来源应该是驱动程序集：手册说 instrument process「auto generates all necessary
++/// procedures to execute desired action」，也就是每个驱动自己声明它支持哪些操作。
++/// 驱动层还原之前先用声明式目录顶上，接口不变，将来换实现即可——
++/// 和仪器目录 <see cref="IInstrumentCatalog"/> 是同一个套路。
++/// </remarks>
++public sealed record ProcessOperation
++{
++    /// <summary>稳定标识，形如 <c>storage.get-from-hotel</c>。写进方法文件，不要改。</summary>
++    public required string Id { get; init; }
++
++    /// <summary>卡片和列表上显示的名字。</summary>
++    public required string DisplayName { get; init; }
++
++    /// <summary>属于哪类仪器。<see cref="InstrumentCategory.Misc"/> 表示不绑定仪器的工作流步骤。</summary>
++    public required InstrumentCategory Category { get; init; }
++
++    /// <summary>一句话说明它干什么。列表和卡片的悬停提示用。</summary>
++    public required string Description { get; init; }
++
++    /// <summary>
++    /// 取板步骤：板子从这里进入流程。
++    /// </summary>
++    /// <remarks>
++    /// 手册第 32 页「Determining Where Plates Enter/Exit the System」：
++    /// 一条板流程通常以取板步骤开头、以放板步骤结尾。
++    /// 记下这两个标记，是为了将来能校验"这条流程没有取板步骤，板子从哪来"。
++    /// </remarks>
++    public bool IsSource { get; init; }
++
++    /// <summary>放板步骤：板子由此离开流程。</summary>
++    public bool IsDestination { get; init; }
++
++    /// <summary>不绑定具体仪器的工作流步骤（如"运行过程"）。</summary>
++    public bool IsWorkflow => Category == InstrumentCategory.Misc;
++}
++
++/// <summary>流程操作目录。</summary>
++public interface IProcessOperationCatalog
++{
++    /// <summary>取某一类仪器支持的全部操作。</summary>
++    IReadOnlyList<ProcessOperation> GetForCategory(InstrumentCategory category);
++
++    /// <summary>不绑定仪器的工作流步骤。</summary>
++    IReadOnlyList<ProcessOperation> GetWorkflowOperations();
++
++    /// <summary>按 Id 找。找不到返回 null——方法文件可能来自装了别的驱动的机器。</summary>
++    ProcessOperation? Find(string operationId);
++}
+diff --git a/src/next/BioFoundry.Next.Core/Processes/ProcessStep.cs b/src/next/BioFoundry.Next.Core/Processes/ProcessStep.cs
+new file mode 100644
+index 0000000..72feb7c
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Core/Processes/ProcessStep.cs
+@@ -0,0 +1,63 @@
++using System.ComponentModel;
++using System.Runtime.CompilerServices;
++
++namespace BioFoundry.Next.Core.Processes;
++
++/// <summary>
++/// 板流程里的一步。
++/// </summary>
++/// <remarks>
++/// 对应手册里的 Instrument Process（最低层的过程，会自动生成执行所需的 Procedure）。
++/// 手册第 7 页：「These instrument and workflow processes are the tools the user drags
++/// and drops to create the method」——用户在流程页拖的就是这个。
++///
++/// <b>引用仪器一律用 <see cref="InstrumentId"/>（GUID），不许用实例名。</b>
++/// 和台面上的 PlacedInstrument 是同一条规矩：老代码把示教点、库存表全部按实例名索引，
++/// 改个名字就断链，在机械臂场景下等于撞机。
++/// </remarks>
++public sealed class ProcessStep : INotifyPropertyChanged
++{
++    private Guid? _instrumentId;
++    private string _displayName = string.Empty;
++
++    public ProcessStep(Guid id, string operationId)
++    {
++        Id = id;
++        OperationId = operationId;
++    }
++
++    /// <summary>这一步自身的稳定标识。</summary>
++    public Guid Id { get; }
++
++    /// <summary>对应 <see cref="ProcessOperation.Id"/>，形如 <c>storage.get-from-hotel</c>。</summary>
++    public string OperationId { get; }
++
++    /// <summary>
++    /// 由哪台仪器执行。工作流步骤（如"运行过程"）不绑定仪器，为 null。
++    /// </summary>
++    public Guid? InstrumentId
++    {
++        get => _instrumentId;
++        set => Set(ref _instrumentId, value);
++    }
++
++    /// <summary>卡片上显示的一行字。默认取操作名，可以改成更贴近现场的说法。</summary>
++    public string DisplayName
++    {
++        get => _displayName;
++        set => Set(ref _displayName, value);
++    }
++
++    public event PropertyChangedEventHandler? PropertyChanged;
++
++    private void Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
++    {
++        if (EqualityComparer<T>.Default.Equals(field, value))
++        {
++            return;
++        }
++
++        field = value;
++        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
++    }
++}
+diff --git a/src/next/BioFoundry.Next.Core/Processes/WorkcellProcess.cs b/src/next/BioFoundry.Next.Core/Processes/WorkcellProcess.cs
+new file mode 100644
+index 0000000..d51b446
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Core/Processes/WorkcellProcess.cs
+@@ -0,0 +1,128 @@
++using System.Collections.ObjectModel;
++using System.Collections.Specialized;
++
++namespace BioFoundry.Next.Core.Processes;
++
++/// <summary>
++/// 一个工作站流程——手册里最高层的过程。
++/// </summary>
++/// <remarks>
++/// 手册第 7 页：「The broadest process. Will contain a startup and shutdown process
++/// as well as any number of plate processes.」一个方法可以有多个工作站流程
++/// （「no limit on the number that can be defined in a program」），
++/// 流程页顶部的下拉就是在它们之间切换。
++/// </remarks>
++public sealed class WorkcellProcess
++{
++    private string _name;
++
++    public WorkcellProcess(Guid id, string name)
++    {
++        Id = id;
++        _name = name;
++
++        Startup = new PlateProcess(Guid.NewGuid(), "启动流程", PlateProcessKind.Startup);
++        Shutdown = new PlateProcess(Guid.NewGuid(), "收尾流程", PlateProcessKind.Shutdown);
++
++        Startup.Changed += OnChildChanged;
++        Shutdown.Changed += OnChildChanged;
++
++        PlateProcesses.CollectionChanged += OnPlateProcessesChanged;
++    }
++
++    public Guid Id { get; }
++
++    public string Name
++    {
++        get => _name;
++        set
++        {
++            if (_name == value)
++            {
++                return;
++            }
++
++            _name = value;
++            Changed?.Invoke(this, EventArgs.Empty);
++        }
++    }
++
++    /// <summary>启动流程。运行开始时跑一次。</summary>
++    public PlateProcess Startup { get; }
++
++    /// <summary>收尾流程。运行结束时跑一次。</summary>
++    public PlateProcess Shutdown { get; }
++
++    /// <summary>普通板流程。流程页中间那些列。</summary>
++    public ObservableCollection<PlateProcess> PlateProcesses { get; } = new();
++
++    public event EventHandler? Changed;
++
++    /// <summary>按 Id 找一条板流程。启动/收尾也能找到。</summary>
++    public PlateProcess? Find(Guid id)
++    {
++        if (Startup.Id == id)
++        {
++            return Startup;
++        }
++
++        if (Shutdown.Id == id)
++        {
++            return Shutdown;
++        }
++
++        return PlateProcesses.FirstOrDefault(p => p.Id == id);
++    }
++
++    /// <summary>
++    /// 生成一个不重复的列名。
++    /// </summary>
++    /// <remarks>
++    /// 和台面上的实例名一样：重名不破坏任何引用（引用一律走 Id），
++    /// 但会让人分不清哪列是哪列。
++    /// </remarks>
++    public string SuggestPlateProcessName(string baseName)
++    {
++        if (PlateProcesses.All(p => p.Name != baseName))
++        {
++            return baseName;
++        }
++
++        for (var n = 2; ; n++)
++        {
++            var candidate = $"{baseName} {n}";
++            if (PlateProcesses.All(p => p.Name != candidate))
++            {
++                return candidate;
++            }
++        }
++    }
++
++    private void OnPlateProcessesChanged(object? sender, NotifyCollectionChangedEventArgs e)
++    {
++        if (e.Action == NotifyCollectionChangedAction.Reset)
++        {
++            foreach (var process in PlateProcesses)
++            {
++                process.Changed -= OnChildChanged;
++                process.Changed += OnChildChanged;
++            }
++        }
++        else
++        {
++            foreach (PlateProcess process in e.OldItems ?? Array.Empty<object>())
++            {
++                process.Changed -= OnChildChanged;
++            }
++
++            foreach (PlateProcess process in e.NewItems ?? Array.Empty<object>())
++            {
++                process.Changed += OnChildChanged;
++            }
++        }
++
++        Changed?.Invoke(this, EventArgs.Empty);
++    }
++
++    private void OnChildChanged(object? sender, EventArgs e) => Changed?.Invoke(this, EventArgs.Empty);
++}
+diff --git a/src/next/BioFoundry.Next.Core/Programs/JsonProgramStore.cs b/src/next/BioFoundry.Next.Core/Programs/JsonProgramStore.cs
+index c2175e7..9864803 100644
+--- a/src/next/BioFoundry.Next.Core/Programs/JsonProgramStore.cs
++++ b/src/next/BioFoundry.Next.Core/Programs/JsonProgramStore.cs
+@@ -1,4 +1,5 @@
+ using System.Text.Json;
++using BioFoundry.Next.Core.Processes;
+ using BioFoundry.Next.Core.Workcell;
+ 
+ namespace BioFoundry.Next.Core.Programs;
+@@ -107,10 +108,52 @@ public sealed class JsonProgramStore : IProgramStore
+             });
+         }
+ 
++        foreach (var item in document.Processes)
++        {
++            var process = new WorkcellProcess(
++                item.Id == Guid.Empty ? Guid.NewGuid() : item.Id,
++                item.Name);
++
++            ReadSteps(item.Startup, process.Startup);
++            ReadSteps(item.Shutdown, process.Shutdown);
++
++            foreach (var lane in item.PlateProcesses)
++            {
++                var plate = new PlateProcess(
++                    lane.Id == Guid.Empty ? Guid.NewGuid() : lane.Id,
++                    lane.Name)
++                {
++                    Labware = lane.Labware
++                };
++
++                ReadSteps(lane, plate);
++                process.PlateProcesses.Add(plate);
++            }
++
++            program.Processes.Add(process);
++        }
++
+         program.MarkClean();
+         return program;
+     }
+ 
++    /// <summary>把文档里的步骤读进一条板流程。启动/收尾流程的名字由运行时模型固定，不从文件读。</summary>
++    private static void ReadSteps(PlateProcessDocument source, PlateProcess target)
++    {
++        target.Labware = source.Labware;
++
++        foreach (var step in source.Steps)
++        {
++            target.Steps.Add(new ProcessStep(
++                step.Id == Guid.Empty ? Guid.NewGuid() : step.Id,
++                step.OperationId)
++            {
++                InstrumentId = step.InstrumentId,
++                DisplayName = step.DisplayName
++            });
++        }
++    }
++
+     private static ProgramDocument ToDocument(WorkcellProgram program) => new()
+     {
+         SchemaVersion = ProgramDocument.CurrentSchemaVersion,
+@@ -129,6 +172,28 @@ public sealed class JsonProgramStore : IProgramStore
+                 TopInMillimeters = i.TopInMillimeters,
+                 RotationInDegrees = i.RotationInDegrees
+             }).ToList()
+-        }
++        },
++        Processes = program.Processes.Select(p => new WorkcellProcessDocument
++        {
++            Id = p.Id,
++            Name = p.Name,
++            Startup = ToDocument(p.Startup),
++            Shutdown = ToDocument(p.Shutdown),
++            PlateProcesses = p.PlateProcesses.Select(ToDocument).ToList()
++        }).ToList()
++    };
++
++    private static PlateProcessDocument ToDocument(PlateProcess process) => new()
++    {
++        Id = process.Id,
++        Name = process.Name,
++        Labware = process.Labware,
++        Steps = process.Steps.Select(s => new ProcessStepDocument
++        {
++            Id = s.Id,
++            OperationId = s.OperationId,
++            InstrumentId = s.InstrumentId,
++            DisplayName = s.DisplayName
++        }).ToList()
+     };
+ }
+diff --git a/src/next/BioFoundry.Next.Core/Programs/ProgramDocument.cs b/src/next/BioFoundry.Next.Core/Programs/ProgramDocument.cs
+index 98cf22b..ecccd5e 100644
+--- a/src/next/BioFoundry.Next.Core/Programs/ProgramDocument.cs
++++ b/src/next/BioFoundry.Next.Core/Programs/ProgramDocument.cs
+@@ -26,6 +26,16 @@ public sealed class ProgramDocument
+ 
+     public DeckDocument Deck { get; set; } = new();
+ 
++    /// <summary>
++    /// 工作站流程。
++    /// </summary>
++    /// <remarks>
++    /// 这是在 schemaVersion 1 上**追加**的字段，没有升版本：
++    /// 早于它的文件里没有这一项，读出来是空列表，语义正确（那时候还没有流程）。
++    /// 升版本要留给"读不出来或会读错"的改动，追加可选字段不算。
++    /// </remarks>
++    public List<WorkcellProcessDocument> Processes { get; set; } = new();
++
+     public const int CurrentSchemaVersion = 1;
+ 
+     public const string DocumentKind = "biofoundry.program";
+@@ -56,3 +66,42 @@ public sealed class PlacedInstrumentDocument
+ 
+     public double RotationInDegrees { get; set; }
+ }
++
++public sealed class WorkcellProcessDocument
++{
++    public Guid Id { get; set; }
++
++    public string Name { get; set; } = string.Empty;
++
++    /// <summary>启动流程。运行开始时跑一次。</summary>
++    public PlateProcessDocument Startup { get; set; } = new();
++
++    /// <summary>收尾流程。运行结束时跑一次。</summary>
++    public PlateProcessDocument Shutdown { get; set; } = new();
++
++    public List<PlateProcessDocument> PlateProcesses { get; set; } = new();
++}
++
++public sealed class PlateProcessDocument
++{
++    public Guid Id { get; set; }
++
++    public string Name { get; set; } = string.Empty;
++
++    public string Labware { get; set; } = "Default";
++
++    public List<ProcessStepDocument> Steps { get; set; } = new();
++}
++
++public sealed class ProcessStepDocument
++{
++    public Guid Id { get; set; }
++
++    /// <summary>对应 ProcessOperation.Id。目录里找不到时这一步会被跳过并记一条警告。</summary>
++    public string OperationId { get; set; } = string.Empty;
++
++    /// <summary>执行这一步的仪器。<b>存 GUID，不存实例名</b>——名字随时会改。</summary>
++    public Guid? InstrumentId { get; set; }
++
++    public string DisplayName { get; set; } = string.Empty;
++}
+diff --git a/src/next/BioFoundry.Next.Core/Programs/WorkcellProgram.cs b/src/next/BioFoundry.Next.Core/Programs/WorkcellProgram.cs
+index be20034..297850b 100644
+--- a/src/next/BioFoundry.Next.Core/Programs/WorkcellProgram.cs
++++ b/src/next/BioFoundry.Next.Core/Programs/WorkcellProgram.cs
+@@ -1,3 +1,6 @@
++using System.Collections.ObjectModel;
++using System.Collections.Specialized;
++using BioFoundry.Next.Core.Processes;
+ using BioFoundry.Next.Core.Workcell;
+ 
+ namespace BioFoundry.Next.Core.Programs;
+@@ -16,8 +19,8 @@ public sealed class WorkcellProgram
+     public WorkcellProgram()
+     {
+         // 标脏由模型自己冒出来，不靠调用点记得调。
+-        // 后面加流程、变量这些子模型时，照这个样子接上去就行。
+         Deck.Changed += (_, _) => MarkDirty();
++        Processes.CollectionChanged += OnProcessesChanged;
+     }
+ 
+     /// <summary>方法名。默认取文件名，可以单独改。</summary>
+@@ -38,6 +41,42 @@ public sealed class WorkcellProgram
+ 
+     public Deck Deck { get; } = new();
+ 
++    /// <summary>
++    /// 工作站流程。一个方法可以有多个，流程页顶部的下拉在它们之间切换。
++    /// </summary>
++    /// <remarks>
++    /// 手册第 7 页：Workcell Process「no limit on the number that can be defined in a program」。
++    /// </remarks>
++    public ObservableCollection<WorkcellProcess> Processes { get; } = new();
++
++    private void OnProcessesChanged(object? sender, NotifyCollectionChangedEventArgs e)
++    {
++        if (e.Action == NotifyCollectionChangedAction.Reset)
++        {
++            foreach (var process in Processes)
++            {
++                process.Changed -= OnProcessChanged;
++                process.Changed += OnProcessChanged;
++            }
++        }
++        else
++        {
++            foreach (WorkcellProcess process in e.OldItems ?? Array.Empty<object>())
++            {
++                process.Changed -= OnProcessChanged;
++            }
++
++            foreach (WorkcellProcess process in e.NewItems ?? Array.Empty<object>())
++            {
++                process.Changed += OnProcessChanged;
++            }
++        }
++
++        MarkDirty();
++    }
++
++    private void OnProcessChanged(object? sender, EventArgs e) => MarkDirty();
++
+     /// <summary>有未保存的修改。</summary>
+     public bool IsDirty { get; private set; }
+ 
+diff --git a/src/next/BioFoundry.Next.Desktop/App.axaml.cs b/src/next/BioFoundry.Next.Desktop/App.axaml.cs
+index 5accd45..bd888ee 100644
+--- a/src/next/BioFoundry.Next.Desktop/App.axaml.cs
++++ b/src/next/BioFoundry.Next.Desktop/App.axaml.cs
+@@ -3,6 +3,7 @@ using Avalonia.Controls.ApplicationLifetimes;
+ using Avalonia.Markup.Xaml;
+ using BioFoundry.Next.Core;
+ using BioFoundry.Next.Core.Programs;
++using BioFoundry.Next.Core.Processes;
+ using BioFoundry.Next.Core.Session;
+ using BioFoundry.Next.Core.Workcell;
+ using BioFoundry.Next.Desktop.Mvvm;
+@@ -45,11 +46,15 @@ public partial class App : Application
+             var catalog = new JsonInstrumentCatalog(
+                 onWarning: (message, ex) => AppLog.Warn(message, ex));
+ 
++            // 流程操作目录。同样是驱动层还原前的过渡实现。
++            var operations = new BuiltInProcessOperationCatalog();
++
+             var viewModel = new MainWindowViewModel(
+                 library,
+                 session,
+                 store,
+                 catalog,
++                operations,
+                 fileDialog,
+                 requestExit: () => desktop.Shutdown());
+ 
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+index 5c778ad..acb884b 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+@@ -850,4 +850,112 @@
+     <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
+   </Style>
+ 
++  <!-- ============ Process 页 ============ -->
++
++  <!-- 左侧仪器列表的一行。设计稿 .dev：96px 高、左侧类别色条、大字号仪器名 -->
++  <Style Selector="Button.device">
++    <Setter Property="Height" Value="96" />
++    <Setter Property="Padding" Value="0" />
++    <Setter Property="CornerRadius" Value="2" />
++    <Setter Property="BorderThickness" Value="0" />
++    <Setter Property="Background" Value="{StaticResource Device.Background}" />
++    <Setter Property="Foreground" Value="{StaticResource Device.Foreground}" />
++    <Setter Property="Cursor" Value="Hand" />
++    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
++    <Setter Property="VerticalContentAlignment" Value="Stretch" />
++    <Setter Property="Template">
++      <ControlTemplate>
++        <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}"
++                ClipToBounds="True">
++          <ContentPresenter Content="{TemplateBinding Content}"
++                            HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
++        </Border>
++      </ControlTemplate>
++    </Setter>
++  </Style>
++
++  <Style Selector="Button.device:pointerover">
++    <Setter Property="Background" Value="{StaticResource Device.HoverBackground}" />
++  </Style>
++
++  <!-- 展开后的一条操作。左缩进对齐仪器名的起始位置 -->
++  <Style Selector="Button.operation">
++    <Setter Property="Height" Value="30" />
++    <Setter Property="Padding" Value="52,0,12,0" />
++    <Setter Property="CornerRadius" Value="2" />
++    <Setter Property="BorderThickness" Value="0" />
++    <Setter Property="Background" Value="Transparent" />
++    <Setter Property="Foreground" Value="{StaticResource Text.Body}" />
++    <Setter Property="FontSize" Value="{StaticResource Font.Size.Base}" />
++    <Setter Property="Cursor" Value="Hand" />
++    <Setter Property="HorizontalContentAlignment" Value="Left" />
++    <Setter Property="VerticalContentAlignment" Value="Center" />
++    <Setter Property="Template">
++      <ControlTemplate>
++        <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}"
++                Padding="{TemplateBinding Padding}">
++          <ContentPresenter Content="{TemplateBinding Content}"
++                            HorizontalAlignment="Left" VerticalAlignment="Center" />
++        </Border>
++      </ControlTemplate>
++    </Setter>
++  </Style>
++
++  <Style Selector="Button.operation:pointerover">
++    <Setter Property="Background" Value="{StaticResource Nav.HoverBackground}" />
++    <Setter Property="Foreground" Value="{StaticResource Nav.HoverForeground}" />
++  </Style>
++
++  <!-- 流程列的列头 -->
++  <Style Selector="Border.laneHead">
++    <Setter Property="Background" Value="{StaticResource Lane.HeadBackground}" />
++    <Setter Property="CornerRadius" Value="2" />
++    <Setter Property="Padding" Value="8,8,8,10" />
++  </Style>
++
++  <!-- 步骤之间的竖线。设计稿 .link：1px 宽、14px 高 -->
++  <Style Selector="Border.stepLink">
++    <Setter Property="Width" Value="1" />
++    <Setter Property="Height" Value="14" />
++    <Setter Property="Background" Value="{StaticResource Lane.LinkStroke}" />
++    <Setter Property="HorizontalAlignment" Value="Center" />
++  </Style>
++
++  <!-- 步骤卡片。设计稿 .step：200×118，左侧类别色条 + 竖排仪器名 + 居中正文 -->
++  <Style Selector="Button.step">
++    <Setter Property="Width" Value="200" />
++    <Setter Property="Height" Value="118" />
++    <Setter Property="Padding" Value="0" />
++    <Setter Property="CornerRadius" Value="2" />
++    <Setter Property="BorderThickness" Value="0" />
++    <Setter Property="Background" Value="{StaticResource Step.Background}" />
++    <Setter Property="Foreground" Value="{StaticResource Step.Foreground}" />
++    <Setter Property="Cursor" Value="Hand" />
++    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
++    <Setter Property="VerticalContentAlignment" Value="Stretch" />
++    <Setter Property="Template">
++      <ControlTemplate>
++        <Border Background="{TemplateBinding Background}"
++                BorderBrush="{TemplateBinding BorderBrush}"
++                BorderThickness="{TemplateBinding BorderThickness}"
++                CornerRadius="{TemplateBinding CornerRadius}"
++                ClipToBounds="True">
++          <ContentPresenter Content="{TemplateBinding Content}"
++                            HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
++        </Border>
++      </ControlTemplate>
++    </Setter>
++  </Style>
++
++  <Style Selector="Button.step:pointerover">
++    <Setter Property="Background" Value="{StaticResource Step.HoverBackground}" />
++  </Style>
++
++  <!-- 选中态用描边而不是换底色：底色已经承载"这是步骤卡"的语义，
++       再换一次会让人以为换了种类 -->
++  <Style Selector="Button.step.selected">
++    <Setter Property="BorderThickness" Value="2" />
++    <Setter Property="BorderBrush" Value="{StaticResource Step.SelectedBorder}" />
++  </Style>
++
+ </Styles>
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
+index 0348577..7c3be9f 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
+@@ -297,6 +297,27 @@
+   <SolidColorBrush x:Key="Warning.Border" Color="#e8d9a8" />
+   <SolidColorBrush x:Key="Warning.Foreground" Color="#8a6d1f" />
+ 
++  <!-- ============ Process 页 (.dev / .proctool / .lane / .step) ============ -->
++  <SolidColorBrush x:Key="Device.Background" Color="#efefef" />
++  <SolidColorBrush x:Key="Device.HoverBackground" Color="#e6e6e6" />
++  <SolidColorBrush x:Key="Device.Foreground" Color="{StaticResource Palette.Ink600}" />
++  <SolidColorBrush x:Key="Device.RingBorder" Color="#6b6b6b" />
++
++  <SolidColorBrush x:Key="ProcessToolbar.Background" Color="#ededed" />
++  <SolidColorBrush x:Key="ProcessSide.Background" Color="#fafafa" />
++  <SolidColorBrush x:Key="ProcessSide.Border" Color="#d9d9d9" />
++
++  <!-- 列头是蓝灰色板：它承载的是"这一列是什么板"，与步骤卡的青色分开 -->
++  <SolidColorBrush x:Key="Lane.HeadBackground" Color="#b5c4d4" />
++  <SolidColorBrush x:Key="Lane.HeadButton" Color="#c5d2df" />
++  <SolidColorBrush x:Key="Lane.HeadButtonBorder" Color="#3a3a3a" />
++  <SolidColorBrush x:Key="Lane.LinkStroke" Color="#7a7a7a" />
++
++  <SolidColorBrush x:Key="Step.Background" Color="#6ed3f0" />
++  <SolidColorBrush x:Key="Step.HoverBackground" Color="#82daf3" />
++  <SolidColorBrush x:Key="Step.SelectedBorder" Color="{StaticResource Palette.Purple700}" />
++  <SolidColorBrush x:Key="Step.Foreground" Color="#1f1f1f" />
++
+   <!-- ============ 尺寸 ============ -->
+   <x:Double x:Key="Size.TitleBarHeight">30</x:Double>
+   <x:Double x:Key="Size.MenuBarHeight">52</x:Double>
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/MainWindowViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/MainWindowViewModel.cs
+index 35b185f..b383f8b 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/MainWindowViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/MainWindowViewModel.cs
+@@ -1,3 +1,4 @@
++using BioFoundry.Next.Core.Processes;
+ using BioFoundry.Next.Core.Programs;
+ using BioFoundry.Next.Core.Session;
+ using BioFoundry.Next.Core.Workcell;
+@@ -5,6 +6,7 @@ using BioFoundry.Next.Desktop.Mvvm;
+ using BioFoundry.Next.Desktop.Navigation;
+ using BioFoundry.Next.Desktop.Services;
+ using BioFoundry.Next.Desktop.ViewModels.Layout;
++using BioFoundry.Next.Desktop.ViewModels.Process;
+ 
+ namespace BioFoundry.Next.Desktop.ViewModels;
+ 
+@@ -19,6 +21,7 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
+         WorkcellSession session,
+         IProgramStore store,
+         IInstrumentCatalog catalog,
++        IProcessOperationCatalog operations,
+         IFileDialogService fileDialog,
+         Action requestExit)
+     {
+@@ -26,6 +29,7 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
+ 
+         Start = new StartViewModel(library, session, store, this, fileDialog, requestExit);
+         Layout = new LayoutViewModel(catalog, session);
++        Process = new ProcessViewModel(session, operations, catalog);
+ 
+         NavigateCommand = new RelayCommand(
+             parameter =>
+@@ -51,6 +55,7 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
+             RaisePropertyChanged(nameof(HasProgram));
+             RaisePropertyChanged(nameof(HasUnsavedChanges));
+             RaisePropertyChanged(nameof(LayoutMenuHint));
++            RaisePropertyChanged(nameof(ProcessMenuHint));
+             RaisePropertyChanged(nameof(UserDisplayName));
+             RaisePropertyChanged(nameof(IsSimulation));
+             RaisePropertyChanged(nameof(ModeLabel));
+@@ -71,6 +76,8 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
+ 
+     public LayoutViewModel Layout { get; }
+ 
++    public ProcessViewModel Process { get; }
++
+     public RelayCommand NavigateCommand { get; }
+ 
+     // 快捷键要绑到这里。转发给 Start 页而不是复制一份实现——
+@@ -109,7 +116,7 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
+     public bool IsAdvanced => Current == AppView.Advanced;
+ 
+     /// <summary>还没实现的页面走统一的占位视图。已实现的页面加进上面的判断后，从这里去掉。</summary>
+-    public bool IsPlaceholderView => !IsStart && !IsLayout;
++    public bool IsPlaceholderView => !IsStart && !IsLayout && !IsProcess;
+ 
+     public string WindowTitle
+     {
+@@ -135,6 +142,9 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
+     /// <summary>Layout 菜单不可用时的说明。可用时返回 null，那样就不会弹提示。</summary>
+     public string? LayoutMenuHint => HasProgram ? null : "先在 Start 页新建或打开一个方法";
+ 
++    /// <summary>Process 菜单不可用时的说明。和 Layout 同一个道理：流程属于方法。</summary>
++    public string? ProcessMenuHint => LayoutMenuHint;
++
+     public string UserDisplayName => _session.UserDisplayName ?? "未登录";
+ 
+     public bool IsSimulation => _session.IsSimulation;
+@@ -151,6 +161,10 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
+         {
+             _ = Layout.LoadAsync();
+         }
++        else if (view == AppView.Process)
++        {
++            _ = Process.LoadAsync();
++        }
+     }
+ 
+     /// <summary>方法未保存时问一句。窗口关闭时由 MainWindow 调。</summary>
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Process/PlateProcessViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Process/PlateProcessViewModel.cs
+new file mode 100644
+index 0000000..cf9bb4b
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Process/PlateProcessViewModel.cs
+@@ -0,0 +1,79 @@
++using System.Collections.ObjectModel;
++using BioFoundry.Next.Core.Processes;
++using BioFoundry.Next.Desktop.Mvvm;
++
++namespace BioFoundry.Next.Desktop.ViewModels.Process;
++
++/// <summary>流程页里的一列板流程。</summary>
++public sealed class PlateProcessViewModel : ObservableObject
++{
++    private readonly PlateProcess _model;
++
++    public PlateProcessViewModel(PlateProcess model)
++    {
++        _model = model;
++    }
++
++    public Guid Id => _model.Id;
++
++    public PlateProcess Model => _model;
++
++    public PlateProcessKind Kind => _model.Kind;
++
++    public string Name
++    {
++        get => _model.Name;
++        set
++        {
++            if (_model.Name == value)
++            {
++                return;
++            }
++
++            _model.Name = value;
++            RaisePropertyChanged();
++        }
++    }
++
++    public string Labware
++    {
++        get => _model.Labware;
++        set
++        {
++            if (_model.Labware == value)
++            {
++                return;
++            }
++
++            _model.Labware = value;
++            RaisePropertyChanged();
++        }
++    }
++
++    /// <summary>启动/收尾流程不能删。</summary>
++    public bool IsRemovable => _model.IsRemovable;
++
++    public ObservableCollection<ProcessStepViewModel> Steps { get; } = new();
++
++    /// <summary>这一列还没有任何步骤。</summary>
++    public bool IsEmpty => Steps.Count == 0;
++
++    /// <summary>
++    /// 这条流程没有取板步骤。
++    /// </summary>
++    /// <remarks>
++    /// 手册第 32 页讲板子从哪进入系统：一条板流程通常以取板步骤开头。
++    /// 不满足不一定是错的（手册也说了「it is actually possible to design a run to
++    /// start and end on essentially any instrument」），所以这里只是提示，不拦人。
++    /// 启动/收尾流程本来就不搬板，不参与这个提示。
++    /// </remarks>
++    public bool LacksSource => Kind == PlateProcessKind.Plate
++                               && Steps.Count > 0
++                               && !Steps.Any(s => s.IsSource);
++
++    public void RaiseStepsChanged()
++    {
++        RaisePropertyChanged(nameof(IsEmpty));
++        RaisePropertyChanged(nameof(LacksSource));
++    }
++}
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Process/ProcessDeviceViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Process/ProcessDeviceViewModel.cs
+new file mode 100644
+index 0000000..4ef1680
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Process/ProcessDeviceViewModel.cs
+@@ -0,0 +1,65 @@
++using System.Collections.ObjectModel;
++using BioFoundry.Next.Core.Processes;
++using BioFoundry.Next.Desktop.Mvvm;
++
++namespace BioFoundry.Next.Desktop.ViewModels.Process;
++
++/// <summary>
++/// 左侧列表里的一台仪器（或"工作流"那一组），展开后是它能提供的操作。
++/// </summary>
++/// <remarks>
++/// 手册第 2 页：「At left, you will see all available processes for each instrument.」
++/// 注意是**台面上已经放了的仪器**，不是整个仪器目录——
++/// 没摆到台面上的仪器不该出现在这里，否则用户能拖出一个根本不存在的设备的步骤。
++/// </remarks>
++public sealed class ProcessDeviceViewModel : ObservableObject
++{
++    private bool _isExpanded;
++
++    public ProcessDeviceViewModel(
++        Guid? instrumentId, string displayName, string categoryKey,
++        IReadOnlyList<ProcessOperationViewModel> operations)
++    {
++        InstrumentId = instrumentId;
++        DisplayName = displayName;
++        CategoryKey = categoryKey;
++        Operations = new ObservableCollection<ProcessOperationViewModel>(operations);
++    }
++
++    /// <summary>台面上那台仪器的 ID。"工作流"那一组不绑定仪器，为 null。</summary>
++    public Guid? InstrumentId { get; }
++
++    public string DisplayName { get; }
++
++    /// <summary>类别键，界面拼成 <c>Category.{0}</c> 取左侧色条颜色。</summary>
++    public string CategoryKey { get; }
++
++    public ObservableCollection<ProcessOperationViewModel> Operations { get; }
++
++    /// <summary>这台仪器一个操作都不提供。多半是驱动还没接进来。</summary>
++    public bool HasNoOperations => Operations.Count == 0;
++
++    public bool IsExpanded
++    {
++        get => _isExpanded;
++        set => Set(ref _isExpanded, value);
++    }
++}
++
++/// <summary>仪器展开后的一条操作。点一下把它追加到当前选中的流程列。</summary>
++public sealed class ProcessOperationViewModel
++{
++    public ProcessOperationViewModel(ProcessOperation operation, RelayCommand addCommand)
++    {
++        Operation = operation;
++        AddCommand = addCommand;
++    }
++
++    public ProcessOperation Operation { get; }
++
++    public string DisplayName => Operation.DisplayName;
++
++    public string Description => Operation.Description;
++
++    public RelayCommand AddCommand { get; }
++}
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Process/ProcessStepViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Process/ProcessStepViewModel.cs
+new file mode 100644
+index 0000000..d456dd0
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Process/ProcessStepViewModel.cs
+@@ -0,0 +1,64 @@
++using BioFoundry.Next.Core.Processes;
++using BioFoundry.Next.Desktop.Mvvm;
++
++namespace BioFoundry.Next.Desktop.ViewModels.Process;
++
++/// <summary>流程列里的一张步骤卡片。</summary>
++public sealed class ProcessStepViewModel : ObservableObject
++{
++    private readonly ProcessStep _model;
++    private bool _isSelected;
++
++    public ProcessStepViewModel(
++        ProcessStep model,
++        ProcessOperation? operation,
++        string? instrumentName,
++        string categoryKey)
++    {
++        _model = model;
++        Operation = operation;
++        InstrumentName = instrumentName;
++        CategoryKey = categoryKey;
++    }
++
++    public Guid Id => _model.Id;
++
++    /// <summary>对应的操作定义。目录里找不到时为 null——方法可能来自装了别的驱动的机器。</summary>
++    public ProcessOperation? Operation { get; }
++
++    /// <summary>
++    /// 卡片正文。
++    /// </summary>
++    /// <remarks>
++    /// 操作在目录里找不到时如实说出来，不要显示成空白卡片——
++    /// 空白卡片会让人以为这一步没内容，实际是这台机器缺对应驱动。
++    /// </remarks>
++    public string Label => _model.DisplayName is { Length: > 0 } name
++        ? name
++        : Operation?.DisplayName ?? $"未知步骤（{_model.OperationId}）";
++
++    /// <summary>竖排在卡片左侧的仪器名。工作流步骤没有仪器，为 null。</summary>
++    public string? InstrumentName { get; }
++
++    public bool HasInstrument => InstrumentName is { Length: > 0 };
++
++    /// <summary>类别键，界面拼成 <c>Category.{0}</c> 取左侧色条颜色。</summary>
++    public string CategoryKey { get; }
++
++    /// <summary>操作在目录里找不到。界面要把这件事标出来。</summary>
++    public bool IsUnknown => Operation is null;
++
++    /// <summary>取板步骤。手册里一条板流程通常以它开头。</summary>
++    public bool IsSource => Operation?.IsSource ?? false;
++
++    /// <summary>放板步骤。通常在结尾。</summary>
++    public bool IsDestination => Operation?.IsDestination ?? false;
++
++    public string ToolTipText => Operation?.Description ?? "这一步用到的操作不在当前的仪器目录里";
++
++    public bool IsSelected
++    {
++        get => _isSelected;
++        set => Set(ref _isSelected, value);
++    }
++}
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Process/ProcessViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Process/ProcessViewModel.cs
+new file mode 100644
+index 0000000..e2b0d25
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Process/ProcessViewModel.cs
+@@ -0,0 +1,479 @@
++using System.Collections.ObjectModel;
++using BioFoundry.Next.Core.Processes;
++using BioFoundry.Next.Core.Session;
++using BioFoundry.Next.Core.Workcell;
++using BioFoundry.Next.Desktop.Mvvm;
++using CoreWorkcellProcess = BioFoundry.Next.Core.Processes.WorkcellProcess;
++
++namespace BioFoundry.Next.Desktop.ViewModels.Process;
++
++/// <summary>
++/// Process 页——把耗材步骤串成调度器能跑的流程。
++/// </summary>
++/// <remarks>
++/// 手册第 13 页把这一页称作「some of the most vital time saving features for
++/// laboratories that do method development in house」，并且强调
++/// 「Many methods can be fully developed with fewer than a dozen drop commands」。
++/// 这一页就是"降低方法编辑门槛"的主战场。
++///
++/// 三层结构照手册第 7 页：
++///   工作站流程（顶部下拉切换）
++///     ├─ 启动流程   一次性，运行开始时跑
++///     ├─ 板流程 ×N  中间那些列，绝大部分工作在这里
++///     └─ 收尾流程   一次性，运行结束时跑
++/// </remarks>
++public sealed class ProcessViewModel : ObservableObject
++{
++    private readonly IWorkcellSession _session;
++    private readonly IProcessOperationCatalog _operations;
++    private readonly IInstrumentCatalog _instruments;
++
++    private readonly Dictionary<string, InstrumentDefinition> _definitionsById = new(StringComparer.Ordinal);
++
++    private WorkcellProcessViewModel? _selectedProcess;
++    private PlateProcessViewModel? _selectedLane;
++    private ProcessStepViewModel? _selectedStep;
++    private bool _definitionsLoaded;
++
++    public ProcessViewModel(
++        IWorkcellSession session,
++        IProcessOperationCatalog operations,
++        IInstrumentCatalog instruments)
++    {
++        _session = session;
++        _operations = operations;
++        _instruments = instruments;
++
++        AddWorkcellProcessCommand = new RelayCommand(AddWorkcellProcess, () => HasProgram);
++        AddLaneCommand = new RelayCommand(AddLane, () => SelectedProcess is not null);
++        RemoveLaneCommand = new RelayCommand(RemoveLane, () => SelectedLane?.IsRemovable == true);
++        RemoveStepCommand = new RelayCommand(RemoveStep, () => SelectedStep is not null);
++        MoveStepUpCommand = new RelayCommand(() => MoveStep(-1), () => CanMoveStep(-1));
++        MoveStepDownCommand = new RelayCommand(() => MoveStep(1), () => CanMoveStep(1));
++
++        // 这两个走参数：模板里点的是哪一项，由 CommandParameter 传进来。
++        // 让每个条目自带一个闭包命令也行，但那样每次重建列表都要重新造几十个命令对象。
++        ToggleDeviceCommand = new RelayCommand(parameter =>
++        {
++            if (parameter is ProcessDeviceViewModel device)
++            {
++                device.IsExpanded = !device.IsExpanded;
++            }
++        });
++
++        SelectStepCommand = new RelayCommand(parameter =>
++        {
++            if (parameter is ProcessStepViewModel step)
++            {
++                SelectedStep = step;
++                SelectedLane = FindLaneOf(step) ?? SelectedLane;
++            }
++        });
++
++        _session.ProgramChanged += (_, _) => Rebuild();
++    }
++
++    public bool HasProgram => _session.Program is not null;
++
++    /// <summary>方法里的工作站流程，顶部下拉的数据源。</summary>
++    public ObservableCollection<WorkcellProcessViewModel> Processes { get; } = new();
++
++    /// <summary>左侧仪器列表。来自**台面上已放置的仪器**，外加一组不绑定仪器的工作流步骤。</summary>
++    public ObservableCollection<ProcessDeviceViewModel> Devices { get; } = new();
++
++    /// <summary>中间的板流程列（不含启动/收尾，那两条在侧边竖栏里）。</summary>
++    public ObservableCollection<PlateProcessViewModel> Lanes { get; } = new();
++
++    public RelayCommand AddWorkcellProcessCommand { get; }
++
++    public RelayCommand AddLaneCommand { get; }
++
++    public RelayCommand RemoveLaneCommand { get; }
++
++    public RelayCommand RemoveStepCommand { get; }
++
++    public RelayCommand MoveStepUpCommand { get; }
++
++    public RelayCommand MoveStepDownCommand { get; }
++
++    /// <summary>展开/收起左侧一台仪器。参数是 <see cref="ProcessDeviceViewModel"/>。</summary>
++    public RelayCommand ToggleDeviceCommand { get; }
++
++    /// <summary>选中一张步骤卡片。参数是 <see cref="ProcessStepViewModel"/>。</summary>
++    public RelayCommand SelectStepCommand { get; }
++
++    public WorkcellProcessViewModel? SelectedProcess
++    {
++        get => _selectedProcess;
++        set
++        {
++            if (!Set(ref _selectedProcess, value))
++            {
++                return;
++            }
++
++            RebuildLanes();
++            RaiseCommandStates();
++        }
++    }
++
++    public PlateProcessViewModel? SelectedLane
++    {
++        get => _selectedLane;
++        set
++        {
++            if (Set(ref _selectedLane, value))
++            {
++                RaiseCommandStates();
++            }
++        }
++    }
++
++    public ProcessStepViewModel? SelectedStep
++    {
++        get => _selectedStep;
++        set
++        {
++            var previous = _selectedStep;
++            if (!Set(ref _selectedStep, value))
++            {
++                return;
++            }
++
++            if (previous is not null)
++            {
++                previous.IsSelected = false;
++            }
++
++            if (value is not null)
++            {
++                value.IsSelected = true;
++            }
++
++            RaisePropertyChanged(nameof(HasSelectedStep));
++            RaiseCommandStates();
++        }
++    }
++
++    public bool HasSelectedStep => SelectedStep is not null;
++
++    /// <summary>打开了方法但一个工作站流程都还没建。</summary>
++    public bool IsEmpty => HasProgram && Processes.Count == 0;
++
++    public async Task LoadAsync()
++    {
++        if (!_definitionsLoaded)
++        {
++            try
++            {
++                foreach (var definition in await _instruments.GetAllAsync().ConfigureAwait(true))
++                {
++                    _definitionsById[definition.Id] = definition;
++                }
++            }
++            catch (Exception ex)
++            {
++                AppLog.Error("加载仪器目录失败", ex);
++            }
++            finally
++            {
++                _definitionsLoaded = true;
++            }
++        }
++
++        Rebuild();
++    }
++
++    // ==================== 重建 ====================
++
++    private void Rebuild()
++    {
++        Processes.Clear();
++
++        if (_session.Program is { } program)
++        {
++            foreach (var process in program.Processes)
++            {
++                Processes.Add(new WorkcellProcessViewModel(process));
++            }
++        }
++
++        // 选回第一条。没有就置空，下面的重建会走空分支。
++        SelectedProcess = Processes.FirstOrDefault();
++
++        RebuildDevices();
++
++        RaisePropertyChanged(nameof(HasProgram));
++        RaisePropertyChanged(nameof(IsEmpty));
++        RaiseCommandStates();
++    }
++
++    /// <summary>按台面上现有的仪器重建左侧列表。</summary>
++    private void RebuildDevices()
++    {
++        Devices.Clear();
++
++        if (_session.Program is not { } program)
++        {
++            return;
++        }
++
++        foreach (var placed in program.Deck.Instruments)
++        {
++            if (!_definitionsById.TryGetValue(placed.DefinitionId, out var definition))
++            {
++                // 台面上有这台仪器但目录里没有它的型号。台面页已经报过一次，
++                // 这里不再刷屏，但也不能凭空造一个空组出来。
++                continue;
++            }
++
++            var operations = _operations.GetForCategory(definition.Category)
++                .Select(op => new ProcessOperationViewModel(
++                    op, new RelayCommand(() => AddStep(op, placed.Id))))
++                .ToList();
++
++            Devices.Add(new ProcessDeviceViewModel(
++                placed.Id, placed.InstanceName, definition.Category.ToString(), operations));
++        }
++
++        // 不绑定仪器的工作流步骤单列一组，永远在最后。
++        var workflow = _operations.GetWorkflowOperations()
++            .Select(op => new ProcessOperationViewModel(
++                op, new RelayCommand(() => AddStep(op, instrumentId: null))))
++            .ToList();
++
++        if (workflow.Count > 0)
++        {
++            Devices.Add(new ProcessDeviceViewModel(
++                null, "工作流", InstrumentCategory.Misc.ToString(), workflow));
++        }
++    }
++
++    private void RebuildLanes()
++    {
++        Lanes.Clear();
++        SelectedStep = null;
++
++        if (SelectedProcess is not { } process)
++        {
++            SelectedLane = null;
++            return;
++        }
++
++        foreach (var lane in process.Model.PlateProcesses)
++        {
++            Lanes.Add(BuildLane(lane));
++        }
++
++        SelectedLane = Lanes.FirstOrDefault();
++        RaisePropertyChanged(nameof(IsEmpty));
++    }
++
++    private PlateProcessViewModel BuildLane(PlateProcess model)
++    {
++        var lane = new PlateProcessViewModel(model);
++
++        foreach (var step in model.Steps)
++        {
++            lane.Steps.Add(BuildStep(step));
++        }
++
++        lane.RaiseStepsChanged();
++        return lane;
++    }
++
++    private ProcessStepViewModel BuildStep(ProcessStep step)
++    {
++        var operation = _operations.Find(step.OperationId);
++
++        string? instrumentName = null;
++        var categoryKey = InstrumentCategory.Misc.ToString();
++
++        if (step.InstrumentId is { } instrumentId
++            && _session.Program?.Deck.Find(instrumentId) is { } placed)
++        {
++            instrumentName = placed.InstanceName;
++
++            if (_definitionsById.TryGetValue(placed.DefinitionId, out var definition))
++            {
++                categoryKey = definition.Category.ToString();
++            }
++        }
++        else if (operation is not null)
++        {
++            categoryKey = operation.Category.ToString();
++        }
++
++        return new ProcessStepViewModel(step, operation, instrumentName, categoryKey);
++    }
++
++    // ==================== 编辑 ====================
++
++    private void AddWorkcellProcess()
++    {
++        if (_session.Program is not { } program)
++        {
++            return;
++        }
++
++        var name = $"工作站流程 {program.Processes.Count + 1}";
++        var process = new CoreWorkcellProcess(Guid.NewGuid(), name);
++
++        // 新建的流程先给一条空板流程。一个连列都没有的流程页无从下手。
++        process.PlateProcesses.Add(new PlateProcess(Guid.NewGuid(), "板流程 1"));
++
++        program.Processes.Add(process);
++
++        var viewModel = new WorkcellProcessViewModel(process);
++        Processes.Add(viewModel);
++        SelectedProcess = viewModel;
++
++        RaisePropertyChanged(nameof(IsEmpty));
++        AppLog.Info($"新建工作站流程 {name}");
++    }
++
++    private void AddLane()
++    {
++        if (SelectedProcess is not { } process)
++        {
++            return;
++        }
++
++        var model = new PlateProcess(
++            Guid.NewGuid(), process.Model.SuggestPlateProcessName("板流程"));
++
++        process.Model.PlateProcesses.Add(model);
++
++        var lane = BuildLane(model);
++        Lanes.Add(lane);
++        SelectedLane = lane;
++    }
++
++    private void RemoveLane()
++    {
++        if (SelectedLane is not { IsRemovable: true } lane || SelectedProcess is not { } process)
++        {
++            return;
++        }
++
++        process.Model.PlateProcesses.Remove(lane.Model);
++        Lanes.Remove(lane);
++
++        SelectedStep = null;
++        SelectedLane = Lanes.FirstOrDefault();
++    }
++
++    /// <summary>把一个操作追加到当前选中的列。</summary>
++    private void AddStep(ProcessOperation operation, Guid? instrumentId)
++    {
++        if (SelectedLane is not { } lane)
++        {
++            // 没有选中的列时不静默丢弃——说清楚为什么没反应。
++            AppLog.Warn($"没有选中的流程列，{operation.DisplayName} 没有添加");
++            return;
++        }
++
++        var model = new ProcessStep(Guid.NewGuid(), operation.Id)
++        {
++            InstrumentId = instrumentId,
++            DisplayName = operation.DisplayName
++        };
++
++        lane.Model.Steps.Add(model);
++
++        var step = BuildStep(model);
++        lane.Steps.Add(step);
++        lane.RaiseStepsChanged();
++
++        SelectedStep = step;
++        AppLog.Info($"在「{lane.Name}」追加步骤 {operation.DisplayName}");
++    }
++
++    private void RemoveStep()
++    {
++        if (SelectedStep is not { } step || FindLaneOf(step) is not { } lane)
++        {
++            return;
++        }
++
++        var model = lane.Model.Steps.FirstOrDefault(s => s.Id == step.Id);
++        if (model is not null)
++        {
++            lane.Model.Steps.Remove(model);
++        }
++
++        lane.Steps.Remove(step);
++        lane.RaiseStepsChanged();
++
++        SelectedStep = null;
++    }
++
++    private bool CanMoveStep(int delta)
++    {
++        if (SelectedStep is not { } step || FindLaneOf(step) is not { } lane)
++        {
++            return false;
++        }
++
++        var index = lane.Steps.IndexOf(step) + delta;
++        return index >= 0 && index < lane.Steps.Count;
++    }
++
++    /// <summary>
++    /// 在列内上下移动选中的步骤。
++    /// </summary>
++    /// <remarks>
++    /// 顺序就是板子经历的顺序，所以模型和视图两边必须同步移动，
++    /// 只动一边会让界面上看到的顺序和实际跑的顺序不一致——这类不一致最难查。
++    /// </remarks>
++    private void MoveStep(int delta)
++    {
++        if (SelectedStep is not { } step || FindLaneOf(step) is not { } lane)
++        {
++            return;
++        }
++
++        var from = lane.Steps.IndexOf(step);
++        var to = from + delta;
++
++        if (from < 0 || to < 0 || to >= lane.Steps.Count)
++        {
++            return;
++        }
++
++        lane.Steps.Move(from, to);
++
++        var model = lane.Model.Steps.FirstOrDefault(s => s.Id == step.Id);
++        if (model is not null)
++        {
++            lane.Model.Steps.Move(lane.Model.Steps.IndexOf(model), to);
++        }
++
++        RaiseCommandStates();
++    }
++
++    private PlateProcessViewModel? FindLaneOf(ProcessStepViewModel step)
++        => Lanes.FirstOrDefault(l => l.Steps.Contains(step));
++
++    private void RaiseCommandStates()
++    {
++        AddWorkcellProcessCommand.RaiseCanExecuteChanged();
++        AddLaneCommand.RaiseCanExecuteChanged();
++        RemoveLaneCommand.RaiseCanExecuteChanged();
++        RemoveStepCommand.RaiseCanExecuteChanged();
++        MoveStepUpCommand.RaiseCanExecuteChanged();
++        MoveStepDownCommand.RaiseCanExecuteChanged();
++    }
++}
++
++/// <summary>顶部下拉里的一条工作站流程。</summary>
++public sealed class WorkcellProcessViewModel
++{
++    public WorkcellProcessViewModel(CoreWorkcellProcess model) => Model = model;
++
++    public CoreWorkcellProcess Model { get; }
++
++    public string Name => Model.Name;
++
++    public override string ToString() => Name;
++}
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/MainWindow.axaml b/src/next/BioFoundry.Next.Desktop/Views/MainWindow.axaml
+index ac49275..34c07a8 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/MainWindow.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/MainWindow.axaml
+@@ -3,6 +3,7 @@
+         xmlns:shell="clr-namespace:BioFoundry.Next.Desktop.Views.Shell"
+         xmlns:start="clr-namespace:BioFoundry.Next.Desktop.Views.Start"
+         xmlns:layout="clr-namespace:BioFoundry.Next.Desktop.Views.Layout"
++        xmlns:process="clr-namespace:BioFoundry.Next.Desktop.Views.Process"
+         x:Class="BioFoundry.Next.Desktop.Views.MainWindow"
+         Title="{Binding WindowTitle}"
+         Width="1440" Height="900"
+@@ -68,6 +69,10 @@
+         <layout:LayoutView DataContext="{Binding Layout}" />
+       </Panel>
+ 
++      <Panel IsVisible="{Binding IsProcess}">
++        <process:ProcessView DataContext="{Binding Process}" />
++      </Panel>
++
+       <ContentControl IsVisible="{Binding IsPlaceholderView}">
+         <Border Background="{StaticResource Page.Background}">
+           <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10" MaxWidth="520">
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Process/ProcessView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Process/ProcessView.axaml
+new file mode 100644
+index 0000000..58d0f20
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Desktop/Views/Process/ProcessView.axaml
+@@ -0,0 +1,299 @@
++<UserControl xmlns="https://github.com/avaloniaui"
++             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
++             x:Class="BioFoundry.Next.Desktop.Views.Process.ProcessView">
++
++  <!--
++    设计稿 #view-process：左 312 仪器列表 / 中 流程画布 / 右 属性。
++
++    这一版（第一刀）做到：三层模型、左侧按台面仪器列出可用操作、
++    点击追加步骤、选中、上下移动、删除、随方法存盘。
++    拖拽、操作参数（策略与属性）、启动/收尾流程展开留到后面。
++
++    设计稿右侧那块是脚本面板（编辑自动生成的过程），那属于 Advanced 页的职责，
++    这里先放选中步骤的属性——参数编辑下一刀就落在这个位置。
++  -->
++
++  <Panel>
++    <Grid ColumnDefinitions="Auto,*,Auto" Background="{StaticResource Page.Background}">
++
++      <!-- ============ 左栏：仪器与可用操作 ============ -->
++      <Border Grid.Column="0" Width="312" IsEnabled="{Binding HasProgram}"
++              Background="{StaticResource Page.Background}">
++        <ScrollViewer>
++          <ItemsControl ItemsSource="{Binding Devices}" Margin="0,2,4,0">
++            <ItemsControl.ItemTemplate>
++              <DataTemplate>
++                <StackPanel Margin="0,0,0,2">
++
++                  <!-- 仪器行。点一下展开/收起它的操作列表 -->
++                  <Button Classes="device"
++                          Command="{Binding $parent[UserControl].DataContext.ToggleDeviceCommand}"
++                          CommandParameter="{Binding}"
++                          ToolTip.Tip="展开这台仪器可用的流程步骤">
++                    <Grid ColumnDefinitions="Auto,Auto,*">
++                      <Border Grid.Column="0" Width="14"
++                              Background="{Binding CategoryKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Category.{0}'}" />
++
++                      <Border Grid.Column="1" Width="22" Height="22" CornerRadius="11"
++                              BorderBrush="{StaticResource Device.RingBorder}" BorderThickness="1.6"
++                              Margin="14,0,16,0" VerticalAlignment="Center">
++                        <TextBlock Text="›" FontSize="13"
++                                   HorizontalAlignment="Center" VerticalAlignment="Center"
++                                   Foreground="{StaticResource Device.RingBorder}" />
++                      </Border>
++
++                      <TextBlock Grid.Column="2" Text="{Binding DisplayName}"
++                                 FontSize="23" VerticalAlignment="Center"
++                                 TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
++                    </Grid>
++                  </Button>
++
++                  <!-- 展开后的操作。IsVisible 与 DataContext 分两层，别写在同一个元素上 -->
++                  <StackPanel IsVisible="{Binding IsExpanded}" Margin="0,2,0,6">
++                    <ItemsControl ItemsSource="{Binding Operations}">
++                      <ItemsControl.ItemTemplate>
++                        <DataTemplate>
++                          <Button Classes="operation" Command="{Binding AddCommand}"
++                                  HorizontalAlignment="Stretch"
++                                  Content="{Binding DisplayName}"
++                                  ToolTip.Tip="{Binding Description}" />
++                        </DataTemplate>
++                      </ItemsControl.ItemTemplate>
++                    </ItemsControl>
++
++                    <!-- 一个操作都没有时如实说明，不要留一片空白让人以为没展开 -->
++                    <TextBlock IsVisible="{Binding HasNoOperations}" Classes="note"
++                               Margin="52,4,12,4"
++                               Text="这台仪器还没有可用的流程步骤。驱动接入后会出现在这里。" />
++                  </StackPanel>
++
++                </StackPanel>
++              </DataTemplate>
++            </ItemsControl.ItemTemplate>
++          </ItemsControl>
++        </ScrollViewer>
++      </Border>
++
++      <!-- ============ 中栏：流程画布 ============ -->
++      <Grid Grid.Column="1" RowDefinitions="Auto,*">
++
++        <!-- 顶部工具条。设计稿 .proctool -->
++        <Border Grid.Row="0" Height="58" Background="{StaticResource ProcessToolbar.Background}"
++                IsEnabled="{Binding HasProgram}">
++          <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="14,0">
++            <TextBlock Text="流程：" VerticalAlignment="Center" />
++            <ComboBox Width="246" ItemsSource="{Binding Processes}"
++                      SelectedItem="{Binding SelectedProcess}">
++              <ComboBox.ItemTemplate>
++                <DataTemplate>
++                  <TextBlock Text="{Binding Name}" />
++                </DataTemplate>
++              </ComboBox.ItemTemplate>
++            </ComboBox>
++
++            <Button Classes="tbtn" Command="{Binding AddWorkcellProcessCommand}"
++                    ToolTip.Tip="新建工作站流程">
++              <TextBlock Text="+" FontSize="17" Margin="0,-2,0,0" />
++            </Button>
++
++            <Border Width="1" Height="20" Background="{StaticResource Divider}"
++                    VerticalAlignment="Center" Margin="4,0" />
++
++            <Button Classes="std" Command="{Binding AddLaneCommand}" Content="加一列" />
++            <Button Classes="std" Command="{Binding RemoveLaneCommand}" Content="删除本列" />
++          </StackPanel>
++        </Border>
++
++        <!-- 画布 -->
++        <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,*">
++
++          <!--
++            启动 / 收尾流程按设计稿是两条折叠的竖栏。
++            这一刀只把位置和名字立住，展开留到下一刀——
++            立在这里是为了让人知道它们存在（手册里它们承载库存配置这类必需的一次性任务）。
++          -->
++          <Border Grid.Column="0" Width="64" Background="{StaticResource ProcessSide.Background}"
++                  BorderBrush="{StaticResource ProcessSide.Border}" BorderThickness="0,0,1,0">
++            <LayoutTransformControl HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,14,0,0">
++              <LayoutTransformControl.LayoutTransform>
++                <RotateTransform Angle="90" />
++              </LayoutTransformControl.LayoutTransform>
++              <TextBlock Text="启动流程" FontSize="20"
++                         Foreground="{StaticResource Device.Foreground}" />
++            </LayoutTransformControl>
++          </Border>
++
++          <Border Grid.Column="1" Width="64" Background="{StaticResource ProcessSide.Background}"
++                  BorderBrush="{StaticResource ProcessSide.Border}" BorderThickness="0,0,1,0">
++            <LayoutTransformControl HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,14,0,0">
++              <LayoutTransformControl.LayoutTransform>
++                <RotateTransform Angle="90" />
++              </LayoutTransformControl.LayoutTransform>
++              <TextBlock Text="收尾流程" FontSize="20"
++                         Foreground="{StaticResource Device.Foreground}" />
++            </LayoutTransformControl>
++          </Border>
++
++          <ScrollViewer Grid.Column="2" HorizontalScrollBarVisibility="Auto">
++            <ItemsControl ItemsSource="{Binding Lanes}" Margin="8,14,0,40">
++              <ItemsControl.ItemsPanel>
++                <ItemsPanelTemplate>
++                  <StackPanel Orientation="Horizontal" Spacing="14" />
++                </ItemsPanelTemplate>
++              </ItemsControl.ItemsPanel>
++
++              <ItemsControl.ItemTemplate>
++                <DataTemplate>
++                  <StackPanel Width="200" VerticalAlignment="Top">
++
++                    <!-- 列头 -->
++                    <Border Classes="laneHead">
++                      <StackPanel Spacing="8">
++                        <Grid ColumnDefinitions="Auto,*">
++                          <TextBlock Grid.Column="0" Text="名称：" FontSize="12.5"
++                                     VerticalAlignment="Center" />
++                          <TextBox Grid.Column="1" Classes="formInput" Height="22"
++                                   Text="{Binding Name}" />
++                        </Grid>
++
++                        <Grid ColumnDefinitions="Auto,*">
++                          <TextBlock Grid.Column="0" Text="耗材：" FontSize="12.5"
++                                     VerticalAlignment="Center" />
++                          <!-- 真正的耗材库要等驱动层，现在是自由文本，不做假的下拉 -->
++                          <TextBox Grid.Column="1" Classes="formInput" Height="22"
++                                   Text="{Binding Labware}"
++                                   ToolTip.Tip="耗材库要等驱动层接入后才有下拉，暂时手填" />
++                        </Grid>
++                      </StackPanel>
++                    </Border>
++
++                    <!-- 步骤 -->
++                    <ItemsControl ItemsSource="{Binding Steps}">
++                      <ItemsControl.ItemTemplate>
++                        <DataTemplate>
++                          <StackPanel>
++                            <Border Classes="stepLink" />
++
++                            <Button Classes="step" Classes.selected="{Binding IsSelected}"
++                                    Command="{Binding $parent[UserControl].DataContext.SelectStepCommand}"
++                                    CommandParameter="{Binding}"
++                                    ToolTip.Tip="{Binding ToolTipText}">
++                              <Grid ColumnDefinitions="Auto,Auto,*">
++                                <Border Grid.Column="0" Width="11"
++                                        Background="{Binding CategoryKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Category.{0}'}" />
++
++                                <!-- 仪器名竖排在色条右侧。工作流步骤没有仪器，整块不显示 -->
++                                <LayoutTransformControl Grid.Column="1"
++                                                        IsVisible="{Binding HasInstrument}"
++                                                        VerticalAlignment="Top"
++                                                        Margin="3,6,2,0">
++                                  <LayoutTransformControl.LayoutTransform>
++                                    <RotateTransform Angle="90" />
++                                  </LayoutTransformControl.LayoutTransform>
++                                  <TextBlock Text="{Binding InstrumentName}" FontSize="11.5" />
++                                </LayoutTransformControl>
++
++                                <StackPanel Grid.Column="2" VerticalAlignment="Center"
++                                            Margin="6,6,10,6">
++                                  <TextBlock Text="{Binding Label}" FontSize="10.5"
++                                             TextAlignment="Center" TextWrapping="Wrap"
++                                             Foreground="{StaticResource Step.Foreground}" />
++
++                                  <!-- 操作不在目录里就说出来，不要显示成一张普通卡片 -->
++                                  <TextBlock IsVisible="{Binding IsUnknown}" Text="缺少对应驱动"
++                                             FontSize="10" TextAlignment="Center" Margin="0,4,0,0"
++                                             Foreground="{StaticResource Issue.Error}" />
++                                </StackPanel>
++                              </Grid>
++                            </Button>
++                          </StackPanel>
++                        </DataTemplate>
++                      </ItemsControl.ItemTemplate>
++                    </ItemsControl>
++
++                    <!-- 空列提示。告诉用户下一步该做什么，而不是留一片空白 -->
++                    <TextBlock IsVisible="{Binding IsEmpty}" Classes="note" Margin="4,12,4,0"
++                               TextAlignment="Center"
++                               Text="这一列还是空的。从左边点一个仪器展开，再点一条操作就会追加到这里。" />
++
++                    <!-- 没有取板步骤：提示，不拦人。手册说从任意仪器开始也是允许的 -->
++                    <TextBlock IsVisible="{Binding LacksSource}" Classes="note" Margin="4,10,4,0"
++                               TextAlignment="Center"
++                               Foreground="{StaticResource Issue.Warning}"
++                               Text="这一列没有取板步骤，板子从哪来需要在别处交代。" />
++
++                  </StackPanel>
++                </DataTemplate>
++              </ItemsControl.ItemTemplate>
++            </ItemsControl>
++          </ScrollViewer>
++
++        </Grid>
++      </Grid>
++
++      <!-- ============ 右栏：选中步骤 ============ -->
++      <Border Grid.Column="2" Width="{StaticResource Size.PropertiesWidth}"
++              IsEnabled="{Binding HasProgram}"
++              Background="{StaticResource Panel.Background}"
++              BorderBrush="{StaticResource Panel.BorderStrong}" BorderThickness="1,0,0,0">
++        <ScrollViewer>
++          <StackPanel Margin="18,14,18,12">
++
++            <Panel IsVisible="{Binding !HasSelectedStep}">
++              <StackPanel>
++                <TextBlock Classes="section" Text="步骤" HorizontalAlignment="Center" Margin="0,0,0,2" />
++                <TextBlock Classes="note" TextAlignment="Center"
++                           Text="选中一张步骤卡片，可以在这里调整它的顺序或删除它。参数编辑还没做。" />
++              </StackPanel>
++            </Panel>
++
++            <Panel IsVisible="{Binding HasSelectedStep}">
++              <StackPanel>
++                <StackPanel DataContext="{Binding SelectedStep}">
++                  <TextBlock Classes="section" Text="{Binding Label}"
++                             HorizontalAlignment="Center" Margin="0,0,0,2" />
++                  <TextBlock Classes="note" TextAlignment="Center" Margin="0,0,0,14"
++                             Text="{Binding ToolTipText}" />
++                </StackPanel>
++
++                <Border Height="1" Background="{StaticResource Divider}" Margin="0,0,0,14" />
++
++                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="10">
++                  <Button Classes="std" Command="{Binding MoveStepUpCommand}" Content="上移" />
++                  <Button Classes="std" Command="{Binding MoveStepDownCommand}" Content="下移" />
++                  <Button Classes="std danger" Command="{Binding RemoveStepCommand}" Content="删除" />
++                </StackPanel>
++
++                <TextBlock Classes="note" Margin="0,14,0,0"
++                           Text="顺序就是板子经历的顺序。参数（策略、时长、温度这些）留到下一刀。" />
++              </StackPanel>
++            </Panel>
++
++          </StackPanel>
++        </ScrollViewer>
++      </Border>
++
++    </Grid>
++
++    <!-- 没打开方法 -->
++    <Border IsVisible="{Binding !HasProgram}" IsHitTestVisible="False"
++            HorizontalAlignment="Center" VerticalAlignment="Center">
++      <StackPanel Spacing="6" MaxWidth="420">
++        <TextBlock Classes="section" Text="还没有打开方法" HorizontalAlignment="Center" />
++        <TextBlock Classes="note" TextAlignment="Center"
++                   Text="流程属于某一个方法。回到 Start 页新建或打开一个方法，再回来编流程。" />
++      </StackPanel>
++    </Border>
++
++    <!-- 打开了方法但一个工作站流程都还没建 -->
++    <Border IsVisible="{Binding IsEmpty}" IsHitTestVisible="False"
++            HorizontalAlignment="Center" VerticalAlignment="Center">
++      <StackPanel Spacing="6" MaxWidth="440">
++        <TextBlock Classes="section" Text="还没有工作站流程" HorizontalAlignment="Center" />
++        <TextBlock Classes="note" TextAlignment="Center"
++                   Text="点上方的 + 新建一个。一个工作站流程描述一整件事，比如一次完整的复板；它下面的每一列描述一类板子经历的步骤。" />
++      </StackPanel>
++    </Border>
++
++  </Panel>
++</UserControl>
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Process/ProcessView.axaml.cs b/src/next/BioFoundry.Next.Desktop/Views/Process/ProcessView.axaml.cs
+new file mode 100644
+index 0000000..d40f074
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Desktop/Views/Process/ProcessView.axaml.cs
+@@ -0,0 +1,11 @@
++using Avalonia.Controls;
++using Avalonia.Markup.Xaml;
++
++namespace BioFoundry.Next.Desktop.Views.Process;
++
++public partial class ProcessView : UserControl
++{
++    public ProcessView() => InitializeComponent();
++
++    private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
++}
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Shell/MenuBarView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Shell/MenuBarView.axaml
+index 8c4b1e1..3638aef 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Shell/MenuBarView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Shell/MenuBarView.axaml
+@@ -21,6 +21,8 @@
+                 ToolTip.Tip="{Binding LayoutMenuHint}"
+                 Command="{Binding NavigateCommand}" CommandParameter="{x:Static nav:AppView.Layout}" />
+         <Button Classes="menu" Classes.active="{Binding IsProcess}" Content="Process"
++                IsEnabled="{Binding HasProgram}"
++                ToolTip.Tip="{Binding ProcessMenuHint}"
+                 Command="{Binding NavigateCommand}" CommandParameter="{x:Static nav:AppView.Process}" />
+         <Button Classes="menu" Classes.active="{Binding IsSchedule}" Content="Schedule"
+                 Command="{Binding NavigateCommand}" CommandParameter="{x:Static nav:AppView.Schedule}" />
+diff --git a/src/next/README.md b/src/next/README.md
+index 51bd82f..dd96de6 100644
+--- a/src/next/README.md
++++ b/src/next/README.md
+@@ -66,10 +66,37 @@ BIOFOUNDRY_ROOT=/tmp/bf dotnet run --project BioFoundry.Next.Desktop
+         "rotationInDegrees": 0
+       }
+     ]
+-  }
++  },
++  "processes": [
++    {
++      "id": "...",
++      "name": "工作站流程 1",
++      "startup":  { "id": "...", "name": "启动流程", "labware": "Default", "steps": [] },
++      "shutdown": { "id": "...", "name": "收尾流程", "labware": "Default", "steps": [] },
++      "plateProcesses": [
++        {
++          "id": "...",
++          "name": "384 MTP",
++          "labware": "Default",
++          "steps": [
++            {
++              "id": "...",
++              "operationId": "storage.get-from-hotel",
++              "instrumentId": "8f1c...",   // 指向台面上那台仪器的 GUID
++              "displayName": "Get From Hotel"
++            }
++          ]
++        }
++      ]
++    }
++  ]
+ }
+ ```
+ 
++`processes` 是在 `schemaVersion` 1 上**追加**的字段，没有升版本：
++早于它的文件里没有这一项，读出来是空列表，语义正确（那时候还没有流程）。
++升版本要留给"读不出来或会读错"的改动，追加可选字段不算。
++
+ 磁盘格式（`ProgramDocument`）和运行时模型（`WorkcellProgram`）是两套类型，刻意分开：
+ 运行时模型可以随便重构，磁盘格式改动必须过 `schemaVersion`。
+ 读到比自己新的 `schemaVersion` 会拒绝打开并说明原因，不会读一半。
+@@ -150,7 +177,7 @@ stack），在仪器配置窗口里设，也不是台面上的东西。
+ |---|---|---|
+ | 1 | Start | ✅ 已完成（含新建/打开/保存/另存为，Ctrl+N/O/S/Shift+S） |
+ | 2 | Layout | 🚧 台面布局可用：仪器库拖放、台面内拖动、旋转、缩放、属性编辑、随方法存盘、吸附对齐、键盘微调、重叠/超界校验 |
+-| 3 | Process | 待开始 |
++| 3 | Process | 🚧 三层模型可用：工作站流程 / 板流程列 / 步骤，按台面仪器列出可用操作、点击追加、选中、上下移动、删除、随方法存盘。<br>待做：拖拽、步骤参数、启动/收尾流程展开 |
+ | 4 | Advanced | 待开始 |
+ | 5 | Run | 待开始 |
+ | 6 | Schedule | 待开始（需自研甘特控件） |
+-- 
+2.43.0
+

@@ -1,0 +1,667 @@
+From 5dbeac4a62b800e3d23740748f394fad222c3a91 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 10 Aug 2026 07:30:27 +0000
+Subject: [PATCH] =?UTF-8?q?=E6=89=B9=E6=AC=A1=E6=A0=A1=E6=A0=B8=EF=BC=9A?=
+ =?UTF-8?q?=E4=B8=89=E4=B8=AA=E6=A0=A1=E9=AA=8C=E5=99=A8=E4=B8=80=E8=B5=B7?=
+ =?UTF-8?q?=E8=B7=91=EF=BC=8C=E9=87=8D=E5=A4=8D=E7=9A=84=E5=90=88=E6=88=90?=
+ =?UTF-8?q?=E4=B8=80=E6=9D=A1?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+原型 doCheck 那个弹窗。列的是一串不是一条——一份批次可能同时有
+"某个变量没填""某个位子台面上没有""某项能力吃紧"三件事，
+只报第一条的话用户改完再点一次又蹦一条，来回三趟。
+
+三个校验器回答的是三个不同的问题，所以一起跑：
+  RecipeValidator      配方本身写对没有
+  BatchMaterializer    这批展不展得开（内含 BatchExpander）
+  ReadinessValidator   展开出来的活这个台面跑不跑得了
+
+顺序有讲究：配方错了就没必要细看批次，所以配方那一类排最前。
+台面那一类只在物化成功时才有得查——物化失败时 Process 是 null，
+没有活可以拿去比对。
+
+重复的合成一条，缀上处数。八个位的批次，台面校验是逐工序逐步走的，
+同一个毛病会被报八遍——而人对重复提示只有一种反应：学会不看这个弹窗，
+连同里面唯一那条真正致命的一起。缀处数而不是直接丢掉重复的：
+"八个位全中"和"只有一个位有问题"是不同的事，该一眼看得出来。
+
+一条都没有错的时候补一句「配方与台面匹配」，带具体数字（几项能力、
+展开成几行）。没有那一条的话，一份干净的批次点下校核会得到一个空白弹窗，
+用户分不出"查完没事"和"根本没查"。所以 DialogIssueLevel 比
+IssueSeverity 多一个 Ok——那两级回答"有什么不对"，这里还要回答
+"查过了，没问题"。
+
+CheckDialog 的外壳和 MessageDialog 一致（30px 紫标题栏、直角边框、
+底部分割线）。页脚左边一句汇总："N 条错误挡住发布"——列表里十条，
+真正挡住发布的可能只有一条，那一条不该靠自己数出来。
+
+ShowIssuesAsync 加在 IFileDialogService 上：怎么拿到顶层窗口这件事
+只该有一处实现。名字里的 File 早就名不副实了（ShowMessageAsync、
+ConfirmAsync 也不是文件操作），但改名要动每个调用点，换来的只是
+名字好看一点。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../Services/DialogIssue.cs                   |  33 ++++
+ .../Services/IFileDialogService.cs            |  10 ++
+ .../StorageProviderFileDialogService.cs       |  18 +++
+ .../Themes/Controls.axaml                     |  17 +++
+ .../Themes/Icons.axaml                        |   3 +
+ .../ViewModels/Batch/BatchViewModel.cs        | 141 +++++++++++++++++-
+ .../ViewModels/MainWindowViewModel.cs         |   2 +-
+ .../Views/Batch/BatchView.axaml               |   4 +-
+ .../Views/Dialogs/CheckDialog.axaml           | 110 ++++++++++++++
+ .../Views/Dialogs/CheckDialog.axaml.cs        | 103 +++++++++++++
+ src/next/ROADMAP.md                           |   7 +-
+ 11 files changed, 441 insertions(+), 7 deletions(-)
+ create mode 100644 src/next/BioFoundry.Next.Desktop/Services/DialogIssue.cs
+ create mode 100644 src/next/BioFoundry.Next.Desktop/Views/Dialogs/CheckDialog.axaml
+ create mode 100644 src/next/BioFoundry.Next.Desktop/Views/Dialogs/CheckDialog.axaml.cs
+
+diff --git a/src/next/BioFoundry.Next.Desktop/Services/DialogIssue.cs b/src/next/BioFoundry.Next.Desktop/Services/DialogIssue.cs
+new file mode 100644
+index 0000000..14d2741
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Desktop/Services/DialogIssue.cs
+@@ -0,0 +1,33 @@
++namespace BioFoundry.Next.Desktop.Services;
++
++/// <summary>校核结果里一条的分量。</summary>
++/// <remarks>
++/// 比 <c>IssueSeverity</c> 多一个 <see cref="Ok"/>：那两级回答的是
++/// "有什么不对"，而校核这个界面还要回答"查过了，没问题"。
++/// 没有那一条的话，一份干干净净的批次点下「校核」得到一个空白弹窗——
++/// 用户分不出"查完没事"和"根本没查"。
++/// </remarks>
++public enum DialogIssueLevel
++{
++    /// <summary>查过了，这一项没问题。</summary>
++    Ok,
++
++    /// <summary>值得看一眼，不挡人。</summary>
++    Warning,
++
++    /// <summary>确定错了，挡住发布和运行。</summary>
++    Error
++}
++
++/// <summary>
++/// 校核弹窗里的一条。
++/// </summary>
++/// <remarks>
++/// <b>标题说哪儿不对，说明说该怎么办。</b>两段分开不是排版偏好：
++/// 只有标题的提示会被读成"软件说不行"，而用户下一步要做什么全靠猜。
++/// 半夜没人的时候，猜错的代价由设备承担。
++/// </remarks>
++/// <param name="Level">分量。</param>
++/// <param name="Title">哪儿不对。一句话。</param>
++/// <param name="Detail">该怎么办。要具体到能照着做。</param>
++public sealed record DialogIssue(DialogIssueLevel Level, string Title, string Detail);
+diff --git a/src/next/BioFoundry.Next.Desktop/Services/IFileDialogService.cs b/src/next/BioFoundry.Next.Desktop/Services/IFileDialogService.cs
+index ddb75c2..d81eb47 100644
+--- a/src/next/BioFoundry.Next.Desktop/Services/IFileDialogService.cs
++++ b/src/next/BioFoundry.Next.Desktop/Services/IFileDialogService.cs
+@@ -25,4 +25,14 @@ public interface IFileDialogService
+     /// 拼进 message 里就和其余文字一样平，用户扫一眼抓不到重点。
+     /// </remarks>
+     Task<bool> ConfirmAsync(string title, string emphasis, string message);
++
++    /// <summary>
++    /// 列一串校核结果。
++    /// </summary>
++    /// <remarks>
++    /// 放在这个接口上，是因为"怎么拿到顶层窗口"这件事只该有一处实现。
++    /// 名字里的 File 已经名不副实（ShowMessageAsync / ConfirmAsync 也不是文件操作），
++    /// 但改名要动每一个调用点，换来的只是名字好看一点。
++    /// </remarks>
++    Task ShowIssuesAsync(string title, IReadOnlyList<DialogIssue> issues);
+ }
+diff --git a/src/next/BioFoundry.Next.Desktop/Services/StorageProviderFileDialogService.cs b/src/next/BioFoundry.Next.Desktop/Services/StorageProviderFileDialogService.cs
+index 8633b5b..bc08b80 100644
+--- a/src/next/BioFoundry.Next.Desktop/Services/StorageProviderFileDialogService.cs
++++ b/src/next/BioFoundry.Next.Desktop/Services/StorageProviderFileDialogService.cs
+@@ -93,6 +93,24 @@ public sealed class StorageProviderFileDialogService : IFileDialogService
+             IsDestructive = true
+         });
+ 
++    public async Task ShowIssuesAsync(string title, IReadOnlyList<DialogIssue> issues)
++    {
++        if (_windowAccessor() is not { } owner)
++        {
++            // 没有窗口时不能把内容丢掉——校核结果正是"必须让人知道"的那一类。
++            AppLog.Warn($"没有可用的顶层窗口，校核结果改为记录日志：{title}");
++
++            foreach (var issue in issues)
++            {
++                AppLog.Warn($"  [{issue.Level}] {issue.Title} — {issue.Detail}");
++            }
++
++            return;
++        }
++
++        await CheckDialog.ShowAsync(owner, title, issues).ConfigureAwait(true);
++    }
++
+     private async Task<bool> ShowAsync(MessageDialogOptions options)
+     {
+         if (_windowAccessor() is not { } owner)
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+index 5bbf464..2836814 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+@@ -1461,6 +1461,23 @@
+     <Setter Property="BorderBrush" Value="{StaticResource Radio.Fill}" />
+   </Style>
+ 
++  <!-- 校核弹窗里的一条。对应原型 .cri -->
++  <Style Selector="Border.checkRow">
++    <Setter Property="Padding" Value="0,9" />
++    <Setter Property="BorderBrush" Value="{StaticResource Issue.RowDivider}" />
++    <Setter Property="BorderThickness" Value="0,0,0,1" />
++  </Style>
++
++  <!--
++    最后一条不画线。不画的话它会和页脚那条上边线并排成双线。
++    选择器从 ContentPresenter 起，不写 ItemsControl >：
++    ItemsControl 和条目之间还隔着一层面板，写死父子关系会匹配不上，
++    而匹配不上在 Avalonia 里是静默的——线照画，没有任何报错。
++  -->
++  <Style Selector="ContentPresenter:nth-last-child(1) > Border.checkRow">
++    <Setter Property="BorderThickness" Value="0" />
++  </Style>
++
+   <!-- ═══════════ 批次页 ═══════════ -->
+   <!--
+     尺寸和颜色逐条对着原型 orrery.html 的 CSS 抄，不凭感觉调：
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Icons.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Icons.axaml
+index a741d39..ad9afd1 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Icons.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Icons.axaml
+@@ -123,6 +123,9 @@
+   <!-- 列表项左侧的等级图标 (16×16) -->
+   <StreamGeometry x:Key="Icon.IssueWarn.Stroke">M8,1.8 L14.6,13.8 H1.4 Z M8,6.2 V9.6</StreamGeometry>
+   <StreamGeometry x:Key="Icon.IssueWarn.Dot">M7.1,11.6 A0.9,0.9 0 1 1 8.9,11.6 A0.9,0.9 0 1 1 7.1,11.6 Z</StreamGeometry>
++  <!-- 原型 I.okCir：圆圈 + 对勾。校核弹窗里"查过了没问题"那一条用 -->
++  <StreamGeometry x:Key="Icon.IssueOk.Stroke">M1.6,8 A6.4,6.4 0 1 1 14.4,8 A6.4,6.4 0 1 1 1.6,8 Z M5,8.2 L7.2,10.4 L11.2,6</StreamGeometry>
++
+   <StreamGeometry x:Key="Icon.IssueError.Stroke">M1.6,8 A6.4,6.4 0 1 1 14.4,8 A6.4,6.4 0 1 1 1.6,8 Z M5.8,5.8 L10.2,10.2 M10.2,5.8 L5.8,10.2</StreamGeometry>
+ 
+ 
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Batch/BatchViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Batch/BatchViewModel.cs
+index 147bef6..550c144 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Batch/BatchViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Batch/BatchViewModel.cs
+@@ -1,9 +1,14 @@
+ using System.Collections.ObjectModel;
+ using BioFoundry.Next.Core.Batches;
++using BioFoundry.Next.Core.Capabilities;
++using BioFoundry.Next.Core.Diagnostics;
++using BioFoundry.Next.Core.Processes;
+ using BioFoundry.Next.Core.Programs;
++using BioFoundry.Next.Core.Recipes;
+ using BioFoundry.Next.Core.Session;
+ using BioFoundry.Next.Core.Workcell;
+ using BioFoundry.Next.Desktop.Mvvm;
++using BioFoundry.Next.Desktop.Services;
+ using CoreBatch = BioFoundry.Next.Core.Batches.Batch;
+ using CoreRecipe = BioFoundry.Next.Core.Recipes.Recipe;
+ 
+@@ -31,6 +36,8 @@ public sealed class BatchViewModel : ObservableObject
+ {
+     private readonly IWorkcellSession _session;
+     private readonly IInstrumentCatalog _instruments;
++    private readonly IProcessOperationCatalog _operations;
++    private readonly IFileDialogService _dialogs;
+ 
+     /// <summary>
+     /// 跳到配方页并把那一份选中。
+@@ -61,12 +68,20 @@ public sealed class BatchViewModel : ObservableObject
+     private BatchRowViewModel? _selectedRow;
+ 
+     public BatchViewModel(
+-        IWorkcellSession session, IInstrumentCatalog instruments, Action<Guid> openRecipe)
++        IWorkcellSession session,
++        IInstrumentCatalog instruments,
++        IProcessOperationCatalog operations,
++        IFileDialogService dialogs,
++        Action<Guid> openRecipe)
+     {
+         _session = session;
+         _instruments = instruments;
++        _operations = operations;
++        _dialogs = dialogs;
+         _openRecipe = openRecipe;
+ 
++        CheckCommand = new AsyncRelayCommand(CheckAsync, () => _batch is not null);
++
+         NewBatchCommand = new RelayCommand(NewBatch, () => Recipes().Any());
+         CloneBatchCommand = new RelayCommand(CloneBatch, () => _batch is not null);
+         DeleteBatchCommand = new RelayCommand(DeleteBatch, () => _batch is not null);
+@@ -144,6 +159,9 @@ public sealed class BatchViewModel : ObservableObject
+ 
+     public RelayCommand GoToRecipeCommand { get; }
+ 
++    /// <summary>校核。三个校验器一起跑，结果列在一个弹窗里。</summary>
++    public AsyncRelayCommand CheckCommand { get; }
++
+     // ── 左栏：目标位 + 展开 / 执行 ────────────────────────────────
+ 
+     public ObservableCollection<ZoneGroupViewModel> ZoneGroups { get; } = new();
+@@ -681,6 +699,126 @@ public sealed class BatchViewModel : ObservableObject
+         RaisePropertyChanged(nameof(ExecutionHint));
+     }
+ 
++    // ── 校核 ──────────────────────────────────────────────────────
++
++    /// <summary>
++    /// 把三个校验器的结果凑成一张单子。
++    /// </summary>
++    /// <remarks>
++    /// <b>三个一起跑，不是挑一个跑。</b>它们回答的是三个不同的问题：
++    /// 配方本身写对没有（RecipeValidator）、这批展不展得开
++    /// （BatchMaterializer，含 BatchExpander）、展开出来的活这个台面
++    /// 跑不跑得了（ReadinessValidator）。
++    ///
++    /// 只跑其中一个的话，用户改完再点一次又蹦出另一类问题，来回三趟——
++    /// 而每一趟他都以为自己已经改完了。
++    ///
++    /// 顺序是有讲究的：配方错了就没必要细看批次，所以配方那一类排在最前。
++    /// 台面那一类只有在物化成功时才有得查——物化失败时 Process 是 null，
++    /// 没有活可以拿去比对。
++    /// </remarks>
++    private async Task CheckAsync()
++    {
++        if (_batch is not { } batch)
++        {
++            return;
++        }
++
++        var found = new List<DialogIssue>();
++
++        if (FindRecipe() is not { } recipe)
++        {
++            found.Add(new DialogIssue(
++                DialogIssueLevel.Error,
++                $"找不到这个批次引用的配方（{batch.RecipeName} v{batch.RecipeVersion}）",
++                "批次钉的是配方的某一个版本。那一版可能被删掉了——"
++                    + "要么把它找回来，要么按新版本另建一个批次"));
++
++            await _dialogs.ShowIssuesAsync($"批次校核 — {batch.Name}", found).ConfigureAwait(true);
++            return;
++        }
++
++        foreach (var issue in RecipeValidator.Validate(recipe, _operations))
++        {
++            found.Add(Map(issue.Severity, issue.Message, issue.Remedy));
++        }
++
++        var materialized = BatchMaterializer.Materialize(batch, recipe, _operations, Guid.NewGuid());
++
++        foreach (var issue in materialized.Issues)
++        {
++            found.Add(Map(issue.Severity, issue.Message, issue.Remedy));
++        }
++
++        if (materialized.Process is { } process && _session.Program is { } program)
++        {
++            var index = new DeckCapabilityIndex(program.Deck, _definitions.Values.ToList());
++
++            foreach (var issue in ReadinessValidator.Validate(process, index, _operations))
++            {
++                found.Add(Map(issue.Severity, issue.Message, issue.Remedy));
++            }
++        }
++
++        var issues = Condense(found);
++
++        if (issues.All(i => i.Level != DialogIssueLevel.Error))
++        {
++            var capabilities = recipe.AllSteps
++                .Select(s => _operations.Find(s.OperationId)?.RequiredCapability)
++                .Where(c => c is not null)
++                .Distinct(StringComparer.Ordinal)
++                .Count();
++
++            issues.Insert(0, new DialogIssue(
++                DialogIssueLevel.Ok,
++                "配方与台面匹配",
++                $"配方所需的 {capabilities} 项能力，台面上都有设备提供；"
++                    + $"这一批展开成 {materialized.Plan.Rows.Count} 行活"));
++        }
++
++        await _dialogs.ShowIssuesAsync($"批次校核 — {batch.Name}", issues).ConfigureAwait(true);
++    }
++
++    private static DialogIssue Map(IssueSeverity severity, string message, string remedy)
++        => new(
++            severity == IssueSeverity.Error ? DialogIssueLevel.Error : DialogIssueLevel.Warning,
++            message,
++            remedy);
++
++    /// <summary>
++    /// 重复的合成一条，后面缀上处数。
++    /// </summary>
++    /// <remarks>
++    /// <b>一份八个位的批次，同一个毛病会被报八遍。</b>台面校验是逐工序逐步走的，
++    /// 八行活就是八条一模一样的提示——而人对重复提示只有一种反应：
++    /// 学会不看这个弹窗，连同里面唯一那条真正致命的一起。
++    ///
++    /// 缀上处数而不是直接丢掉重复的：一处和八处是不同的事，
++    /// "八个位全中"和"只有一个位有问题"该让人一眼看出来。
++    /// </remarks>
++    private static List<DialogIssue> Condense(List<DialogIssue> issues)
++    {
++        var order = new List<DialogIssue>();
++        var counts = new Dictionary<DialogIssue, int>();
++
++        foreach (var issue in issues)
++        {
++            if (counts.TryGetValue(issue, out var seen))
++            {
++                counts[issue] = seen + 1;
++                continue;
++            }
++
++            counts[issue] = 1;
++            order.Add(issue);
++        }
++
++        return order
++            .Select(i => counts[i] > 1 ? i with { Title = $"{i.Title}（{counts[i]} 处）" } : i)
++            .ToList();
++    }
++
+     // ── 小工具 ────────────────────────────────────────────────────
+ 
+     private CoreRecipe? FindRecipe()
+@@ -754,5 +892,6 @@ public sealed class BatchViewModel : ObservableObject
+         DuplicateRowCommand.RaiseCanExecuteChanged();
+         ResetRowCommand.RaiseCanExecuteChanged();
+         GoToRecipeCommand.RaiseCanExecuteChanged();
++        CheckCommand.RaiseCanExecuteChanged();
+     }
+ }
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/MainWindowViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/MainWindowViewModel.cs
+index 07d2fd2..33355f3 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/MainWindowViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/MainWindowViewModel.cs
+@@ -38,7 +38,7 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
+         Start = new StartViewModel(library, session, store, clock, identity, this, fileDialog, requestExit);
+         Layout = new LayoutViewModel(catalog, session);
+         Recipe = new RecipeViewModel(session, operations);
+-        Batch = new BatchViewModel(session, catalog, id => _ = OpenRecipeAsync(id));
++        Batch = new BatchViewModel(session, catalog, operations, fileDialog, id => _ = OpenRecipeAsync(id));
+ 
+         NavigateCommand = new RelayCommand(
+             parameter =>
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Batch/BatchView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Batch/BatchView.axaml
+index e1c3ca4..cf5822c 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Batch/BatchView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Batch/BatchView.axaml
+@@ -69,8 +69,8 @@
+             这两个还没接。<b>禁用并说清楚在等什么</b>，不是画一个点了没反应的钮：
+             点了没反应的钮会被当成坏了，而坏了的软件不会有人再去点第二次。
+           -->
+-          <Button Classes="std" Content="校核" IsEnabled="False"
+-                  ToolTip.Tip="把 BatchExpander 展开时的问题铺出来。还没接，见 ROADMAP" />
++          <Button Classes="std" Content="校核" Command="{Binding CheckCommand}"
++                  ToolTip.Tip="配方本身、这批展不展得开、台面跑不跑得了——三样一起查" />
+           <Button Classes="std primary" Content="排入日程" MinWidth="104" IsEnabled="False"
+                   ToolTip.Tip="要等排程页。见 ROADMAP" />
+         </StackPanel>
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Dialogs/CheckDialog.axaml b/src/next/BioFoundry.Next.Desktop/Views/Dialogs/CheckDialog.axaml
+new file mode 100644
+index 0000000..766514e
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Desktop/Views/Dialogs/CheckDialog.axaml
+@@ -0,0 +1,110 @@
++<Window xmlns="https://github.com/avaloniaui"
++        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
++        x:Class="BioFoundry.Next.Desktop.Views.Dialogs.CheckDialog"
++        Width="520" SizeToContent="Height" MaxHeight="640" CanResize="False"
++        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
++        FontFamily="{StaticResource Font.Ui}"
++        FontSize="{StaticResource Font.Size.Base}"
++        Background="{StaticResource Page.Background}"
++        ExtendClientAreaToDecorationsHint="True"
++        ExtendClientAreaChromeHints="NoChrome"
++        ExtendClientAreaTitleBarHeightHint="-1">
++
++  <!--
++    校核结果。对应原型 orrery.html 的 doCheck 弹窗（.chk-res / .cri）。
++
++    和 MessageDialog 的区别是<b>它列的是一串，不是一条</b>：
++    一份批次可能同时有库存不足、变量没填、某项能力吃紧三件事，
++    只报第一条的话，用户改完再点一次又蹦一条，来回三趟。
++    窗体的外壳（30px 紫标题栏、直角边框、底部分割线）和 MessageDialog 一致。
++  -->
++
++  <Border BorderBrush="{StaticResource Dialog.Border}" BorderThickness="1">
++    <Grid RowDefinitions="Auto,*,Auto">
++
++      <!-- 标题栏 -->
++      <Border Grid.Row="0" Height="30"
++              Background="{StaticResource Dialog.TitleBackground}"
++              PointerPressed="OnTitleBarPressed">
++        <Grid ColumnDefinitions="*,Auto">
++          <TextBlock x:Name="TitleText" Grid.Column="0"
++                     Margin="10,0,0,0" VerticalAlignment="Center"
++                     FontSize="12.5"
++                     Foreground="{StaticResource TitleBar.Foreground}"
++                     TextTrimming="CharacterEllipsis" />
++
++          <Button Grid.Column="1" Classes="chrome close" Width="34" Height="26" CornerRadius="0"
++                  Click="OnDismiss" ToolTip.Tip="关闭">
++            <Viewbox Width="10" Height="10">
++              <Canvas Width="11" Height="11">
++                <Path Data="{StaticResource Icon.Dialog.Close}"
++                      Stroke="{StaticResource TitleBar.Foreground}" StrokeThickness="1.3" />
++              </Canvas>
++            </Viewbox>
++          </Button>
++        </Grid>
++      </Border>
++
++      <!-- 结果列表。条数不定，所以这一行是星号 + 自己滚 -->
++      <ScrollViewer Grid.Row="1" AllowAutoHide="False" Padding="22,14,22,6">
++        <ItemsControl x:Name="IssueList">
++          <ItemsControl.ItemTemplate>
++            <DataTemplate>
++              <Border Classes="checkRow">
++                <Grid ColumnDefinitions="Auto,*">
++                  <Panel Grid.Column="0" Width="15" Height="15"
++                         VerticalAlignment="Top" Margin="0,2,10,0">
++                    <Path Data="{StaticResource Icon.IssueError.Stroke}"
++                          Stroke="{StaticResource Issue.Error}" StrokeThickness="1.4"
++                          StrokeLineCap="Round" Stretch="Uniform"
++                          IsVisible="{Binding IsError}" />
++                    <Path Data="{StaticResource Icon.IssueWarn.Stroke}"
++                          Stroke="{StaticResource Issue.Warning}" StrokeThickness="1.4"
++                          StrokeJoin="Round" StrokeLineCap="Round" Stretch="Uniform"
++                          IsVisible="{Binding IsWarning}" />
++                    <Path Data="{StaticResource Icon.IssueOk.Stroke}"
++                          Stroke="{StaticResource Accent}" StrokeThickness="1.4"
++                          StrokeJoin="Round" StrokeLineCap="Round" Stretch="Uniform"
++                          IsVisible="{Binding IsOk}" />
++                  </Panel>
++
++                  <StackPanel Grid.Column="1">
++                    <TextBlock Text="{Binding Title}" FontSize="12.5"
++                               Foreground="{StaticResource Text.Primary}"
++                               TextWrapping="Wrap" />
++                    <!-- 说明是"该怎么办"，不是"哪儿不对"的重复 -->
++                    <TextBlock Text="{Binding Detail}" FontSize="11" Margin="0,3,0,0"
++                               LineHeight="17"
++                               Foreground="{StaticResource Text.Tertiary}"
++                               TextWrapping="Wrap" />
++                  </StackPanel>
++                </Grid>
++              </Border>
++            </DataTemplate>
++          </ItemsControl.ItemTemplate>
++        </ItemsControl>
++      </ScrollViewer>
++
++      <!-- 页脚 -->
++      <Border Grid.Row="2"
++              BorderBrush="{StaticResource Dialog.FootDivider}" BorderThickness="0,1,0,0"
++              Padding="20,12,20,14">
++        <Grid ColumnDefinitions="*,Auto">
++          <TextBlock x:Name="SummaryText" Grid.Column="0" Classes="note"
++                     VerticalAlignment="Center" TextWrapping="Wrap" />
++
++          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10">
++            <Button Classes="std" Content="关闭" Click="OnDismiss" />
++            <!--
++              原型这里是「仍然排程」。排程页还没有，所以禁用并说清楚在等什么——
++              画一个点了没反应的钮，用户会当它坏了。
++            -->
++            <Button Classes="std primary" Content="仍然排程" MinWidth="96" IsEnabled="False"
++                    ToolTip.Tip="要等排程页。见 ROADMAP" />
++          </StackPanel>
++        </Grid>
++      </Border>
++
++    </Grid>
++  </Border>
++</Window>
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Dialogs/CheckDialog.axaml.cs b/src/next/BioFoundry.Next.Desktop/Views/Dialogs/CheckDialog.axaml.cs
+new file mode 100644
+index 0000000..b4d52a0
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Desktop/Views/Dialogs/CheckDialog.axaml.cs
+@@ -0,0 +1,103 @@
++using Avalonia.Controls;
++using Avalonia.Input;
++using Avalonia.Interactivity;
++using Avalonia.Markup.Xaml;
++using BioFoundry.Next.Desktop.Services;
++
++namespace BioFoundry.Next.Desktop.Views.Dialogs;
++
++/// <summary>
++/// 校核结果弹窗里的一条。
++/// </summary>
++/// <remarks>
++/// 三个布尔而不是把枚举丢给转换器：图标是三条互斥的 IsVisible，
++/// 而 Avalonia 里绑定失败是静默的——转换器少注册一个，图标全不显示，
++/// 却没有任何报错。三个布尔属性是编译期就查得到的东西。
++/// </remarks>
++public sealed class CheckRow
++{
++    public CheckRow(DialogIssue issue)
++    {
++        Title = issue.Title;
++        Detail = issue.Detail;
++
++        IsError = issue.Level == DialogIssueLevel.Error;
++        IsWarning = issue.Level == DialogIssueLevel.Warning;
++        IsOk = issue.Level == DialogIssueLevel.Ok;
++    }
++
++    public string Title { get; }
++
++    public string Detail { get; }
++
++    public bool IsError { get; }
++
++    public bool IsWarning { get; }
++
++    public bool IsOk { get; }
++}
++
++public partial class CheckDialog : Window
++{
++    public CheckDialog()
++    {
++        InitializeComponent();
++
++        // Esc 等同于关闭。不用 IsCancel：那样 Esc 会走按钮的 Click，
++        // 和这里重复触发一次 Close。
++        KeyDown += OnKeyDown;
++    }
++
++    private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
++
++    private T Require<T>(string name) where T : Control
++        => this.FindControl<T>(name)
++           ?? throw new InvalidOperationException($"CheckDialog 缺少名为 {name} 的 {typeof(T).Name}");
++
++    public static async Task ShowAsync(Window owner, string title, IReadOnlyList<DialogIssue> issues)
++    {
++        var dialog = new CheckDialog();
++        dialog.Apply(title, issues);
++
++        await dialog.ShowDialog(owner).ConfigureAwait(true);
++    }
++
++    private void Apply(string title, IReadOnlyList<DialogIssue> issues)
++    {
++        Title = title;
++        Require<TextBlock>("TitleText").Text = title;
++        Require<ItemsControl>("IssueList").ItemsSource = issues.Select(i => new CheckRow(i)).ToList();
++
++        var errors = issues.Count(i => i.Level == DialogIssueLevel.Error);
++        var warnings = issues.Count(i => i.Level == DialogIssueLevel.Warning);
++
++        // 页脚这一句是给"扫一眼就走"的人看的。列表里十条，
++        // 真正挡住发布的可能只有一条，而那一条不该靠自己数出来。
++        Require<TextBlock>("SummaryText").Text = errors > 0
++            ? $"{errors} 条错误挡住发布" + (warnings > 0 ? $"，另有 {warnings} 条提示" : string.Empty)
++            : warnings > 0
++                ? $"{warnings} 条提示，不挡发布"
++                : "没有查出问题";
++    }
++
++    private void OnTitleBarPressed(object? sender, PointerPressedEventArgs e)
++    {
++        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
++        {
++            BeginMoveDrag(e);
++        }
++    }
++
++    private void OnDismiss(object? sender, RoutedEventArgs e) => Close();
++
++    private void OnKeyDown(object? sender, KeyEventArgs e)
++    {
++        if (e.Key != Key.Escape)
++        {
++            return;
++        }
++
++        e.Handled = true;
++        Close();
++    }
++}
+diff --git a/src/next/ROADMAP.md b/src/next/ROADMAP.md
+index 2ec0588..a684d97 100644
+--- a/src/next/ROADMAP.md
++++ b/src/next/ROADMAP.md
+@@ -6,7 +6,7 @@ README 说为什么这么设计，这里说做到哪儿了。
+ 
+ 状态：✅ 完成 · 🚧 进行中 · ⬜ 未开始 · ❓ 待你确认
+ 
+-最后更新：批次页样式按原型还原（圆钮 / 描边胶囊 / 矩阵画成表 / 色标 / 行选中）
++最后更新：批次页校核对话框（三个校验器一起跑，重复的合成一条）
+ 
+ ---
+ 
+@@ -51,8 +51,9 @@ README 说为什么这么设计，这里说做到哪儿了。
+ - ✅ 中列工具：新增行 / 复制选中行 / 重置为默认值（圆形图标钮）
+ - ⬜ 导入 CSV / 导出 CSV（钮已摆上，禁用中。`WorklistText` 已经写好，只差接线）
+ - ⬜ 右列三张卡：排程预估、共享设备占用、物料总需求
+-- ⬜ 校核对话框（`MessageDialog` 现成，缺的是把 `BatchExpander` 的
+-  issues 铺进去）← **下一步**
++- ✅ 校核对话框。`RecipeValidator` + `BatchMaterializer` + `ReadinessValidator`
++  三个一起跑，重复的合成一条并缀上处数（八个位的批次，同一个毛病本来会报八遍）
++- ⬜ 右列三张卡之后再说；下一步是 **导入 / 导出 CSV**（`WorklistText` 现成）
+ 
+ 第一刀里刻意没做的：右栏三张卡要的是排程估算和物料库存，两样 Core 里都还没有。
+ 摆三张写死数字的卡片比空着更糟——黑灯场景下，一个看起来像真的估算会被当成真的用。
+-- 
+2.43.0
+

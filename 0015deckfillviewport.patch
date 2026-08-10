@@ -1,0 +1,144 @@
+From 5b657480d41e80613e830c1b63ca7327c57dd68d Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 9 Aug 2026 06:55:23 +0000
+Subject: [PATCH] =?UTF-8?q?=E5=8F=B0=E9=9D=A2=E9=BB=98=E8=AE=A4=E9=93=BA?=
+ =?UTF-8?q?=E6=BB=A1=E8=A7=86=E5=8F=A3=EF=BC=88=E8=A6=86=E7=9B=96=EF=BC=89?=
+ =?UTF-8?q?=EF=BC=8C=E5=8F=A6=E5=8A=A0=E3=80=8C=E5=AE=8C=E6=95=B4=E3=80=8D?=
+ =?UTF-8?q?=E6=A8=A1=E5=BC=8F=E6=8C=89=E9=92=AE?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+反馈第三次提到上下没占满，按要求改成铺满。
+
+实现上从"适应"改为"覆盖"：取两个方向缩放比的较大值而非较小值，
+短边正好贴边、长边溢出交给 ScrollViewer 滚动，四边都没有留白。
+
+关键点：这仍然是等比缩放。毫米比例精确，只是把看不下的部分留给滚动，
+不是拉伸——拉伸会让 1200mm 的仪器画成别的形状，摆位判断就不可信了。
+
+同时在工具条上加「完整 / 铺满」切换按钮，需要一屏看全整个台面时切过去
+（那个模式下宽高比不同处仍会有留白，这是几何事实）。
+按钮文字显示的是"点了会切到哪个模式"。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../ViewModels/Layout/LayoutViewModel.cs      | 56 ++++++++++++++++---
+ .../Views/Layout/LayoutView.axaml             |  3 +
+ 2 files changed, 50 insertions(+), 9 deletions(-)
+
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs
+index 8056b6e..4bffa8d 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs
+@@ -28,6 +28,11 @@ public sealed class LayoutViewModel : ObservableObject
+     private double _fitScale = FallbackScale;
+     private double _zoom = 1.0;
+     private bool _followViewport = true;
++
++    /// <summary>
++    /// true = 铺满视口（覆盖，长边溢出可滚动）；false = 完整显示台面（适应，会有留白）。
++    /// </summary>
++    private bool _fillViewport = true;
+     private PlacedInstrumentViewModel? _selected;
+     private bool _hasLoaded;
+ 
+@@ -39,6 +44,7 @@ public sealed class LayoutViewModel : ObservableObject
+         ZoomInCommand = new RelayCommand(() => Zoom *= 1.25);
+         ZoomOutCommand = new RelayCommand(() => Zoom /= 1.25);
+         ZoomResetCommand = new RelayCommand(ResetZoom);
++        ToggleFillModeCommand = new RelayCommand(ToggleFillMode);
+         ClearSelectionCommand = new RelayCommand(() => Selected = null);
+     }
+ 
+@@ -56,8 +62,18 @@ public sealed class LayoutViewModel : ObservableObject
+ 
+     public RelayCommand ZoomResetCommand { get; }
+ 
++    /// <summary>在「铺满」和「完整」之间切换。</summary>
++    public RelayCommand ToggleFillModeCommand { get; }
++
+     public RelayCommand ClearSelectionCommand { get; }
+ 
++    /// <summary>工具条上按钮的文字：显示的是"点了会切到哪个模式"。</summary>
++    public string FillModeText => _fillViewport ? "完整" : "铺满";
++
++    public string FillModeTip => _fillViewport
++        ? "切换到完整显示：一屏看全整个台面，宽高比不同处会有留白"
++        : "切换到铺满视口：短边贴边，长边溢出可滚动";
++
+     /// <summary>
+     /// 缩放倍数。1.0 表示台面正好铺满视口——这才是用户心里的「100%」。
+     /// </summary>
+@@ -172,11 +188,18 @@ public sealed class LayoutViewModel : ObservableObject
+             return;
+         }
+ 
+-        // 取两个方向的较小值：等比缩放，台面贴住较紧的那条边，
+-        // 另一方向的富余留白属于"台面之外"，靠背景色区分开。
+-        var fit = Math.Min(
+-            usableWidth / Deck.WidthInMillimeters,
+-            usableHeight / Deck.DepthInMillimeters);
++        // 取两个方向缩放比的**较大值**（覆盖），台面上下左右都铺满，
++        // 短边正好贴边、长边溢出由 ScrollViewer 滚动。
++        //
++        // 注意这仍然是等比缩放：毫米比例精确，只是把看不下的部分留给滚动，
++        // **不是拉伸**——拉伸会让 1200mm 的仪器画成别的形状，摆位就不可信了。
++        //
++        // 需要一眼看全整个台面时，用工具条上的「完整」按钮切到"适应"（取较小值）。
++        var widthRatio = usableWidth / Deck.WidthInMillimeters;
++        var heightRatio = usableHeight / Deck.DepthInMillimeters;
++        var fit = _fillViewport
++            ? Math.Max(widthRatio, heightRatio)
++            : Math.Min(widthRatio, heightRatio);
+ 
+         if (Math.Abs(fit - _fitScale) < 1e-6 && _followViewport)
+         {
+@@ -199,10 +222,25 @@ public sealed class LayoutViewModel : ObservableObject
+     private void ResetZoom()
+     {
+         _followViewport = true;
+-        if (Set(ref _zoom, 1.0))
+-        {
+-            ApplyScale();
+-        }
++        Set(ref _zoom, 1.0);
++
++        // 即使 zoom 本来就是 1.0，也要重算——手动缩放过之后 _followViewport 是 false，
++        // 这次要把它恢复成跟随视口。
++        RecomputeFit();
++        ApplyScale();
++    }
++
++    private void ToggleFillMode()
++    {
++        _fillViewport = !_fillViewport;
++        _followViewport = true;
++        Set(ref _zoom, 1.0);
++
++        RaisePropertyChanged(nameof(FillModeText));
++        RaisePropertyChanged(nameof(FillModeTip));
++
++        RecomputeFit();
++        ApplyScale();
+     }
+ 
+     private void ApplyScale()
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
+index 5889140..9fa6508 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
+@@ -114,6 +114,9 @@
+           <Button Classes="stageTool" Command="{Binding ZoomResetCommand}"
+                   Content="{Binding ZoomPercentText}" Width="58" ToolTip.Tip="恢复默认缩放" />
+           <Button Classes="stageTool" Command="{Binding ZoomInCommand}" Content="+" ToolTip.Tip="放大" />
++          <Button Classes="stageTool" Command="{Binding ToggleFillModeCommand}"
++                  Content="{Binding FillModeText}" Width="52"
++                  ToolTip.Tip="{Binding FillModeTip}" />
+           <TextBlock Text="{Binding DeckSizeText}" Classes="micro" VerticalAlignment="Center"
+                      Margin="8,0,4,0" />
+         </StackPanel>
+-- 
+2.43.0
+

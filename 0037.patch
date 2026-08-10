@@ -1,0 +1,425 @@
+From b8853a87b54d9285ea470b466779616186b69e80 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 9 Aug 2026 14:46:30 +0000
+Subject: [PATCH] =?UTF-8?q?=E5=8F=B0=E9=9D=A2=E9=A1=B5=E5=B7=A6=E6=A0=8F?=
+ =?UTF-8?q?=E6=8C=89=E5=8E=9F=E5=9E=8B=E8=BF=98=E5=8E=9F=EF=BC=9A=E5=88=86?=
+ =?UTF-8?q?=E7=BB=84=20+=20=E4=B8=89=E5=88=97=E7=BD=91=E6=A0=BC?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+原型的 .lib 是 212 宽、按功能分组、每组三列小卡；之前做成了单列大卡、
+没有分组。十几台设备平铺就是十几屏滚动，而人找设备时脑子里想的是
+"我要一个加料的"，不是"它排第几"。
+
+  仪器库宽度   104 -> 212
+  分组         6 组：反应与温控 / 加料与转移 / 计量与分析 /
+               分离与纯化 / 流动化学 / 存储与搬运。可折叠，右侧带数量
+  卡片         66 宽三列，36 高缩略图框 + 型号名
+  说明文字     只写型号，厂商挪进悬停提示 ——
+               三列格子里塞两行字，两行都会被截断，等于两行都读不到
+
+按功能分组而不是按 InstrumentCategory 一对一分：类别有 15 个值而设备只有 16 台，
+一对一分出来是 15 个只有一台的组，分组就失去了意义。分组是纯显示的事，
+所以放在界面层。驱动带来的陌生类别落进「其他」兜底，不会凭空消失。
+
+外层仍叫 LibraryList：拖拽的指针处理器挂在它身上，靠 e.Source 往上找
+DataContext 认出被拖的型号，嵌套多深都找得到。
+
+字号取 9.5 而不是原型的 8.5 —— 那是浏览器里的西文优先渲染，中文到 8.5 就糊了。
+和「CJK 一律 Normal 字重」是同一类规矩：看不清的信息等于没有信息。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../Themes/Controls.axaml                     |  97 +++++++++++++
+ .../Themes/Tokens.axaml                       |   2 +-
+ .../Layout/InstrumentLibraryGroupViewModel.cs | 136 ++++++++++++++++++
+ .../ViewModels/Layout/LayoutViewModel.cs      |  25 +++-
+ .../Views/Layout/LayoutView.axaml             |  61 ++++++--
+ 5 files changed, 301 insertions(+), 20 deletions(-)
+ create mode 100644 src/next/BioFoundry.Next.Desktop/ViewModels/Layout/InstrumentLibraryGroupViewModel.cs
+
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+index ce79f73..c8ffd55 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+@@ -1304,4 +1304,101 @@
+     <Setter Property="Foreground" Value="{StaticResource Issue.Error}" />
+   </Style>
+ 
++  <!-- ═══════════════════ 仪器库分组网格 ═══════════════════ -->
++
++  <!-- 分组栏 .gbar：可折叠，右侧带数量 -->
++  <Style Selector="Button.groupBar">
++    <Setter Property="Padding" Value="12,8" />
++    <Setter Property="Background" Value="{StaticResource Panel.BackgroundSubtle}" />
++    <Setter Property="BorderBrush" Value="{StaticResource Panel.Border}" />
++    <Setter Property="BorderThickness" Value="0,1,0,1" />
++    <Setter Property="CornerRadius" Value="0" />
++    <Setter Property="Cursor" Value="Hand" />
++    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
++    <Setter Property="Template">
++      <ControlTemplate>
++        <Border Background="{TemplateBinding Background}"
++                BorderBrush="{TemplateBinding BorderBrush}"
++                BorderThickness="{TemplateBinding BorderThickness}"
++                Padding="{TemplateBinding Padding}">
++          <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Stretch" />
++        </Border>
++      </ControlTemplate>
++    </Setter>
++  </Style>
++
++  <Style Selector="Button.groupBar:pointerover">
++    <Setter Property="Background" Value="{StaticResource Nav.HoverBackground}" />
++  </Style>
++
++  <Style Selector="TextBlock.groupCaret">
++    <Setter Property="FontSize" Value="9" />
++    <Setter Property="Foreground" Value="{StaticResource Text.Tertiary}" />
++    <Setter Property="VerticalAlignment" Value="Center" />
++  </Style>
++
++  <!--
++    仪器库卡片 .li。三列：栏宽 212 减去左右各 4 的内边距 = 204，
++    每格 68 正好三列。宽度写死而不是靠 UniformGrid，
++    是因为分组之后每组都要独立排布，UniformGrid 得给每组算一遍列数。
++  -->
++  <Style Selector="Button.libCard">
++    <Setter Property="Width" Value="66" />
++    <Setter Property="Margin" Value="1" />
++    <Setter Property="Padding" Value="2,4,2,5" />
++    <Setter Property="Background" Value="Transparent" />
++    <Setter Property="BorderThickness" Value="0" />
++    <Setter Property="CornerRadius" Value="3" />
++    <Setter Property="Cursor" Value="Hand" />
++    <Setter Property="HorizontalContentAlignment" Value="Center" />
++    <Setter Property="Template">
++      <ControlTemplate>
++        <Border Background="{TemplateBinding Background}"
++                CornerRadius="{TemplateBinding CornerRadius}"
++                Padding="{TemplateBinding Padding}">
++          <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" />
++        </Border>
++      </ControlTemplate>
++    </Setter>
++  </Style>
++
++  <Style Selector="Button.libCard:pointerover">
++    <Setter Property="Background" Value="{StaticResource TaskCard.HoverBackground}" />
++  </Style>
++
++  <Style Selector="Button.libCard:pointerover Border.libThumbBox">
++    <Setter Property="BorderBrush" Value="{StaticResource TaskCard.HoverBorder}" />
++  </Style>
++
++  <Style Selector="Button.libCard:disabled">
++    <Setter Property="Opacity" Value="0.45" />
++  </Style>
++
++  <Style Selector="Border.libThumbBox">
++    <Setter Property="Height" Value="36" />
++    <Setter Property="Background" Value="{StaticResource Library.ThumbBackground}" />
++    <Setter Property="BorderBrush" Value="{StaticResource Library.ThumbBorder}" />
++    <Setter Property="BorderThickness" Value="1" />
++    <Setter Property="CornerRadius" Value="3" />
++    <Setter Property="ClipToBounds" Value="True" />
++  </Style>
++
++  <!--
++    说明只有一行半的空间。字号取 9.5——原型是 8.5px，
++    但那是浏览器里的西文优先渲染；中文到 8.5 就糊了。
++    「CJK 一律不用比 9.5 更小的字号」这条和「CJK 一律 Normal 字重」是同一类规矩：
++    看不清的信息等于没有信息。
++  -->
++  <Style Selector="TextBlock.libCardCaption">
++    <Setter Property="FontSize" Value="9.5" />
++    <Setter Property="LineHeight" Value="12" />
++    <Setter Property="Foreground" Value="{StaticResource Text.Secondary}" />
++    <Setter Property="TextAlignment" Value="Center" />
++    <Setter Property="TextWrapping" Value="Wrap" />
++    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
++    <Setter Property="MaxLines" Value="2" />
++    <Setter Property="Height" Value="24" />
++    <Setter Property="Margin" Value="0,3,0,0" />
++  </Style>
++
+ </Styles>
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
+index b30298e..3d1dee3 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
+@@ -375,7 +375,7 @@
+   <x:Double x:Key="Size.MenuBarHeight">52</x:Double>
+   <x:Double x:Key="Size.StartNavWidth">268</x:Double>
+   <x:Double x:Key="Size.StartSideWidth">344</x:Double>
+-  <x:Double x:Key="Size.LibraryWidth">104</x:Double>
++  <x:Double x:Key="Size.LibraryWidth">212</x:Double>
+   <x:Double x:Key="Size.PropertiesWidth">342</x:Double>
+ 
+ </ResourceDictionary>
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/InstrumentLibraryGroupViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/InstrumentLibraryGroupViewModel.cs
+new file mode 100644
+index 0000000..a0b7886
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/InstrumentLibraryGroupViewModel.cs
+@@ -0,0 +1,136 @@
++using System.Collections.ObjectModel;
++using BioFoundry.Next.Core.Workcell;
++using BioFoundry.Next.Desktop.Mvvm;
++
++namespace BioFoundry.Next.Desktop.ViewModels.Layout;
++
++/// <summary>仪器库里的一组。可折叠。</summary>
++/// <remarks>
++/// 原型的 <c>.gbar</c> + <c>.libg</c>：一条分组栏，下面三列网格。
++///
++/// <b>不平铺成一长列。</b>十几台设备平铺就是十几屏滚动，
++/// 而人找设备时脑子里想的是"我要一个加料的"，不是"它在第几个"。
++/// 分组让"我要的那类在哪"这个问题一眼有答案。
++/// </remarks>
++public sealed class InstrumentLibraryGroupViewModel : ObservableObject
++{
++    private bool _isExpanded = true;
++
++    public InstrumentLibraryGroupViewModel(string displayName, string categoryKey)
++    {
++        DisplayName = displayName;
++        CategoryKey = categoryKey;
++
++        ToggleCommand = new RelayCommand(() => IsExpanded = !IsExpanded);
++    }
++
++    public string DisplayName { get; }
++
++    /// <summary>取色用的类别键，界面拼成 <c>Category.{0}</c>。取组里第一类。</summary>
++    public string CategoryKey { get; }
++
++    public ObservableCollection<InstrumentLibraryItemViewModel> Items { get; } = new();
++
++    public int Count => Items.Count;
++
++    public RelayCommand ToggleCommand { get; }
++
++    public bool IsExpanded
++    {
++        get => _isExpanded;
++        set
++        {
++            if (Set(ref _isExpanded, value))
++            {
++                RaisePropertyChanged(nameof(CaretGlyph));
++            }
++        }
++    }
++
++    /// <summary>
++    /// 折叠三角。
++    /// </summary>
++    /// <remarks>
++    /// 直接换字形，不用 <c>RotateTransform</c>。旋转变换在 Avalonia 里要占一层
++    /// <c>LayoutTransformControl</c> 才不会影响布局，为一个三角搭那一层不值当。
++    /// </remarks>
++    public string CaretGlyph => _isExpanded ? "▾" : "▸";
++}
++
++/// <summary>
++/// 仪器库的分组方式。
++/// </summary>
++/// <remarks>
++/// <b>按功能分组，不按 <see cref="InstrumentCategory"/> 一对一分。</b>
++/// 类别有十五个值，而内置目录只有十六台设备——一对一分出来是十五个只有一台的组，
++/// 分组就失去了意义。
++///
++/// 分组是<b>纯显示</b>的事，所以放在界面层。类别本身从第三刀起也已经只用于显示，
++/// 这里再聚合一层不会把任何判断逻辑带进来。
++/// </remarks>
++public static class InstrumentLibraryGroups
++{
++    private static readonly (string Name, InstrumentCategory[] Categories)[] GroupPlan =
++    [
++        ("反应与温控", [InstrumentCategory.Reactor, InstrumentCategory.Thermal]),
++        ("加料与转移", [InstrumentCategory.Dosing, InstrumentCategory.LiquidTransfer]),
++        ("计量与分析", [InstrumentCategory.Balance, InstrumentCategory.Analytical]),
++        ("分离与纯化", [InstrumentCategory.Filtration, InstrumentCategory.Evaporation]),
++        ("流动化学", [InstrumentCategory.FlowPump, InstrumentCategory.FlowReactor,
++                      InstrumentCategory.BackPressure, InstrumentCategory.Valve]),
++        ("存储与搬运", [InstrumentCategory.Storage, InstrumentCategory.Robot]),
++        ("其他", [InstrumentCategory.Misc])
++    ];
++
++    /// <summary>
++    /// 把条目分进组。
++    /// </summary>
++    /// <remarks>
++    /// 空组不返回——一个永远空着的分组栏只会让人以为那类设备加载失败了。
++    /// 驱动带来的陌生类别会落进「其他」，不会凭空消失。
++    /// </remarks>
++    public static IReadOnlyList<InstrumentLibraryGroupViewModel> Build(
++        IEnumerable<InstrumentLibraryItemViewModel> items)
++    {
++        var groups = new List<InstrumentLibraryGroupViewModel>();
++        var placed = new HashSet<string>(StringComparer.Ordinal);
++        var all = items.ToList();
++
++        foreach (var (name, categories) in GroupPlan)
++        {
++            var group = new InstrumentLibraryGroupViewModel(name, categories[0].ToString());
++
++            foreach (var item in all.Where(i => categories.Contains(i.Definition.Category)))
++            {
++                group.Items.Add(item);
++                placed.Add(item.Definition.Id);
++            }
++
++            if (group.Items.Count > 0)
++            {
++                groups.Add(group);
++            }
++        }
++
++        // 没被上面任何一组认领的（新驱动带来的类别）统一收进「其他」。
++        // 悄悄丢掉的话，用户会看到仪器库里缺了刚装好的设备，而且没有任何线索。
++        var rest = all.Where(i => !placed.Contains(i.Definition.Id)).ToList();
++        if (rest.Count > 0)
++        {
++            var misc = groups.FirstOrDefault(g => g.DisplayName == "其他")
++                       ?? new InstrumentLibraryGroupViewModel("其他", InstrumentCategory.Misc.ToString());
++
++            if (!groups.Contains(misc))
++            {
++                groups.Add(misc);
++            }
++
++            foreach (var item in rest)
++            {
++                misc.Items.Add(item);
++            }
++        }
++
++        return groups;
++    }
++}
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs
+index eb38465..fbbab9c 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs
+@@ -103,7 +103,14 @@ public sealed class LayoutViewModel : ObservableObject
+ 
+     public bool HasProgram => _session.Program is not null;
+ 
+-    public ObservableCollection<InstrumentLibraryItemViewModel> Library { get; } = new();
++    /// <summary>
++    /// 仪器库，<b>按功能分组</b>。原型左栏就是这个形态：一条分组栏，下面三列网格。
++    /// </summary>
++    /// <remarks>
++    /// 平铺成一长列的话，十几台设备就是十几屏滚动；而人找设备时脑子里想的是
++    /// "我要一个加料的"，不是"它排第几"。
++    /// </remarks>
++    public ObservableCollection<InstrumentLibraryGroupViewModel> Library { get; } = new();
+ 
+     public ObservableCollection<PlacedInstrumentViewModel> PlacedInstruments { get; } = new();
+ 
+@@ -416,12 +423,20 @@ public sealed class LayoutViewModel : ObservableObject
+                 Library.Clear();
+                 _definitionsById.Clear();
+ 
++                var items = new List<InstrumentLibraryItemViewModel>();
++
+                 foreach (var definition in definitions)
+                 {
+-                    _definitionsById[definition.Id] = definition;
+-                    Library.Add(new InstrumentLibraryItemViewModel(
+-                        definition,
+-                        new RelayCommand(() => Place(definition))));
++                    var captured = definition;
++                    _definitionsById[captured.Id] = captured;
++                    items.Add(new InstrumentLibraryItemViewModel(
++                        captured,
++                        new RelayCommand(() => Place(captured))));
++                }
++
++                foreach (var group in InstrumentLibraryGroups.Build(items))
++                {
++                    Library.Add(group);
+                 }
+             }
+             catch (Exception ex)
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
+index 0cf1133..670a5f6 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
+@@ -18,22 +18,55 @@
+               IsEnabled="{Binding HasProgram}"
+               Background="{StaticResource Library.Background}"
+               BorderBrush="{StaticResource Panel.Border}" BorderThickness="0,0,1,0">
+-        <ScrollViewer>
+-          <ItemsControl x:Name="LibraryList" ItemsSource="{Binding Library}" Margin="0,6,0,40">
++        <!--
++          分组 + 三列网格，照原型 .lib / .gbar / .libg。
++          外层保持叫 LibraryList：拖拽的指针处理器挂在它身上，
++          靠 e.Source 往上找 DataContext 认出被拖的型号——嵌套多深都找得到。
++        -->
++        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
++          <ItemsControl x:Name="LibraryList" ItemsSource="{Binding Library}" Margin="0,0,0,36">
+             <ItemsControl.ItemTemplate>
+               <DataTemplate>
+-                <!-- 拖到台面上放到落点；直接点一下则放到台面中心。设计稿 .lib-item{cursor:grab} -->
+-                <Button Classes="libItem" Command="{Binding PlaceCommand}"
+-                        ToolTip.Tip="{Binding ToolTipText}">
+-                  <StackPanel Width="88">
+-                    <Border Classes="libThumb">
+-                      <Image Width="76" Height="44"
+-                             Source="{Binding ShapeKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Shape.{0}'}" />
+-                    </Border>
+-                    <TextBlock Text="{Binding Vendor}" Classes="libCaption" />
+-                    <TextBlock Text="{Binding Model}" Classes="libCaption" FontWeight="Medium" />
+-                  </StackPanel>
+-                </Button>
++                <StackPanel>
++
++                  <!-- 分组栏 .gbar -->
++                  <Button Classes="groupBar" Command="{Binding ToggleCommand}"
++                          HorizontalAlignment="Stretch">
++                    <Grid ColumnDefinitions="12,*,Auto">
++                      <TextBlock Grid.Column="0" Text="{Binding CaretGlyph}" Classes="groupCaret" />
++                      <TextBlock Grid.Column="1" Text="{Binding DisplayName}" Classes="groupTitle"
++                                 Margin="7,0,0,0" />
++                      <TextBlock Grid.Column="2" Text="{Binding Count}" Classes="groupCount" />
++                    </Grid>
++                  </Button>
++
++                  <!-- 三列网格 .libg -->
++                  <ItemsControl ItemsSource="{Binding Items}" IsVisible="{Binding IsExpanded}"
++                                Margin="4,5,4,8">
++                    <ItemsControl.ItemsPanel>
++                      <ItemsPanelTemplate>
++                        <WrapPanel />
++                      </ItemsPanelTemplate>
++                    </ItemsControl.ItemsPanel>
++                    <ItemsControl.ItemTemplate>
++                      <DataTemplate>
++                        <!-- 拖到台面上放到落点；直接点一下则放到台面中心 -->
++                        <Button Classes="libCard" Command="{Binding PlaceCommand}"
++                                ToolTip.Tip="{Binding ToolTipText}">
++                          <StackPanel>
++                            <Border Classes="libThumbBox">
++                              <Image Width="56" Height="30"
++                                     Source="{Binding ShapeKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Shape.{0}'}" />
++                            </Border>
++                            <!-- 只写型号名。厂商放进悬停提示——
++                                 三列格子里塞两行字，两行都会被截断，等于两行都读不到 -->
++                            <TextBlock Text="{Binding Model}" Classes="libCardCaption" />
++                          </StackPanel>
++                        </Button>
++                      </DataTemplate>
++                    </ItemsControl.ItemTemplate>
++                  </ItemsControl>
++                </StackPanel>
+               </DataTemplate>
+             </ItemsControl.ItemTemplate>
+           </ItemsControl>
+-- 
+2.43.0
+

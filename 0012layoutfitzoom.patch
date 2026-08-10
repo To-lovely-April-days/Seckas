@@ -1,0 +1,275 @@
+From 745da44b0d024b34c10835cd118eb221e599add4 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 9 Aug 2026 06:38:45 +0000
+Subject: [PATCH] =?UTF-8?q?Layout=20=E4=BF=AE=E4=B8=A4=E5=A4=84=EF=BC=9A10?=
+ =?UTF-8?q?0%=20=E6=94=B9=E4=B8=BA=E9=80=82=E5=BA=94=E8=A7=86=E5=8F=A3?=
+ =?UTF-8?q?=EF=BC=8C=E5=B1=9E=E6=80=A7=E9=9D=A2=E6=9D=BF=E4=B8=A4=E4=B8=AA?=
+ =?UTF-8?q?=E7=8A=B6=E6=80=81=E5=90=8C=E6=97=B6=E6=98=BE=E7=A4=BA?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+1. 缩放语义。原来 100% 表示"默认比例 0.3 px/mm"，3000×1800mm 的台面
+   只有 900×540px，在 1450×1030 的视口里缩成一小块。
+   改成 Zoom=1.0 表示台面正好铺满视口——这才是布局工具里有意义的基准。
+   （不用"1mm=1px"当 100%：3000mm 台面会变成 3000px，一屏放不下，
+   那个 100% 对用户没有意义。）
+
+   视图通过 SizeChanged 把视口尺寸交给 ViewModel 算 fitScale，
+   缩放基准和仪器像素几何都由 ViewModel 统一算——两边各算一套迟早对不上。
+   用户手动缩放过之后就不再跟随窗口尺寸，否则一改窗口缩放就被冲掉。
+   台面改为居中，缩小时在视口正中，放大超出时靠 ScrollViewer 滚动。
+
+2. 属性面板空状态和详情同时显示。原因是
+   <StackPanel IsVisible="{Binding HasSelection}" DataContext="{Binding Selected}">
+   把两者写在同一个元素上，IsVisible 会去新的 DataContext（Selected，为 null）
+   上找 HasSelection，找不到就回退成默认的 true。
+   这和 MainWindow 里修过的是同一个 bug，拆成两层解决。
+   顺手全仓扫了一遍，没有其他地方再犯。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../Themes/Controls.axaml                     |   5 +-
+ .../ViewModels/Layout/LayoutViewModel.cs      | 111 ++++++++++++++----
+ .../Views/Layout/LayoutView.axaml             |  17 ++-
+ .../Views/Layout/LayoutView.axaml.cs          |  10 ++
+ 4 files changed, 116 insertions(+), 27 deletions(-)
+
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+index b1fec0d..f1716ef 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+@@ -382,8 +382,9 @@
+     <Setter Property="Background" Value="{StaticResource Deck.Background}" />
+     <Setter Property="BorderBrush" Value="{StaticResource Deck.Border}" />
+     <Setter Property="BorderThickness" Value="1" />
+-    <Setter Property="HorizontalAlignment" Value="Left" />
+-    <Setter Property="VerticalAlignment" Value="Top" />
++    <!-- 居中：缩小时台面在视口正中，放大超出视口时靠 ScrollViewer 滚动 -->
++    <Setter Property="HorizontalAlignment" Value="Center" />
++    <Setter Property="VerticalAlignment" Value="Center" />
+   </Style>
+ 
+   <Style Selector="Button.deckItem">
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs
+index 71e8e18..a852882 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs
+@@ -7,16 +7,21 @@ namespace BioFoundry.Next.Desktop.ViewModels.Layout;
+ /// <summary>Layout 页——台面布局。</summary>
+ public sealed class LayoutViewModel : ObservableObject
+ {
+-    /// <summary>像素每毫米。台面 3000mm 宽时约 900px，正好铺满常见画布。</summary>
+-    public const double DefaultScale = 0.3;
++    /// <summary>台面四周留白（像素），适应视口时要把它扣掉。</summary>
++    private const double StagePaddingInPixels = 40;
+ 
+-    public const double MinScale = 0.08;
+-    public const double MaxScale = 1.2;
++    /// <summary>还不知道视口大小时的兜底缩放，第一次 SetViewport 后就会被替换。</summary>
++    private const double FallbackScale = 0.3;
++
++    public const double MinZoom = 0.25;
++    public const double MaxZoom = 8.0;
+ 
+     private readonly IInstrumentCatalog _catalog;
+     private readonly Dictionary<string, InstrumentDefinition> _definitionsById = new(StringComparer.Ordinal);
+ 
+-    private double _scale = DefaultScale;
++    private double _fitScale = FallbackScale;
++    private double _zoom = 1.0;
++    private bool _followViewport = true;
+     private PlacedInstrumentViewModel? _selected;
+     private bool _hasLoaded;
+ 
+@@ -25,9 +30,9 @@ public sealed class LayoutViewModel : ObservableObject
+         _catalog = catalog;
+ 
+         DeleteSelectedCommand = new RelayCommand(DeleteSelected, () => Selected is not null);
+-        ZoomInCommand = new RelayCommand(() => Scale *= 1.25);
+-        ZoomOutCommand = new RelayCommand(() => Scale /= 1.25);
+-        ZoomResetCommand = new RelayCommand(() => Scale = DefaultScale);
++        ZoomInCommand = new RelayCommand(() => Zoom *= 1.25);
++        ZoomOutCommand = new RelayCommand(() => Zoom /= 1.25);
++        ZoomResetCommand = new RelayCommand(ResetZoom);
+         ClearSelectionCommand = new RelayCommand(() => Selected = null);
+     }
+ 
+@@ -47,36 +52,98 @@ public sealed class LayoutViewModel : ObservableObject
+ 
+     public RelayCommand ClearSelectionCommand { get; }
+ 
+-    /// <summary>像素每毫米。改它会重算所有仪器的像素几何。</summary>
+-    public double Scale
++    /// <summary>
++    /// 缩放倍数。1.0 表示台面正好铺满视口——这才是用户心里的「100%」。
++    /// </summary>
++    /// <remarks>
++    /// 不用「1mm = 1px」当 100%：3000mm 的台面会变成 3000px，一屏根本放不下，
++    /// 那个 100% 对用户没有意义。适应视口才是布局工具里有意义的基准。
++    /// </remarks>
++    public double Zoom
+     {
+-        get => _scale;
++        get => _zoom;
+         set
+         {
+-            var clamped = Math.Clamp(value, MinScale, MaxScale);
+-            if (!Set(ref _scale, clamped))
++            var clamped = Math.Clamp(value, MinZoom, MaxZoom);
++            if (!Set(ref _zoom, clamped))
+             {
+                 return;
+             }
+ 
+-            foreach (var instrument in PlacedInstruments)
+-            {
+-                instrument.ApplyScale(clamped);
+-            }
+-
+-            RaisePropertyChanged(nameof(DeckWidth));
+-            RaisePropertyChanged(nameof(DeckHeight));
+-            RaisePropertyChanged(nameof(ZoomPercentText));
++            // 手动缩放过就不再跟随窗口大小，否则一改窗口用户的缩放就被冲掉。
++            _followViewport = false;
++            ApplyScale();
+         }
+     }
+ 
++    /// <summary>像素每毫米。由「适应视口的比例 × 缩放倍数」得出。</summary>
++    public double Scale => _fitScale * _zoom;
++
+     public double DeckWidth => Deck.WidthInMillimeters * Scale;
+ 
+     public double DeckHeight => Deck.DepthInMillimeters * Scale;
+ 
+     public string DeckSizeText => $"{Deck.WidthInMillimeters:0} × {Deck.DepthInMillimeters:0} mm";
+ 
+-    public string ZoomPercentText => $"{Scale / DefaultScale * 100:0}%";
++    public string ZoomPercentText => $"{_zoom * 100:0}%";
++
++    /// <summary>
++    /// 视口尺寸变化时由视图调用，重算「铺满」对应的比例。
++    /// </summary>
++    /// <remarks>
++    /// 用户还没手动缩放过时，窗口变大变小台面跟着重新铺满；
++    /// 一旦手动缩放过就固定下来，不再被窗口尺寸干扰。
++    /// </remarks>
++    public void SetViewport(double widthInPixels, double heightInPixels)
++    {
++        var usableWidth = widthInPixels - StagePaddingInPixels * 2;
++        var usableHeight = heightInPixels - StagePaddingInPixels * 2;
++
++        if (usableWidth <= 0 || usableHeight <= 0
++            || Deck.WidthInMillimeters <= 0 || Deck.DepthInMillimeters <= 0)
++        {
++            return;
++        }
++
++        var fit = Math.Min(
++            usableWidth / Deck.WidthInMillimeters,
++            usableHeight / Deck.DepthInMillimeters);
++
++        if (Math.Abs(fit - _fitScale) < 1e-6)
++        {
++            return;
++        }
++
++        _fitScale = fit;
++
++        if (_followViewport)
++        {
++            ApplyScale();
++        }
++    }
++
++    private void ResetZoom()
++    {
++        _followViewport = true;
++        if (Set(ref _zoom, 1.0))
++        {
++            ApplyScale();
++        }
++    }
++
++    private void ApplyScale()
++    {
++        var scale = Scale;
++        foreach (var instrument in PlacedInstruments)
++        {
++            instrument.ApplyScale(scale);
++        }
++
++        RaisePropertyChanged(nameof(Scale));
++        RaisePropertyChanged(nameof(DeckWidth));
++        RaisePropertyChanged(nameof(DeckHeight));
++        RaisePropertyChanged(nameof(ZoomPercentText));
++    }
+ 
+     public PlacedInstrumentViewModel? Selected
+     {
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
+index 270ccba..fb2d47c 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
+@@ -40,8 +40,11 @@
+     <!-- ============ 中栏：台面 ============ -->
+     <Grid Grid.Column="1">
+ 
+-      <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+-                    Background="{StaticResource Stage.Background}">
++      <!-- SizeChanged 把视口尺寸告诉 ViewModel，由它算出"铺满"对应的比例 -->
++      <ScrollViewer x:Name="Stage"
++                    HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
++                    Background="{StaticResource Stage.Background}"
++                    SizeChanged="OnStageSizeChanged">
+         <!-- 点空白处取消选中 -->
+         <Panel Background="Transparent" PointerPressed="OnStagePressed">
+           <Border Classes="deck"
+@@ -133,7 +136,14 @@
+                          Text="在台面上选中一台仪器，这里会显示它的名称、位置和角度。" />
+             </StackPanel>
+ 
+-            <StackPanel IsVisible="{Binding HasSelection}" DataContext="{Binding Selected}">
++            <!--
++              IsVisible 和 DataContext 必须分两层写。
++              写在同一个元素上时，IsVisible 会去新的 DataContext（Selected，可能为 null）
++              上找 HasSelection——找不到就回退成默认的 true，于是两个状态一起显示。
++              MainWindow 里也踩过这个坑。
++            -->
++            <Panel IsVisible="{Binding HasSelection}">
++            <StackPanel DataContext="{Binding Selected}">
+ 
+               <TextBlock Classes="section" Text="{Binding InstanceName}"
+                          HorizontalAlignment="Center" Margin="0,0,0,2" />
+@@ -180,6 +190,7 @@
+               </Border>
+ 
+             </StackPanel>
++            </Panel>
+           </StackPanel>
+         </ScrollViewer>
+ 
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml.cs b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml.cs
+index 21a7ee1..da19c26 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml.cs
++++ b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml.cs
+@@ -38,4 +38,14 @@ public partial class LayoutView : UserControl
+             model.Selected = null;
+         }
+     }
++
++    /// <summary>
++    /// 把视口尺寸交给 ViewModel，由它算出「铺满」对应的毫米→像素比例。
++    /// </summary>
++    /// <remarks>
++    /// 缩放基准放在 ViewModel 而不是视图里，是因为仪器的像素几何也要跟着重算；
++    /// 两边各算一套迟早会对不上。
++    /// </remarks>
++    private void OnStageSizeChanged(object? sender, SizeChangedEventArgs e)
++        => Model?.SetViewport(e.NewSize.Width, e.NewSize.Height);
+ }
+-- 
+2.43.0
+

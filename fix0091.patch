@@ -1,0 +1,331 @@
+From 9eb841fcbcc19b6259b59ae104327feb608e200f Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 10 Aug 2026 11:28:50 +0000
+Subject: [PATCH] =?UTF-8?q?=E5=8F=B0=E9=9D=A2=E4=B8=8A=E5=8F=AA=E6=98=BE?=
+ =?UTF-8?q?=E7=A4=BA=E8=AE=BE=E5=A4=87=EF=BC=9A=E8=BE=B9=E6=A1=86=E3=80=81?=
+ =?UTF-8?q?=E5=BA=95=E8=89=B2=E3=80=81=E8=89=B2=E6=9D=A1=E3=80=81=E5=90=8D?=
+ =?UTF-8?q?=E5=AD=97=E7=89=8C=E5=85=A8=E5=8E=BB=E6=8E=89?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+台面画的是一张俯视的实物图，不是一叠卡片。一台设备立在台子上，
+不该再套一个相框——那圈灰线、左边的类别色条、顶上的名字牌，
+都是卡片的语言。
+
+名字去了悬停提示（名字 + 型号 + 占地，尺寸没核实过的照旧标出来）
+和右栏属性面板。没有名字并不等于认不出来：认设备靠的是照片和它
+在台面上的位置，那正是俯视图比一串文字强的地方。
+
+"这台占多大地方"仍然答得出来，只是改成悬停和选中时才画——
+需要判断摆不摆得下的时候，人本来就在看那一台。
+
+那圈线做成内容里的一层 .deckRing，不走按钮自己的 BorderThickness。
+用按钮边框的话，线一出现内容区就往里缩一圈，鼠标扫过台面时每台
+设备都会抖一下；选中时再从 1 变 2，又抖第二下。平时是 Transparent
+而不是"不画"，厚度始终占同一块地方，换的只是颜色。
+
+Background 仍然是 Transparent，不能删这个 Setter：Avalonia 里
+Background 为 null 的区域不参与命中测试，删了就是"仪器点不中、
+拖不动"，而且台面那层会把它当成点了空白，顺手清掉选中。
+
+顺带删掉随之失效的 TextBlock.deckLabel、DeckItem.Border 色值，
+和 PlacedInstrumentViewModel.CategoryKey——它们只有色条和名字牌在用。
+---
+ .../Themes/Controls.axaml                     | 73 +++++++++++--------
+ .../Themes/Tokens.axaml                       |  5 +-
+ .../Layout/PlacedInstrumentViewModel.cs       | 29 +++++++-
+ .../Views/Layout/LayoutView.axaml             | 46 +++++++-----
+ src/next/ROADMAP.md                           | 11 ++-
+ 5 files changed, 107 insertions(+), 57 deletions(-)
+
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+index dec1bb8..8550c7e 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+@@ -387,24 +387,22 @@
+   </Style>
+ 
+   <!--
+-    台面上的一台仪器。
+-
+-    <b>底色是 Transparent，不是白色，也不能不写。</b>
+-    三件事都要成立：
+-
+-    一、不能是白色。设备照片多半是去了背景的 PNG，衬一块白等于给它配个相框；
+-        而且白底会把台面的网格底纹整块挡掉，网格正是用来判断摆位的。
+-    二、不能省掉这个 Setter。Avalonia 里 Background 为 null 的区域不参与命中测试，
+-        指针会直接穿过去打到台面上——表现是"仪器点不中、拖不动"，
+-        而台面那层的按下处理会把它当成点了空白，于是选中还被清掉。
+-        Transparent 是"看不见但接得住"，null 是"看不见也接不住"。
+-    三、边框留着。它画的是这台设备的实际占地，摆不摆得下全看它；
+-        底色去掉之后，这圈线就是台面上唯一还在陈述尺寸的东西。
++    台面上的一台仪器：<b>平时只有设备本身</b>，不画边框、不画底色。
++    台面是一张俯视的实物图，不是一叠卡片——一台设备立在台子上，
++    不该额外套一个相框。
++
++    <b>但 Background 必须写成 Transparent，不能省掉这个 Setter。</b>
++    Avalonia 里 Background 为 null 的区域不参与命中测试，指针会直接穿过去
++    打到台面上——表现是"仪器点不中、拖不动"，而且台面那层的按下处理
++    会把它当成点了空白，顺手把选中也清掉。
++    Transparent 是"看不见但接得住"，null 是"看不见也接不住"。
++
++    "这台占多大地方"改由 <c>.deckRing</c> 在悬停和选中时回答（见下）：
++    需要判断摆不摆得下的时候，人本来就在看那一台。
+   -->
+   <Style Selector="Button.deckItem">
+     <Setter Property="Background" Value="Transparent" />
+-    <Setter Property="BorderBrush" Value="{StaticResource DeckItem.Border}" />
+-    <Setter Property="BorderThickness" Value="1" />
++    <Setter Property="BorderThickness" Value="0" />
+     <Setter Property="Padding" Value="0" />
+     <Setter Property="Cursor" Value="Hand" />
+     <!-- 绕自身中心旋转，与模型里"绕中心的角度"一致 -->
+@@ -414,16 +412,17 @@
+         <!--
+           这里**不能**加 ClipToBounds。
+ 
+-          Avalonia 按未旋转的布局矩形裁剪，仪器一旦旋转，边框描边在四角
++          Avalonia 按未旋转的布局矩形裁剪，仪器一旦旋转，选中那圈线在四角
+           会超出那个矩形一点点而被切掉——表现就是旋转后的仪器缺角。
+-          旋转手柄故意探出底边一半，也会被一起切掉。
++          旋转手柄故意贴着底边，也会被一起切掉。
++
++          台面上的仪器本来也不需要裁剪：图是 Stretch=Uniform，不会溢出。
++          这个属性当初是从卡片样式抄过来的。
+ 
+-          台面上的仪器本来也不需要裁剪：图形是 Stretch=Uniform 不会溢出，
+-          标签有 TextTrimming。这个属性当初是从卡片样式抄过来的。
++          模板里只留 Background。边框由内容里的 .deckRing 那一层画，
++          不走按钮自己的 BorderThickness——否则线一出现内容区就缩一圈。
+         -->
+-        <Border Background="{TemplateBinding Background}"
+-                BorderBrush="{TemplateBinding BorderBrush}"
+-                BorderThickness="{TemplateBinding BorderThickness}">
++        <Border Background="{TemplateBinding Background}">
+           <ContentPresenter Content="{TemplateBinding Content}"
+                             ContentTemplate="{TemplateBinding ContentTemplate}"
+                             HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+@@ -432,13 +431,28 @@
+     </Setter>
+   </Style>
+ 
+-  <Style Selector="Button.deckItem:pointerover">
++  <!--
++    悬停 / 选中时才出现的一圈线，它同时也是"这台占多大地方"的答案。
++
++    <b>是内容里的一层，不是按钮自己的 BorderThickness。</b>用按钮的边框的话，
++    线一出现内容区就往里缩一圈，鼠标扫过台面时每台设备都会抖一下；
++    选中时再从 1 变 2，又抖第二下。叠一层不参与布局的边框就没有这个问题。
++
++    平时是 Transparent 而不是"不画"：这样厚度始终占着同一块地方，
++    换的只是颜色。
++  -->
++  <Style Selector="Border.deckRing">
++    <Setter Property="BorderThickness" Value="1" />
++    <Setter Property="BorderBrush" Value="Transparent" />
++  </Style>
++
++  <Style Selector="Button.deckItem:pointerover Border.deckRing">
+     <Setter Property="BorderBrush" Value="{StaticResource Accent.Bright}" />
+   </Style>
+ 
+-  <Style Selector="Button.deckItem.selected">
+-    <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
++  <Style Selector="Button.deckItem.selected Border.deckRing">
+     <Setter Property="BorderThickness" Value="2" />
++    <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
+   </Style>
+ 
+   <!--
+@@ -476,11 +490,10 @@
+     <Setter Property="IsHitTestVisible" Value="False" />
+   </Style>
+ 
+-  <Style Selector="TextBlock.deckLabel">
+-    <Setter Property="FontSize" Value="10" />
+-    <Setter Property="Foreground" Value="{StaticResource Text.Body}" />
+-    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+-  </Style>
++  <!--
++    TextBlock.deckLabel 已经删掉：台面上不再画名字牌（原型上那里只有设备本身）。
++    名字去了悬停提示和右栏属性面板。
++  -->
+ 
+   <!-- 台面浮动工具条 (.stage-tools) -->
+   <Style Selector="Border.stageTools">
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
+index 2a5ee85..c50a21b 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
+@@ -237,7 +237,10 @@
+     Button.deckItem 的说明）。留一个值为白色的色值在这儿，等于把"仪器该有白底"
+     这件事继续写在主题里。
+   -->
+-  <SolidColorBrush x:Key="DeckItem.Border" Color="#b5b5b5" />
++  <!--
++    DeckItem.Border 也删了：平时那圈灰线没有了，悬停和选中时画的是绿色
++    （Accent.Bright / Accent），不用另开一个灰色。
++  -->
+ 
+   <!-- 旋转手柄。颜色取自图标自身（#3c2d63），与标题栏同色系 -->
+   <SolidColorBrush x:Key="RotateHandle.Foreground" Color="{StaticResource Palette.Purple700}" />
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/PlacedInstrumentViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/PlacedInstrumentViewModel.cs
+index 2842ff5..3e7f5e8 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/PlacedInstrumentViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/PlacedInstrumentViewModel.cs
+@@ -49,6 +49,10 @@ public sealed class PlacedInstrumentViewModel : ObservableObject
+         if (e.Change.Property == nameof(PlacedInstrument.InstanceName))
+         {
+             RaisePropertyChanged(nameof(InstanceName));
++
++            // 名字现在只在悬停提示里露面，改了名不刷这一条的话，
++            // 提示上会一直是旧名字——而台面上再没有第二处能看出不对。
++            RaisePropertyChanged(nameof(ToolTipText));
+             return;
+         }
+ 
+@@ -86,12 +90,31 @@ public sealed class PlacedInstrumentViewModel : ObservableObject
+         }
+     }
+ 
+-    /// <summary>类别键，界面拼成 <c>Category.{0}</c> 取色条颜色。</summary>
+-    public string CategoryKey => Definition.Category.ToString();
+-
+     /// <summary>矢量图形键，界面拼成 <c>Shape.{0}</c>。照片缺失时回落到它。</summary>
+     public string ShapeKey => Definition.ShapeKey;
+ 
++    /// <summary>
++    /// 悬停提示：名字、型号、占地。
++    /// </summary>
++    /// <remarks>
++    /// 台面上不画名字牌了（那里只有设备本身），所以名字必须在这儿找得到。
++    /// 尺寸没核实过的要在这句话里说出来——台面布局的全部意义就在尺寸真实，
++    /// 而"估的"和"量过的"在屏幕上长得一模一样。
++    /// </remarks>
++    public string ToolTipText
++    {
++        get
++        {
++            var name = string.IsNullOrWhiteSpace(InstanceName)
++                ? Definition.DisplayName
++                : $"{InstanceName}\n{Definition.DisplayName}";
++
++            return Definition.DimensionsVerified
++                ? $"{name}\n占地 {FootprintText}"
++                : $"{name}\n占地 {FootprintText}（估算值，未按厂商规格核实）";
++        }
++    }
++
+     /// <summary>设备照片。null 表示还没放图。</summary>
+     public Bitmap? Photo { get; init; }
+ 
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
+index 160d753..29054af 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
+@@ -156,29 +156,36 @@
+ 
+                   <ItemsControl.ItemTemplate>
+                     <DataTemplate>
++                      <!--
++                        台面上<b>只有设备本身</b>：没有边框、没有底色、没有色条、没有名字牌。
++                        那些都是"卡片"的语言，而台面画的是一张俯视的实物图——
++                        一台设备立在台子上，不该额外套一个相框。
++
++                        名字和占地移到悬停提示里，选中之后右栏属性面板也有。
++                        <b>没有名字并不等于认不出来</b>：认设备靠的是照片和它在台面上的位置，
++                        那正是俯视图比一串文字强的地方。
++                      -->
+                       <Button Classes="deckItem" Classes.selected="{Binding IsSelected}"
+                               Width="{Binding Width}" Height="{Binding Height}"
+-                              ToolTip.Tip="{Binding FootprintText}">
++                              ToolTip.Tip="{Binding ToolTipText}">
+                         <Button.RenderTransform>
+                           <RotateTransform Angle="{Binding RotationInDegrees}" />
+                         </Button.RenderTransform>
+ 
+-                        <!-- 名称放顶部：底部中央要留给旋转手柄，窄仪器上两者会撞 -->
+-                        <Grid RowDefinitions="Auto,*">
+-                          <!-- 类别色条压在左边，与流程页的节点卡片保持同一套语言 -->
+-                          <Border Grid.Row="0" Grid.RowSpan="2" Width="6"
+-                                  HorizontalAlignment="Left"
+-                                  Background="{Binding CategoryKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Category.{0}'}" />
++                        <Panel>
++                          <!-- 照片优先，缺图回落矢量。Uniform：占地矩形和照片长宽比对不上时
++                               宁可留白，也不能把设备拉变形——台面的意义全在比例真实 -->
++                          <Image Stretch="Uniform" Margin="1" IsVisible="{Binding !HasPhoto}"
++                                 Source="{Binding ShapeKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Shape.{0}'}" />
++                          <Image Stretch="Uniform" Margin="1" IsVisible="{Binding HasPhoto}"
++                                 Source="{Binding Photo}" />
+ 
+-                          <TextBlock Grid.Row="0" Text="{Binding InstanceName}"
+-                                     Classes="deckLabel" Margin="10,5,6,0" />
+-
+-                          <Panel Grid.Row="1" Margin="10,2,6,6">
+-                            <Image Stretch="Uniform" IsVisible="{Binding !HasPhoto}"
+-                                   Source="{Binding ShapeKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Shape.{0}'}" />
+-                            <Image Stretch="Uniform" IsVisible="{Binding HasPhoto}"
+-                                   Source="{Binding Photo}" />
+-                          </Panel>
++                          <!--
++                            选中 / 悬停时才出现的一圈线，它同时也是"这台占多大地方"的答案。
++                            <b>叠在设备图上面，不占布局</b>：改按钮自己的 BorderThickness 的话，
++                            线一出现内容区就缩一圈，鼠标扫过台面时每台设备都会抖一下。
++                          -->
++                          <Border Classes="deckRing" IsHitTestVisible="False" />
+ 
+                           <!--
+                             旋转手柄。只在选中时出现，画在底边中央——
+@@ -186,7 +193,6 @@
+                             名字 RotateHandle 会被 code-behind 用来区分"点在仪器上"和"点在手柄上"。
+                           -->
+                           <Border x:Name="RotateHandle" Classes="rotateHandle"
+-                                  Grid.Row="0" Grid.RowSpan="2"
+                                   IsVisible="{Binding IsSelected}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                                   ToolTip.Tip="拖动旋转">
+@@ -201,15 +207,15 @@
+                                     Fill="{StaticResource RotateHandle.Foreground}" />
+                             </Viewbox>
+                           </Border>
+-                        </Grid>
++                        </Panel>
+                       </Button>
+                     </DataTemplate>
+                   </ItemsControl.ItemTemplate>
+                 </ItemsControl>
+ 
+                 <!--
+-                  对齐参考线。画在仪器之上（否则会被仪器的白底盖住），
+-                  不参与命中测试。位置由 ViewModel 算成像素后直接给，这里只负责摆。
++                  对齐参考线。画在仪器之上、不参与命中测试。
++                  位置由 ViewModel 算成像素后直接给，这里只负责摆。
+                 -->
+                 <ItemsControl ItemsSource="{Binding Guides}" IsHitTestVisible="False">
+                   <ItemsControl.ItemsPanel>
+diff --git a/src/next/ROADMAP.md b/src/next/ROADMAP.md
+index 5667ce6..4034539 100644
+--- a/src/next/ROADMAP.md
++++ b/src/next/ROADMAP.md
+@@ -50,9 +50,14 @@ README 说为什么这么设计，这里说做到哪儿了。
+   另外<b>以陈述句而不是警告</b>列出这个台面能做哪些动词、做不了的差什么——
+   一个只做流动化学的台面做不了旋蒸是事实不是故障，标成警告只会让人
+   学会跳过整个弹窗
+-- ✅ **台面上的仪器去掉底色**（照原型）。底色改 `Transparent` 而不是删掉
+-  这个 Setter：Avalonia 里 Background 为 null 的区域不参与命中测试，
+-  删了会变成"仪器点不中、拖不动"
++- ✅ **台面上只有设备本身**：没有边框、没有底色、没有类别色条、没有名字牌。
++  台面画的是一张俯视的实物图，不是一叠卡片。底色改 `Transparent` 而不是
++  删掉这个 Setter：Avalonia 里 Background 为 null 的区域不参与命中测试，
++  删了会变成"仪器点不中、拖不动"。
++  名字去了悬停提示（名字 + 型号 + 占地）和右栏属性面板。
++  占地那圈线改成悬停 / 选中时才出现的一层 `.deckRing`——
++  **叠在图上、不占布局**，否则线一出现内容区就缩一圈，
++  鼠标扫过台面时每台设备都会抖一下
+ - ✅ **拖动缩略图用设备照片**，缺图才回落矢量。外面那个淡绿框保留——
+   台面上的仪器现在没有底色了，"还没落下"和"已经落下"要能一眼分开
+ - ⬜ 设备库还是按功能分组（反应与温控 / 加料与转移 …）。按驱动来源看
+-- 
+2.43.0
+

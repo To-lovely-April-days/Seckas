@@ -1,0 +1,59 @@
+From 82aa3a1981f986f8f59c3c9abc7369d86b19e179 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 9 Aug 2026 16:46:11 +0000
+Subject: [PATCH] =?UTF-8?q?=E5=88=A0=E9=99=A4=E5=9D=97=E9=87=8C=E7=9A=84?=
+ =?UTF-8?q?=E6=AD=A5=E9=AA=A4=E4=B9=8B=E5=90=8E=E9=80=89=E9=94=99=E4=BA=86?=
+ =?UTF-8?q?=E8=A1=8C?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+上一版把删除改成在所在层里操作，但结尾那句选中还是老的：
+用兄弟列表里的下标去摊平后的显示列表里取行。嵌套之后这两个下标
+不是一回事了——删掉块里的一步，会跳去选中一个毫不相干的行，
+而那一行看起来完全正常，人接着改的就是别的步骤。
+
+改成按模型选：同层里顶上来的那一个；这一层空了就退到它所在的块。
+父节点要在删之前拿，删完就找不到了。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../ViewModels/Recipe/RecipeViewModel.cs           | 14 +++++++++++++-
+ 1 file changed, 13 insertions(+), 1 deletion(-)
+
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeViewModel.cs
+index 0871864..6def401 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeViewModel.cs
+@@ -940,6 +940,7 @@ public sealed class RecipeViewModel : ObservableObject
+         // 在它自己那一层里删。用 recipe.Steps 的话，块里的步骤根本找不到，
+         // IndexOf 返回 -1、Remove 什么也不做，界面上按了删除毫无反应。
+         var model = step.Model;
++        var parent = recipe.FindParent(model);          // 删之前拿，删完就找不到了
+         var siblings = recipe.SiblingsOf(model);
+         var index = siblings.IndexOf(model);
+         siblings.Remove(model);
+@@ -949,7 +950,18 @@ public sealed class RecipeViewModel : ObservableObject
+             () => { siblings.Remove(model); RenumberSteps(); });
+ 
+         RenumberSteps();
+-        SelectedStep = Steps.ElementAtOrDefault(Math.Min(index, Steps.Count - 1));
++
++        // 删完选谁：同一层里顶上来的那一个；这一层空了就退到它所在的块。
++        //
++        // <b>不能拿 index 去 Steps 里取。</b>index 是它在<b>兄弟列表</b>里的位置，
++        // 而 Steps 是摊平之后的显示行——嵌套之后这两个下标早就不是一回事了。
++        // 删掉块里的一步会跳去选中一个毫不相干的行，而那一步看起来完全正常。
++        var next = siblings.ElementAtOrDefault(Math.Min(index, siblings.Count - 1))
++                   ?? parent;
++
++        SelectedStep = next is null
++            ? Steps.FirstOrDefault()
++            : Steps.FirstOrDefault(s => s.Model == next);
+     }
+ 
+     private bool CanMoveStep(int delta)
+-- 
+2.43.0
+

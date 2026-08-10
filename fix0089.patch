@@ -1,0 +1,205 @@
+From 9c91ff4cd3e0132310b2f5ce82cf3768361beb5d Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 10 Aug 2026 10:37:44 +0000
+Subject: [PATCH] =?UTF-8?q?=E5=BA=93=E9=87=8C=E7=9A=84=E8=AE=BE=E5=A4=87?=
+ =?UTF-8?q?=E5=9B=BE=E5=8E=BB=E6=8E=89=E7=99=BD=E5=BA=95=E7=9B=B8=E6=A1=86?=
+ =?UTF-8?q?=EF=BC=8C=E6=94=BE=E5=A4=A7=E5=88=B0=E5=8E=9F=E5=9E=8B=E5=B0=BA?=
+ =?UTF-8?q?=E5=AF=B8?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+原型 .li .tm 就是一个居中的图：46 高，不给底色也不给边框，
+照片 max 60×46，矢量回落固定 30×30。我原来套了个 36 高、白底、
+灰边、圆角、ClipToBounds 的框，图钉死在 28。
+
+白框有两个具体的害处：设备照片多半是去了背景的 PNG，
+白底会和照片自己的轮廓叠成双线；ClipToBounds 会把比框高的照片
+齐刷刷切一刀，而不是按比例缩下来。悬停反馈本来就由整张卡片给
+（Button.libCard:pointerover 的底色），那圈边框只是把同一件事说第二遍。
+
+照片给的是上限而不是固定高度：设备照片长宽比各不相同，
+写死高度会让扁的那些横着撑出格子。
+
+顺带把旧那套库样式删掉：.libItem / .libThumb / .libCaption
+和它们独占的 Library.Thumb{Background,Border,BorderHover}。
+这些在任何视图里都没有引用——库早就换成了 .libCard + .libThumbBox。
+留着不删的害处是具体的：它们把"库的配色就是白底灰边"这个印象
+养在主题里，下一个改库的人会照着它改，然后发现改了没反应。
+---
+ .../Themes/Controls.axaml                     | 73 ++++++-------------
+ .../Themes/Tokens.axaml                       |  8 +-
+ .../Views/Layout/LayoutView.axaml             | 11 ++-
+ src/next/ROADMAP.md                           |  7 +-
+ 4 files changed, 42 insertions(+), 57 deletions(-)
+
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+index 3af0da0..7093106 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+@@ -363,47 +363,15 @@
+     <Setter Property="Padding" Value="12,9" />
+   </Style>
+ 
+-  <!-- ============ Layout · 仪器库 (.lib-item) ============ -->
+-  <Style Selector="Button.libItem">
+-    <Setter Property="Background" Value="Transparent" />
+-    <Setter Property="BorderThickness" Value="0" />
+-    <Setter Property="Padding" Value="0" />
+-    <Setter Property="Margin" Value="0,0,0,10" />
+-    <Setter Property="Cursor" Value="Hand" />
+-    <Setter Property="HorizontalAlignment" Value="Center" />
+-    <Setter Property="Template">
+-      <ControlTemplate>
+-        <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+-          <ContentPresenter Content="{TemplateBinding Content}"
+-                            ContentTemplate="{TemplateBinding ContentTemplate}" />
+-        </Border>
+-      </ControlTemplate>
+-    </Setter>
+-  </Style>
+-
+-  <Style Selector="Border.libThumb">
+-    <Setter Property="Width" Value="88" />
+-    <Setter Property="Height" Value="52" />
+-    <Setter Property="Background" Value="{StaticResource Library.ThumbBackground}" />
+-    <Setter Property="BorderBrush" Value="{StaticResource Library.ThumbBorder}" />
+-    <Setter Property="BorderThickness" Value="1" />
+-    <Setter Property="CornerRadius" Value="3" />
+-    <Setter Property="ClipToBounds" Value="True" />
+-  </Style>
+-
+-  <Style Selector="Button.libItem:pointerover Border.libThumb">
+-    <Setter Property="BorderBrush" Value="{StaticResource Library.ThumbBorderHover}" />
+-    <Setter Property="Background" Value="{StaticResource Accent.Wash}" />
+-  </Style>
++  <!--
++    仪器库那一版 88×52 白底描边的卡片（.libItem / .libThumb / .libCaption）
++    已经删掉。库现在走的是下面的 .libCard + .libThumbBox 那一套（三列网格、
++    照片居中、不加相框）。
+ 
+-  <Style Selector="TextBlock.libCaption">
+-    <Setter Property="FontSize" Value="10" />
+-    <Setter Property="Foreground" Value="{StaticResource Text.Heading}" />
+-    <Setter Property="TextAlignment" Value="Center" />
+-    <Setter Property="TextWrapping" Value="Wrap" />
+-    <Setter Property="LineHeight" Value="13" />
+-    <Setter Property="Margin" Value="0,3,0,0" />
+-  </Style>
++    留着旧的不删有一个具体的害处：它们把 Library.Thumb* 那三个色值一起养着，
++    看上去像"库的配色就是白底灰边"。下一次改库的人会照着它改，
++    然后发现改了没反应——因为真正生效的是另一套。
++  -->
+ 
+   <!-- ============ Layout · 台面 ============ -->
+   <Style Selector="Border.deck">
+@@ -2130,21 +2098,26 @@
+     <Setter Property="Background" Value="{StaticResource TaskCard.HoverBackground}" />
+   </Style>
+ 
+-  <Style Selector="Button.libCard:pointerover Border.libThumbBox">
+-    <Setter Property="BorderBrush" Value="{StaticResource TaskCard.HoverBorder}" />
+-  </Style>
+-
+   <Style Selector="Button.libCard:disabled">
+     <Setter Property="Opacity" Value="0.45" />
+   </Style>
+ 
++  <!--
++    设备图的位置。<b>不给底色也不给边框</b>——对应原型 .li .tm，
++    那里只有一个居中的图。
++
++    套个白底描边的框，等于给每张设备照片配一个相框：
++    照片本身多半是去了背景的 PNG，白底会在深色主题下变成一块亮斑，
++    而边框会和照片自己的轮廓叠成双线。悬停反馈由整张卡片给
++    （Button.libCard:pointerover 的底色），不需要这个框再说一遍。
++
++    46 高照原型。<b>ClipToBounds 去掉</b>：留着的话，比 46 高的照片
++    会被齐刷刷切一刀，而不是按比例缩下来。
++  -->
+   <Style Selector="Border.libThumbBox">
+-    <Setter Property="Height" Value="36" />
+-    <Setter Property="Background" Value="{StaticResource Library.ThumbBackground}" />
+-    <Setter Property="BorderBrush" Value="{StaticResource Library.ThumbBorder}" />
+-    <Setter Property="BorderThickness" Value="1" />
+-    <Setter Property="CornerRadius" Value="3" />
+-    <Setter Property="ClipToBounds" Value="True" />
++    <Setter Property="Height" Value="46" />
++    <Setter Property="Background" Value="Transparent" />
++    <Setter Property="BorderThickness" Value="0" />
+   </Style>
+ 
+   <!--
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
+index 0ca5091..a5ace0c 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
+@@ -212,9 +212,11 @@
+ 
+   <!-- ============ Layout 页 ============ -->
+   <SolidColorBrush x:Key="Library.Background" Color="#f4f4f4" />
+-  <SolidColorBrush x:Key="Library.ThumbBackground" Color="{StaticResource Palette.White}" />
+-  <SolidColorBrush x:Key="Library.ThumbBorder" Color="#cfcfcf" />
+-  <SolidColorBrush x:Key="Library.ThumbBorderHover" Color="{StaticResource Palette.Green400}" />
++  <!--
++    Library.Thumb{Background,Border,BorderHover} 三个已经删掉：库里的设备图
++    不再套白底描边的相框（原型 .li .tm 就是一个居中的图，没有框）。
++    设备照片多半是去了背景的 PNG，配一个白框只会多出两条轮廓线。
++  -->
+ 
+   <!--
+     台面区域与台面本体同为白底。
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
+index 067743b..45f16cd 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
+@@ -64,13 +64,18 @@
+                               <!--
+                                 照片优先，缺图回落到矢量图标。两个叠着而不是二选一地绑：
+                                 矢量那张按 !HasPhoto 隐藏，否则透明 PNG 会透出下面的线条。
+-                                文件放在 AppData/assets/devices，文件名就是驱动 id。
++                                文件放在运行目录的 assets\devices，文件名就是驱动 id。
++
++                                照片给的是<b>上限</b>（60 × 46，照原型 .li .tm .ph），
++                                不是固定高度：设备照片长宽比各不相同，写死高度会让
++                                扁的那些横着撑出格子。矢量图标给固定 30，那十三个形状
++                                本来就是按同一个画布画的。
+                               -->
+                               <Panel>
+-                                <Image Height="28" Stretch="Uniform"
++                                <Image Height="30" Stretch="Uniform"
+                                        IsVisible="{Binding !HasPhoto}"
+                                        Source="{Binding ShapeKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Shape.{0}'}" />
+-                                <Image Height="28" Stretch="Uniform"
++                                <Image MaxWidth="60" MaxHeight="46" Stretch="Uniform"
+                                        IsVisible="{Binding HasPhoto}"
+                                        Source="{Binding Photo}" />
+                               </Panel>
+diff --git a/src/next/ROADMAP.md b/src/next/ROADMAP.md
+index 9393d1b..ba8937d 100644
+--- a/src/next/ROADMAP.md
++++ b/src/next/ROADMAP.md
+@@ -6,7 +6,7 @@ README 说为什么这么设计，这里说做到哪儿了。
+ 
+ 状态：✅ 完成 · 🚧 进行中 · ⬜ 未开始 · ❓ 待你确认
+ 
+-最后更新：设备图片走 PNG（照原型约定），缺图回落矢量图标 + 图片自检
++最后更新：库里的设备图去掉白底相框、放大到原型尺寸，旧的一套库样式删干净
+ 
+ ---
+ 
+@@ -29,6 +29,11 @@ README 说为什么这么设计，这里说做到哪儿了。
+   和 `{驱动id}@2x.png`（属性面板大图），放在**程序运行目录**下。
+   项目里 `Desktop/assets/devices/` 的 PNG 会跟着编译拷过去。
+   缺图回落到矢量图标，界面不裂；工具条上有「图片自检」逐台报在不在、多大
++- ✅ **库里那格图照原型**（`.li .tm`）：46 高、不给底色也不给边框，
++  照片上限 60×46，矢量回落固定 30。白底相框在去背 PNG 上只会多出两条轮廓线；
++  悬停反馈由整张卡片给。旧那套 88×52 的库样式（`.libItem` / `.libThumb` /
++  `.libCaption`）连同 `Library.Thumb*` 三个色值一起删掉——留着会让下一个人
++  照它改、改完没反应
+ - ⬜ 大图（@2x）还没有地方显示——要等属性面板
+ - ⬜ 台面页界面：按驱动来源分组的设备库、属性面板（连接 / 能力 / 规格 / 遥测）、
+   台面检查（能力覆盖）
+-- 
+2.43.0
+

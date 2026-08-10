@@ -1,0 +1,1569 @@
+From c580353c256aac60a734760ecc3a386e63b57f85 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 9 Aug 2026 06:32:51 +0000
+Subject: [PATCH] =?UTF-8?q?Layout=20=E7=AC=AC=E4=B8=80=E5=88=80=EF=BC=9A?=
+ =?UTF-8?q?=E5=8F=B0=E9=9D=A2=E6=A8=A1=E5=9E=8B=E3=80=81=E4=BB=AA=E5=99=A8?=
+ =?UTF-8?q?=E7=9B=AE=E5=BD=95=E3=80=81=E6=AF=AB=E7=B1=B3=E5=9D=90=E6=A0=87?=
+ =?UTF-8?q?=E6=B8=B2=E6=9F=93?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Core 侧（零 UI 依赖）：
+- Deck / PlacedInstrument / InstrumentDefinition，毫米作为唯一权威单位。
+  老代码 WorkcellItem 这一点是对的，保住；像素只存在于界面层。
+- PlacedInstrument.Id 用稳定 GUID，InstanceName 只承担显示职责。
+  老代码把示教点存成 <实例名> Locations.xml、库存表命名为
+  <实例名>_<配置名>_Stacks、变量叫 Plate On <实例名>，而布局里重命名
+  没有配套改名逻辑——丢示教点等于机械臂撞机。这个坑从第一天堵死。
+- IInstrumentCatalog + 内置目录 + JSON 目录。真实来源是驱动程序集，
+  驱动层还原之前先用 AppData/instruments.json 顶上，文件不存在时
+  自动写一份内置目录出去，团队可直接编辑加型号、改尺寸。
+  解析失败回退内置目录并记日志，不能因为一个 json 写错就打不开软件。
+
+Desktop 侧：
+- LayoutView 三栏 104 / * / 342，对照设计稿 #view-layout。
+- 仪器库 8 个型号的矢量图形，从设计稿内联 SVG 转成 DrawingImage。
+  这些是器物写实图，配色属于仪器自身，不跟随主题——与机械臂标识同理。
+- 台面按毫米×缩放渲染，缩放改变时由 ViewModel 重算像素，
+  不用 MultiBinding 转换器链——那样每个属性挂一套转换，出错难查。
+- 点击仪器库放置、选中、缩放、删除、属性面板双向编辑名称/坐标/角度。
+
+内置目录的占地尺寸全部是估算值，DimensionsVerified=false，
+属性面板会明确提示"未按厂商规格核实"。台面布局的意义就在尺寸真实上，
+不能让人误以为是准的。
+
+拖拽放置、旋转手柄、吸附对齐、连接路径留到后续。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../Workcell/BuiltInInstrumentCatalog.cs      | 102 +++++++++
+ .../BioFoundry.Next.Core/Workcell/Deck.cs     |  49 +++++
+ .../Workcell/IInstrumentCatalog.cs            |  11 +
+ .../Workcell/InstrumentDefinition.cs          |  43 ++++
+ .../Workcell/JsonInstrumentCatalog.cs         |  84 ++++++++
+ .../Workcell/PlacedInstrument.cs              |  75 +++++++
+ src/next/BioFoundry.Next.Desktop/App.axaml    |   1 +
+ src/next/BioFoundry.Next.Desktop/App.axaml.cs |   6 +
+ .../Themes/Controls.axaml                     | 153 ++++++++++++++
+ .../Themes/InstrumentShapes.axaml             | 122 +++++++++++
+ .../Themes/Tokens.axaml                       |  20 ++
+ .../Layout/InstrumentLibraryItemViewModel.cs  |  35 +++
+ .../ViewModels/Layout/LayoutViewModel.cs      | 199 ++++++++++++++++++
+ .../Layout/PlacedInstrumentViewModel.cs       | 137 ++++++++++++
+ .../ViewModels/MainWindowViewModel.cs         |  22 +-
+ .../Views/Layout/LayoutView.axaml             | 199 ++++++++++++++++++
+ .../Views/Layout/LayoutView.axaml.cs          |  41 ++++
+ .../Views/MainWindow.axaml                    |   7 +-
+ 18 files changed, 1303 insertions(+), 3 deletions(-)
+ create mode 100644 src/next/BioFoundry.Next.Core/Workcell/BuiltInInstrumentCatalog.cs
+ create mode 100644 src/next/BioFoundry.Next.Core/Workcell/Deck.cs
+ create mode 100644 src/next/BioFoundry.Next.Core/Workcell/IInstrumentCatalog.cs
+ create mode 100644 src/next/BioFoundry.Next.Core/Workcell/InstrumentDefinition.cs
+ create mode 100644 src/next/BioFoundry.Next.Core/Workcell/JsonInstrumentCatalog.cs
+ create mode 100644 src/next/BioFoundry.Next.Core/Workcell/PlacedInstrument.cs
+ create mode 100644 src/next/BioFoundry.Next.Desktop/Themes/InstrumentShapes.axaml
+ create mode 100644 src/next/BioFoundry.Next.Desktop/ViewModels/Layout/InstrumentLibraryItemViewModel.cs
+ create mode 100644 src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs
+ create mode 100644 src/next/BioFoundry.Next.Desktop/ViewModels/Layout/PlacedInstrumentViewModel.cs
+ create mode 100644 src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
+ create mode 100644 src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml.cs
+
+diff --git a/src/next/BioFoundry.Next.Core/Workcell/BuiltInInstrumentCatalog.cs b/src/next/BioFoundry.Next.Core/Workcell/BuiltInInstrumentCatalog.cs
+new file mode 100644
+index 0000000..c8fc348
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Core/Workcell/BuiltInInstrumentCatalog.cs
+@@ -0,0 +1,102 @@
++namespace BioFoundry.Next.Core.Workcell;
++
++/// <summary>
++/// 内置仪器目录。型号取自界面设计稿的仪器库。
++/// </summary>
++/// <remarks>
++/// ⚠ <b>这里所有的占地尺寸都是估算值，没有按厂商规格核实过。</b>
++/// 台面布局的全部意义就在于尺寸真实——摆得下摆不下、机械臂够不够得着，
++/// 都由这两个数决定。所以每一条都标了 DimensionsVerified=false，
++/// 界面上会明确提示"尺寸待核实"，不会让人误以为是准的。
++///
++/// 核实一台就把对应条目的 DimensionsVerified 改成 true。
++/// </remarks>
++public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
++{
++    private static readonly IReadOnlyList<InstrumentDefinition> Definitions =
++    [
++        new()
++        {
++            Id = "beckman.biomek-i5",
++            Vendor = "Beckman",
++            Model = "Biomek i5/i7",
++            Category = InstrumentCategory.LiquidHandler,
++            WidthInMillimeters = 1200,
++            DepthInMillimeters = 800,
++            ShapeKey = "Biomek"
++        },
++        new()
++        {
++            Id = "spe.ats-100",
++            Vendor = "SPE",
++            Model = "ATS-100",
++            Category = InstrumentCategory.Dispenser,
++            WidthInMillimeters = 420,
++            DepthInMillimeters = 400,
++            ShapeKey = "Ats100"
++        },
++        new()
++        {
++            Id = "alleyoop.wasp",
++            Vendor = "Alleyoop",
++            Model = "Wasp",
++            Category = InstrumentCategory.Dispenser,
++            WidthInMillimeters = 320,
++            DepthInMillimeters = 260,
++            ShapeKey = "Wasp"
++        },
++        new()
++        {
++            Id = "brooks.xpeel",
++            Vendor = "Brooks",
++            Model = "XPeel",
++            Category = InstrumentCategory.Peeler,
++            WidthInMillimeters = 240,
++            DepthInMillimeters = 400,
++            ShapeKey = "XPeel"
++        },
++        new()
++        {
++            Id = "peak.centrifuge",
++            Vendor = "Peak Robotics",
++            Model = "Centrifuge",
++            Category = InstrumentCategory.Misc,
++            WidthInMillimeters = 460,
++            DepthInMillimeters = 460,
++            ShapeKey = "Centrifuge"
++        },
++        new()
++        {
++            Id = "vertex.pf-400",
++            Vendor = "Vertex Automation",
++            Model = "PF-400",
++            Category = InstrumentCategory.Robot,
++            WidthInMillimeters = 260,
++            DepthInMillimeters = 260,
++            ShapeKey = "Pf400"
++        },
++        new()
++        {
++            Id = "thermo.multidrop-combi",
++            Vendor = "Thermo",
++            Model = "Multidrop Combi",
++            Category = InstrumentCategory.Dispenser,
++            WidthInMillimeters = 300,
++            DepthInMillimeters = 400,
++            ShapeKey = "Multidrop"
++        },
++        new()
++        {
++            Id = "azenta.a4s-sealer",
++            Vendor = "Azenta",
++            Model = "a4S Sealer",
++            Category = InstrumentCategory.Sealer,
++            WidthInMillimeters = 360,
++            DepthInMillimeters = 450,
++            ShapeKey = "Sealer"
++        }
++    ];
++
++    public Task<IReadOnlyList<InstrumentDefinition>> GetAllAsync(CancellationToken ct = default)
++        => Task.FromResult(Definitions);
++}
+diff --git a/src/next/BioFoundry.Next.Core/Workcell/Deck.cs b/src/next/BioFoundry.Next.Core/Workcell/Deck.cs
+new file mode 100644
+index 0000000..278d8b4
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Core/Workcell/Deck.cs
+@@ -0,0 +1,49 @@
++using System.Collections.ObjectModel;
++
++namespace BioFoundry.Next.Core.Workcell;
++
++/// <summary>
++/// 台面。一个工作站的物理布局。
++/// </summary>
++/// <remarks>
++/// 毫米是唯一权威单位。老代码这一点做对了（WorkcellItem 全部以 mm 存），
++/// 必须保住——实验室软件的坐标要能对应到真实世界，
++/// 换算只允许发生在界面层，模型里不出现像素。
++/// </remarks>
++public sealed class Deck
++{
++    /// <summary>台面宽度（毫米）。默认值是一个常见的中型工作站尺寸。</summary>
++    public double WidthInMillimeters { get; set; } = 3000;
++
++    /// <summary>台面进深（毫米）。</summary>
++    public double DepthInMillimeters { get; set; } = 1800;
++
++    public ObservableCollection<PlacedInstrument> Instruments { get; } = new();
++
++    /// <summary>按 ID 找一台仪器。找不到返回 null。</summary>
++    public PlacedInstrument? Find(Guid id) => Instruments.FirstOrDefault(i => i.Id == id);
++
++    /// <summary>
++    /// 生成一个不重复的实例名，形如「Incubator」「Incubator 2」。
++    /// </summary>
++    /// <remarks>
++    /// 名字只用于显示，重名不会破坏任何引用（引用一律走 <see cref="PlacedInstrument.Id"/>），
++    /// 但重名会让操作员分不清，所以放置时自动去重。
++    /// </remarks>
++    public string SuggestInstanceName(string baseName)
++    {
++        if (Instruments.All(i => i.InstanceName != baseName))
++        {
++            return baseName;
++        }
++
++        for (var n = 2; ; n++)
++        {
++            var candidate = $"{baseName} {n}";
++            if (Instruments.All(i => i.InstanceName != candidate))
++            {
++                return candidate;
++            }
++        }
++    }
++}
+diff --git a/src/next/BioFoundry.Next.Core/Workcell/IInstrumentCatalog.cs b/src/next/BioFoundry.Next.Core/Workcell/IInstrumentCatalog.cs
+new file mode 100644
+index 0000000..7f1121d
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Core/Workcell/IInstrumentCatalog.cs
+@@ -0,0 +1,11 @@
++namespace BioFoundry.Next.Core.Workcell;
++
++/// <summary>仪器目录——仪器库里能拖出来的型号从这里来。</summary>
++/// <remarks>
++/// 真实来源是驱动程序集。驱动层还原之前用声明式目录顶上，
++/// 到时候换一个实现即可，界面层不用动。
++/// </remarks>
++public interface IInstrumentCatalog
++{
++    Task<IReadOnlyList<InstrumentDefinition>> GetAllAsync(CancellationToken ct = default);
++}
+diff --git a/src/next/BioFoundry.Next.Core/Workcell/InstrumentDefinition.cs b/src/next/BioFoundry.Next.Core/Workcell/InstrumentDefinition.cs
+new file mode 100644
+index 0000000..f38b817
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Core/Workcell/InstrumentDefinition.cs
+@@ -0,0 +1,43 @@
++namespace BioFoundry.Next.Core.Workcell;
++
++/// <summary>
++/// 仪器型号定义——仪器库里可以拖出来的一个条目。
++/// </summary>
++/// <remarks>
++/// 真实来源应该是驱动程序集（老代码走 MEF 从 Drivers 目录加载）。
++/// 驱动层还原之前先用声明式目录顶上，接口不变，将来换实现即可。
++/// </remarks>
++public sealed record InstrumentDefinition
++{
++    /// <summary>稳定标识，形如 <c>beckman.biomek-i5</c>。写进台面文件，不要改。</summary>
++    public required string Id { get; init; }
++
++    /// <summary>厂商，界面上做分组用。</summary>
++    public required string Vendor { get; init; }
++
++    /// <summary>型号名。</summary>
++    public required string Model { get; init; }
++
++    public required InstrumentCategory Category { get; init; }
++
++    /// <summary>占地宽度（毫米，左右方向）。</summary>
++    public required double WidthInMillimeters { get; init; }
++
++    /// <summary>占地进深（毫米，前后方向）。</summary>
++    public required double DepthInMillimeters { get; init; }
++
++    /// <summary>矢量图形资源键的中间段，界面拼成 <c>Shape.{ShapeKey}</c>。</summary>
++    public required string ShapeKey { get; init; }
++
++    /// <summary>
++    /// 占地尺寸是否已按厂商规格核实。
++    /// </summary>
++    /// <remarks>
++    /// 内置目录里的尺寸是估的。台面布局的意义就在于尺寸真实——
++    /// 摆得下摆不下、机械臂够不够得着，全看这两个数。
++    /// 所以未核实的必须在界面上标出来，不能让人以为是准的。
++    /// </remarks>
++    public bool DimensionsVerified { get; init; }
++
++    public string DisplayName => $"{Vendor} {Model}";
++}
+diff --git a/src/next/BioFoundry.Next.Core/Workcell/JsonInstrumentCatalog.cs b/src/next/BioFoundry.Next.Core/Workcell/JsonInstrumentCatalog.cs
+new file mode 100644
+index 0000000..9b6d241
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Core/Workcell/JsonInstrumentCatalog.cs
+@@ -0,0 +1,84 @@
++using System.Text.Json;
++using System.Text.Json.Serialization;
++
++namespace BioFoundry.Next.Core.Workcell;
++
++/// <summary>
++/// 从 <c>AppData/instruments.json</c> 读取仪器目录。
++/// </summary>
++/// <remarks>
++/// 文件不存在时把内置目录写出去一份，这样团队可以直接编辑那个文件加型号、
++/// 改占地尺寸，不用改代码重编译。这是驱动层还原之前的过渡方案。
++///
++/// 文件解析失败时回退到内置目录并记一条日志——绝不能因为一个 json 写错了就打不开软件。
++/// </remarks>
++public sealed class JsonInstrumentCatalog : IInstrumentCatalog
++{
++    private static readonly JsonSerializerOptions Options = new()
++    {
++        WriteIndented = true,
++        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
++        Converters = { new JsonStringEnumConverter() }
++    };
++
++    private readonly string _filePath;
++    private readonly IInstrumentCatalog _fallback;
++    private readonly Action<string, Exception?>? _onWarning;
++
++    public JsonInstrumentCatalog(
++        string? filePath = null,
++        IInstrumentCatalog? fallback = null,
++        Action<string, Exception?>? onWarning = null)
++    {
++        _filePath = filePath ?? Path.Combine(AppPaths.AppData, "instruments.json");
++        _fallback = fallback ?? new BuiltInInstrumentCatalog();
++        _onWarning = onWarning;
++    }
++
++    public async Task<IReadOnlyList<InstrumentDefinition>> GetAllAsync(CancellationToken ct = default)
++    {
++        if (!File.Exists(_filePath))
++        {
++            var builtIn = await _fallback.GetAllAsync(ct).ConfigureAwait(false);
++            await TryWriteAsync(builtIn, ct).ConfigureAwait(false);
++            return builtIn;
++        }
++
++        try
++        {
++            var json = await File.ReadAllTextAsync(_filePath, ct).ConfigureAwait(false);
++            var parsed = JsonSerializer.Deserialize<List<InstrumentDefinition>>(json, Options);
++
++            if (parsed is { Count: > 0 })
++            {
++                return parsed;
++            }
++
++            _onWarning?.Invoke($"仪器目录为空，回退到内置目录: {_filePath}", null);
++        }
++        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
++        {
++            _onWarning?.Invoke($"仪器目录读取失败，回退到内置目录: {_filePath}", ex);
++        }
++
++        return await _fallback.GetAllAsync(ct).ConfigureAwait(false);
++    }
++
++    private async Task TryWriteAsync(IReadOnlyList<InstrumentDefinition> definitions, CancellationToken ct)
++    {
++        try
++        {
++            AppPaths.EnsureDirectory(Path.GetDirectoryName(_filePath)!);
++            var json = JsonSerializer.Serialize(definitions, Options);
++
++            var temp = _filePath + ".tmp";
++            await File.WriteAllTextAsync(temp, json, ct).ConfigureAwait(false);
++            File.Move(temp, _filePath, overwrite: true);
++        }
++        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
++        {
++            // 写不出去不影响使用，内置目录照样能跑。
++            _onWarning?.Invoke($"仪器目录写入失败: {_filePath}", ex);
++        }
++    }
++}
+diff --git a/src/next/BioFoundry.Next.Core/Workcell/PlacedInstrument.cs b/src/next/BioFoundry.Next.Core/Workcell/PlacedInstrument.cs
+new file mode 100644
+index 0000000..ae787e6
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Core/Workcell/PlacedInstrument.cs
+@@ -0,0 +1,75 @@
++using System.ComponentModel;
++using System.Runtime.CompilerServices;
++
++namespace BioFoundry.Next.Core.Workcell;
++
++/// <summary>台面上已放置的一台仪器。</summary>
++public sealed class PlacedInstrument : INotifyPropertyChanged
++{
++    private string _instanceName = string.Empty;
++    private double _leftInMillimeters;
++    private double _topInMillimeters;
++    private double _rotationInDegrees;
++
++    public PlacedInstrument(Guid id, string definitionId)
++    {
++        Id = id;
++        DefinitionId = definitionId;
++    }
++
++    /// <summary>
++    /// 实例的稳定标识。
++    /// </summary>
++    /// <remarks>
++    /// <b>所有引用这台仪器的东西都必须用这个 ID，不许用 InstanceName。</b>
++    /// 老代码把示教点存成 <c>&lt;实例名&gt; Locations.xml</c>、
++    /// 库存表命名为 <c>&lt;实例名&gt;_&lt;配置名&gt;_Stacks</c>、
++    /// 变量叫 <c>Plate On &lt;实例名&gt;</c>，而布局里重命名设备没有配套改名逻辑——
++    /// 丢示教点等于机械臂撞机。这个坑从第一天就要堵死。
++    /// </remarks>
++    public Guid Id { get; }
++
++    /// <summary>对应 <see cref="InstrumentDefinition.Id"/>。</summary>
++    public string DefinitionId { get; }
++
++    /// <summary>显示名。可以随便改，不承担任何标识职责。</summary>
++    public string InstanceName
++    {
++        get => _instanceName;
++        set => Set(ref _instanceName, value);
++    }
++
++    /// <summary>左上角横坐标（毫米，台面左边缘起算）。</summary>
++    public double LeftInMillimeters
++    {
++        get => _leftInMillimeters;
++        set => Set(ref _leftInMillimeters, value);
++    }
++
++    /// <summary>左上角纵坐标（毫米，台面上边缘起算）。</summary>
++    public double TopInMillimeters
++    {
++        get => _topInMillimeters;
++        set => Set(ref _topInMillimeters, value);
++    }
++
++    /// <summary>绕自身中心的旋转角，顺时针为正。</summary>
++    public double RotationInDegrees
++    {
++        get => _rotationInDegrees;
++        set => Set(ref _rotationInDegrees, value);
++    }
++
++    public event PropertyChangedEventHandler? PropertyChanged;
++
++    private void Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
++    {
++        if (EqualityComparer<T>.Default.Equals(field, value))
++        {
++            return;
++        }
++
++        field = value;
++        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
++    }
++}
+diff --git a/src/next/BioFoundry.Next.Desktop/App.axaml b/src/next/BioFoundry.Next.Desktop/App.axaml
+index c6fd411..60ef6eb 100644
+--- a/src/next/BioFoundry.Next.Desktop/App.axaml
++++ b/src/next/BioFoundry.Next.Desktop/App.axaml
+@@ -14,6 +14,7 @@
+       <ResourceDictionary.MergedDictionaries>
+         <ResourceInclude Source="avares://BioFoundry.Next.Desktop/Themes/Tokens.axaml" />
+         <ResourceInclude Source="avares://BioFoundry.Next.Desktop/Themes/Icons.axaml" />
++        <ResourceInclude Source="avares://BioFoundry.Next.Desktop/Themes/InstrumentShapes.axaml" />
+       </ResourceDictionary.MergedDictionaries>
+ 
+       <conv:ResourceLookupConverter x:Key="ResourceLookup" />
+diff --git a/src/next/BioFoundry.Next.Desktop/App.axaml.cs b/src/next/BioFoundry.Next.Desktop/App.axaml.cs
+index 93dc66c..cfa6c6e 100644
+--- a/src/next/BioFoundry.Next.Desktop/App.axaml.cs
++++ b/src/next/BioFoundry.Next.Desktop/App.axaml.cs
+@@ -36,9 +36,15 @@ public partial class App : Application
+             var window = new MainWindow();
+             var fileDialog = new StorageProviderFileDialogService(() => window);
+ 
++            // 仪器目录先走 AppData/instruments.json，文件不存在时把内置目录写一份出去，
++            // 团队可以直接编辑那个文件加型号、改占地尺寸。驱动层还原后换实现即可。
++            var catalog = new JsonInstrumentCatalog(
++                onWarning: (message, ex) => AppLog.Warn(message, ex));
++
+             var viewModel = new MainWindowViewModel(
+                 library,
+                 session,
++                catalog,
+                 fileDialog,
+                 requestExit: () => desktop.Shutdown());
+ 
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+index bb9aeee..b1fec0d 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+@@ -335,6 +335,159 @@
+     <Setter Property="Padding" Value="12,9" />
+   </Style>
+ 
++  <!-- ============ Layout · 仪器库 (.lib-item) ============ -->
++  <Style Selector="Button.libItem">
++    <Setter Property="Background" Value="Transparent" />
++    <Setter Property="BorderThickness" Value="0" />
++    <Setter Property="Padding" Value="0" />
++    <Setter Property="Margin" Value="0,0,0,10" />
++    <Setter Property="Cursor" Value="Hand" />
++    <Setter Property="HorizontalAlignment" Value="Center" />
++    <Setter Property="Template">
++      <ControlTemplate>
++        <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
++          <ContentPresenter Content="{TemplateBinding Content}"
++                            ContentTemplate="{TemplateBinding ContentTemplate}" />
++        </Border>
++      </ControlTemplate>
++    </Setter>
++  </Style>
++
++  <Style Selector="Border.libThumb">
++    <Setter Property="Width" Value="88" />
++    <Setter Property="Height" Value="52" />
++    <Setter Property="Background" Value="{StaticResource Library.ThumbBackground}" />
++    <Setter Property="BorderBrush" Value="{StaticResource Library.ThumbBorder}" />
++    <Setter Property="BorderThickness" Value="1" />
++    <Setter Property="CornerRadius" Value="3" />
++    <Setter Property="ClipToBounds" Value="True" />
++  </Style>
++
++  <Style Selector="Button.libItem:pointerover Border.libThumb">
++    <Setter Property="BorderBrush" Value="{StaticResource Library.ThumbBorderHover}" />
++    <Setter Property="Background" Value="{StaticResource Accent.Wash}" />
++  </Style>
++
++  <Style Selector="TextBlock.libCaption">
++    <Setter Property="FontSize" Value="10" />
++    <Setter Property="Foreground" Value="{StaticResource Text.Heading}" />
++    <Setter Property="TextAlignment" Value="Center" />
++    <Setter Property="TextWrapping" Value="Wrap" />
++    <Setter Property="LineHeight" Value="13" />
++    <Setter Property="Margin" Value="0,3,0,0" />
++  </Style>
++
++  <!-- ============ Layout · 台面 ============ -->
++  <Style Selector="Border.deck">
++    <Setter Property="Background" Value="{StaticResource Deck.Background}" />
++    <Setter Property="BorderBrush" Value="{StaticResource Deck.Border}" />
++    <Setter Property="BorderThickness" Value="1" />
++    <Setter Property="HorizontalAlignment" Value="Left" />
++    <Setter Property="VerticalAlignment" Value="Top" />
++  </Style>
++
++  <Style Selector="Button.deckItem">
++    <Setter Property="Background" Value="{StaticResource DeckItem.Background}" />
++    <Setter Property="BorderBrush" Value="{StaticResource DeckItem.Border}" />
++    <Setter Property="BorderThickness" Value="1" />
++    <Setter Property="Padding" Value="0" />
++    <Setter Property="Cursor" Value="Hand" />
++    <!-- 绕自身中心旋转，与模型里"绕中心的角度"一致 -->
++    <Setter Property="RenderTransformOrigin" Value="50%,50%" />
++    <Setter Property="Template">
++      <ControlTemplate>
++        <Border Background="{TemplateBinding Background}"
++                BorderBrush="{TemplateBinding BorderBrush}"
++                BorderThickness="{TemplateBinding BorderThickness}"
++                ClipToBounds="True">
++          <ContentPresenter Content="{TemplateBinding Content}"
++                            ContentTemplate="{TemplateBinding ContentTemplate}"
++                            HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
++        </Border>
++      </ControlTemplate>
++    </Setter>
++  </Style>
++
++  <Style Selector="Button.deckItem:pointerover">
++    <Setter Property="BorderBrush" Value="{StaticResource Accent.Bright}" />
++  </Style>
++
++  <Style Selector="Button.deckItem.selected">
++    <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
++    <Setter Property="BorderThickness" Value="2" />
++  </Style>
++
++  <Style Selector="TextBlock.deckLabel">
++    <Setter Property="FontSize" Value="10" />
++    <Setter Property="Foreground" Value="{StaticResource Text.Body}" />
++    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
++  </Style>
++
++  <!-- 台面浮动工具条 (.stage-tools) -->
++  <Style Selector="Border.stageTools">
++    <Setter Property="Background" Value="{StaticResource Card.Background}" />
++    <Setter Property="BorderBrush" Value="{StaticResource Panel.Border}" />
++    <Setter Property="BorderThickness" Value="1" />
++    <Setter Property="CornerRadius" Value="4" />
++    <Setter Property="Padding" Value="8,6" />
++  </Style>
++
++  <Style Selector="Button.stageTool">
++    <Setter Property="Background" Value="{StaticResource Card.Background}" />
++    <Setter Property="BorderBrush" Value="{StaticResource Panel.Border}" />
++    <Setter Property="BorderThickness" Value="1" />
++    <Setter Property="CornerRadius" Value="3" />
++    <Setter Property="Height" Value="28" />
++    <Setter Property="MinWidth" Value="30" />
++    <Setter Property="Padding" Value="8,0" />
++    <Setter Property="Cursor" Value="Hand" />
++    <Setter Property="FontSize" Value="{StaticResource Font.Size.Base}" />
++    <Setter Property="Foreground" Value="{StaticResource Text.Body}" />
++    <Setter Property="HorizontalContentAlignment" Value="Center" />
++    <Setter Property="VerticalContentAlignment" Value="Center" />
++    <Setter Property="Template">
++      <ControlTemplate>
++        <Border Background="{TemplateBinding Background}"
++                BorderBrush="{TemplateBinding BorderBrush}"
++                BorderThickness="{TemplateBinding BorderThickness}"
++                CornerRadius="{TemplateBinding CornerRadius}"
++                Padding="{TemplateBinding Padding}">
++          <ContentPresenter Content="{TemplateBinding Content}"
++                            ContentTemplate="{TemplateBinding ContentTemplate}"
++                            HorizontalAlignment="Center" VerticalAlignment="Center" />
++        </Border>
++      </ControlTemplate>
++    </Setter>
++  </Style>
++
++  <Style Selector="Button.stageTool:pointerover">
++    <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
++    <Setter Property="Background" Value="{StaticResource Accent.WashSoft}" />
++  </Style>
++
++  <Style Selector="Button.stageTool:disabled">
++    <Setter Property="Opacity" Value="0.5" />
++  </Style>
++
++  <!-- ============ 属性表单 (.frow / .finput) ============ -->
++  <Style Selector="Grid.formRow">
++    <Setter Property="Margin" Value="0,0,0,8" />
++  </Style>
++
++  <Style Selector="TextBlock.formLabel">
++    <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
++    <Setter Property="Foreground" Value="{StaticResource Text.Heading}" />
++    <Setter Property="VerticalAlignment" Value="Center" />
++  </Style>
++
++  <Style Selector="TextBox.formInput">
++    <Setter Property="Height" Value="26" />
++    <Setter Property="MinHeight" Value="26" />
++    <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
++    <Setter Property="Padding" Value="6,0" />
++    <Setter Property="VerticalContentAlignment" Value="Center" />
++  </Style>
++
+   <!-- ============ 标签 (.badge / .rtag) ============ -->
+   <Style Selector="Border.badge">
+     <Setter Property="Background" Value="{StaticResource RunBar.Background}" />
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/InstrumentShapes.axaml b/src/next/BioFoundry.Next.Desktop/Themes/InstrumentShapes.axaml
+new file mode 100644
+index 0000000..35d485c
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Desktop/Themes/InstrumentShapes.axaml
+@@ -0,0 +1,122 @@
++<ResourceDictionary xmlns="https://github.com/avaloniaui"
++                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
++
++  <!--
++    仪器矢量图形。逐个从设计稿 gbgscheduler.html 的 LIB 内联 SVG 转换而来，
++    坐标系统一是 76×44。
++
++    与其他图标不同：这些是**器物写实图**，配色是仪器自身的（外壳灰、面板蓝、封膜机的酒红），
++    不跟随主题色，所以直接写在 DrawingImage 里而不是走 Tokens。
++    这一点与机械臂标识同理。
++
++    键名规则：Shape.{InstrumentDefinition.ShapeKey}，由 ResourceLookupConverter 拼装。
++
++    矩形转路径：<rect x y w h> → M x,y H x+w V y+h H x Z
++    圆形转路径：<circle cx cy r> → M cx-r,cy A r,r 0 1 1 cx+r,cy A r,r 0 1 1 cx-r,cy Z
++    圆角(rx)在缩略图尺寸下看不出来，一律略去。
++  -->
++
++  <!-- Beckman Biomek i5/i7：机身 + 台面 + 深色移液头 + 侧仓 -->
++  <DrawingImage x:Key="Shape.Biomek">
++    <DrawingGroup>
++      <GeometryDrawing Brush="#e6e6e6" Geometry="M4,6 H72 V36 H4 Z">
++        <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Brush="#f7f7f7" Geometry="M9,11 H35 V31 H9 Z">
++        <GeometryDrawing.Pen><Pen Brush="#b5b5b5" Thickness="1" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Brush="#4a4a4a" Geometry="M39,11 H51 V31 H39 Z" />
++      <GeometryDrawing Brush="#cfcfcf" Geometry="M55,11 H68 V31 H55 Z">
++        <GeometryDrawing.Pen><Pen Brush="#a5a5a5" Thickness="1" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Brush="#c2c2c2" Geometry="M4,36 H72 V40 H4 Z" />
++    </DrawingGroup>
++  </DrawingImage>
++
++  <!-- SPE ATS-100：机身 + 工位 + 深色控制盒 + 转盘 -->
++  <DrawingImage x:Key="Shape.Ats100">
++    <DrawingGroup>
++      <GeometryDrawing Brush="#ededed" Geometry="M6,8 H70 V36 H6 Z">
++        <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Brush="#dcdcdc" Geometry="M12,14 H42 V30 H12 Z">
++        <GeometryDrawing.Pen><Pen Brush="#b5b5b5" Thickness="1" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Brush="#5a5f63" Geometry="M46,14 H64 V30 H46 Z" />
++      <GeometryDrawing Brush="#c6c9cc" Geometry="M51,22 A4,4 0 1 1 59,22 A4,4 0 1 1 51,22 Z" />
++    </DrawingGroup>
++  </DrawingImage>
++
++  <!-- Alleyoop Wasp：机身 + 蓝色顶盖 + 工位 + 侧仓 -->
++  <DrawingImage x:Key="Shape.Wasp">
++    <DrawingGroup>
++      <GeometryDrawing Brush="#e2e2e2" Geometry="M6,12 H64 V32 H6 Z">
++        <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Brush="#5b9bd5" Geometry="M14,6 H30 V16 H14 Z" />
++      <GeometryDrawing Brush="#f7f7f7" Geometry="M34,16 H58 V28 H34 Z">
++        <GeometryDrawing.Pen><Pen Brush="#b5b5b5" Thickness="1" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Brush="#bcbcbc" Geometry="M62,16 H70 V28 H62 Z" />
++    </DrawingGroup>
++  </DrawingImage>
++
++  <!-- Brooks XPeel：蓝色本体（带斜面高光）+ 深色底座 -->
++  <DrawingImage x:Key="Shape.XPeel">
++    <DrawingGroup>
++      <GeometryDrawing Brush="#3d6fc4" Geometry="M14,10 H58 V30 H14 Z" />
++      <GeometryDrawing Brush="#5d8ada" Geometry="M14,10 H58 L44,30 H14 Z" />
++      <GeometryDrawing Brush="#3a3a3a" Geometry="M10,30 H62 V37 H10 Z" />
++      <GeometryDrawing Brush="#dcdcdc" Geometry="M24,32 H48 V35 H24 Z" />
++    </DrawingGroup>
++  </DrawingImage>
++
++  <!-- Peak Robotics 离心机：转子 + 中心轴 + 六个吊篮 -->
++  <DrawingImage x:Key="Shape.Centrifuge">
++    <DrawingGroup>
++      <GeometryDrawing Brush="#a9adb2" Geometry="M21,22 A17,17 0 1 1 55,22 A17,17 0 1 1 21,22 Z">
++        <GeometryDrawing.Pen><Pen Brush="#8b9095" Thickness="1" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Brush="#8a8f94" Geometry="M34,9 A4,4 0 1 1 42,9 A4,4 0 1 1 34,9 Z M45,16 A4,4 0 1 1 53,16 A4,4 0 1 1 45,16 Z M45,28 A4,4 0 1 1 53,28 A4,4 0 1 1 45,28 Z M34,35 A4,4 0 1 1 42,35 A4,4 0 1 1 34,35 Z M23,28 A4,4 0 1 1 31,28 A4,4 0 1 1 23,28 Z M23,16 A4,4 0 1 1 31,16 A4,4 0 1 1 23,16 Z" />
++      <GeometryDrawing Brush="#cfd3d7" Geometry="M31,22 A7,7 0 1 1 45,22 A7,7 0 1 1 31,22 Z" />
++    </DrawingGroup>
++  </DrawingImage>
++
++  <!-- Vertex PF-400 机械臂：立柱 + 底座 + 两侧臂 -->
++  <DrawingImage x:Key="Shape.Pf400">
++    <DrawingGroup>
++      <GeometryDrawing Brush="#ededed" Geometry="M32,4 H44 V30 H32 Z">
++        <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Brush="#dcdcdc" Geometry="M26,30 H50 V38 H26 Z">
++        <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Brush="#e6e6e6" Geometry="M20,8 H32 V14 H20 Z M44,8 H56 V14 H44 Z">
++        <GeometryDrawing.Pen><Pen Brush="#a5a5a5" Thickness="1" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++    </DrawingGroup>
++  </DrawingImage>
++
++  <!-- Thermo Multidrop Combi：蓝色本体 + 斜面 + 深色泵头 -->
++  <DrawingImage x:Key="Shape.Multidrop">
++    <DrawingGroup>
++      <GeometryDrawing Brush="#2f6fc4" Geometry="M10,10 H50 V34 H10 Z" />
++      <GeometryDrawing Brush="#4b8ada" Geometry="M10,10 H50 L36,34 H10 Z" />
++      <GeometryDrawing Brush="#4a4a4a" Geometry="M50,16 H62 V28 H50 Z" />
++    </DrawingGroup>
++  </DrawingImage>
++
++  <!-- Azenta a4S 封膜机：米色机身 + 酒红加热板 + 底座 -->
++  <DrawingImage x:Key="Shape.Sealer">
++    <DrawingGroup>
++      <GeometryDrawing Brush="#efe9e0" Geometry="M16,6 H58 V32 H16 Z">
++        <GeometryDrawing.Pen><Pen Brush="#b8ada0" Thickness="1" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Brush="#8f2b3b" Geometry="M26,12 H48 V26 H26 Z" />
++      <GeometryDrawing Brush="#d8d0c6" Geometry="M12,32 H62 V38 H12 Z">
++        <GeometryDrawing.Pen><Pen Brush="#b8ada0" Thickness="1" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++    </DrawingGroup>
++  </DrawingImage>
++
++</ResourceDictionary>
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
+index 8c84beb..dc0a4fc 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
+@@ -172,10 +172,30 @@
+   <x:Double x:Key="Font.Size.Menu">25</x:Double>
+   <x:Double x:Key="Font.Size.Display">36</x:Double>
+ 
++  <!-- ============ Layout 页 ============ -->
++  <SolidColorBrush x:Key="Library.Background" Color="#f4f4f4" />
++  <SolidColorBrush x:Key="Library.ThumbBackground" Color="{StaticResource Palette.White}" />
++  <SolidColorBrush x:Key="Library.ThumbBorder" Color="#cfcfcf" />
++  <SolidColorBrush x:Key="Library.ThumbBorderHover" Color="{StaticResource Palette.Green400}" />
++
++  <SolidColorBrush x:Key="Stage.Background" Color="{StaticResource Palette.White}" />
++  <!-- 台面本体。浅灰底 + 虚线感的边框，让"台面范围"这件事看得见 -->
++  <SolidColorBrush x:Key="Deck.Background" Color="#fbfbfb" />
++  <SolidColorBrush x:Key="Deck.Border" Color="#c8c8c8" />
++  <SolidColorBrush x:Key="DeckItem.Background" Color="{StaticResource Palette.White}" />
++  <SolidColorBrush x:Key="DeckItem.Border" Color="#b5b5b5" />
++
++  <!-- 警示。用于"尺寸未核实"这类必须说出来但不阻断操作的提示 -->
++  <SolidColorBrush x:Key="Warning.Wash" Color="#fdf6e3" />
++  <SolidColorBrush x:Key="Warning.Border" Color="#e8d9a8" />
++  <SolidColorBrush x:Key="Warning.Foreground" Color="#8a6d1f" />
++
+   <!-- ============ 尺寸 ============ -->
+   <x:Double x:Key="Size.TitleBarHeight">30</x:Double>
+   <x:Double x:Key="Size.MenuBarHeight">52</x:Double>
+   <x:Double x:Key="Size.StartNavWidth">268</x:Double>
+   <x:Double x:Key="Size.StartSideWidth">344</x:Double>
++  <x:Double x:Key="Size.LibraryWidth">104</x:Double>
++  <x:Double x:Key="Size.PropertiesWidth">342</x:Double>
+ 
+ </ResourceDictionary>
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/InstrumentLibraryItemViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/InstrumentLibraryItemViewModel.cs
+new file mode 100644
+index 0000000..bed811b
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/InstrumentLibraryItemViewModel.cs
+@@ -0,0 +1,35 @@
++using System.Windows.Input;
++using BioFoundry.Next.Core.Workcell;
++
++namespace BioFoundry.Next.Desktop.ViewModels.Layout;
++
++/// <summary>仪器库里的一个型号条目。</summary>
++public sealed class InstrumentLibraryItemViewModel
++{
++    public InstrumentLibraryItemViewModel(InstrumentDefinition definition, ICommand placeCommand)
++    {
++        Definition = definition;
++        PlaceCommand = placeCommand;
++    }
++
++    public InstrumentDefinition Definition { get; }
++
++    public string Vendor => Definition.Vendor;
++
++    public string Model => Definition.Model;
++
++    public string ShapeKey => Definition.ShapeKey;
++
++    public string CategoryKey => Definition.Category.ToString();
++
++    public string FootprintText =>
++        $"{Definition.WidthInMillimeters:0} × {Definition.DepthInMillimeters:0} mm";
++
++    /// <summary>尺寸未核实时，提示里要说清楚。</summary>
++    public string ToolTipText => Definition.DimensionsVerified
++        ? $"{Definition.DisplayName}\n占地 {FootprintText}"
++        : $"{Definition.DisplayName}\n占地 {FootprintText}（估算值，未按厂商规格核实）";
++
++    /// <summary>点击放置到台面。拖拽放置留到下一步。</summary>
++    public ICommand PlaceCommand { get; }
++}
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs
+new file mode 100644
+index 0000000..71e8e18
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs
+@@ -0,0 +1,199 @@
++using System.Collections.ObjectModel;
++using BioFoundry.Next.Core.Workcell;
++using BioFoundry.Next.Desktop.Mvvm;
++
++namespace BioFoundry.Next.Desktop.ViewModels.Layout;
++
++/// <summary>Layout 页——台面布局。</summary>
++public sealed class LayoutViewModel : ObservableObject
++{
++    /// <summary>像素每毫米。台面 3000mm 宽时约 900px，正好铺满常见画布。</summary>
++    public const double DefaultScale = 0.3;
++
++    public const double MinScale = 0.08;
++    public const double MaxScale = 1.2;
++
++    private readonly IInstrumentCatalog _catalog;
++    private readonly Dictionary<string, InstrumentDefinition> _definitionsById = new(StringComparer.Ordinal);
++
++    private double _scale = DefaultScale;
++    private PlacedInstrumentViewModel? _selected;
++    private bool _hasLoaded;
++
++    public LayoutViewModel(IInstrumentCatalog catalog)
++    {
++        _catalog = catalog;
++
++        DeleteSelectedCommand = new RelayCommand(DeleteSelected, () => Selected is not null);
++        ZoomInCommand = new RelayCommand(() => Scale *= 1.25);
++        ZoomOutCommand = new RelayCommand(() => Scale /= 1.25);
++        ZoomResetCommand = new RelayCommand(() => Scale = DefaultScale);
++        ClearSelectionCommand = new RelayCommand(() => Selected = null);
++    }
++
++    public Deck Deck { get; } = new();
++
++    public ObservableCollection<InstrumentLibraryItemViewModel> Library { get; } = new();
++
++    public ObservableCollection<PlacedInstrumentViewModel> PlacedInstruments { get; } = new();
++
++    public RelayCommand DeleteSelectedCommand { get; }
++
++    public RelayCommand ZoomInCommand { get; }
++
++    public RelayCommand ZoomOutCommand { get; }
++
++    public RelayCommand ZoomResetCommand { get; }
++
++    public RelayCommand ClearSelectionCommand { get; }
++
++    /// <summary>像素每毫米。改它会重算所有仪器的像素几何。</summary>
++    public double Scale
++    {
++        get => _scale;
++        set
++        {
++            var clamped = Math.Clamp(value, MinScale, MaxScale);
++            if (!Set(ref _scale, clamped))
++            {
++                return;
++            }
++
++            foreach (var instrument in PlacedInstruments)
++            {
++                instrument.ApplyScale(clamped);
++            }
++
++            RaisePropertyChanged(nameof(DeckWidth));
++            RaisePropertyChanged(nameof(DeckHeight));
++            RaisePropertyChanged(nameof(ZoomPercentText));
++        }
++    }
++
++    public double DeckWidth => Deck.WidthInMillimeters * Scale;
++
++    public double DeckHeight => Deck.DepthInMillimeters * Scale;
++
++    public string DeckSizeText => $"{Deck.WidthInMillimeters:0} × {Deck.DepthInMillimeters:0} mm";
++
++    public string ZoomPercentText => $"{Scale / DefaultScale * 100:0}%";
++
++    public PlacedInstrumentViewModel? Selected
++    {
++        get => _selected;
++        set
++        {
++            var previous = _selected;
++            if (!Set(ref _selected, value))
++            {
++                return;
++            }
++
++            if (previous is not null)
++            {
++                previous.IsSelected = false;
++            }
++
++            if (value is not null)
++            {
++                value.IsSelected = true;
++            }
++
++            DeleteSelectedCommand.RaiseCanExecuteChanged();
++            RaisePropertyChanged(nameof(HasSelection));
++        }
++    }
++
++    public bool HasSelection => Selected is not null;
++
++    public bool IsEmpty => _hasLoaded && PlacedInstruments.Count == 0;
++
++    public async Task LoadAsync()
++    {
++        if (_hasLoaded)
++        {
++            return;
++        }
++
++        try
++        {
++            var definitions = await _catalog.GetAllAsync().ConfigureAwait(true);
++
++            Library.Clear();
++            _definitionsById.Clear();
++
++            foreach (var definition in definitions)
++            {
++                _definitionsById[definition.Id] = definition;
++                Library.Add(new InstrumentLibraryItemViewModel(
++                    definition,
++                    new RelayCommand(() => Place(definition))));
++            }
++        }
++        catch (Exception ex)
++        {
++            AppLog.Error("加载仪器目录失败", ex);
++        }
++        finally
++        {
++            _hasLoaded = true;
++            RaisePropertyChanged(nameof(IsEmpty));
++        }
++    }
++
++    /// <summary>
++    /// 把一个型号放到台面上。
++    /// </summary>
++    /// <remarks>
++    /// 落点从台面中心开始，已被占用就沿对角线错开，避免新放的仪器完全盖住旧的。
++    /// 这不是自动布局，只是让"放下去看得见"这件事成立；真正的位置由用户拖或改属性决定。
++    /// </remarks>
++    public void Place(InstrumentDefinition definition)
++    {
++        var left = (Deck.WidthInMillimeters - definition.WidthInMillimeters) / 2;
++        var top = (Deck.DepthInMillimeters - definition.DepthInMillimeters) / 2;
++
++        const double stepInMillimeters = 40;
++        while (Deck.Instruments.Any(i =>
++                   Math.Abs(i.LeftInMillimeters - left) < 1 && Math.Abs(i.TopInMillimeters - top) < 1))
++        {
++            left += stepInMillimeters;
++            top += stepInMillimeters;
++        }
++
++        var model = new PlacedInstrument(Guid.NewGuid(), definition.Id)
++        {
++            InstanceName = Deck.SuggestInstanceName(definition.Model),
++            LeftInMillimeters = Math.Round(left),
++            TopInMillimeters = Math.Round(top)
++        };
++
++        Deck.Instruments.Add(model);
++
++        var viewModel = new PlacedInstrumentViewModel(model, definition, Scale);
++        PlacedInstruments.Add(viewModel);
++        Selected = viewModel;
++
++        RaisePropertyChanged(nameof(IsEmpty));
++        AppLog.Info($"放置仪器 {model.InstanceName} ({definition.Id}) @ {model.LeftInMillimeters},{model.TopInMillimeters} mm");
++    }
++
++    private void DeleteSelected()
++    {
++        if (Selected is not { } target)
++        {
++            return;
++        }
++
++        var model = Deck.Find(target.Id);
++        if (model is not null)
++        {
++            Deck.Instruments.Remove(model);
++        }
++
++        PlacedInstruments.Remove(target);
++        Selected = null;
++
++        RaisePropertyChanged(nameof(IsEmpty));
++    }
++}
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/PlacedInstrumentViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/PlacedInstrumentViewModel.cs
+new file mode 100644
+index 0000000..5c7694c
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/PlacedInstrumentViewModel.cs
+@@ -0,0 +1,137 @@
++using BioFoundry.Next.Core.Workcell;
++using BioFoundry.Next.Desktop.Mvvm;
++
++namespace BioFoundry.Next.Desktop.ViewModels.Layout;
++
++/// <summary>台面画布上的一台仪器。</summary>
++/// <remarks>
++/// 模型里只有毫米，像素只存在于这一层。缩放变化时由 <see cref="ApplyScale"/> 重算，
++/// 不用 MultiBinding + 转换器——那样每个属性都要挂一套转换链，
++/// 出错时也很难查是哪一环。
++/// </remarks>
++public sealed class PlacedInstrumentViewModel : ObservableObject
++{
++    private readonly PlacedInstrument _model;
++    private double _scale;
++    private bool _isSelected;
++
++    public PlacedInstrumentViewModel(PlacedInstrument model, InstrumentDefinition definition, double scale)
++    {
++        _model = model;
++        Definition = definition;
++        _scale = scale;
++
++        _model.PropertyChanged += (_, _) => RaiseGeometryChanged();
++    }
++
++    public InstrumentDefinition Definition { get; }
++
++    public Guid Id => _model.Id;
++
++    public string InstanceName
++    {
++        get => _model.InstanceName;
++        set
++        {
++            if (_model.InstanceName != value)
++            {
++                _model.InstanceName = value;
++                RaisePropertyChanged();
++            }
++        }
++    }
++
++    /// <summary>类别键，界面拼成 <c>Category.{0}</c> 取色条颜色。</summary>
++    public string CategoryKey => Definition.Category.ToString();
++
++    /// <summary>矢量图形键，界面拼成 <c>Shape.{0}</c>。</summary>
++    public string ShapeKey => Definition.ShapeKey;
++
++    /// <summary>占地尺寸未经厂商规格核实。界面要把这件事说出来。</summary>
++    public bool DimensionsUnverified => !Definition.DimensionsVerified;
++
++    // ---- 毫米（权威值，双向绑定到属性面板）----
++
++    public double LeftInMillimeters
++    {
++        get => _model.LeftInMillimeters;
++        set
++        {
++            _model.LeftInMillimeters = value;
++            RaisePropertyChanged();
++        }
++    }
++
++    public double TopInMillimeters
++    {
++        get => _model.TopInMillimeters;
++        set
++        {
++            _model.TopInMillimeters = value;
++            RaisePropertyChanged();
++        }
++    }
++
++    public double RotationInDegrees
++    {
++        get => _model.RotationInDegrees;
++        set
++        {
++            _model.RotationInDegrees = value;
++            RaisePropertyChanged();
++        }
++    }
++
++    public double WidthInMillimeters => Definition.WidthInMillimeters;
++
++    public double DepthInMillimeters => Definition.DepthInMillimeters;
++
++    /// <summary>形如 "1200 × 800 mm"，属性面板与提示上用。</summary>
++    public string FootprintText =>
++        $"{Definition.WidthInMillimeters:0} × {Definition.DepthInMillimeters:0} mm";
++
++    // ---- 像素（由毫米 × 缩放推出，只读）----
++
++    public double Left => _model.LeftInMillimeters * _scale;
++
++    public double Top => _model.TopInMillimeters * _scale;
++
++    public double Width => Definition.WidthInMillimeters * _scale;
++
++    public double Height => Definition.DepthInMillimeters * _scale;
++
++    public bool IsSelected
++    {
++        get => _isSelected;
++        set => Set(ref _isSelected, value);
++    }
++
++    public void ApplyScale(double scale)
++    {
++        if (Math.Abs(_scale - scale) < double.Epsilon)
++        {
++            return;
++        }
++
++        _scale = scale;
++        RaiseGeometryChanged();
++    }
++
++    /// <summary>按毫米平移。拖拽和方向键都走这里，保证模型永远是权威值。</summary>
++    public void MoveBy(double deltaXInMillimeters, double deltaYInMillimeters)
++    {
++        LeftInMillimeters += deltaXInMillimeters;
++        TopInMillimeters += deltaYInMillimeters;
++    }
++
++    private void RaiseGeometryChanged()
++    {
++        RaisePropertyChanged(nameof(Left));
++        RaisePropertyChanged(nameof(Top));
++        RaisePropertyChanged(nameof(Width));
++        RaisePropertyChanged(nameof(Height));
++        RaisePropertyChanged(nameof(LeftInMillimeters));
++        RaisePropertyChanged(nameof(TopInMillimeters));
++        RaisePropertyChanged(nameof(RotationInDegrees));
++    }
++}
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/MainWindowViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/MainWindowViewModel.cs
+index e9a69a0..b16037d 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/MainWindowViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/MainWindowViewModel.cs
+@@ -1,5 +1,6 @@
+ using BioFoundry.Next.Core.Programs;
+ using BioFoundry.Next.Core.Session;
++using BioFoundry.Next.Core.Workcell;
+ using BioFoundry.Next.Desktop.Mvvm;
+ using BioFoundry.Next.Desktop.Navigation;
+ using BioFoundry.Next.Desktop.Services;
+@@ -15,12 +16,14 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
+     public MainWindowViewModel(
+         IProgramLibrary library,
+         IWorkcellSession session,
++        IInstrumentCatalog catalog,
+         IFileDialogService fileDialog,
+         Action requestExit)
+     {
+         _session = session;
+ 
+         Start = new StartViewModel(library, session, this, fileDialog, requestExit);
++        Layout = new LayoutViewModel(catalog);
+ 
+         NavigateCommand = new RelayCommand(
+             parameter =>
+@@ -51,6 +54,8 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
+ 
+     public StartViewModel Start { get; }
+ 
++    public Layout.LayoutViewModel Layout { get; }
++
+     public RelayCommand NavigateCommand { get; }
+ 
+     /// <summary>菜单栏按这个顺序渲染。</summary>
+@@ -78,6 +83,9 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
+     public bool IsRun => Current == AppView.Run;
+     public bool IsAdvanced => Current == AppView.Advanced;
+ 
++    /// <summary>还没实现的页面走统一的占位视图。已实现的页面加进上面的判断后，从这里去掉。</summary>
++    public bool IsPlaceholderView => !IsStart && !IsLayout;
++
+     public string WindowTitle
+     {
+         get
+@@ -95,11 +103,21 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
+ 
+     public string ModeLabel => _session.IsSimulation ? "仿真模式" : "实机模式";
+ 
+-    public void NavigateTo(AppView view) => Current = view;
++    public void NavigateTo(AppView view)
++    {
++        Current = view;
++
++        // 各页的数据按需加载，别在启动时把所有页都拉一遍。
++        // LoadAsync 自己做了幂等，重复导航不会重复加载。
++        if (view == AppView.Layout)
++        {
++            _ = Layout.LoadAsync();
++        }
++    }
+ 
+     private static readonly string[] ViewFlagNames =
+     [
+         nameof(Current), nameof(IsStart), nameof(IsLayout), nameof(IsProcess),
+-        nameof(IsSchedule), nameof(IsRun), nameof(IsAdvanced)
++        nameof(IsSchedule), nameof(IsRun), nameof(IsAdvanced), nameof(IsPlaceholderView)
+     ];
+ }
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
+new file mode 100644
+index 0000000..270ccba
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
+@@ -0,0 +1,199 @@
++<UserControl xmlns="https://github.com/avaloniaui"
++             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
++             x:Class="BioFoundry.Next.Desktop.Views.Layout.LayoutView">
++
++  <!--
++    设计稿 #view-layout：三栏 104 / * / 342。
++
++    这一版（第一刀）做到：仪器库、点击放置、毫米坐标渲染、选中、缩放、属性面板编辑。
++    拖拽放置、旋转手柄、吸附对齐、连接路径留到后面。
++  -->
++
++  <Grid ColumnDefinitions="Auto,*,Auto" Background="{StaticResource Page.Background}">
++
++    <!-- ============ 左栏：仪器库 ============ -->
++    <Border Grid.Column="0" Width="{StaticResource Size.LibraryWidth}"
++            Background="{StaticResource Library.Background}"
++            BorderBrush="{StaticResource Panel.Border}" BorderThickness="0,0,1,0">
++      <ScrollViewer>
++        <ItemsControl ItemsSource="{Binding Library}" Margin="0,6,0,40">
++          <ItemsControl.ItemTemplate>
++            <DataTemplate>
++              <!-- 整块可点，点一下放到台面中心。设计稿 .lib-item -->
++              <Button Classes="libItem" Command="{Binding PlaceCommand}"
++                      ToolTip.Tip="{Binding ToolTipText}">
++                <StackPanel Width="88">
++                  <Border Classes="libThumb">
++                    <Image Width="76" Height="44"
++                           Source="{Binding ShapeKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Shape.{0}'}" />
++                  </Border>
++                  <TextBlock Text="{Binding Vendor}" Classes="libCaption" />
++                  <TextBlock Text="{Binding Model}" Classes="libCaption" FontWeight="Medium" />
++                </StackPanel>
++              </Button>
++            </DataTemplate>
++          </ItemsControl.ItemTemplate>
++        </ItemsControl>
++      </ScrollViewer>
++    </Border>
++
++    <!-- ============ 中栏：台面 ============ -->
++    <Grid Grid.Column="1">
++
++      <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
++                    Background="{StaticResource Stage.Background}">
++        <!-- 点空白处取消选中 -->
++        <Panel Background="Transparent" PointerPressed="OnStagePressed">
++          <Border Classes="deck"
++                  Width="{Binding DeckWidth}" Height="{Binding DeckHeight}"
++                  Margin="40">
++
++            <ItemsControl ItemsSource="{Binding PlacedInstruments}">
++              <ItemsControl.ItemsPanel>
++                <ItemsPanelTemplate>
++                  <Canvas />
++                </ItemsPanelTemplate>
++              </ItemsControl.ItemsPanel>
++
++              <ItemsControl.Styles>
++                <!-- 位置由毫米×缩放算好后直接给像素，这里只负责摆 -->
++                <Style Selector="ItemsControl > ContentPresenter">
++                  <Setter Property="Canvas.Left" Value="{Binding Left}" />
++                  <Setter Property="Canvas.Top" Value="{Binding Top}" />
++                </Style>
++              </ItemsControl.Styles>
++
++              <ItemsControl.ItemTemplate>
++                <DataTemplate>
++                  <Button Classes="deckItem" Classes.selected="{Binding IsSelected}"
++                          Width="{Binding Width}" Height="{Binding Height}"
++                          Click="OnInstrumentClicked"
++                          ToolTip.Tip="{Binding FootprintText}">
++                    <Button.RenderTransform>
++                      <RotateTransform Angle="{Binding RotationInDegrees}" />
++                    </Button.RenderTransform>
++
++                    <Grid RowDefinitions="*,Auto">
++                      <!-- 类别色条压在左边，与流程页的节点卡片保持同一套语言 -->
++                      <Border Grid.Row="0" Grid.RowSpan="2" Width="6"
++                              HorizontalAlignment="Left"
++                              Background="{Binding CategoryKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Category.{0}'}" />
++
++                      <Image Grid.Row="0" Margin="10,6,6,2" Stretch="Uniform"
++                             Source="{Binding ShapeKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Shape.{0}'}" />
++
++                      <TextBlock Grid.Row="1" Text="{Binding InstanceName}"
++                                 Classes="deckLabel" Margin="10,0,6,5" />
++                    </Grid>
++                  </Button>
++                </DataTemplate>
++              </ItemsControl.ItemTemplate>
++            </ItemsControl>
++          </Border>
++        </Panel>
++      </ScrollViewer>
++
++      <!-- 空状态 -->
++      <Border IsVisible="{Binding IsEmpty}" IsHitTestVisible="False"
++              HorizontalAlignment="Center" VerticalAlignment="Center">
++        <StackPanel Spacing="6" MaxWidth="380">
++          <TextBlock Classes="section" Text="台面还是空的" HorizontalAlignment="Center" />
++          <TextBlock Classes="note" TextAlignment="Center"
++                     Text="从左边仪器库点一个型号，它会落在台面中心。位置和角度可以在右侧面板里改。" />
++        </StackPanel>
++      </Border>
++
++      <!-- 左下角浮动工具条。设计稿 .stage-tools -->
++      <Border Classes="stageTools" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12">
++        <StackPanel Orientation="Horizontal" Spacing="8">
++          <Button Classes="stageTool" Command="{Binding ZoomOutCommand}" Content="−" ToolTip.Tip="缩小" />
++          <Button Classes="stageTool" Command="{Binding ZoomResetCommand}"
++                  Content="{Binding ZoomPercentText}" Width="58" ToolTip.Tip="恢复默认缩放" />
++          <Button Classes="stageTool" Command="{Binding ZoomInCommand}" Content="+" ToolTip.Tip="放大" />
++          <TextBlock Text="{Binding DeckSizeText}" Classes="micro" VerticalAlignment="Center"
++                     Margin="8,0,4,0" />
++        </StackPanel>
++      </Border>
++
++    </Grid>
++
++    <!-- ============ 右栏：属性 ============ -->
++    <Border Grid.Column="2" Width="{StaticResource Size.PropertiesWidth}"
++            Background="{StaticResource Panel.Background}"
++            BorderBrush="{StaticResource Panel.BorderStrong}" BorderThickness="1,0,0,0">
++      <Grid RowDefinitions="*,Auto">
++
++        <ScrollViewer Grid.Row="0">
++          <StackPanel Margin="18,14,18,12">
++
++            <!-- 没选中时说明这里会出现什么，不要留一片空白 -->
++            <StackPanel IsVisible="{Binding !HasSelection}" Spacing="6">
++              <TextBlock Classes="section" Text="属性" HorizontalAlignment="Center" />
++              <TextBlock Classes="note" TextAlignment="Center"
++                         Text="在台面上选中一台仪器，这里会显示它的名称、位置和角度。" />
++            </StackPanel>
++
++            <StackPanel IsVisible="{Binding HasSelection}" DataContext="{Binding Selected}">
++
++              <TextBlock Classes="section" Text="{Binding InstanceName}"
++                         HorizontalAlignment="Center" Margin="0,0,0,2" />
++              <TextBlock Classes="note" TextAlignment="Center"
++                         Text="{Binding Definition.DisplayName}" Margin="0,0,0,14" />
++
++              <Border Height="1" Background="{StaticResource Divider}" Margin="0,0,0,14" />
++
++              <Grid Classes="formRow" ColumnDefinitions="118,*">
++                <TextBlock Grid.Column="0" Classes="formLabel" Text="名称" />
++                <TextBox Grid.Column="1" Classes="formInput" Text="{Binding InstanceName}" />
++              </Grid>
++
++              <Grid Classes="formRow" ColumnDefinitions="118,*">
++                <TextBlock Grid.Column="0" Classes="formLabel" Text="横向位置 (mm)" />
++                <TextBox Grid.Column="1" Classes="formInput" Text="{Binding LeftInMillimeters}" />
++              </Grid>
++
++              <Grid Classes="formRow" ColumnDefinitions="118,*">
++                <TextBlock Grid.Column="0" Classes="formLabel" Text="纵向位置 (mm)" />
++                <TextBox Grid.Column="1" Classes="formInput" Text="{Binding TopInMillimeters}" />
++              </Grid>
++
++              <Grid Classes="formRow" ColumnDefinitions="118,*">
++                <TextBlock Grid.Column="0" Classes="formLabel" Text="旋转角 (°)" />
++                <TextBox Grid.Column="1" Classes="formInput" Text="{Binding RotationInDegrees}" />
++              </Grid>
++
++              <Border Height="1" Background="{StaticResource Divider}" Margin="0,10,0,14" />
++
++              <Grid Classes="formRow" ColumnDefinitions="118,*">
++                <TextBlock Grid.Column="0" Classes="formLabel" Text="占地" />
++                <TextBlock Grid.Column="1" Classes="body" Text="{Binding FootprintText}"
++                           VerticalAlignment="Center" />
++              </Grid>
++
++              <!-- 尺寸是估的就必须说出来。台面布局的意义全在尺寸真实上。 -->
++              <Border IsVisible="{Binding DimensionsUnverified}"
++                      Background="{StaticResource Warning.Wash}"
++                      BorderBrush="{StaticResource Warning.Border}" BorderThickness="1"
++                      CornerRadius="3" Padding="10" Margin="0,8,0,0">
++                <TextBlock Classes="note" Foreground="{StaticResource Warning.Foreground}"
++                           Text="占地尺寸是估算值，未按厂商规格核实。核实前不要据此判断能否摆得下。" />
++              </Border>
++
++            </StackPanel>
++          </StackPanel>
++        </ScrollViewer>
++
++        <!-- 底部工具条。设计稿 .props-foot -->
++        <Border Grid.Row="1" BorderBrush="{StaticResource Panel.BorderStrong}" BorderThickness="0,1,0,0"
++                Padding="18,12,18,14">
++          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="12">
++            <Button Classes="stageTool" Command="{Binding DeleteSelectedCommand}"
++                    Content="删除" Width="72" ToolTip.Tip="从台面移除选中的仪器" />
++          </StackPanel>
++        </Border>
++
++      </Grid>
++    </Border>
++
++  </Grid>
++</UserControl>
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml.cs b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml.cs
+new file mode 100644
+index 0000000..21a7ee1
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml.cs
+@@ -0,0 +1,41 @@
++using Avalonia.Controls;
++using Avalonia.Input;
++using Avalonia.Interactivity;
++using Avalonia.Markup.Xaml;
++using BioFoundry.Next.Desktop.ViewModels.Layout;
++
++namespace BioFoundry.Next.Desktop.Views.Layout;
++
++public partial class LayoutView : UserControl
++{
++    public LayoutView() => InitializeComponent();
++
++    private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
++
++    private LayoutViewModel? Model => DataContext as LayoutViewModel;
++
++    /// <summary>点中一台仪器就选中它。</summary>
++    /// <remarks>
++    /// 用 Click 而不是 PointerPressed，是为了让按钮自己处理键盘激活（空格/回车），
++    /// 保住无障碍可达性。
++    /// </remarks>
++    private void OnInstrumentClicked(object? sender, RoutedEventArgs e)
++    {
++        if (sender is Button { DataContext: PlacedInstrumentViewModel instrument } && Model is { } model)
++        {
++            model.Selected = instrument;
++        }
++
++        // 不让事件继续冒到台面空白区，否则刚选中就被清掉。
++        e.Handled = true;
++    }
++
++    /// <summary>点台面空白处取消选中。</summary>
++    private void OnStagePressed(object? sender, PointerPressedEventArgs e)
++    {
++        if (!e.Handled && Model is { } model)
++        {
++            model.Selected = null;
++        }
++    }
++}
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/MainWindow.axaml b/src/next/BioFoundry.Next.Desktop/Views/MainWindow.axaml
+index c7ab4c0..558bc00 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/MainWindow.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/MainWindow.axaml
+@@ -2,6 +2,7 @@
+         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+         xmlns:shell="clr-namespace:BioFoundry.Next.Desktop.Views.Shell"
+         xmlns:start="clr-namespace:BioFoundry.Next.Desktop.Views.Start"
++        xmlns:layout="clr-namespace:BioFoundry.Next.Desktop.Views.Layout"
+         x:Class="BioFoundry.Next.Desktop.Views.MainWindow"
+         Title="{Binding WindowTitle}"
+         Width="1440" Height="900"
+@@ -51,7 +52,11 @@
+         <start:StartView DataContext="{Binding Start}" />
+       </Panel>
+ 
+-      <ContentControl IsVisible="{Binding !IsStart}">
++      <Panel IsVisible="{Binding IsLayout}">
++        <layout:LayoutView DataContext="{Binding Layout}" />
++      </Panel>
++
++      <ContentControl IsVisible="{Binding IsPlaceholderView}">
+         <Border Background="{StaticResource Page.Background}">
+           <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10" MaxWidth="520">
+             <TextBlock Classes="section" HorizontalAlignment="Center"
+-- 
+2.43.0
+

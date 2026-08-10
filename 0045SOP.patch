@@ -1,0 +1,94 @@
+From 30d8265627d34a0116629b52188d39e861555e8b Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 9 Aug 2026 15:53:09 +0000
+Subject: [PATCH] =?UTF-8?q?SOP=20=E5=8A=A8=E8=AF=8D=E5=86=99=E6=AD=BB?=
+ =?UTF-8?q?=E4=BA=94=E8=A1=8C=EF=BC=9B=E6=BB=9A=E5=8A=A8=E6=9D=A1=E4=B8=8D?=
+ =?UTF-8?q?=E5=86=8D=E8=87=AA=E5=8A=A8=E9=9A=90=E8=97=8F?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+上一版用 2:1 比例分高度，窗口一高照样是七行——「最多五行」是个上限，
+上限不能跟着窗口大小浮动。改成写死：
+
+  5 行 = 5 × 82（卡片 80 + 上下 margin 各 1）+ ItemsControl 的 6/10 = 426
+
+用 MaxHeight 不用 Height：动词少于十五个时按内容收，不留一个空框。
+剩下的高度归逻辑指令（星号行），宏任务库仍是 Auto + MaxHeight。
+
+滚动条一直看不见，是因为 Fluent 默认空闲时把它淡成一根细线、悬停才显形。
+三个 ScrollViewer 都加上 AllowAutoHide="False"——"下面还有"这件事
+得一眼看见，而不是等鼠标碰上去才知道。样式仍走 0042 的全局那份。
+
+AllowAutoHide 这个属性名我编译不了、验证不掉。写在页面上而不是
+Controls.axaml 里，就是为了万一名字不对时只塌这一页，
+不至于整份样式表加载失败把全app 的皮都掀了。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../Views/Recipe/RecipeView.axaml             | 26 ++++++++++++++-----
+ 1 file changed, 19 insertions(+), 7 deletions(-)
+
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
+index b2c1c57..81bad02 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
+@@ -28,12 +28,16 @@
+         而且滚到中间时三个标题全跑出视野，不知道自己在哪一类里。
+         分组本来就是为了快速定位，把它滚走等于把分组取消了。
+ 
+-        份额 2 : 1 : Auto。原型只有两段、各 flex:1，上面那段正好五行；
+-        我们多了一段逻辑指令，所以给动词双份，把"上面五行"保住。
+-        宏任务库用 Auto + MaxHeight：没有宏任务时收成 0 不占地方，
+-        有的时候按内容长，最多两行。
++        SOP 动词这一段是**写死的五行**，不是按比例分。
++        按比例分的话，窗口一高就变七行、八行——"最多五行"是个上限，
++        上限不能跟着窗口大小浮动。
++        五行 = 5 × 82（卡片 80 + 上下 margin 各 1）+ ItemsControl 的 6/10 = 426。
++        用 MaxHeight 不用 Height：动词少于十五个的时候按内容收，不留空框。
++
++        剩下的高度给逻辑指令（星号行）。宏任务库用 Auto + MaxHeight：
++        没有宏任务时收成 0 不占地方，有的时候按内容长，最多两行。
+       -->
+-      <Grid RowDefinitions="Auto,2*,Auto,1*,Auto,Auto">
++      <Grid RowDefinitions="Auto,Auto,Auto,*,Auto,Auto">
+ 
+             <!-- SOP 动词：对物料做什么 -->
+             <Border Grid.Row="0" Classes="groupBar">
+@@ -42,7 +46,13 @@
+                 <TextBlock Grid.Column="1" Text="{Binding Tasks.Count}" Classes="groupCount" />
+               </Grid>
+             </Border>
+-            <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled"
++            <!--
++              AllowAutoHide="False"：Fluent 默认让滚动条空闲时淡成一根细线、
++              悬停才显形。这里要它一直在——"下面还有"这件事得一眼看见，
++              而不是等鼠标碰上去才知道。
++            -->
++            <ScrollViewer Grid.Row="1" MaxHeight="426" AllowAutoHide="False"
++                          HorizontalScrollBarVisibility="Disabled"
+                           VerticalScrollBarVisibility="Auto">
+             <ItemsControl ItemsSource="{Binding Tasks}" Margin="6,6,6,10">
+               <ItemsControl.ItemsPanel>
+@@ -76,7 +86,8 @@
+                 <TextBlock Grid.Column="1" Text="{Binding LogicTasks.Count}" Classes="groupCount" />
+               </Grid>
+             </Border>
+-            <ScrollViewer Grid.Row="3" HorizontalScrollBarVisibility="Disabled"
++            <ScrollViewer Grid.Row="3" AllowAutoHide="False"
++                          HorizontalScrollBarVisibility="Disabled"
+                           VerticalScrollBarVisibility="Auto">
+             <ItemsControl ItemsSource="{Binding LogicTasks}" Margin="6,6,6,10">
+               <ItemsControl.ItemsPanel>
+@@ -111,6 +122,7 @@
+                 </Grid>
+             </Border>
+             <ScrollViewer Grid.Row="5" IsVisible="{Binding HasMacros}" MaxHeight="180"
++                          AllowAutoHide="False"
+                           HorizontalScrollBarVisibility="Disabled"
+                           VerticalScrollBarVisibility="Auto">
+               <ItemsControl ItemsSource="{Binding Macros}" Margin="6,6,6,16">
+-- 
+2.43.0
+

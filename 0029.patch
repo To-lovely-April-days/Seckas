@@ -1,0 +1,2152 @@
+From 5bd44be7a5704bd841980b363f4985a4d63fcb94 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 9 Aug 2026 09:58:10 +0000
+Subject: [PATCH] =?UTF-8?q?=E9=A2=86=E5=9F=9F=E4=BB=8E=E7=94=9F=E7=89=A9?=
+ =?UTF-8?q?=E6=9D=BF=E5=A4=84=E7=90=86=E8=BD=AC=E5=90=91=E5=8C=96=E5=AD=A6?=
+ =?UTF-8?q?=E5=90=88=E6=88=90?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+方向变更：目标不再是生命科学的板处理，而是全自动化学（批式 + 流动）。
+GBG 继续作为驱动架构与死锁处理的参照，但它的板中心模型整体换掉。
+
+先说一个查证结果：**死锁预防算法不在我们拿到的代码里**。
+DeadlockBase 的 DeadlockWillOccur / DeadlockHasOccurred 两个方法都是
+throw new NotImplementedException()，全仓没有任何子类；规则通过
+BootStrapper.GetInstances<DeadlockBase>() 从 MEF 容器加载，来自 BioSero
+的驱动程序集。我们拿到的是插件框架，不是算法。框架本身是三段式：
+前瞻拒绝（WillInduceDeadlock）+ 超时检测 + 找恢复仪器暂存打破循环。
+
+那套解法对化学基本不能移植：反应中的容器不能像板子那样挪到暂存位等资源。
+没有恢复动作，就必须只靠预防，而且可行性要在开跑前验证完——
+从"检测-恢复"转向"预留-验证"。这一刀先把模型里的位置留出来。
+
+新增
+- StepTiming / TimingTolerance：时序约束分级。
+  Flexible 可随调度器挪、Bounded 越限报警但批次能救、
+  Critical 排不进去就不许开跑。GBG 的 HoldDurationRange 只有第一种语义，
+  而化学里"0°C 下 30 分钟滴完"超时是放热失控，不是吞吐下降
+- OperationShape：Discrete / Hold / Ramp。GBG 的步骤全是原子动作，
+  化学里滴加、升温、保温是带设定值轨迹的持续过程
+- ProcessOperation.RequiresSafeStateOnFault：这一步失败必须自动进安全态，
+  不能"暂停并弹窗问操作员"——等人来看的那几十秒就是事故
+
+改名（趁没有客户、没有发布过方法文件）
+- PlateProcess → ProcessSequence，并增加 ProcessSubjectKind（Vessel / FlowPath）
+  区分批式与流动。两者共用有序步骤列表，但调度器的资源占用推理完全不同
+- Labware → VesselSpec
+- InstrumentCategory 整套换成化学硬件：反应位/温控/加料/称量/过滤/浓缩，
+  流动的输液泵/盘管/背压/阀，以及共用的存储/分析/机械臂/移液
+- SOP 动词整套换成：搅拌、置换惰性气氛、回流、升降温、保温、加料、滴加、
+  淬灭、称量、过滤、浓缩、泵送、停留反应、设定背压、切换流路、取料、存回、
+  分液取样、在线分析、等待条件、运行过程
+
+仪器图形从写实改成示意线稿：还没有确定的硬件清单，画得越像越会让人
+以为软件已经认识这台设备。拿到实际型号后再补写实图。
+
+内置目录与 SOP 动词都是按化学常识写的，不对应任何厂商，也不是从 AutoSuite
+抄的——那份资料我们还没有。拿到之后要逐条比对，差异处以它为准。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../BuiltInProcessOperationCatalog.cs         | 228 +++++++++++++-----
+ .../Processes/PlateProcess.cs                 | 128 ----------
+ .../Processes/ProcessOperation.cs             |  89 +++++--
+ .../Processes/ProcessSequence.cs              | 158 ++++++++++++
+ .../Processes/ProcessStep.cs                  |  16 +-
+ .../Processes/StepTiming.cs                   |  86 +++++++
+ .../Processes/WorkcellProcess.cs              |  38 +--
+ .../Programs/JsonProgramStore.cs              |  22 +-
+ .../Programs/ProgramDocument.cs               |  15 +-
+ .../Workcell/BuiltInInstrumentCatalog.cs      | 209 +++++++++++-----
+ .../Workcell/InstrumentCategory.cs            |  99 ++++++--
+ .../Themes/InstrumentShapes.axaml             | 205 +++++++++++-----
+ .../Themes/Tokens.axaml                       |  28 ++-
+ ...ewModel.cs => ProcessSequenceViewModel.cs} |  35 ++-
+ .../Process/ProcessStepViewModel.cs           |  22 +-
+ .../ViewModels/Process/ProcessViewModel.cs    |  38 +--
+ .../ViewModels/StartViewModel.cs              |   4 +-
+ .../Views/Process/ProcessView.axaml           |  20 +-
+ 18 files changed, 995 insertions(+), 445 deletions(-)
+ delete mode 100644 src/next/BioFoundry.Next.Core/Processes/PlateProcess.cs
+ create mode 100644 src/next/BioFoundry.Next.Core/Processes/ProcessSequence.cs
+ create mode 100644 src/next/BioFoundry.Next.Core/Processes/StepTiming.cs
+ rename src/next/BioFoundry.Next.Desktop/ViewModels/Process/{PlateProcessViewModel.cs => ProcessSequenceViewModel.cs} (52%)
+
+diff --git a/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs b/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs
+index aa54488..b7730b8 100644
+--- a/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs
++++ b/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs
+@@ -3,113 +3,225 @@ using BioFoundry.Next.Core.Workcell;
+ namespace BioFoundry.Next.Core.Processes;
+ 
+ /// <summary>
+-/// 内置的流程操作目录。
++/// 内置的 SOP 动词目录。
+ /// </summary>
+ /// <remarks>
+-/// 操作名取自 GBG 2015 用户手册与设计稿里出现过的那些
+-/// （Get From Hotel / Peel / Run Sequence / Seal / Put In Hotel / Incubate / Hold /
+-/// Run Protocol / Run Procedure）。**没有出现过的一律不编**——
+-/// 编出来的操作名会让人以为驱动支持，实际跑起来才发现没有。
++/// 这一份是**按化学 SOP 的常识写的，不是从任何一家软件抄的**——
++/// AutoSuite 的资料我们还没有，等拿到之后要逐条比对它的模块划分，
++/// 差异处以它为准（它经过了真实产线的检验，我们的没有）。
+ ///
+-/// 驱动层还原之后这个类整体让位给"从驱动读操作清单"，接口不变。
++/// 收录标准：能对应到 SOP 里一句话的动作。凑数的、听起来专业但说不清
++/// 什么时候用的，一律不收——编出来的操作会让人以为设备支持，跑起来才发现没有。
+ /// </remarks>
+ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+ {
+     private static readonly ProcessOperation[] All =
+     [
+-        // ---- 板存储（转盘、板架）----
++        // ==================== 反应位 ====================
+         new()
+         {
+-            Id = "storage.get-from-hotel",
+-            DisplayName = "Get From Hotel",
+-            Category = InstrumentCategory.Storage,
+-            Description = "从板架/转盘取一块板，作为这条流程的起点",
+-            IsSource = true
++            Id = "reactor.stir",
++            DisplayName = "搅拌",
++            Category = InstrumentCategory.Reactor,
++            Description = "按设定转速搅拌一段时间",
++            Shape = OperationShape.Hold
+         },
+         new()
+         {
+-            Id = "storage.put-in-hotel",
+-            DisplayName = "Put In Hotel",
+-            Category = InstrumentCategory.Storage,
+-            Description = "把板放回板架/转盘，作为这条流程的终点",
+-            IsDestination = true
++            Id = "reactor.inert",
++            DisplayName = "置换惰性气氛",
++            Category = InstrumentCategory.Reactor,
++            Description = "抽真空—充惰气循环，把容器内的空气换掉",
++            Shape = OperationShape.Discrete,
++            // 惰性气氛没建立起来就往下走，后面的步骤可能直接是事故。
++            DefaultTolerance = TimingTolerance.Critical,
++            RequiresSafeStateOnFault = true
+         },
+         new()
+         {
+-            Id = "storage.hold",
+-            DisplayName = "Hold",
+-            Category = InstrumentCategory.Storage,
+-            Description = "把板暂存在这里，等待某个条件满足后再往下走"
++            Id = "reactor.reflux",
++            DisplayName = "回流",
++            Category = InstrumentCategory.Reactor,
++            Description = "在溶剂沸点维持回流一段时间",
++            Shape = OperationShape.Hold,
++            RequiresSafeStateOnFault = true
+         },
+ 
+-        // ---- 孵箱 ----
++        // ==================== 温控 ====================
++        new()
++        {
++            Id = "thermal.ramp",
++            DisplayName = "升降温",
++            Category = InstrumentCategory.Thermal,
++            Description = "按设定速率把反应位调到目标温度",
++            Shape = OperationShape.Ramp,
++            RequiresSafeStateOnFault = true
++        },
+         new()
+         {
+-            Id = "incubator.incubate",
+-            DisplayName = "Incubate",
+-            Category = InstrumentCategory.Incubator,
+-            Description = "在设定温度与时长下孵育"
++            Id = "thermal.hold",
++            DisplayName = "保温",
++            Category = InstrumentCategory.Thermal,
++            Description = "在目标温度维持一段时间",
++            Shape = OperationShape.Hold,
++            RequiresSafeStateOnFault = true
+         },
+ 
+-        // ---- 移液工作站 ----
++        // ==================== 加料 ====================
+         new()
+         {
+-            Id = "liquid-handler.run-sequence",
+-            DisplayName = "Run Sequence",
+-            Category = InstrumentCategory.LiquidHandler,
+-            Description = "运行工作站上的一段既有序列"
++            Id = "dosing.add",
++            DisplayName = "加料",
++            Category = InstrumentCategory.Dosing,
++            Description = "一次性加入设定量的液体或固体",
++            Shape = OperationShape.Discrete
++        },
++        new()
++        {
++            Id = "dosing.dropwise",
++            DisplayName = "滴加",
++            Category = InstrumentCategory.Dosing,
++            Description = "按设定速率缓慢加入。速率可以由温度反馈调节",
++            Shape = OperationShape.Ramp,
++            // 「0°C 下 30 分钟滴完」这类要求超时不是慢一点，是放热失控。
++            DefaultTolerance = TimingTolerance.Critical,
++            RequiresSafeStateOnFault = true
++        },
++        new()
++        {
++            Id = "dosing.quench",
++            DisplayName = "淬灭",
++            Category = InstrumentCategory.Dosing,
++            Description = "加入淬灭剂终止反应",
++            Shape = OperationShape.Ramp,
++            DefaultTolerance = TimingTolerance.Critical,
++            RequiresSafeStateOnFault = true
+         },
+ 
+-        // ---- 洗板机 ----
++        // ==================== 称量 ====================
+         new()
+         {
+-            Id = "washer.run-protocol",
+-            DisplayName = "Run Protocol",
+-            Category = InstrumentCategory.Washer,
+-            Description = "运行洗板机上的一个既有程序"
++            Id = "balance.weigh",
++            DisplayName = "称量",
++            Category = InstrumentCategory.Balance,
++            Description = "称重并记录，用于重量法配料与物料衡算",
++            Shape = OperationShape.Discrete,
++            DefaultTolerance = TimingTolerance.Flexible
+         },
+ 
+-        // ---- 揭膜 / 封膜 ----
++        // ==================== 后处理 ====================
+         new()
+         {
+-            Id = "peeler.peel",
+-            DisplayName = "Peel",
+-            Category = InstrumentCategory.Peeler,
+-            Description = "揭掉封膜"
++            Id = "filtration.filter",
++            DisplayName = "过滤",
++            Category = InstrumentCategory.Filtration,
++            Description = "过滤并按需洗涤滤饼",
++            Shape = OperationShape.Hold
+         },
+         new()
+         {
+-            Id = "sealer.seal",
+-            DisplayName = "Seal",
+-            Category = InstrumentCategory.Sealer,
+-            Description = "给板封膜"
++            Id = "evaporation.concentrate",
++            DisplayName = "浓缩",
++            Category = InstrumentCategory.Evaporation,
++            Description = "减压蒸除溶剂至设定条件",
++            Shape = OperationShape.Hold
+         },
+ 
+-        // ---- 分液 ----
++        // ==================== 流动化学 ====================
++        new()
++        {
++            Id = "flow.pump",
++            DisplayName = "泵送",
++            Category = InstrumentCategory.FlowPump,
++            Description = "按设定流量输送物料。流量可以爬坡",
++            Shape = OperationShape.Ramp,
++            RequiresSafeStateOnFault = true
++        },
+         new()
+         {
+-            Id = "dispenser.dispense",
+-            DisplayName = "Dispense",
+-            Category = InstrumentCategory.Dispenser,
+-            Description = "按设定体积分液"
++            Id = "flow.residence",
++            DisplayName = "停留反应",
++            Category = InstrumentCategory.FlowReactor,
++            Description = "在设定温度下维持停留时间。停留时间由流量与反应器体积决定",
++            Shape = OperationShape.Hold,
++            DefaultTolerance = TimingTolerance.Critical,
++            RequiresSafeStateOnFault = true
++        },
++        new()
++        {
++            Id = "flow.backpressure",
++            DisplayName = "设定背压",
++            Category = InstrumentCategory.BackPressure,
++            Description = "维持流路压力，决定溶剂能否过热运行",
++            Shape = OperationShape.Hold,
++            RequiresSafeStateOnFault = true
++        },
++        new()
++        {
++            Id = "flow.switch",
++            DisplayName = "切换流路",
++            Category = InstrumentCategory.Valve,
++            Description = "把流路切到指定通道，例如从放空切到收集",
++            Shape = OperationShape.Discrete,
++            DefaultTolerance = TimingTolerance.Critical
++        },
++
++        // ==================== 存储与转移 ====================
++        new()
++        {
++            Id = "storage.take",
++            DisplayName = "取料",
++            Category = InstrumentCategory.Storage,
++            Description = "从料架取一个容器或一份试剂，作为这条工序的起点",
++            Shape = OperationShape.Discrete,
++            DefaultTolerance = TimingTolerance.Flexible,
++            IsEntry = true
++        },
++        new()
++        {
++            Id = "storage.store",
++            DisplayName = "存回",
++            Category = InstrumentCategory.Storage,
++            Description = "把容器放回料架，作为这条工序的终点",
++            Shape = OperationShape.Discrete,
++            DefaultTolerance = TimingTolerance.Flexible,
++            IsExit = true
++        },
++        new()
++        {
++            Id = "transfer.aliquot",
++            DisplayName = "分液取样",
++            Category = InstrumentCategory.LiquidTransfer,
++            Description = "按体积转移一份液体，常用于取样送分析",
++            Shape = OperationShape.Discrete
+         },
+ 
+-        // ---- 读板 ----
++        // ==================== 分析 ====================
+         new()
+         {
+-            Id = "reader.read",
+-            DisplayName = "Read",
+-            Category = InstrumentCategory.Reader,
+-            Description = "读板并输出数据"
++            Id = "analytical.sample",
++            DisplayName = "在线分析",
++            Category = InstrumentCategory.Analytical,
++            Description = "取样并送分析仪，结果可用于判断反应是否到终点",
++            Shape = OperationShape.Discrete
+         },
+ 
+-        // ---- 不绑定仪器的工作流步骤 ----
++        // ==================== 不绑定硬件 ====================
++        new()
++        {
++            Id = "workflow.wait-until",
++            DisplayName = "等待条件",
++            Category = InstrumentCategory.Misc,
++            Description = "等到某个条件满足再往下走，例如分析结果达标或温度回落",
++            Shape = OperationShape.Hold
++        },
+         new()
+         {
+             Id = "workflow.run-procedure",
+-            DisplayName = "Run Procedure",
++            DisplayName = "运行过程",
+             Category = InstrumentCategory.Misc,
+-            Description = "运行一段自定义过程。复杂逻辑在 Advanced 页里编辑"
++            Description = "运行一段自定义过程。复杂逻辑在 Advanced 页里编辑",
++            Shape = OperationShape.Discrete
+         }
+     ];
+ 
+diff --git a/src/next/BioFoundry.Next.Core/Processes/PlateProcess.cs b/src/next/BioFoundry.Next.Core/Processes/PlateProcess.cs
+deleted file mode 100644
+index af2a4f5..0000000
+--- a/src/next/BioFoundry.Next.Core/Processes/PlateProcess.cs
++++ /dev/null
+@@ -1,128 +0,0 @@
+-using System.Collections.ObjectModel;
+-using System.Collections.Specialized;
+-using System.ComponentModel;
+-
+-namespace BioFoundry.Next.Core.Processes;
+-
+-/// <summary>板流程的种类。</summary>
+-/// <remarks>
+-/// 手册第 7 页：Startup 和 Shutdown 是「special type of Plate Process」——
+-/// 它们是板流程，只是执行时机特殊（一次性，分别在运行开始和结束时跑）。
+-/// 做成同一个类加一个种类字段，而不是三个类：它们的内容结构完全一样，
+-/// 分成三个类会让"往里加一步"这件事写三遍。
+-/// </remarks>
+-public enum PlateProcessKind
+-{
+-    /// <summary>普通板流程。手册：「This is where most of the 'Work' is performed」。</summary>
+-    Plate,
+-
+-    /// <summary>启动流程。初始化、QC 板、库存配置这类一次性任务。</summary>
+-    Startup,
+-
+-    /// <summary>收尾流程。</summary>
+-    Shutdown
+-}
+-
+-/// <summary>
+-/// 一条板流程——流程页里的一列。
+-/// </summary>
+-/// <remarks>
+-/// 手册的定义：「Defines the broad set of actions taken on each plate.
+-/// If two stacks of plates experience a different set of actions,
+-/// they should go through two different plate processes.」
+-/// 也就是说列数由"板子经历的动作是否相同"决定，不是由板子数量决定。
+-/// </remarks>
+-public sealed class PlateProcess
+-{
+-    private string _name;
+-    private string _labware = "Default";
+-
+-    public PlateProcess(Guid id, string name, PlateProcessKind kind = PlateProcessKind.Plate)
+-    {
+-        Id = id;
+-        _name = name;
+-        Kind = kind;
+-
+-        Steps.CollectionChanged += OnStepsChanged;
+-    }
+-
+-    public Guid Id { get; }
+-
+-    public PlateProcessKind Kind { get; }
+-
+-    /// <summary>列头显示的名字，例如「384 MTP」「Drug Plate」。</summary>
+-    public string Name
+-    {
+-        get => _name;
+-        set
+-        {
+-            if (_name == value)
+-            {
+-                return;
+-            }
+-
+-            _name = value;
+-            Changed?.Invoke(this, EventArgs.Empty);
+-        }
+-    }
+-
+-    /// <summary>
+-    /// 耗材类型。
+-    /// </summary>
+-    /// <remarks>
+-    /// 目前只是一个字符串。真正的耗材库（孔数、高度、盖子）要等驱动层还原后才有，
+-    /// 在那之前不要编一个假的下拉列表——用户会以为选了就生效。
+-    /// </remarks>
+-    public string Labware
+-    {
+-        get => _labware;
+-        set
+-        {
+-            if (_labware == value)
+-            {
+-                return;
+-            }
+-
+-            _labware = value;
+-            Changed?.Invoke(this, EventArgs.Empty);
+-        }
+-    }
+-
+-    public ObservableCollection<ProcessStep> Steps { get; } = new();
+-
+-    /// <summary>这条流程里任何东西变了都会触发。往上一路冒到方法的标脏。</summary>
+-    public event EventHandler? Changed;
+-
+-    /// <summary>启动/收尾流程不能删，也不该显示删除入口。</summary>
+-    public bool IsRemovable => Kind == PlateProcessKind.Plate;
+-
+-    private void OnStepsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+-    {
+-        // Reset 拿不到被移走的项，只能整表重挂。重复 -= 是安全的，不会累积订阅。
+-        if (e.Action == NotifyCollectionChangedAction.Reset)
+-        {
+-            foreach (var step in Steps)
+-            {
+-                step.PropertyChanged -= OnStepChanged;
+-                step.PropertyChanged += OnStepChanged;
+-            }
+-        }
+-        else
+-        {
+-            foreach (ProcessStep step in e.OldItems ?? Array.Empty<object>())
+-            {
+-                step.PropertyChanged -= OnStepChanged;
+-            }
+-
+-            foreach (ProcessStep step in e.NewItems ?? Array.Empty<object>())
+-            {
+-                step.PropertyChanged += OnStepChanged;
+-            }
+-        }
+-
+-        Changed?.Invoke(this, EventArgs.Empty);
+-    }
+-
+-    private void OnStepChanged(object? sender, PropertyChangedEventArgs e)
+-        => Changed?.Invoke(this, EventArgs.Empty);
+-}
+diff --git a/src/next/BioFoundry.Next.Core/Processes/ProcessOperation.cs b/src/next/BioFoundry.Next.Core/Processes/ProcessOperation.cs
+index 367ba06..8b9326c 100644
+--- a/src/next/BioFoundry.Next.Core/Processes/ProcessOperation.cs
++++ b/src/next/BioFoundry.Next.Core/Processes/ProcessOperation.cs
+@@ -3,52 +3,103 @@ using BioFoundry.Next.Core.Workcell;
+ namespace BioFoundry.Next.Core.Processes;
+ 
+ /// <summary>
+-/// 一台仪器能提供的一种操作——流程页左侧列表里可以拖出来的一项。
++/// 一步操作在时间上的形态。
+ /// </summary>
+ /// <remarks>
+-/// 真实来源应该是驱动程序集：手册说 instrument process「auto generates all necessary
+-/// procedures to execute desired action」，也就是每个驱动自己声明它支持哪些操作。
+-/// 驱动层还原之前先用声明式目录顶上，接口不变，将来换实现即可——
+-/// 和仪器目录 <see cref="IInstrumentCatalog"/> 是同一个套路。
++/// GBG 的步骤全是"发一条指令、等它回来"的原子动作。化学不是：
++/// 滴加、升温、保温都是**持续一段时间、期间还带着设定值**的过程，
++/// 而且常常需要在途反馈（按温度调滴速、按压力调流量）。
++/// 这个区分必须进模型，否则调度器无法知道一台设备会被占用多久，
++/// 界面也无法表达"这一步现在进行到哪了"。
++/// </remarks>
++public enum OperationShape
++{
++    /// <summary>原子动作。发出去、等回来，时长基本固定。称量、取样、开合阀。</summary>
++    Discrete,
++
++    /// <summary>保持在某个设定值上一段时间。保温、搅拌、维持惰性气氛。</summary>
++    Hold,
++
++    /// <summary>沿一条轨迹变化。升温曲线、滴加速率曲线、流量爬坡。</summary>
++    Ramp
++}
++
++/// <summary>
++/// 一种可以放进流程的操作——把标准操作程序（SOP）里的一个动作抽象成软件模块。
++/// </summary>
++/// <remarks>
++/// 命名对齐化学人写 SOP 时说的话：加热、搅拌、滴加、淬灭、萃取。
++/// <b>不要用驱动的指令名当操作名</b>——那样每换一个厂商的设备，
++/// 方法就要重写一遍；而 SOP 动词是跨厂商稳定的。
++///
++/// 真实来源最终应该是驱动程序集声明"我能承担哪些 SOP 动词"，
++/// 驱动层还原之前先用声明式目录顶上。
+ /// </remarks>
+ public sealed record ProcessOperation
+ {
+-    /// <summary>稳定标识，形如 <c>storage.get-from-hotel</c>。写进方法文件，不要改。</summary>
++    /// <summary>稳定标识，形如 <c>thermal.heat</c>。写进方法文件，不要改。</summary>
+     public required string Id { get; init; }
+ 
+-    /// <summary>卡片和列表上显示的名字。</summary>
++    /// <summary>SOP 里的说法。</summary>
+     public required string DisplayName { get; init; }
+ 
+-    /// <summary>属于哪类仪器。<see cref="InstrumentCategory.Misc"/> 表示不绑定仪器的工作流步骤。</summary>
++    /// <summary>由哪类硬件承担。<see cref="InstrumentCategory.Misc"/> 表示不绑定硬件的流程控制步骤。</summary>
+     public required InstrumentCategory Category { get; init; }
+ 
+-    /// <summary>一句话说明它干什么。列表和卡片的悬停提示用。</summary>
++    /// <summary>一句话说明它干什么。</summary>
+     public required string Description { get; init; }
+ 
++    /// <summary>时间形态。决定界面上要不要给时长和设定值，也决定调度器怎么占用资源。</summary>
++    public required OperationShape Shape { get; init; }
++
+     /// <summary>
+-    /// 取板步骤：板子从这里进入流程。
++    /// 这个操作默认的时序等级。
+     /// </summary>
+     /// <remarks>
+-    /// 手册第 32 页「Determining Where Plates Enter/Exit the System」：
+-    /// 一条板流程通常以取板步骤开头、以放板步骤结尾。
+-    /// 记下这两个标记，是为了将来能校验"这条流程没有取板步骤，板子从哪来"。
++    /// 每个操作自带一个合理默认，用户可以在步骤上改。
++    /// 滴加、淬灭这类默认就是 <see cref="TimingTolerance.Critical"/>——
++    /// 让用户自己想起来去调高，等于指望没人会忘。
+     /// </remarks>
+-    public bool IsSource { get; init; }
++    public TimingTolerance DefaultTolerance { get; init; } = TimingTolerance.Bounded;
+ 
+-    /// <summary>放板步骤：板子由此离开流程。</summary>
+-    public bool IsDestination { get; init; }
++    /// <summary>
++    /// 取料步骤：物料由此进入这条工序。
++    /// </summary>
++    /// <remarks>
++    /// 一条主工序通常以取料开头、以存回结尾。记下这两个标记，
++    /// 是为了能提示"这条序列没交代物料从哪来"。只提示，不拦人——
++    /// 物料也可能是上一条序列交接过来的。
++    /// </remarks>
++    public bool IsEntry { get; init; }
++
++    /// <summary>存回步骤：物料由此离开这条工序。</summary>
++    public bool IsExit { get; init; }
++
++    /// <summary>只在流动化学里可用。</summary>
++    public bool IsFlowOnly => Category.IsFlowOnly();
+ 
+-    /// <summary>不绑定具体仪器的工作流步骤（如"运行过程"）。</summary>
++    /// <summary>不绑定硬件的流程控制步骤。</summary>
+     public bool IsWorkflow => Category == InstrumentCategory.Misc;
++
++    /// <summary>
++    /// 这一步失败时是否需要立刻进入安全态，而不是停下来等人。
++    /// </summary>
++    /// <remarks>
++    /// 放热失控、超压、失去惰性气氛，都不能"暂停并弹窗问操作员"——
++    /// 等人来看的那几十秒就是事故。这一位标出哪些操作的失败必须触发
++    /// 自动的切热 / 停加料 / 泄压。GBG 的错误处理全是"暂停并询问"，
++    /// 那套模型在化学里不够用。
++    /// </remarks>
++    public bool RequiresSafeStateOnFault { get; init; }
+ }
+ 
+ /// <summary>流程操作目录。</summary>
+ public interface IProcessOperationCatalog
+ {
+-    /// <summary>取某一类仪器支持的全部操作。</summary>
++    /// <summary>取某一类硬件能承担的全部 SOP 动词。</summary>
+     IReadOnlyList<ProcessOperation> GetForCategory(InstrumentCategory category);
+ 
+-    /// <summary>不绑定仪器的工作流步骤。</summary>
++    /// <summary>不绑定硬件的流程控制步骤。</summary>
+     IReadOnlyList<ProcessOperation> GetWorkflowOperations();
+ 
+     /// <summary>按 Id 找。找不到返回 null——方法文件可能来自装了别的驱动的机器。</summary>
+diff --git a/src/next/BioFoundry.Next.Core/Processes/ProcessSequence.cs b/src/next/BioFoundry.Next.Core/Processes/ProcessSequence.cs
+new file mode 100644
+index 0000000..d24ed72
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Core/Processes/ProcessSequence.cs
+@@ -0,0 +1,158 @@
++using System.Collections.ObjectModel;
++using System.Collections.Specialized;
++using System.ComponentModel;
++
++namespace BioFoundry.Next.Core.Processes;
++
++/// <summary>工序序列的种类。</summary>
++/// <remarks>
++/// 启动与收尾沿用 GBG 的做法（手册第 7 页称之为「special type of Plate Process」）：
++/// 它们是同一种东西，只是执行时机特殊——一次性，分别在运行开始和结束时跑。
++/// 做成同一个类加一个种类字段，而不是三个类：内容结构完全一样，
++/// 分成三个类会让"往里加一步"这件事写三遍。
++/// </remarks>
++public enum ProcessSequenceKind
++{
++    /// <summary>主工序。绝大部分工作在这里。</summary>
++    Main,
++
++    /// <summary>启动工序。惰化、预热、装料这类一次性准备。</summary>
++    Startup,
++
++    /// <summary>收尾工序。降温、泄压、清洗这类一次性收尾。</summary>
++    Shutdown
++}
++
++/// <summary>这条工序作用在什么上。</summary>
++/// <remarks>
++/// 批式与流动的根本差别就在这里，所以放进模型而不是靠约定。
++///
++/// 批式：容器不动，试剂来到容器。序列 = 这个反应位上依次发生的事。
++/// 流动：没有离散的容器，物料持续通过。序列 = 这条流路的工况随时间的变化。
++///
++/// 两者能共用一个"有序步骤列表"的结构，但调度器对它们的资源占用推理完全不同：
++/// 批式占的是反应位，流动占的是整条流路上的每一台设备。
++/// </remarks>
++public enum ProcessSubjectKind
++{
++    /// <summary>批式反应位 / 容器。</summary>
++    Vessel,
++
++    /// <summary>流动化学的流路。</summary>
++    FlowPath
++}
++
++/// <summary>
++/// 一条工序序列——流程页里的一列。
++/// </summary>
++/// <remarks>
++/// 这是 GBG 的 Plate Process 在化学语境下的对应物。改名不是为了好听：
++/// 「板流程」这个词会把"一次搬一块板"的假设带进每一处新代码，
++/// 而化学里被加工的对象常常从头到尾待在原地。
++/// </remarks>
++public sealed class ProcessSequence
++{
++    private string _name;
++    private string _vesselSpec = string.Empty;
++    private ProcessSubjectKind _subject = ProcessSubjectKind.Vessel;
++
++    public ProcessSequence(Guid id, string name, ProcessSequenceKind kind = ProcessSequenceKind.Main)
++    {
++        Id = id;
++        _name = name;
++        Kind = kind;
++
++        Steps.CollectionChanged += OnStepsChanged;
++    }
++
++    public Guid Id { get; }
++
++    public ProcessSequenceKind Kind { get; }
++
++    /// <summary>列头显示的名字，例如「主反应」「淬灭与后处理」。</summary>
++    public string Name
++    {
++        get => _name;
++        set => Set(ref _name, value);
++    }
++
++    /// <summary>批式还是流动。</summary>
++    public ProcessSubjectKind Subject
++    {
++        get => _subject;
++        set => Set(ref _subject, value);
++    }
++
++    /// <summary>
++    /// 容器规格（批式）或流路标识（流动）。
++    /// </summary>
++    /// <remarks>
++    /// 目前只是一个字符串。真正的容器库（材质、容积、耐压、耐温、可用配件）
++    /// 要等驱动层接进来才有，在那之前不要造一个假的下拉——
++    /// 用户会以为选了就生效，而实际上没有任何东西校验它。
++    /// </remarks>
++    public string VesselSpec
++    {
++        get => _vesselSpec;
++        set => Set(ref _vesselSpec, value);
++    }
++
++    public ObservableCollection<ProcessStep> Steps { get; } = new();
++
++    /// <summary>这条序列里任何东西变了都会触发。往上一路冒到方法的标脏。</summary>
++    public event EventHandler? Changed;
++
++    /// <summary>启动/收尾序列不能删，也不该显示删除入口。</summary>
++    public bool IsRemovable => Kind == ProcessSequenceKind.Main;
++
++    /// <summary>
++    /// 这条序列里存在必须提前预留资源的步骤。
++    /// </summary>
++    /// <remarks>
++    /// 只要有一步是硬时序，整条序列就不能"边跑边看"——
++    /// 反应中的容器没法像板子那样挪去暂存位等资源，
++    /// 所以可行性必须在开跑前验证完。
++    /// </remarks>
++    public bool RequiresReservation => Steps.Any(s => s.Timing.RequiresReservation);
++
++    private void Set<T>(ref T field, T value)
++    {
++        if (EqualityComparer<T>.Default.Equals(field, value))
++        {
++            return;
++        }
++
++        field = value;
++        Changed?.Invoke(this, EventArgs.Empty);
++    }
++
++    private void OnStepsChanged(object? sender, NotifyCollectionChangedEventArgs e)
++    {
++        // Reset 拿不到被移走的项，只能整表重挂。重复 -= 是安全的，不会累积订阅。
++        if (e.Action == NotifyCollectionChangedAction.Reset)
++        {
++            foreach (var step in Steps)
++            {
++                step.PropertyChanged -= OnStepChanged;
++                step.PropertyChanged += OnStepChanged;
++            }
++        }
++        else
++        {
++            foreach (ProcessStep step in e.OldItems ?? Array.Empty<object>())
++            {
++                step.PropertyChanged -= OnStepChanged;
++            }
++
++            foreach (ProcessStep step in e.NewItems ?? Array.Empty<object>())
++            {
++                step.PropertyChanged += OnStepChanged;
++            }
++        }
++
++        Changed?.Invoke(this, EventArgs.Empty);
++    }
++
++    private void OnStepChanged(object? sender, PropertyChangedEventArgs e)
++        => Changed?.Invoke(this, EventArgs.Empty);
++}
+diff --git a/src/next/BioFoundry.Next.Core/Processes/ProcessStep.cs b/src/next/BioFoundry.Next.Core/Processes/ProcessStep.cs
+index 72feb7c..d58f6b2 100644
+--- a/src/next/BioFoundry.Next.Core/Processes/ProcessStep.cs
++++ b/src/next/BioFoundry.Next.Core/Processes/ProcessStep.cs
+@@ -4,7 +4,7 @@ using System.Runtime.CompilerServices;
+ namespace BioFoundry.Next.Core.Processes;
+ 
+ /// <summary>
+-/// 板流程里的一步。
++/// 工序序列里的一步。
+ /// </summary>
+ /// <remarks>
+ /// 对应手册里的 Instrument Process（最低层的过程，会自动生成执行所需的 Procedure）。
+@@ -19,6 +19,7 @@ public sealed class ProcessStep : INotifyPropertyChanged
+ {
+     private Guid? _instrumentId;
+     private string _displayName = string.Empty;
++    private StepTiming _timing = StepTiming.Unspecified;
+ 
+     public ProcessStep(Guid id, string operationId)
+     {
+@@ -48,6 +49,19 @@ public sealed class ProcessStep : INotifyPropertyChanged
+         set => Set(ref _displayName, value);
+     }
+ 
++    /// <summary>
++    /// 这一步的时序要求。
++    /// </summary>
++    /// <remarks>
++    /// 默认取操作自带的等级（滴加、淬灭这类默认就是硬时序），用户可以按现场调。
++    /// <b>不要给一个"随便挪"的默认值</b>——那等于指望每个人都记得回来调高。
++    /// </remarks>
++    public StepTiming Timing
++    {
++        get => _timing;
++        set => Set(ref _timing, value);
++    }
++
+     public event PropertyChangedEventHandler? PropertyChanged;
+ 
+     private void Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
+diff --git a/src/next/BioFoundry.Next.Core/Processes/StepTiming.cs b/src/next/BioFoundry.Next.Core/Processes/StepTiming.cs
+new file mode 100644
+index 0000000..9efab62
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Core/Processes/StepTiming.cs
+@@ -0,0 +1,86 @@
++namespace BioFoundry.Next.Core.Processes;
++
++/// <summary>
++/// 一步的时序约束等级。
++/// </summary>
++/// <remarks>
++/// <b>这是从板调度转到化学合成时，语义反转最彻底的一处。</b>
++///
++/// GBG 里时间是**优化目标**：<c>HoldDurationRange</c> 给调度器一个弹性区间，
++/// 调度器在区间内找最优排布，超出区间的后果是吞吐下降——代价是时间。
++///
++/// 化学里时间常常是**化学约束**：「0°C 下 30 分钟内滴加完」超时的后果不是慢一点，
++/// 而是副反应、批次报废，或者放热失控。代价是物料和安全。
++///
++/// 两类失败不能用同一个类型表达，否则调度器无从知道哪些可以挪、哪些不能碰。
++/// </remarks>
++public enum TimingTolerance
++{
++    /// <summary>
++    /// 可以随调度器安排。等价于 GBG 的默认行为。
++    /// </summary>
++    /// <remarks>
++    /// 只适用于化学上确实不敏感的步骤（取样、称量、转移这类）。
++    /// <b>拿不准就不要选这个。</b>默认值刻意不是它。
++    /// </remarks>
++    Flexible,
++
++    /// <summary>
++    /// 有上下限，超了要报警并记录，但批次还能救。
++    /// </summary>
++    /// <remarks>
++    /// 典型是「搅拌 2 小时（1.5~3 小时可接受）」。
++    /// 调度器应当尽量满足；确实满足不了时，报警让人决定，不要自作主张。
++    /// </remarks>
++    Bounded,
++
++    /// <summary>
++    /// 硬约束。排不进去就<b>不许开始这个批次</b>。
++    /// </summary>
++    /// <remarks>
++    /// 化学里没有"事后补救"这一说：反应中的容器不能像板子那样挪去暂存位等资源。
++    /// 所以这一级必须在**运行开始前**就完成资源预留与可行性验证，
++    /// 而不是像 GBG 那样边跑边试探、卡住了再找恢复仪器。
++    ///
++    /// 这条决定了整个调度架构从"检测-恢复"转向"预留-验证"。
++    /// </remarks>
++    Critical
++}
++
++/// <summary>
++/// 一步的时序要求。
++/// </summary>
++/// <param name="Target">目标时长。null 表示这一步不由时间决定（比如加完料就算完）。</param>
++/// <param name="Minimum">下限。早于它完成也算偏离——反应需要足够时间。</param>
++/// <param name="Maximum">上限。</param>
++/// <param name="Tolerance">超限的后果等级。</param>
++public readonly record struct StepTiming(
++    TimeSpan? Target,
++    TimeSpan? Minimum,
++    TimeSpan? Maximum,
++    TimingTolerance Tolerance)
++{
++    /// <summary>
++    /// 没有明确时序要求。
++    /// </summary>
++    /// <remarks>
++    /// 注意容差取 <see cref="TimingTolerance.Bounded"/> 而不是 Flexible：
++    /// 新加的步骤在没人明确说"这一步随便挪"之前，都按"挪了要报警"对待。
++    /// 默认宽松会让危险的步骤悄悄被调度器搬走。
++    /// </remarks>
++    public static StepTiming Unspecified => new(null, null, null, TimingTolerance.Bounded);
++
++    /// <summary>硬时序。排不进去就不许开跑。</summary>
++    public static StepTiming Critical(TimeSpan target, TimeSpan? minimum = null, TimeSpan? maximum = null)
++        => new(target, minimum, maximum, TimingTolerance.Critical);
++
++    /// <summary>这一步是否给出了可用于排程的时长。</summary>
++    public bool HasDuration => Target is { } target && target > TimeSpan.Zero;
++
++    /// <summary>调度器必须为它预留资源，不能靠事后恢复。</summary>
++    public bool RequiresReservation => Tolerance == TimingTolerance.Critical;
++
++    /// <summary>给定的实际时长是否越限。</summary>
++    public bool IsOutOfBounds(TimeSpan actual)
++        => (Minimum is { } min && actual < min) || (Maximum is { } max && actual > max);
++}
+diff --git a/src/next/BioFoundry.Next.Core/Processes/WorkcellProcess.cs b/src/next/BioFoundry.Next.Core/Processes/WorkcellProcess.cs
+index d51b446..49ce770 100644
+--- a/src/next/BioFoundry.Next.Core/Processes/WorkcellProcess.cs
++++ b/src/next/BioFoundry.Next.Core/Processes/WorkcellProcess.cs
+@@ -21,13 +21,13 @@ public sealed class WorkcellProcess
+         Id = id;
+         _name = name;
+ 
+-        Startup = new PlateProcess(Guid.NewGuid(), "启动流程", PlateProcessKind.Startup);
+-        Shutdown = new PlateProcess(Guid.NewGuid(), "收尾流程", PlateProcessKind.Shutdown);
++        Startup = new ProcessSequence(Guid.NewGuid(), "启动流程", ProcessSequenceKind.Startup);
++        Shutdown = new ProcessSequence(Guid.NewGuid(), "收尾流程", ProcessSequenceKind.Shutdown);
+ 
+         Startup.Changed += OnChildChanged;
+         Shutdown.Changed += OnChildChanged;
+ 
+-        PlateProcesses.CollectionChanged += OnPlateProcessesChanged;
++        Sequences.CollectionChanged += OnSequencesChanged;
+     }
+ 
+     public Guid Id { get; }
+@@ -47,19 +47,19 @@ public sealed class WorkcellProcess
+         }
+     }
+ 
+-    /// <summary>启动流程。运行开始时跑一次。</summary>
+-    public PlateProcess Startup { get; }
++    /// <summary>启动工序。惰化、预热、装料这类一次性准备。</summary>
++    public ProcessSequence Startup { get; }
+ 
+-    /// <summary>收尾流程。运行结束时跑一次。</summary>
+-    public PlateProcess Shutdown { get; }
++    /// <summary>收尾工序。降温、泄压、清洗这类一次性收尾。</summary>
++    public ProcessSequence Shutdown { get; }
+ 
+-    /// <summary>普通板流程。流程页中间那些列。</summary>
+-    public ObservableCollection<PlateProcess> PlateProcesses { get; } = new();
++    /// <summary>主工序序列。流程页中间那些列。</summary>
++    public ObservableCollection<ProcessSequence> Sequences { get; } = new();
+ 
+     public event EventHandler? Changed;
+ 
+-    /// <summary>按 Id 找一条板流程。启动/收尾也能找到。</summary>
+-    public PlateProcess? Find(Guid id)
++    /// <summary>按 Id 找一条工序序列。启动/收尾也能找到。</summary>
++    public ProcessSequence? Find(Guid id)
+     {
+         if (Startup.Id == id)
+         {
+@@ -71,7 +71,7 @@ public sealed class WorkcellProcess
+             return Shutdown;
+         }
+ 
+-        return PlateProcesses.FirstOrDefault(p => p.Id == id);
++        return Sequences.FirstOrDefault(p => p.Id == id);
+     }
+ 
+     /// <summary>
+@@ -81,9 +81,9 @@ public sealed class WorkcellProcess
+     /// 和台面上的实例名一样：重名不破坏任何引用（引用一律走 Id），
+     /// 但会让人分不清哪列是哪列。
+     /// </remarks>
+-    public string SuggestPlateProcessName(string baseName)
++    public string SuggestSequenceName(string baseName)
+     {
+-        if (PlateProcesses.All(p => p.Name != baseName))
++        if (Sequences.All(p => p.Name != baseName))
+         {
+             return baseName;
+         }
+@@ -91,18 +91,18 @@ public sealed class WorkcellProcess
+         for (var n = 2; ; n++)
+         {
+             var candidate = $"{baseName} {n}";
+-            if (PlateProcesses.All(p => p.Name != candidate))
++            if (Sequences.All(p => p.Name != candidate))
+             {
+                 return candidate;
+             }
+         }
+     }
+ 
+-    private void OnPlateProcessesChanged(object? sender, NotifyCollectionChangedEventArgs e)
++    private void OnSequencesChanged(object? sender, NotifyCollectionChangedEventArgs e)
+     {
+         if (e.Action == NotifyCollectionChangedAction.Reset)
+         {
+-            foreach (var process in PlateProcesses)
++            foreach (var process in Sequences)
+             {
+                 process.Changed -= OnChildChanged;
+                 process.Changed += OnChildChanged;
+@@ -110,12 +110,12 @@ public sealed class WorkcellProcess
+         }
+         else
+         {
+-            foreach (PlateProcess process in e.OldItems ?? Array.Empty<object>())
++            foreach (ProcessSequence process in e.OldItems ?? Array.Empty<object>())
+             {
+                 process.Changed -= OnChildChanged;
+             }
+ 
+-            foreach (PlateProcess process in e.NewItems ?? Array.Empty<object>())
++            foreach (ProcessSequence process in e.NewItems ?? Array.Empty<object>())
+             {
+                 process.Changed += OnChildChanged;
+             }
+diff --git a/src/next/BioFoundry.Next.Core/Programs/JsonProgramStore.cs b/src/next/BioFoundry.Next.Core/Programs/JsonProgramStore.cs
+index 9864803..662d6d5 100644
+--- a/src/next/BioFoundry.Next.Core/Programs/JsonProgramStore.cs
++++ b/src/next/BioFoundry.Next.Core/Programs/JsonProgramStore.cs
+@@ -117,17 +117,17 @@ public sealed class JsonProgramStore : IProgramStore
+             ReadSteps(item.Startup, process.Startup);
+             ReadSteps(item.Shutdown, process.Shutdown);
+ 
+-            foreach (var lane in item.PlateProcesses)
++            foreach (var lane in item.Sequences)
+             {
+-                var plate = new PlateProcess(
++                var sequence = new ProcessSequence(
+                     lane.Id == Guid.Empty ? Guid.NewGuid() : lane.Id,
+                     lane.Name)
+                 {
+-                    Labware = lane.Labware
++                    VesselSpec = lane.VesselSpec
+                 };
+ 
+-                ReadSteps(lane, plate);
+-                process.PlateProcesses.Add(plate);
++                ReadSteps(lane, sequence);
++                process.Sequences.Add(sequence);
+             }
+ 
+             program.Processes.Add(process);
+@@ -137,10 +137,10 @@ public sealed class JsonProgramStore : IProgramStore
+         return program;
+     }
+ 
+-    /// <summary>把文档里的步骤读进一条板流程。启动/收尾流程的名字由运行时模型固定，不从文件读。</summary>
+-    private static void ReadSteps(PlateProcessDocument source, PlateProcess target)
++    /// <summary>把文档里的步骤读进一条工序序列。启动/收尾的名字由运行时模型固定，不从文件读。</summary>
++    private static void ReadSteps(ProcessSequenceDocument source, ProcessSequence target)
+     {
+-        target.Labware = source.Labware;
++        target.VesselSpec = source.VesselSpec;
+ 
+         foreach (var step in source.Steps)
+         {
+@@ -179,15 +179,15 @@ public sealed class JsonProgramStore : IProgramStore
+             Name = p.Name,
+             Startup = ToDocument(p.Startup),
+             Shutdown = ToDocument(p.Shutdown),
+-            PlateProcesses = p.PlateProcesses.Select(ToDocument).ToList()
++            Sequences = p.Sequences.Select(ToDocument).ToList()
+         }).ToList()
+     };
+ 
+-    private static PlateProcessDocument ToDocument(PlateProcess process) => new()
++    private static ProcessSequenceDocument ToDocument(ProcessSequence process) => new()
+     {
+         Id = process.Id,
+         Name = process.Name,
+-        Labware = process.Labware,
++        VesselSpec = process.VesselSpec,
+         Steps = process.Steps.Select(s => new ProcessStepDocument
+         {
+             Id = s.Id,
+diff --git a/src/next/BioFoundry.Next.Core/Programs/ProgramDocument.cs b/src/next/BioFoundry.Next.Core/Programs/ProgramDocument.cs
+index ecccd5e..28b7406 100644
+--- a/src/next/BioFoundry.Next.Core/Programs/ProgramDocument.cs
++++ b/src/next/BioFoundry.Next.Core/Programs/ProgramDocument.cs
+@@ -73,22 +73,23 @@ public sealed class WorkcellProcessDocument
+ 
+     public string Name { get; set; } = string.Empty;
+ 
+-    /// <summary>启动流程。运行开始时跑一次。</summary>
+-    public PlateProcessDocument Startup { get; set; } = new();
++    /// <summary>启动工序。运行开始时跑一次。</summary>
++    public ProcessSequenceDocument Startup { get; set; } = new();
+ 
+-    /// <summary>收尾流程。运行结束时跑一次。</summary>
+-    public PlateProcessDocument Shutdown { get; set; } = new();
++    /// <summary>收尾工序。运行结束时跑一次。</summary>
++    public ProcessSequenceDocument Shutdown { get; set; } = new();
+ 
+-    public List<PlateProcessDocument> PlateProcesses { get; set; } = new();
++    public List<ProcessSequenceDocument> Sequences { get; set; } = new();
+ }
+ 
+-public sealed class PlateProcessDocument
++public sealed class ProcessSequenceDocument
+ {
+     public Guid Id { get; set; }
+ 
+     public string Name { get; set; } = string.Empty;
+ 
+-    public string Labware { get; set; } = "Default";
++    /// <summary>容器规格（批式）或流路标识（流动）。</summary>
++    public string VesselSpec { get; set; } = string.Empty;
+ 
+     public List<ProcessStepDocument> Steps { get; set; } = new();
+ }
+diff --git a/src/next/BioFoundry.Next.Core/Workcell/BuiltInInstrumentCatalog.cs b/src/next/BioFoundry.Next.Core/Workcell/BuiltInInstrumentCatalog.cs
+index c8fc348..e8fe6c1 100644
+--- a/src/next/BioFoundry.Next.Core/Workcell/BuiltInInstrumentCatalog.cs
++++ b/src/next/BioFoundry.Next.Core/Workcell/BuiltInInstrumentCatalog.cs
+@@ -1,102 +1,187 @@
+ namespace BioFoundry.Next.Core.Workcell;
+ 
+ /// <summary>
+-/// 内置仪器目录。型号取自界面设计稿的仪器库。
++/// 内置仪器目录。驱动层还原之前的过渡实现。
+ /// </summary>
+ /// <remarks>
+-/// ⚠ <b>这里所有的占地尺寸都是估算值，没有按厂商规格核实过。</b>
+-/// 台面布局的全部意义就在于尺寸真实——摆得下摆不下、机械臂够不够得着，
+-/// 都由这两个数决定。所以每一条都标了 DimensionsVerified=false，
+-/// 界面上会明确提示"尺寸待核实"，不会让人误以为是准的。
++/// <b>这一份是按化学自动化的常见硬件写的通用条目，不对应任何具体厂商型号。</b>
++/// 拿到实际硬件清单（以及 AutoSuite 的硬件映射资料）之后要整体替换掉。
+ ///
+-/// 核实一台就把对应条目的 DimensionsVerified 改成 true。
++/// 所有占地尺寸都是估的，<see cref="InstrumentDefinition.DimensionsVerified"/>
++/// 一律为 false，界面上会标出来。台面布局的意义全在尺寸真实上，
++/// 估的数字必须说出来是估的。
+ /// </remarks>
+ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
+ {
+-    private static readonly IReadOnlyList<InstrumentDefinition> Definitions =
++    private static readonly InstrumentDefinition[] All =
+     [
++        // ==================== 批式 ====================
+         new()
+         {
+-            Id = "beckman.biomek-i5",
+-            Vendor = "Beckman",
+-            Model = "Biomek i5/i7",
+-            Category = InstrumentCategory.LiquidHandler,
+-            WidthInMillimeters = 1200,
+-            DepthInMillimeters = 800,
+-            ShapeKey = "Biomek"
++            Id = "generic.reactor-block",
++            Vendor = "通用",
++            Model = "平行反应位",
++            Category = InstrumentCategory.Reactor,
++            WidthInMillimeters = 420,
++            DepthInMillimeters = 320,
++            ShapeKey = "Reactor"
+         },
+         new()
+         {
+-            Id = "spe.ats-100",
+-            Vendor = "SPE",
+-            Model = "ATS-100",
+-            Category = InstrumentCategory.Dispenser,
+-            WidthInMillimeters = 420,
+-            DepthInMillimeters = 400,
+-            ShapeKey = "Ats100"
++            Id = "generic.jacketed-reactor",
++            Vendor = "通用",
++            Model = "夹套反应釜",
++            Category = InstrumentCategory.Reactor,
++            WidthInMillimeters = 360,
++            DepthInMillimeters = 360,
++            ShapeKey = "Reactor"
+         },
+         new()
+         {
+-            Id = "alleyoop.wasp",
+-            Vendor = "Alleyoop",
+-            Model = "Wasp",
+-            Category = InstrumentCategory.Dispenser,
+-            WidthInMillimeters = 320,
+-            DepthInMillimeters = 260,
+-            ShapeKey = "Wasp"
++            Id = "generic.circulator",
++            Vendor = "通用",
++            Model = "循环温控",
++            Category = InstrumentCategory.Thermal,
++            WidthInMillimeters = 340,
++            DepthInMillimeters = 500,
++            ShapeKey = "Thermal"
+         },
+         new()
+         {
+-            Id = "brooks.xpeel",
+-            Vendor = "Brooks",
+-            Model = "XPeel",
+-            Category = InstrumentCategory.Peeler,
++            Id = "generic.syringe-pump",
++            Vendor = "通用",
++            Model = "注射泵",
++            Category = InstrumentCategory.Dosing,
++            WidthInMillimeters = 260,
++            DepthInMillimeters = 180,
++            ShapeKey = "Pump"
++        },
++        new()
++        {
++            Id = "generic.solid-dispenser",
++            Vendor = "通用",
++            Model = "固体加样器",
++            Category = InstrumentCategory.Dosing,
++            WidthInMillimeters = 300,
++            DepthInMillimeters = 300,
++            ShapeKey = "Dispenser"
++        },
++        new()
++        {
++            Id = "generic.balance",
++            Vendor = "通用",
++            Model = "分析天平",
++            Category = InstrumentCategory.Balance,
+             WidthInMillimeters = 240,
+-            DepthInMillimeters = 400,
+-            ShapeKey = "XPeel"
++            DepthInMillimeters = 340,
++            ShapeKey = "Balance"
+         },
+         new()
+         {
+-            Id = "peak.centrifuge",
+-            Vendor = "Peak Robotics",
+-            Model = "Centrifuge",
+-            Category = InstrumentCategory.Misc,
+-            WidthInMillimeters = 460,
+-            DepthInMillimeters = 460,
+-            ShapeKey = "Centrifuge"
++            Id = "generic.filtration",
++            Vendor = "通用",
++            Model = "过滤单元",
++            Category = InstrumentCategory.Filtration,
++            WidthInMillimeters = 300,
++            DepthInMillimeters = 280,
++            ShapeKey = "Filter"
+         },
+         new()
+         {
+-            Id = "vertex.pf-400",
+-            Vendor = "Vertex Automation",
+-            Model = "PF-400",
+-            Category = InstrumentCategory.Robot,
+-            WidthInMillimeters = 260,
+-            DepthInMillimeters = 260,
+-            ShapeKey = "Pf400"
++            Id = "generic.evaporator",
++            Vendor = "通用",
++            Model = "浓缩单元",
++            Category = InstrumentCategory.Evaporation,
++            WidthInMillimeters = 420,
++            DepthInMillimeters = 380,
++            ShapeKey = "Evaporator"
++        },
++
++        // ==================== 流动 ====================
++        new()
++        {
++            Id = "generic.flow-pump",
++            Vendor = "通用",
++            Model = "输液泵",
++            Category = InstrumentCategory.FlowPump,
++            WidthInMillimeters = 220,
++            DepthInMillimeters = 340,
++            ShapeKey = "Pump"
+         },
+         new()
+         {
+-            Id = "thermo.multidrop-combi",
+-            Vendor = "Thermo",
+-            Model = "Multidrop Combi",
+-            Category = InstrumentCategory.Dispenser,
++            Id = "generic.coil-reactor",
++            Vendor = "通用",
++            Model = "盘管反应器",
++            Category = InstrumentCategory.FlowReactor,
+             WidthInMillimeters = 300,
+-            DepthInMillimeters = 400,
+-            ShapeKey = "Multidrop"
++            DepthInMillimeters = 300,
++            ShapeKey = "Coil"
+         },
+         new()
+         {
+-            Id = "azenta.a4s-sealer",
+-            Vendor = "Azenta",
+-            Model = "a4S Sealer",
+-            Category = InstrumentCategory.Sealer,
+-            WidthInMillimeters = 360,
+-            DepthInMillimeters = 450,
+-            ShapeKey = "Sealer"
++            Id = "generic.bpr",
++            Vendor = "通用",
++            Model = "背压阀",
++            Category = InstrumentCategory.BackPressure,
++            WidthInMillimeters = 140,
++            DepthInMillimeters = 120,
++            ShapeKey = "Valve"
++        },
++        new()
++        {
++            Id = "generic.switching-valve",
++            Vendor = "通用",
++            Model = "切换阀",
++            Category = InstrumentCategory.Valve,
++            WidthInMillimeters = 160,
++            DepthInMillimeters = 160,
++            ShapeKey = "Valve"
++        },
++
++        // ==================== 共用 ====================
++        new()
++        {
++            Id = "generic.reagent-rack",
++            Vendor = "通用",
++            Model = "试剂料架",
++            Category = InstrumentCategory.Storage,
++            WidthInMillimeters = 480,
++            DepthInMillimeters = 300,
++            ShapeKey = "Rack"
++        },
++        new()
++        {
++            Id = "generic.hplc",
++            Vendor = "通用",
++            Model = "在线分析",
++            Category = InstrumentCategory.Analytical,
++            WidthInMillimeters = 400,
++            DepthInMillimeters = 520,
++            ShapeKey = "Analytical"
++        },
++        new()
++        {
++            Id = "generic.robot-arm",
++            Vendor = "通用",
++            Model = "机械臂",
++            Category = InstrumentCategory.Robot,
++            WidthInMillimeters = 260,
++            DepthInMillimeters = 260,
++            ShapeKey = "Robot"
++        },
++        new()
++        {
++            Id = "generic.liquid-transfer",
++            Vendor = "通用",
++            Model = "移液工位",
++            Category = InstrumentCategory.LiquidTransfer,
++            WidthInMillimeters = 380,
++            DepthInMillimeters = 300,
++            ShapeKey = "Transfer"
+         }
+     ];
+ 
+     public Task<IReadOnlyList<InstrumentDefinition>> GetAllAsync(CancellationToken ct = default)
+-        => Task.FromResult(Definitions);
++        => Task.FromResult<IReadOnlyList<InstrumentDefinition>>(All);
+ }
+diff --git a/src/next/BioFoundry.Next.Core/Workcell/InstrumentCategory.cs b/src/next/BioFoundry.Next.Core/Workcell/InstrumentCategory.cs
+index fadb900..3f1c5d8 100644
+--- a/src/next/BioFoundry.Next.Core/Workcell/InstrumentCategory.cs
++++ b/src/next/BioFoundry.Next.Core/Workcell/InstrumentCategory.cs
+@@ -1,37 +1,96 @@
+ namespace BioFoundry.Next.Core.Workcell;
+ 
+ /// <summary>
+-/// 仪器类别。界面用它决定色条颜色，取值与设计稿 (gbgscheduler.html 的 .c-* 类) 一一对应。
++/// 仪器类别——这台硬件是干什么的。
+ /// </summary>
++/// <remarks>
++/// <b>类别回答"这是什么设备"，不回答"它能做什么工序"。</b>
++/// 后者是 <c>ProcessOperation</c> 的职责。分开是因为一台设备常常能做多件事
++/// （带温控的反应位既能加热也能制冷也能保温），把工序塞进类别里会立刻爆炸。
++///
++/// 这一版从生物板处理（揭膜/封膜/读板/孵箱）整体换成化学合成。
++/// 老代码的调度器把整个世界压缩成 <c>ProcessCategory</c> 的六个值——
++/// GetPlate / ReturnPlate / Incubate / MultiPlate / Standard / NonPlateProcess，
++/// 2136 行调度逻辑的每一处特例判断都建立在这六个值上。那是"板中心"最深的地方，
++/// 比界面深得多，所以要换就得从这一层换起。
++///
++/// 批式与流动两套硬件都在这里，用 <see cref="IsFlowOnly"/> 区分。
++/// </remarks>
+ public enum InstrumentCategory
+ {
+-    /// <summary>其他/未分类。设计稿 #9aa4ab</summary>
++    /// <summary>其他/未分类。</summary>
+     Misc,
+ 
+-    /// <summary>板存储。设计稿 #8a5a3b</summary>
+-    Storage,
++    // ==================== 批式 ====================
++
++    /// <summary>反应位。带搅拌与温控的反应容器工位，批式合成的主体。</summary>
++    Reactor,
++
++    /// <summary>温控单元。循环浴、加热套、冷阱这类给反应位供冷热的回路。</summary>
++    Thermal,
++
++    /// <summary>加料。注射泵、蠕动泵、固体加样器——负责"把多少料以多快速度送进去"。</summary>
++    Dosing,
++
++    /// <summary>称量。天平、重量法加料的计量端。</summary>
++    Balance,
++
++    /// <summary>过滤与相分离。</summary>
++    Filtration,
++
++    /// <summary>蒸发浓缩。旋蒸、氮吹、离心浓缩。</summary>
++    Evaporation,
+ 
+-    /// <summary>孵箱。设计稿 #dba32c</summary>
+-    Incubator,
++    // ==================== 流动 ====================
+ 
+-    /// <summary>移液工作站。设计稿 #c53a9d</summary>
+-    LiquidHandler,
++    /// <summary>输液泵。流动化学的驱动端，给出流量与压力。</summary>
++    FlowPump,
+ 
+-    /// <summary>洗板机。设计稿 #5b46bd</summary>
+-    Washer,
++    /// <summary>流动反应器。盘管、微通道、填充床。</summary>
++    FlowReactor,
+ 
+-    /// <summary>揭膜。设计稿 #39b54a</summary>
+-    Peeler,
++    /// <summary>背压阀。维持流路压力，决定溶剂能否过热运行。</summary>
++    BackPressure,
+ 
+-    /// <summary>封膜。设计稿 #f7941e</summary>
+-    Sealer,
++    /// <summary>切换阀 / 进样阀。决定流路走向。</summary>
++    Valve,
+ 
+-    /// <summary>分液。设计稿 #f4b6c4</summary>
+-    Dispenser,
++    // ==================== 两者共用 ====================
+ 
+-    /// <summary>酶标仪/读板机。设计稿 #ec5a24</summary>
+-    Reader,
++    /// <summary>物料存储。试剂瓶架、样品架、料仓。</summary>
++    Storage,
++
++    /// <summary>在线或离线分析。HPLC、GC、NMR、IR、拉曼。</summary>
++    Analytical,
++
++    /// <summary>机械臂 / 搬运。移动容器、换瓶、上下样。</summary>
++    Robot,
++
++    /// <summary>液体转移。移液、取样、淬灭——与 <see cref="Dosing"/> 的区别是它按体积一次性转移，不控速率。</summary>
++    LiquidTransfer
++}
++
++/// <summary>类别的辅助判断。</summary>
++public static class InstrumentCategoryExtensions
++{
++    /// <summary>只在流动化学里出现的硬件。批式方法的仪器库里不该列出来。</summary>
++    public static bool IsFlowOnly(this InstrumentCategory category) => category
++        is InstrumentCategory.FlowPump
++        or InstrumentCategory.FlowReactor
++        or InstrumentCategory.BackPressure;
+ 
+-    /// <summary>机械臂/搬运。</summary>
+-    Robot
++    /// <summary>
++    /// 这类设备的动作可能长时间持续并带设定值轨迹（升温曲线、滴加速率）。
++    /// </summary>
++    /// <remarks>
++    /// 调度器要用它区分"这一步几秒钟就完了"和"这一步会占着这台设备两小时"。
++    /// 老调度器只有 Incubate 一个长时程类别，化学里长时程才是常态。
++    /// </remarks>
++    public static bool RunsLong(this InstrumentCategory category) => category
++        is InstrumentCategory.Reactor
++        or InstrumentCategory.Thermal
++        or InstrumentCategory.Dosing
++        or InstrumentCategory.FlowPump
++        or InstrumentCategory.FlowReactor
++        or InstrumentCategory.Evaporation;
+ }
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/InstrumentShapes.axaml b/src/next/BioFoundry.Next.Desktop/Themes/InstrumentShapes.axaml
+index 35d485c..649a1af 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/InstrumentShapes.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/InstrumentShapes.axaml
+@@ -2,119 +2,204 @@
+                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+ 
+   <!--
+-    仪器矢量图形。逐个从设计稿 gbgscheduler.html 的 LIB 内联 SVG 转换而来，
+-    坐标系统一是 76×44。
++    仪器矢量图形。坐标系统一是 76×44。
++    键名规则：Shape.{InstrumentDefinition.ShapeKey}，由 ResourceLookupConverter 拼装。
+ 
+-    与其他图标不同：这些是**器物写实图**，配色是仪器自身的（外壳灰、面板蓝、封膜机的酒红），
+-    不跟随主题色，所以直接写在 DrawingImage 里而不是走 Tokens。
+-    这一点与机械臂标识同理。
++    ⚠ 这一版随领域从生物板处理转到化学合成，整套图形换掉了。
+ 
+-    键名规则：Shape.{InstrumentDefinition.ShapeKey}，由 ResourceLookupConverter 拼装。
++    上一版是照设计稿逐台**写实**画的（Biomek、XPeel、a4S 封膜机……）。
++    这一版刻意改成**示意线稿**，理由是诚实：
++    我们还没有确定的硬件清单，画得越像越会让人以为"软件已经认识这台设备了"。
++    等拿到实际型号（以及 AutoSuite 的硬件映射资料）再逐台补写实图。
++
++    配色只用两支：外壳浅灰 + 描边中灰，另加一支强调色标出这台设备的"作用端"
++    （泵的活塞、反应位的容器、阀的通路）。不跟随主题——它们是器物，不是界面。
+ 
+     矩形转路径：<rect x y w h> → M x,y H x+w V y+h H x Z
+     圆形转路径：<circle cx cy r> → M cx-r,cy A r,r 0 1 1 cx+r,cy A r,r 0 1 1 cx-r,cy Z
+-    圆角(rx)在缩略图尺寸下看不出来，一律略去。
+   -->
+ 
+-  <!-- Beckman Biomek i5/i7：机身 + 台面 + 深色移液头 + 侧仓 -->
+-  <DrawingImage x:Key="Shape.Biomek">
++  <!-- 反应位：机身 + 三个反应容器（圆） -->
++  <DrawingImage x:Key="Shape.Reactor">
+     <DrawingGroup>
+-      <GeometryDrawing Brush="#e6e6e6" Geometry="M4,6 H72 V36 H4 Z">
++      <GeometryDrawing Brush="#ececec" Geometry="M5,8 H71 V36 H5 Z">
+         <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1" /></GeometryDrawing.Pen>
+       </GeometryDrawing>
+-      <GeometryDrawing Brush="#f7f7f7" Geometry="M9,11 H35 V31 H9 Z">
+-        <GeometryDrawing.Pen><Pen Brush="#b5b5b5" Thickness="1" /></GeometryDrawing.Pen>
++      <GeometryDrawing Brush="#cfe6f5" Geometry="M13,22 A8,8 0 1 1 29,22 A8,8 0 1 1 13,22 Z">
++        <GeometryDrawing.Pen><Pen Brush="#5b7f95" Thickness="1" /></GeometryDrawing.Pen>
+       </GeometryDrawing>
+-      <GeometryDrawing Brush="#4a4a4a" Geometry="M39,11 H51 V31 H39 Z" />
+-      <GeometryDrawing Brush="#cfcfcf" Geometry="M55,11 H68 V31 H55 Z">
+-        <GeometryDrawing.Pen><Pen Brush="#a5a5a5" Thickness="1" /></GeometryDrawing.Pen>
++      <GeometryDrawing Brush="#cfe6f5" Geometry="M30,22 A8,8 0 1 1 46,22 A8,8 0 1 1 30,22 Z">
++        <GeometryDrawing.Pen><Pen Brush="#5b7f95" Thickness="1" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Brush="#cfe6f5" Geometry="M47,22 A8,8 0 1 1 63,22 A8,8 0 1 1 47,22 Z">
++        <GeometryDrawing.Pen><Pen Brush="#5b7f95" Thickness="1" /></GeometryDrawing.Pen>
+       </GeometryDrawing>
+-      <GeometryDrawing Brush="#c2c2c2" Geometry="M4,36 H72 V40 H4 Z" />
+     </DrawingGroup>
+   </DrawingImage>
+ 
+-  <!-- SPE ATS-100：机身 + 工位 + 深色控制盒 + 转盘 -->
+-  <DrawingImage x:Key="Shape.Ats100">
++  <!-- 温控：机身 + 循环管路 -->
++  <DrawingImage x:Key="Shape.Thermal">
+     <DrawingGroup>
+-      <GeometryDrawing Brush="#ededed" Geometry="M6,8 H70 V36 H6 Z">
++      <GeometryDrawing Brush="#ececec" Geometry="M8,6 H68 V38 H8 Z">
+         <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1" /></GeometryDrawing.Pen>
+       </GeometryDrawing>
+-      <GeometryDrawing Brush="#dcdcdc" Geometry="M12,14 H42 V30 H12 Z">
+-        <GeometryDrawing.Pen><Pen Brush="#b5b5b5" Thickness="1" /></GeometryDrawing.Pen>
++      <GeometryDrawing Geometry="M16,30 V16 H30 V30 H44 V16 H58">
++        <GeometryDrawing.Pen><Pen Brush="#c05a2e" Thickness="2" /></GeometryDrawing.Pen>
+       </GeometryDrawing>
+-      <GeometryDrawing Brush="#5a5f63" Geometry="M46,14 H64 V30 H46 Z" />
+-      <GeometryDrawing Brush="#c6c9cc" Geometry="M51,22 A4,4 0 1 1 59,22 A4,4 0 1 1 51,22 Z" />
+     </DrawingGroup>
+   </DrawingImage>
+ 
+-  <!-- Alleyoop Wasp：机身 + 蓝色顶盖 + 工位 + 侧仓 -->
+-  <DrawingImage x:Key="Shape.Wasp">
++  <!-- 泵：机身 + 注射筒 + 活塞杆 -->
++  <DrawingImage x:Key="Shape.Pump">
+     <DrawingGroup>
+-      <GeometryDrawing Brush="#e2e2e2" Geometry="M6,12 H64 V32 H6 Z">
++      <GeometryDrawing Brush="#ececec" Geometry="M6,10 H70 V34 H6 Z">
+         <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1" /></GeometryDrawing.Pen>
+       </GeometryDrawing>
+-      <GeometryDrawing Brush="#5b9bd5" Geometry="M14,6 H30 V16 H14 Z" />
+-      <GeometryDrawing Brush="#f7f7f7" Geometry="M34,16 H58 V28 H34 Z">
+-        <GeometryDrawing.Pen><Pen Brush="#b5b5b5" Thickness="1" /></GeometryDrawing.Pen>
++      <GeometryDrawing Brush="#ffffff" Geometry="M14,17 H50 V27 H14 Z">
++        <GeometryDrawing.Pen><Pen Brush="#7a7a7a" Thickness="1" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Brush="#2f8f49" Geometry="M50,19 H62 V25 H50 Z" />
++      <GeometryDrawing Geometry="M62,22 H68">
++        <GeometryDrawing.Pen><Pen Brush="#2f8f49" Thickness="2" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++    </DrawingGroup>
++  </DrawingImage>
++
++  <!-- 固体加样：料斗 + 出料口 -->
++  <DrawingImage x:Key="Shape.Dispenser">
++    <DrawingGroup>
++      <GeometryDrawing Brush="#ececec" Geometry="M18,6 H58 L48,26 H28 Z">
++        <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Brush="#c9a24a" Geometry="M34,26 H42 V34 H34 Z" />
++      <GeometryDrawing Geometry="M30,38 H46">
++        <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1.5" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++    </DrawingGroup>
++  </DrawingImage>
++
++  <!-- 天平：秤盘 + 底座 -->
++  <DrawingImage x:Key="Shape.Balance">
++    <DrawingGroup>
++      <GeometryDrawing Brush="#ececec" Geometry="M12,26 H64 V36 H12 Z">
++        <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Brush="#d8d8d8" Geometry="M24,12 H52 V16 H24 Z">
++        <GeometryDrawing.Pen><Pen Brush="#7a7a7a" Thickness="1" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Geometry="M38,16 V26">
++        <GeometryDrawing.Pen><Pen Brush="#7a7a7a" Thickness="1.5" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Brush="#5b7f95" Geometry="M46,29 H60 V33 H46 Z" />
++    </DrawingGroup>
++  </DrawingImage>
++
++  <!-- 过滤：漏斗 + 滤饼 -->
++  <DrawingImage x:Key="Shape.Filter">
++    <DrawingGroup>
++      <GeometryDrawing Brush="#ffffff" Geometry="M20,8 H56 L42,26 V34 H34 V26 Z">
++        <GeometryDrawing.Pen><Pen Brush="#7a7a7a" Thickness="1" /></GeometryDrawing.Pen>
+       </GeometryDrawing>
+-      <GeometryDrawing Brush="#bcbcbc" Geometry="M62,16 H70 V28 H62 Z" />
++      <GeometryDrawing Brush="#c9a24a" Geometry="M26,16 H50 L46,22 H30 Z" />
+     </DrawingGroup>
+   </DrawingImage>
+ 
+-  <!-- Brooks XPeel：蓝色本体（带斜面高光）+ 深色底座 -->
+-  <DrawingImage x:Key="Shape.XPeel">
++  <!-- 浓缩：烧瓶 + 蒸汽 -->
++  <DrawingImage x:Key="Shape.Evaporator">
+     <DrawingGroup>
+-      <GeometryDrawing Brush="#3d6fc4" Geometry="M14,10 H58 V30 H14 Z" />
+-      <GeometryDrawing Brush="#5d8ada" Geometry="M14,10 H58 L44,30 H14 Z" />
+-      <GeometryDrawing Brush="#3a3a3a" Geometry="M10,30 H62 V37 H10 Z" />
+-      <GeometryDrawing Brush="#dcdcdc" Geometry="M24,32 H48 V35 H24 Z" />
++      <GeometryDrawing Brush="#ececec" Geometry="M8,8 H26 V36 H8 Z">
++        <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Brush="#cfe6f5" Geometry="M40,26 A11,11 0 1 1 62,26 A11,11 0 1 1 40,26 Z">
++        <GeometryDrawing.Pen><Pen Brush="#5b7f95" Thickness="1" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Geometry="M26,15 H51 V15 M51,15 V15">
++        <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1.5" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Geometry="M51,15 V15 M51,15 V15 M51,15 V26">
++        <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1.5" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++    </DrawingGroup>
++  </DrawingImage>
++
++  <!-- 盘管反应器 -->
++  <DrawingImage x:Key="Shape.Coil">
++    <DrawingGroup>
++      <GeometryDrawing Brush="#ececec" Geometry="M8,8 H68 V36 H8 Z">
++        <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Geometry="M14,22 A5,5 0 1 1 24,22 A5,5 0 1 1 14,22 Z M24,22 A5,5 0 1 1 34,22 A5,5 0 1 1 24,22 Z M34,22 A5,5 0 1 1 44,22 A5,5 0 1 1 34,22 Z M44,22 A5,5 0 1 1 54,22 A5,5 0 1 1 44,22 Z">
++        <GeometryDrawing.Pen><Pen Brush="#5b7f95" Thickness="1.4" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Geometry="M54,22 H64">
++        <GeometryDrawing.Pen><Pen Brush="#5b7f95" Thickness="1.4" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
+     </DrawingGroup>
+   </DrawingImage>
+ 
+-  <!-- Peak Robotics 离心机：转子 + 中心轴 + 六个吊篮 -->
+-  <DrawingImage x:Key="Shape.Centrifuge">
++  <!-- 阀：阀体 + 三向通路 -->
++  <DrawingImage x:Key="Shape.Valve">
+     <DrawingGroup>
+-      <GeometryDrawing Brush="#a9adb2" Geometry="M21,22 A17,17 0 1 1 55,22 A17,17 0 1 1 21,22 Z">
+-        <GeometryDrawing.Pen><Pen Brush="#8b9095" Thickness="1" /></GeometryDrawing.Pen>
++      <GeometryDrawing Brush="#ececec" Geometry="M26,10 A12,12 0 1 1 50,10 A12,12 0 1 1 26,10 Z">
++        <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Geometry="M38,10 V-2 M38,10 L48,22 M38,10 L28,22">
++        <GeometryDrawing.Pen><Pen Brush="#2f8f49" Thickness="2" /></GeometryDrawing.Pen>
+       </GeometryDrawing>
+-      <GeometryDrawing Brush="#8a8f94" Geometry="M34,9 A4,4 0 1 1 42,9 A4,4 0 1 1 34,9 Z M45,16 A4,4 0 1 1 53,16 A4,4 0 1 1 45,16 Z M45,28 A4,4 0 1 1 53,28 A4,4 0 1 1 45,28 Z M34,35 A4,4 0 1 1 42,35 A4,4 0 1 1 34,35 Z M23,28 A4,4 0 1 1 31,28 A4,4 0 1 1 23,28 Z M23,16 A4,4 0 1 1 31,16 A4,4 0 1 1 23,16 Z" />
+-      <GeometryDrawing Brush="#cfd3d7" Geometry="M31,22 A7,7 0 1 1 45,22 A7,7 0 1 1 31,22 Z" />
+     </DrawingGroup>
+   </DrawingImage>
+ 
+-  <!-- Vertex PF-400 机械臂：立柱 + 底座 + 两侧臂 -->
+-  <DrawingImage x:Key="Shape.Pf400">
++  <!-- 料架：格位 -->
++  <DrawingImage x:Key="Shape.Rack">
+     <DrawingGroup>
+-      <GeometryDrawing Brush="#ededed" Geometry="M32,4 H44 V30 H32 Z">
++      <GeometryDrawing Brush="#ececec" Geometry="M6,8 H70 V36 H6 Z">
+         <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1" /></GeometryDrawing.Pen>
+       </GeometryDrawing>
+-      <GeometryDrawing Brush="#dcdcdc" Geometry="M26,30 H50 V38 H26 Z">
++      <GeometryDrawing Geometry="M22,8 V36 M38,8 V36 M54,8 V36 M6,22 H70">
++        <GeometryDrawing.Pen><Pen Brush="#b5b5b5" Thickness="1" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++    </DrawingGroup>
++  </DrawingImage>
++
++  <!-- 在线分析：机身 + 屏 + 色谱峰 -->
++  <DrawingImage x:Key="Shape.Analytical">
++    <DrawingGroup>
++      <GeometryDrawing Brush="#ececec" Geometry="M6,8 H70 V36 H6 Z">
+         <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1" /></GeometryDrawing.Pen>
+       </GeometryDrawing>
+-      <GeometryDrawing Brush="#e6e6e6" Geometry="M20,8 H32 V14 H20 Z M44,8 H56 V14 H44 Z">
+-        <GeometryDrawing.Pen><Pen Brush="#a5a5a5" Thickness="1" /></GeometryDrawing.Pen>
++      <GeometryDrawing Brush="#ffffff" Geometry="M12,13 H64 V31 H12 Z">
++        <GeometryDrawing.Pen><Pen Brush="#b5b5b5" Thickness="1" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Geometry="M15,29 L24,29 L28,17 L32,29 L44,29 L47,21 L50,29 L61,29">
++        <GeometryDrawing.Pen><Pen Brush="#c05a2e" Thickness="1.4" /></GeometryDrawing.Pen>
+       </GeometryDrawing>
+     </DrawingGroup>
+   </DrawingImage>
+ 
+-  <!-- Thermo Multidrop Combi：蓝色本体 + 斜面 + 深色泵头 -->
+-  <DrawingImage x:Key="Shape.Multidrop">
++  <!-- 机械臂：底座 + 臂 + 夹爪 -->
++  <DrawingImage x:Key="Shape.Robot">
+     <DrawingGroup>
+-      <GeometryDrawing Brush="#2f6fc4" Geometry="M10,10 H50 V34 H10 Z" />
+-      <GeometryDrawing Brush="#4b8ada" Geometry="M10,10 H50 L36,34 H10 Z" />
+-      <GeometryDrawing Brush="#4a4a4a" Geometry="M50,16 H62 V28 H50 Z" />
++      <GeometryDrawing Brush="#d8d8d8" Geometry="M26,32 H50 V38 H26 Z">
++        <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Geometry="M38,32 V18 L56,10">
++        <GeometryDrawing.Pen><Pen Brush="#7a7a7a" Thickness="3" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Geometry="M52,6 L60,14">
++        <GeometryDrawing.Pen><Pen Brush="#2f8f49" Thickness="2.4" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
+     </DrawingGroup>
+   </DrawingImage>
+ 
+-  <!-- Azenta a4S 封膜机：米色机身 + 酒红加热板 + 底座 -->
+-  <DrawingImage x:Key="Shape.Sealer">
++  <!-- 移液工位：机身 + 吸头排 -->
++  <DrawingImage x:Key="Shape.Transfer">
+     <DrawingGroup>
+-      <GeometryDrawing Brush="#efe9e0" Geometry="M16,6 H58 V32 H16 Z">
+-        <GeometryDrawing.Pen><Pen Brush="#b8ada0" Thickness="1" /></GeometryDrawing.Pen>
++      <GeometryDrawing Brush="#ececec" Geometry="M6,8 H70 V36 H6 Z">
++        <GeometryDrawing.Pen><Pen Brush="#9a9a9a" Thickness="1" /></GeometryDrawing.Pen>
+       </GeometryDrawing>
+-      <GeometryDrawing Brush="#8f2b3b" Geometry="M26,12 H48 V26 H26 Z" />
+-      <GeometryDrawing Brush="#d8d0c6" Geometry="M12,32 H62 V38 H12 Z">
+-        <GeometryDrawing.Pen><Pen Brush="#b8ada0" Thickness="1" /></GeometryDrawing.Pen>
++      <GeometryDrawing Brush="#5b7f95" Geometry="M20,12 H56 V18 H20 Z" />
++      <GeometryDrawing Geometry="M26,18 V30 M32,18 V30 M38,18 V30 M44,18 V30 M50,18 V30">
++        <GeometryDrawing.Pen><Pen Brush="#7a7a7a" Thickness="1.4" /></GeometryDrawing.Pen>
+       </GeometryDrawing>
+     </DrawingGroup>
+   </DrawingImage>
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
+index 7c3be9f..fac2948 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
+@@ -169,15 +169,25 @@
+   <SolidColorBrush x:Key="Pin.Foreground" Color="#8d8d8d" />
+ 
+   <!-- 仪器类别色条 (.c-*)。与 Core 的 InstrumentCategory 一一对应 -->
+-  <SolidColorBrush x:Key="Category.Storage" Color="#8a5a3b" />
+-  <SolidColorBrush x:Key="Category.Incubator" Color="#dba32c" />
+-  <SolidColorBrush x:Key="Category.LiquidHandler" Color="#c53a9d" />
+-  <SolidColorBrush x:Key="Category.Washer" Color="#5b46bd" />
+-  <SolidColorBrush x:Key="Category.Peeler" Color="#39b54a" />
+-  <SolidColorBrush x:Key="Category.Sealer" Color="#f7941e" />
+-  <SolidColorBrush x:Key="Category.Dispenser" Color="#f4b6c4" />
+-  <SolidColorBrush x:Key="Category.Reader" Color="#ec5a24" />
+-  <SolidColorBrush x:Key="Category.Robot" Color="#9aa4ab" />
++  <!-- 批式 -->
++  <SolidColorBrush x:Key="Category.Reactor" Color="#c53a9d" />
++  <SolidColorBrush x:Key="Category.Thermal" Color="#ec5a24" />
++  <SolidColorBrush x:Key="Category.Dosing" Color="#2f8f49" />
++  <SolidColorBrush x:Key="Category.Balance" Color="#8a5a3b" />
++  <SolidColorBrush x:Key="Category.Filtration" Color="#5b46bd" />
++  <SolidColorBrush x:Key="Category.Evaporation" Color="#f7941e" />
++
++  <!-- 流动。同色系，与批式在色相上分开，方便一眼看出这台设备属于哪套 -->
++  <SolidColorBrush x:Key="Category.FlowPump" Color="#0a84c8" />
++  <SolidColorBrush x:Key="Category.FlowReactor" Color="#1a91d6" />
++  <SolidColorBrush x:Key="Category.BackPressure" Color="#5b7f95" />
++  <SolidColorBrush x:Key="Category.Valve" Color="#7aa7bd" />
++
++  <!-- 共用 -->
++  <SolidColorBrush x:Key="Category.Storage" Color="#c9a24a" />
++  <SolidColorBrush x:Key="Category.Analytical" Color="#b03a2e" />
++  <SolidColorBrush x:Key="Category.Robot" Color="#6f6f6f" />
++  <SolidColorBrush x:Key="Category.LiquidTransfer" Color="#39b54a" />
+   <SolidColorBrush x:Key="Category.Misc" Color="#9aa4ab" />
+ 
+   <!-- ============ 排版 ============ -->
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Process/PlateProcessViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Process/ProcessSequenceViewModel.cs
+similarity index 52%
+rename from src/next/BioFoundry.Next.Desktop/ViewModels/Process/PlateProcessViewModel.cs
+rename to src/next/BioFoundry.Next.Desktop/ViewModels/Process/ProcessSequenceViewModel.cs
+index cf9bb4b..2b5ad8d 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Process/PlateProcessViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Process/ProcessSequenceViewModel.cs
+@@ -4,21 +4,21 @@ using BioFoundry.Next.Desktop.Mvvm;
+ 
+ namespace BioFoundry.Next.Desktop.ViewModels.Process;
+ 
+-/// <summary>流程页里的一列板流程。</summary>
+-public sealed class PlateProcessViewModel : ObservableObject
++/// <summary>流程页里的一列工序序列。</summary>
++public sealed class ProcessSequenceViewModel : ObservableObject
+ {
+-    private readonly PlateProcess _model;
++    private readonly ProcessSequence _model;
+ 
+-    public PlateProcessViewModel(PlateProcess model)
++    public ProcessSequenceViewModel(ProcessSequence model)
+     {
+         _model = model;
+     }
+ 
+     public Guid Id => _model.Id;
+ 
+-    public PlateProcess Model => _model;
++    public ProcessSequence Model => _model;
+ 
+-    public PlateProcessKind Kind => _model.Kind;
++    public ProcessSequenceKind Kind => _model.Kind;
+ 
+     public string Name
+     {
+@@ -35,22 +35,22 @@ public sealed class PlateProcessViewModel : ObservableObject
+         }
+     }
+ 
+-    public string Labware
++    public string VesselSpec
+     {
+-        get => _model.Labware;
++        get => _model.VesselSpec;
+         set
+         {
+-            if (_model.Labware == value)
++            if (_model.VesselSpec == value)
+             {
+                 return;
+             }
+ 
+-            _model.Labware = value;
++            _model.VesselSpec = value;
+             RaisePropertyChanged();
+         }
+     }
+ 
+-    /// <summary>启动/收尾流程不能删。</summary>
++    /// <summary>启动/收尾序列不能删。</summary>
+     public bool IsRemovable => _model.IsRemovable;
+ 
+     public ObservableCollection<ProcessStepViewModel> Steps { get; } = new();
+@@ -59,17 +59,16 @@ public sealed class PlateProcessViewModel : ObservableObject
+     public bool IsEmpty => Steps.Count == 0;
+ 
+     /// <summary>
+-    /// 这条流程没有取板步骤。
++    /// 这条序列没有取料步骤。
+     /// </summary>
+     /// <remarks>
+-    /// 手册第 32 页讲板子从哪进入系统：一条板流程通常以取板步骤开头。
+-    /// 不满足不一定是错的（手册也说了「it is actually possible to design a run to
+-    /// start and end on essentially any instrument」），所以这里只是提示，不拦人。
+-    /// 启动/收尾流程本来就不搬板，不参与这个提示。
++    /// 一条主工序通常以「取料」开头，交代物料从哪来。
++    /// 不满足不一定是错的——物料也可能是上一条序列交接过来的，
++    /// 所以这里只提示，不拦人。启动/收尾本来就不取料，不参与这个提示。
+     /// </remarks>
+-    public bool LacksSource => Kind == PlateProcessKind.Plate
++    public bool LacksEntry => Kind == ProcessSequenceKind.Main
+                                && Steps.Count > 0
+-                               && !Steps.Any(s => s.IsSource);
++                               && !Steps.Any(s => s.IsEntry);
+ 
+     public void RaiseStepsChanged()
+     {
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Process/ProcessStepViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Process/ProcessStepViewModel.cs
+index d456dd0..d3403b3 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Process/ProcessStepViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Process/ProcessStepViewModel.cs
+@@ -23,6 +23,8 @@ public sealed class ProcessStepViewModel : ObservableObject
+ 
+     public Guid Id => _model.Id;
+ 
++    public ProcessStep Model => _model;
++
+     /// <summary>对应的操作定义。目录里找不到时为 null——方法可能来自装了别的驱动的机器。</summary>
+     public ProcessOperation? Operation { get; }
+ 
+@@ -48,11 +50,23 @@ public sealed class ProcessStepViewModel : ObservableObject
+     /// <summary>操作在目录里找不到。界面要把这件事标出来。</summary>
+     public bool IsUnknown => Operation is null;
+ 
+-    /// <summary>取板步骤。手册里一条板流程通常以它开头。</summary>
+-    public bool IsSource => Operation?.IsSource ?? false;
++    /// <summary>取料步骤。一条主工序通常以它开头。</summary>
++    public bool IsEntry => Operation?.IsEntry ?? false;
++
++    /// <summary>存回步骤。通常在结尾。</summary>
++    public bool IsExit => Operation?.IsExit ?? false;
++
++    /// <summary>
++    /// 这一步是硬时序：排不进去就不许开跑。界面要把它标出来。
++    /// </summary>
++    /// <remarks>
++    /// 滴加、淬灭、停留反应这类超时会毁批次或出危险，
++    /// 不能和"搅拌两小时，早半小时也行"用同一种视觉呈现。
++    /// </remarks>
++    public bool IsTimingCritical => Model.Timing.Tolerance == TimingTolerance.Critical;
+ 
+-    /// <summary>放板步骤。通常在结尾。</summary>
+-    public bool IsDestination => Operation?.IsDestination ?? false;
++    /// <summary>失败时必须自动进入安全态，不能停下来等人。</summary>
++    public bool NeedsSafeState => Operation?.RequiresSafeStateOnFault ?? false;
+ 
+     public string ToolTipText => Operation?.Description ?? "这一步用到的操作不在当前的仪器目录里";
+ 
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Process/ProcessViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Process/ProcessViewModel.cs
+index e2b0d25..019a73b 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Process/ProcessViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Process/ProcessViewModel.cs
+@@ -8,7 +8,7 @@ using CoreWorkcellProcess = BioFoundry.Next.Core.Processes.WorkcellProcess;
+ namespace BioFoundry.Next.Desktop.ViewModels.Process;
+ 
+ /// <summary>
+-/// Process 页——把耗材步骤串成调度器能跑的流程。
++/// Process 页——把 SOP 里的动作串成调度器能跑的工序。
+ /// </summary>
+ /// <remarks>
+ /// 手册第 13 页把这一页称作「some of the most vital time saving features for
+@@ -19,7 +19,7 @@ namespace BioFoundry.Next.Desktop.ViewModels.Process;
+ /// 三层结构照手册第 7 页：
+ ///   工作站流程（顶部下拉切换）
+ ///     ├─ 启动流程   一次性，运行开始时跑
+-///     ├─ 板流程 ×N  中间那些列，绝大部分工作在这里
++///     ├─ 主工序 ×N  中间那些列，绝大部分工作在这里
+ ///     └─ 收尾流程   一次性，运行结束时跑
+ /// </remarks>
+ public sealed class ProcessViewModel : ObservableObject
+@@ -31,7 +31,7 @@ public sealed class ProcessViewModel : ObservableObject
+     private readonly Dictionary<string, InstrumentDefinition> _definitionsById = new(StringComparer.Ordinal);
+ 
+     private WorkcellProcessViewModel? _selectedProcess;
+-    private PlateProcessViewModel? _selectedLane;
++    private ProcessSequenceViewModel? _selectedLane;
+     private ProcessStepViewModel? _selectedStep;
+     private bool _definitionsLoaded;
+ 
+@@ -81,8 +81,8 @@ public sealed class ProcessViewModel : ObservableObject
+     /// <summary>左侧仪器列表。来自**台面上已放置的仪器**，外加一组不绑定仪器的工作流步骤。</summary>
+     public ObservableCollection<ProcessDeviceViewModel> Devices { get; } = new();
+ 
+-    /// <summary>中间的板流程列（不含启动/收尾，那两条在侧边竖栏里）。</summary>
+-    public ObservableCollection<PlateProcessViewModel> Lanes { get; } = new();
++    /// <summary>中间的主工序列（不含启动/收尾，那两条在侧边竖栏里）。</summary>
++    public ObservableCollection<ProcessSequenceViewModel> Lanes { get; } = new();
+ 
+     public RelayCommand AddWorkcellProcessCommand { get; }
+ 
+@@ -117,7 +117,7 @@ public sealed class ProcessViewModel : ObservableObject
+         }
+     }
+ 
+-    public PlateProcessViewModel? SelectedLane
++    public ProcessSequenceViewModel? SelectedLane
+     {
+         get => _selectedLane;
+         set
+@@ -260,7 +260,7 @@ public sealed class ProcessViewModel : ObservableObject
+             return;
+         }
+ 
+-        foreach (var lane in process.Model.PlateProcesses)
++        foreach (var lane in process.Model.Sequences)
+         {
+             Lanes.Add(BuildLane(lane));
+         }
+@@ -269,9 +269,9 @@ public sealed class ProcessViewModel : ObservableObject
+         RaisePropertyChanged(nameof(IsEmpty));
+     }
+ 
+-    private PlateProcessViewModel BuildLane(PlateProcess model)
++    private ProcessSequenceViewModel BuildLane(ProcessSequence model)
+     {
+-        var lane = new PlateProcessViewModel(model);
++        var lane = new ProcessSequenceViewModel(model);
+ 
+         foreach (var step in model.Steps)
+         {
+@@ -319,8 +319,8 @@ public sealed class ProcessViewModel : ObservableObject
+         var name = $"工作站流程 {program.Processes.Count + 1}";
+         var process = new CoreWorkcellProcess(Guid.NewGuid(), name);
+ 
+-        // 新建的流程先给一条空板流程。一个连列都没有的流程页无从下手。
+-        process.PlateProcesses.Add(new PlateProcess(Guid.NewGuid(), "板流程 1"));
++        // 新建的流程先给一条空的主工序。一个连列都没有的流程页无从下手。
++        process.Sequences.Add(new ProcessSequence(Guid.NewGuid(), "主工序 1"));
+ 
+         program.Processes.Add(process);
+ 
+@@ -339,10 +339,10 @@ public sealed class ProcessViewModel : ObservableObject
+             return;
+         }
+ 
+-        var model = new PlateProcess(
+-            Guid.NewGuid(), process.Model.SuggestPlateProcessName("板流程"));
++        var model = new ProcessSequence(
++            Guid.NewGuid(), process.Model.SuggestSequenceName("主工序"));
+ 
+-        process.Model.PlateProcesses.Add(model);
++        process.Model.Sequences.Add(model);
+ 
+         var lane = BuildLane(model);
+         Lanes.Add(lane);
+@@ -356,7 +356,7 @@ public sealed class ProcessViewModel : ObservableObject
+             return;
+         }
+ 
+-        process.Model.PlateProcesses.Remove(lane.Model);
++        process.Model.Sequences.Remove(lane.Model);
+         Lanes.Remove(lane);
+ 
+         SelectedStep = null;
+@@ -376,7 +376,11 @@ public sealed class ProcessViewModel : ObservableObject
+         var model = new ProcessStep(Guid.NewGuid(), operation.Id)
+         {
+             InstrumentId = instrumentId,
+-            DisplayName = operation.DisplayName
++            DisplayName = operation.DisplayName,
++
++            // 时序等级取操作自带的默认。滴加、淬灭这类默认就是硬时序——
++            // 指望用户自己记得回来调高，等于指望没人会忘。
++            Timing = StepTiming.Unspecified with { Tolerance = operation.DefaultTolerance }
+         };
+ 
+         lane.Model.Steps.Add(model);
+@@ -452,7 +456,7 @@ public sealed class ProcessViewModel : ObservableObject
+         RaiseCommandStates();
+     }
+ 
+-    private PlateProcessViewModel? FindLaneOf(ProcessStepViewModel step)
++    private ProcessSequenceViewModel? FindLaneOf(ProcessStepViewModel step)
+         => Lanes.FirstOrDefault(l => l.Steps.Contains(step));
+ 
+     private void RaiseCommandStates()
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/StartViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/StartViewModel.cs
+index 2c58946..ae410c7 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/StartViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/StartViewModel.cs
+@@ -46,8 +46,8 @@ public sealed class StartViewModel : ObservableObject
+ 
+         QuickActions =
+         [
+-            Quick("搭建工作站", "把仪器拖到台面上，设置机械臂的可达范围。", "Layout", AppView.Layout),
+-            Quick("定义流程", "把耗材步骤串成调度器能跑的工作站流程。", "Process", AppView.Process),
++            Quick("搭建工作站", "把设备拖到台面上，完成硬件映射。", "Layout", AppView.Layout),
++            Quick("定义流程", "把 SOP 动作串成调度器能跑的工序。", "Process", AppView.Process),
+             Quick("安排作业", "选一个开始时间，让调度器把运行排进日历。", "Schedule", AppView.Schedule),
+             Quick("运行与监控", "跟着甘特图和仪器状态看这一批跑到哪了。", "Run", AppView.Run)
+         ];
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Process/ProcessView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Process/ProcessView.axaml
+index 58d0f20..1f0cd73 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Process/ProcessView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Process/ProcessView.axaml
+@@ -7,7 +7,7 @@
+ 
+     这一版（第一刀）做到：三层模型、左侧按台面仪器列出可用操作、
+     点击追加步骤、选中、上下移动、删除、随方法存盘。
+-    拖拽、操作参数（策略与属性）、启动/收尾流程展开留到后面。
++    拖拽、操作参数（策略与属性）、启动/收尾工序展开留到后面。
+ 
+     设计稿右侧那块是脚本面板（编辑自动生成的过程），那属于 Advanced 页的职责，
+     这里先放选中步骤的属性——参数编辑下一刀就落在这个位置。
+@@ -108,7 +108,7 @@
+         <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,*">
+ 
+           <!--
+-            启动 / 收尾流程按设计稿是两条折叠的竖栏。
++            启动 / 收尾工序按设计稿是两条折叠的竖栏。
+             这一刀只把位置和名字立住，展开留到下一刀——
+             立在这里是为了让人知道它们存在（手册里它们承载库存配置这类必需的一次性任务）。
+           -->
+@@ -118,7 +118,7 @@
+               <LayoutTransformControl.LayoutTransform>
+                 <RotateTransform Angle="90" />
+               </LayoutTransformControl.LayoutTransform>
+-              <TextBlock Text="启动流程" FontSize="20"
++              <TextBlock Text="启动工序" FontSize="20"
+                          Foreground="{StaticResource Device.Foreground}" />
+             </LayoutTransformControl>
+           </Border>
+@@ -129,7 +129,7 @@
+               <LayoutTransformControl.LayoutTransform>
+                 <RotateTransform Angle="90" />
+               </LayoutTransformControl.LayoutTransform>
+-              <TextBlock Text="收尾流程" FontSize="20"
++              <TextBlock Text="收尾工序" FontSize="20"
+                          Foreground="{StaticResource Device.Foreground}" />
+             </LayoutTransformControl>
+           </Border>
+@@ -157,12 +157,12 @@
+                         </Grid>
+ 
+                         <Grid ColumnDefinitions="Auto,*">
+-                          <TextBlock Grid.Column="0" Text="耗材：" FontSize="12.5"
++                          <TextBlock Grid.Column="0" Text="容器：" FontSize="12.5"
+                                      VerticalAlignment="Center" />
+-                          <!-- 真正的耗材库要等驱动层，现在是自由文本，不做假的下拉 -->
++                          <!-- 真正的容器库要等驱动层，现在是自由文本，不做假的下拉 -->
+                           <TextBox Grid.Column="1" Classes="formInput" Height="22"
+-                                   Text="{Binding Labware}"
+-                                   ToolTip.Tip="耗材库要等驱动层接入后才有下拉，暂时手填" />
++                                   Text="{Binding VesselSpec}"
++                                   ToolTip.Tip="容器库要等驱动层接入后才有下拉，暂时手填" />
+                         </Grid>
+                       </StackPanel>
+                     </Border>
+@@ -217,10 +217,10 @@
+                                Text="这一列还是空的。从左边点一个仪器展开，再点一条操作就会追加到这里。" />
+ 
+                     <!-- 没有取板步骤：提示，不拦人。手册说从任意仪器开始也是允许的 -->
+-                    <TextBlock IsVisible="{Binding LacksSource}" Classes="note" Margin="4,10,4,0"
++                    <TextBlock IsVisible="{Binding LacksEntry}" Classes="note" Margin="4,10,4,0"
+                                TextAlignment="Center"
+                                Foreground="{StaticResource Issue.Warning}"
+-                               Text="这一列没有取板步骤，板子从哪来需要在别处交代。" />
++                               Text="这一列没有取料步骤，物料从哪来需要在别处交代。" />
+ 
+                   </StackPanel>
+                 </DataTemplate>
+-- 
+2.43.0
+

@@ -1,0 +1,2821 @@
+diff --git a/src/next/BioFoundry.Next.Core/Batches/BatchMaterializer.cs b/src/next/BioFoundry.Next.Core/Batches/BatchMaterializer.cs
+index d47892d..538d215 100644
+--- a/src/next/BioFoundry.Next.Core/Batches/BatchMaterializer.cs
++++ b/src/next/BioFoundry.Next.Core/Batches/BatchMaterializer.cs
+@@ -1,3 +1,4 @@
++using System.Globalization;
+ using BioFoundry.Next.Core.Diagnostics;
+ using BioFoundry.Next.Core.Processes;
+ using BioFoundry.Next.Core.Recipes;
+@@ -27,6 +28,9 @@ public sealed record MaterializedBatch(
+ /// </remarks>
+ public static class BatchMaterializer
+ {
++    /// <summary>一个循环最多展开多少轮。理由同 BatchExpander.MaxRows：超了报错，不截断。</summary>
++    private const int MaximumRounds = 200;
++
+     public static MaterializedBatch Materialize(
+         Batch batch, Recipe recipe, IProcessOperationCatalog catalog, Guid processId)
+     {
+@@ -55,15 +59,149 @@ public static class BatchMaterializer
+ 
+             foreach (var template in recipe.Steps)
+             {
+-                sequence.Steps.Add(BuildStep(template, catalog, row, issues));
++                AddSteps(template, sequence, catalog, row, issues);
+             }
+ 
+             process.Sequences.Add(sequence);
+         }
+ 
++        // <b>展开过程中报的错也要挡住流程。</b>MaterializedBatch 自己写着
++        // "Issues 里有错误时 Process 为 null"，而上面这一段（认不出的动词、
++        // 展不开的循环、次数不是整数）加的错原本一条都不参与这个判断——
++        // 于是会交出一个安静地少了一整段工序的流程，而它看起来完全正常。
++        if (issues.Any(i => i.Severity == IssueSeverity.Error))
++        {
++            return new MaterializedBatch(null, plan, issues);
++        }
++
+         return new MaterializedBatch(process, plan, issues);
+     }
+ 
++    /// <summary>
++    /// 把一步（连同它是块的话，块里的内容）摊进序列。
++    /// </summary>
++    /// <remarks>
++    /// <b>固定次数的循环在这里就展开成 N 遍。</b>和整个物化层的原则一致：
++    /// "要看情况"的东西越早消掉越好，排程和运行两层不该知道循环的存在，
++    /// 它们拿到的就该是一串确定的活。
++    ///
++    /// 按条件走的循环展不开——条件要到运行时才知道——所以<b>报错，不放行</b>。
++    /// 绝不能只把块本身当一步加进去而丢掉块里的内容：那样批次会安静地
++    /// 少做一整段工序，而生成出来的流程看起来一切正常。这种错在黑灯运行里
++    /// 要到第二天看结果时才会暴露，而那时料已经废了。
++    /// </remarks>
++    private static void AddSteps(
++        RecipeStep template,
++        ProcessSequence sequence,
++        IProcessOperationCatalog catalog,
++        BatchRow row,
++        List<BatchIssue> issues)
++    {
++        var operation = catalog.Find(template.OperationId);
++
++        // 「否则」只是分支块里的一条分隔线，本身不是一件活，不摊进流程。
++        //
++        // 正常情况下走不到这里——分支块展不开，会在下面直接报错返回，
++        // 根本不会递归到它的孩子。但物化器<b>不能假设校验器跑过</b>：
++        // 现在这个方法还没有调用方，将来接进运行层时谁先谁后不由它决定。
++        // 漏掉这一句的话，一条落单的「否则」会变成流程里一件谁也不认识的活。
++        if (string.Equals(template.OperationId, BlockOperations.Otherwise, StringComparison.Ordinal))
++        {
++            return;
++        }
++
++        // 动词认不出来（配方来自装了别的驱动的机器）时，如果它还带着子步骤，
++        // 那就是一个我们不认识的块——直接当普通一步加进去会把块里的内容
++        // 全部丢掉，而这正是本方法注释里说"绝不能"发生的事。
++        if (operation is null && template.Children.Count > 0)
++        {
++            issues.Add(new BatchIssue(
++                IssueSeverity.Error,
++                $"步骤「{template.DisplayName}」的动词 {template.OperationId} 在本机找不到，"
++                    + $"而它里面还装着 {template.Children.Count} 步",
++                "装上对应驱动再展开。现在展开的话，块里那几步会被丢掉",
++                row.Index));
++            return;
++        }
++
++        if (operation?.IsContainer != true)
++        {
++            sequence.Steps.Add(BuildStep(template, catalog, row, issues));
++            return;
++        }
++
++        var label = string.IsNullOrWhiteSpace(template.DisplayName)
++            ? operation.DisplayName
++            : template.DisplayName;
++
++        template.Arguments.TryGetValue(RepeatModes.Keys.Mode, out var mode);
++
++        // 展不开的块一律报错，绝不"当普通一步处理"。
++        // 当普通一步处理会把块里的内容原样摊平——一个本该按条件跳过的分支
++        // 变成了无条件执行，一段本该出错才走的处置变成了每次都走，
++        // 而生成出来的流程看起来完全正常。
++        if (!BlockOperations.CanExpandStatically(template.OperationId, mode))
++        {
++            var (what, why) = template.OperationId switch
++            {
++                BlockOperations.Branch => ("条件分支", "走哪一支要到运行时才知道"),
++                BlockOperations.Guard => ("失败保护", "出不出错要到运行时才知道"),
++                _ => ($"按「{(string.IsNullOrWhiteSpace(mode) ? "未选" : mode)}」走的循环",
++                      "轮数要到运行时才知道")
++            };
++
++            issues.Add(new BatchIssue(
++                IssueSeverity.Error,
++                $"「{label}」是{what}，展不成批次",
++                $"{why}，而运行层还没接进来。"
++                    + "循环可以先改成「固定次数」；分支和失败保护只能等运行层",
++                row.Index));
++            return;
++        }
++
++        template.Arguments.TryGetValue(RepeatModes.Keys.Count, out var raw);
++        var text = Resolve(raw ?? string.Empty, row, issues, $"「{label}」的次数");
++
++        if (!int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var rounds))
++        {
++            issues.Add(new BatchIssue(
++                IssueSeverity.Error,
++                $"「{label}」的次数「{text}」不是整数",
++                "填一个整数，或者引用一个批次可覆盖的数值变量",
++                row.Index));
++            return;
++        }
++
++        if (rounds < 1 || rounds > MaximumRounds)
++        {
++            issues.Add(new BatchIssue(
++                IssueSeverity.Error,
++                $"「{label}」要重复 {rounds} 轮",
++                $"轮数得在 1 到 {MaximumRounds} 之间。展开出来的步骤要一条条排进日程，"
++                    + "太多的话这条工序会长时间占住台面",
++                row.Index));
++            return;
++        }
++
++        if (template.Children.Count == 0)
++        {
++            issues.Add(new BatchIssue(
++                IssueSeverity.Warning,
++                $"「{label}」是个空块，重复 {rounds} 轮也什么都不做",
++                "把要重复的步骤放进去，或者删掉这个块",
++                row.Index));
++            return;
++        }
++
++        for (var round = 0; round < rounds; round++)
++        {
++            foreach (var child in template.Children)
++            {
++                AddSteps(child, sequence, catalog, row, issues);
++            }
++        }
++    }
++
+     private static ProcessStep BuildStep(
+         RecipeStep template,
+         IProcessOperationCatalog catalog,
+diff --git a/src/next/BioFoundry.Next.Core/Processes/BranchModes.cs b/src/next/BioFoundry.Next.Core/Processes/BranchModes.cs
+new file mode 100644
+index 0000000..ec0b890
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Core/Processes/BranchModes.cs
+@@ -0,0 +1,54 @@
++namespace BioFoundry.Next.Core.Processes;
++
++/// <summary>
++/// 「条件分支」的两种收尾，以及块类动词共用的一点判定。
++/// </summary>
++/// <remarks>
++/// 写成常量而不是枚举，理由同 <see cref="RepeatModes"/>：
++/// 这些中文串本身就是存进方法文件的值，转换失败时最容易的写法是
++/// "落到第一个值"，而那会把一条走另一支的分支悄悄变成跳过。
++/// </remarks>
++public static class BranchModes
++{
++    /// <summary>条件不成立就跳过整块，往下走。</summary>
++    public const string Skip = "跳过";
++
++    /// <summary>条件不成立走另一支——块里要有一条「否则」把两支分开。</summary>
++    public const string OtherArm = "走另一支";
++
++    public static class Keys
++    {
++        public const string Condition = "条件";
++        public const string Otherwise = "否则";
++    }
++}
++
++/// <summary>块类动词的 Id，以及"这个块能不能静态展开"。</summary>
++/// <remarks>
++/// <b>集中在一处，是因为这份名单有四个下游</b>：校验器、物化器、
++/// 界面的块头摘要、以及将来的运行层。散在各处的话，加一个块类动词
++/// 就要记得改四个地方，而漏掉哪一个都不会报错——只会安静地少做一件事。
++/// </remarks>
++public static class BlockOperations
++{
++    public const string Repeat = "logic.repeat";
++    public const string Branch = "logic.branch";
++    public const string Otherwise = "logic.otherwise";
++    public const string Guard = "logic.guard";
++
++    /// <summary>
++    /// 这一步能不能在展开批次时静态摊平。
++    /// </summary>
++    /// <remarks>
++    /// 只有按固定次数走的「重复」可以——轮数在编辑期就知道。
++    /// 条件分支、失败保护、按条件循环都要到运行时才知道走哪条路，
++    /// 而运行层还没接进来。
++    ///
++    /// <b>这里返回 false 的，物化器必须报错而不是"当普通一步处理"。</b>
++    /// 当普通一步处理会把块里的内容原样摊平——一个本该按条件跳过的分支
++    /// 变成了无条件执行，而流程看起来完全正常。
++    /// </remarks>
++    public static bool CanExpandStatically(string operationId, string? mode)
++        => string.Equals(operationId, Repeat, StringComparison.Ordinal)
++        && string.Equals(mode, RepeatModes.FixedCount, StringComparison.Ordinal);
++}
+diff --git a/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs b/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs
+index d101a86..2da7c38 100644
+--- a/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs
++++ b/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs
+@@ -440,34 +440,150 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             DisplayName = "条件跳转",
+             Category = InstrumentCategory.Misc,
+             RequiredCapability = null,
+-            Description = "条件满足时跳到某个标记，否则往下走",
++            Description = "条件满足时跳到同一层的某个标记。"
++                + "往前多做几步用「条件分支」，反复做用「重复」，这条只留给不规则的回跳",
+             Shape = OperationShape.Discrete,
+             DefaultTolerance = TimingTolerance.Flexible,
+             Parameters =
+             [
+                 new("条件", "什么条件", ValueKind.Text, IsRequired: true,
+                     Note: "例如「转化率 < 95%」。写不出条件的分支，多半是还没想清楚判据"),
++                // 只能跳同一层的标记。跨块跳转在步骤树上没有定义——
++                // 跳进一个循环体的中间，那一轮算第几轮？跳出去之后循环还算不算在跑？
++                // 这两个问题没有答案，所以不允许，由校验器拦住。
+                 new("目标标记", "跳到哪个标记", ValueKind.Text, IsRequired: true),
+                 new("最多跳几次", "最多跳几次", ValueKind.Number, Unit: "次", DefaultValue: "10",
+                     Note: "回跳必须有上限。条件永远不满足时，没有上限就是死循环——"
+                         + "黑灯运行里那台设备会一直被占着，直到有人第二天早上发现")
+             ]
+         },
++        // 循环<b>装着</b>它要重复的步骤，不再靠"标记 + 回跳"。
++        // 「萃取三次」以前要写成 标记A … 重复(起始标记=A,次数=3)，
++        // 读的人得在脑子里把循环体拼回来，也没法把一步拖进去。
++        //
++        // 三种走法对应化学里三种真实需求，缺一不可：
++        //   固定次数——洗三次
++        //   先判断后做——没到温度就再等一轮，条件一开始就成立时一轮都不做
++        //   先做后判断——先洗一次再看 pH，至少做一次
++        // 只给"固定次数"，「洗到滤液中性为止」就写不出来；
++        // 只给"先判断后做"，「至少做一次」就得靠复制粘贴一份循环体。
+         new()
+         {
+             Id = "logic.repeat",
+             DisplayName = "重复",
+             Category = InstrumentCategory.Misc,
+             RequiredCapability = null,
+-            Description = "从某个标记起重复若干次，例如「萃取三次」",
++            Description = "把块里面的步骤重复做若干轮",
++            Shape = OperationShape.Discrete,
++            DefaultTolerance = TimingTolerance.Flexible,
++            IsContainer = true,
++            Parameters =
++            [
++                new("方式", "方式", ValueKind.Choice, IsRequired: true,
++                    DefaultValue: RepeatModes.FixedCount,
++                    Choices: [RepeatModes.FixedCount, RepeatModes.CheckFirst,
++                              RepeatModes.CheckAfter, RepeatModes.EachZone],
++                    Note: "固定次数=洗三次；先判断后做=条件不成立就一轮都不做；"
++                        + "先做后判断=至少做一次再看要不要再来；逐个位号=对每个位号各做一遍"),
++
++                new("次数", "次数", ValueKind.Number, Unit: "轮", IsRequired: true,
++                    DefaultValue: "3",
++                    OnlyWhenKey: "方式", OnlyWhenValues: [RepeatModes.FixedCount]),
++
++                new("条件", "继续的条件", ValueKind.Text, IsRequired: true,
++                    OnlyWhenKey: "方式",
++                    OnlyWhenValues: [RepeatModes.CheckFirst, RepeatModes.CheckAfter],
++                    Note: "成立就再来一轮。例如「滤液 pH < 8」「内温 > 30 °C」。"
++                        + "目前由驱动解释，没有表达式求值器"),
++
++                new("位号组", "位号组", ValueKind.Zone, IsRequired: true,
++                    OnlyWhenKey: "方式", OnlyWhenValues: [RepeatModes.EachZone],
++                    // 别在这里教人写 {当前位号}：那个名字没有任何地方声明，
++                    // 照做会直接撞上校验器的"引用了不存在的变量"；
++                    // 而按提示去补一个同名变量，会得到一个每轮都相同的值——
++                    // 比报错更糟，因为它跑得通但结果是错的。
++                    // 逐轮取值要等运行层接进循环，那时再一起给写法。
++                    Note: "对这一组里的每个位号各做一遍。"
++                        + "逐轮位号怎么在块里引用，要等运行层接进循环之后才定"),
++
++                new("最多几轮", "最多几轮", ValueKind.Number, Unit: "轮", IsRequired: true,
++                    DefaultValue: "10",
++                    OnlyWhenKey: "方式",
++                    OnlyWhenValues: [RepeatModes.CheckFirst, RepeatModes.CheckAfter],
++                    Note: "按条件循环必须有上限。条件永远不满足时没有上限就是死循环——"
++                        + "黑灯运行里那台设备会一直被占着，直到第二天早上有人发现。"
++                        + "调度器也按这个上限预留资源")
++            ]
++        },
++        // 条件分支。<b>和「重复」是同一笔账</b>：以前只能写成
++        // 标记 + 条件跳转，读的人得自己找那个标记在哪、中间夹了哪些步骤。
++        // 装成块之后，"条件成立时多做这几步"是看得见的一段。
++        //
++        // 「否则」那一支用块里的一条分隔指令表达，不给步骤树加第二个孩子列表——
++        // 加第二个列表意味着遍历、改名、算哈希、存盘、拖放每一处都要多考虑一种形状，
++        // 而这五处里漏掉任何一处都是安静的错。一条分隔线换来的复杂度低得多。
++        new()
++        {
++            Id = "logic.branch",
++            DisplayName = "条件分支",
++            Category = InstrumentCategory.Misc,
++            RequiredCapability = null,
++            Description = "条件成立时执行块里的步骤",
++            Shape = OperationShape.Discrete,
++            DefaultTolerance = TimingTolerance.Flexible,
++            IsContainer = true,
++            Parameters =
++            [
++                new("条件", "条件", ValueKind.Text, IsRequired: true,
++                    Note: "例如「转化率 ≥ 95%」「滤液 pH ≥ 7」。"
++                        + "目前由驱动解释，没有表达式求值器"),
++                new("否则", "否则", ValueKind.Choice, IsRequired: true,
++                    DefaultValue: BranchModes.Skip,
++                    Choices: [BranchModes.Skip, BranchModes.OtherArm],
++                    Note: "选「走另一支」会自动在块里加一条分隔线，线以下就是不成立时走的。"
++                        + "改回「跳过」时，那一支是空的才会自动收掉")
++            ]
++        },
++        new()
++        {
++            Id = "logic.otherwise",
++            DisplayName = "否则",
++            Category = InstrumentCategory.Misc,
++            RequiredCapability = null,
++            Description = "条件分支里的分隔线：上面是成立时走的，下面是不成立时走的。"
++                + "由分支块的「否则」自动增删，不用手动插",
+             Shape = OperationShape.Discrete,
+             DefaultTolerance = TimingTolerance.Flexible,
++            Parameters = []
++        },
++
++        // 失败保护。<b>这一条是黑灯实验室特有的。</b>
++        // 白天有人守着，一步失败了喊一声就行；夜里没人，失败之后那台设备
++        // 保持在什么状态、要不要重试、谁会知道，全得提前写下来。
++        // 现在这些只能靠动词自带的 RequiresSafeStateOnFault，那是全局一刀切，
++        // 表达不了"这一段特别危险，失败就立刻切热泄压"。
++        new()
++        {
++            Id = "logic.guard",
++            DisplayName = "失败保护",
++            Category = InstrumentCategory.Misc,
++            RequiredCapability = null,
++            Description = "块里的步骤出错时，按这里写的办法处置",
++            Shape = OperationShape.Discrete,
++            DefaultTolerance = TimingTolerance.Critical,
++            RequiresSafeStateOnFault = true,
++            IsContainer = true,
+             Parameters =
+             [
+-                new("起始标记", "起始标记", ValueKind.Text, IsRequired: true,
+-                    Note: "从这个标记开始重复。标记由「标记」指令放在流程里"),
+-                new("次数", "一共做几次", ValueKind.Number, Unit: "次", IsRequired: true,
+-                    DefaultValue: "3")
++                new("出错时", "出错时", ValueKind.Choice, IsRequired: true,
++                    DefaultValue: "进入安全态并中断",
++                    Choices: ["进入安全态并中断", "报警并中断", "记录后继续"],
++                    Note: "「记录后继续」要想清楚：后面的步骤会在一个失败过的体系上继续做"),
++                new("重试次数", "重试次数", ValueKind.Number, Unit: "次", DefaultValue: "0",
++                    Note: "只对可重复的步骤有意义。加料、称量重试一次就多加了一份料——"
++                        + "这类步骤的重试次数必须是 0"),
++                new("重试前等待", "重试前等待", ValueKind.Duration, Unit: "min",
++                    Note: "给设备一点恢复时间。留空表示立刻重试")
+             ]
+         },
+         new()
+diff --git a/src/next/BioFoundry.Next.Core/Processes/ProcessOperation.cs b/src/next/BioFoundry.Next.Core/Processes/ProcessOperation.cs
+index dc7920f..173e454 100644
+--- a/src/next/BioFoundry.Next.Core/Processes/ProcessOperation.cs
++++ b/src/next/BioFoundry.Next.Core/Processes/ProcessOperation.cs
+@@ -26,6 +26,11 @@ namespace BioFoundry.Next.Core.Processes;
+ /// <param name="DefaultValue">拖进来时预填的值。留空表示不预填。</param>
+ /// <param name="Choices"><see cref="ValueKind.Choice"/> 的候选。</param>
+ /// <param name="Note">给填值的人的一句提示。</param>
++/// <param name="OnlyWhenKey">
++/// 只在同一步的另一项参数取到 <paramref name="OnlyWhenValues"/> 之一时才用得上。
++/// <c>null</c> 表示总是要填。
++/// </param>
++/// <param name="OnlyWhenValues">配合 <paramref name="OnlyWhenKey"/> 使用。</param>
+ public sealed record OperationParameter(
+     string Key,
+     string DisplayName,
+@@ -34,7 +39,31 @@ public sealed record OperationParameter(
+     bool IsRequired = false,
+     string? DefaultValue = null,
+     IReadOnlyList<string>? Choices = null,
+-    string? Note = null);
++    string? Note = null,
++    string? OnlyWhenKey = null,
++    IReadOnlyList<string>? OnlyWhenValues = null)
++{
++    /// <summary>
++    /// 在当前这组取值下，这一项要不要出现。
++    /// </summary>
++    /// <remarks>
++    /// 「重复」按固定次数走时不该显示条件和位号组，按条件走时不该显示次数。
++    /// 一次把五个格子全摆出来，填的人得先猜哪几个和自己有关——
++    /// 而<b>猜错的那几个格子会被真的填上值</b>，然后谁也说不清这一步到底按什么跑。
++    ///
++    /// 不适用的参数一并不参与必填校验：否则会出现"这一项必填但你根本不该填"。
++    /// </remarks>
++    public bool AppliesTo(IReadOnlyDictionary<string, string> arguments)
++    {
++        if (OnlyWhenKey is null || OnlyWhenValues is null || OnlyWhenValues.Count == 0)
++        {
++            return true;
++        }
++
++        return arguments.TryGetValue(OnlyWhenKey, out var value)
++            && OnlyWhenValues.Contains(value, StringComparer.Ordinal);
++    }
++}
+ 
+ /// <summary>
+ /// 一步操作在时间上的形态。
+@@ -120,6 +149,25 @@ public sealed record ProcessOperation
+     public IEnumerable<string> RequiredParameterKeys
+         => Parameters.Where(p => p.IsRequired).Select(p => p.Key);
+ 
++    /// <summary>在当前取值下真正必填的那些。不适用的参数不算漏填。</summary>
++    public IEnumerable<string> RequiredParameterKeysFor(IReadOnlyDictionary<string, string> arguments)
++        => Parameters.Where(p => p.IsRequired && p.AppliesTo(arguments)).Select(p => p.Key);
++
++    /// <summary>
++    /// 这一步能不能装子步骤。
++    /// </summary>
++    /// <remarks>
++    /// <b>之前的判断是错的，这里改过来。</b>原来说"分支用标记 + 条件跳转表达，
++    /// 不做嵌套块，SOP 本身是线性的"。SOP 是线性的没错，但这个产品要解决的是
++    /// 「让客户的工程师自己改方法」，而<b>标记 + 回跳恰恰是汇编的表达方式</b>：
++    /// 「萃取三次」写成 标记A … 重复(起始标记=A, 次数=3)，读的人得先在脑子里
++    /// 把循环体重新拼出来，还看不出边界在哪、更没法把一步拖进循环里。
++    ///
++    /// 装得下子步骤，循环体就成了看得见的一块，"放进重复里面"才是一个动作
++    /// 而不是一次推理。数据结构复杂一点，换编辑门槛低一截，这笔是划算的。
++    /// </remarks>
++    public bool IsContainer { get; init; }
++
+     /// <summary>按名字找一项参数声明。方法文件可能来自装了别的驱动的机器，找不到返回 null。</summary>
+     public OperationParameter? FindParameter(string key)
+         => Parameters.FirstOrDefault(p => string.Equals(p.Key, key, StringComparison.Ordinal));
+diff --git a/src/next/BioFoundry.Next.Core/Processes/RepeatModes.cs b/src/next/BioFoundry.Next.Core/Processes/RepeatModes.cs
+new file mode 100644
+index 0000000..2fa008c
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Core/Processes/RepeatModes.cs
+@@ -0,0 +1,51 @@
++namespace BioFoundry.Next.Core.Processes;
++
++/// <summary>
++/// 「重复」块的四种走法，以及它的参数名。
++/// </summary>
++/// <remarks>
++/// <b>写成常量而不是枚举</b>：参数值在方法文件里就是这几个中文串，
++/// 目录、校验器、界面三处都要认它们。枚举的话每一处都得转换一次，
++/// 而转换失败时最容易的写法是"落到第一个值"——那会把一个按条件走的循环
++/// 悄悄变成按固定次数走。字符串对不上就是对不上，不会退化成别的语义。
++///
++/// 这几个词是给人读的，不要改。改了等于让所有存量方法文件里的循环失去走法。
++/// </remarks>
++public static class RepeatModes
++{
++    /// <summary>做固定的轮数。洗三次、萃取三次。</summary>
++    public const string FixedCount = "固定次数";
++
++    /// <summary>
++    /// 每轮开始前判断，条件成立才做——相当于 while。
++    /// </summary>
++    /// <remarks>条件一开始就不成立时，一轮都不做。「还没到温度就再等一轮」是这种。</remarks>
++    public const string CheckFirst = "先判断后做";
++
++    /// <summary>
++    /// 先做一轮再判断要不要继续——相当于 do-while。
++    /// </summary>
++    /// <remarks>
++    /// 至少做一次。「先洗一遍，再看滤液 pH 够不够中性」是这种；
++    /// 写成先判断的话，第一次还没洗就去测 pH，测的是上一步的残液。
++    /// </remarks>
++    public const string CheckAfter = "先做后判断";
++
++    /// <summary>对一组位号逐个做一遍——相当于 for-each。</summary>
++    public const string EachZone = "逐个位号";
++
++    /// <summary>按条件走的两种。它们必须给出轮数上限。</summary>
++    public static bool IsConditional(string? mode)
++        => string.Equals(mode, CheckFirst, StringComparison.Ordinal)
++        || string.Equals(mode, CheckAfter, StringComparison.Ordinal);
++
++    /// <summary>参数名。校验器和界面都按这些名字取值，不要在别处再写一遍字面量。</summary>
++    public static class Keys
++    {
++        public const string Mode = "方式";
++        public const string Count = "次数";
++        public const string Condition = "条件";
++        public const string ZoneGroup = "位号组";
++        public const string MaximumRounds = "最多几轮";
++    }
++}
+diff --git a/src/next/BioFoundry.Next.Core/Programs/JsonProgramStore.cs b/src/next/BioFoundry.Next.Core/Programs/JsonProgramStore.cs
+index ec2aa29..3a31acb 100644
+--- a/src/next/BioFoundry.Next.Core/Programs/JsonProgramStore.cs
++++ b/src/next/BioFoundry.Next.Core/Programs/JsonProgramStore.cs
+@@ -240,19 +240,7 @@ public sealed class JsonProgramStore : IProgramStore
+ 
+         foreach (var s in document.Steps)
+         {
+-            recipe.Steps.Add(new RecipeStep(
+-                s.Id == Guid.Empty ? Guid.NewGuid() : s.Id,
+-                s.OperationId)
+-            {
+-                DisplayName = s.DisplayName,
+-                Arguments = s.Arguments,
+-                Duration = s.Duration,
+-                MinimumDuration = s.MinimumDuration,
+-                MaximumDuration = s.MaximumDuration,
+-                Tolerance = DocumentText.ToTolerance(s.Tolerance),
+-                InstrumentId = s.InstrumentId,
+-                Note = s.Note
+-            });
++            recipe.Steps.Add(ReadStep(s));
+         }
+ 
+         // 状态与签名最后恢复，而且走的是专门的恢复入口，不是 Approve()。
+@@ -399,19 +387,7 @@ public sealed class JsonProgramStore : IProgramStore
+             IsRequired = v.IsRequired,
+             Note = v.Note
+         }).ToList(),
+-        Steps = recipe.Steps.Select(s => new RecipeStepDocument
+-        {
+-            Id = s.Id,
+-            OperationId = s.OperationId,
+-            DisplayName = s.DisplayName,
+-            Arguments = Map(s.Arguments),
+-            Duration = s.Duration,
+-            MinimumDuration = s.MinimumDuration,
+-            MaximumDuration = s.MaximumDuration,
+-            Tolerance = DocumentText.From(s.Tolerance),
+-            InstrumentId = s.InstrumentId,
+-            Note = s.Note
+-        }).ToList(),
++        Steps = recipe.Steps.Select(WriteStep).ToList(),
+         Signatures = recipe.Signatures.Select(s => new SignatureDocument
+         {
+             ActorId = s.ActorId,
+@@ -452,6 +428,52 @@ public sealed class JsonProgramStore : IProgramStore
+     };
+ 
+     /// <summary>只读表转成可序列化的字典。键的顺序按名字排——不排的话每次存盘 diff 都是乱的。</summary>
++    /// <summary>
++    /// 读一步，连同块里的子步骤。
++    /// </summary>
++    /// <remarks>
++    /// 读写两边都必须递归，而且必须成对改。只改一边的后果是单向丢数据——
++    /// 存得进读不出，或者读得出存不回，两种都要等到用户重开一次文件才发现。
++    /// </remarks>
++    private static RecipeStep ReadStep(RecipeStepDocument s)
++    {
++        var step = new RecipeStep(
++            s.Id == Guid.Empty ? Guid.NewGuid() : s.Id,
++            s.OperationId)
++        {
++            DisplayName = s.DisplayName,
++            Arguments = s.Arguments,
++            Duration = s.Duration,
++            MinimumDuration = s.MinimumDuration,
++            MaximumDuration = s.MaximumDuration,
++            Tolerance = DocumentText.ToTolerance(s.Tolerance),
++            InstrumentId = s.InstrumentId,
++            Note = s.Note
++        };
++
++        foreach (var child in s.Children)
++        {
++            step.Children.Add(ReadStep(child));
++        }
++
++        return step;
++    }
++
++    private static RecipeStepDocument WriteStep(RecipeStep s) => new()
++    {
++        Id = s.Id,
++        OperationId = s.OperationId,
++        DisplayName = s.DisplayName,
++        Arguments = Map(s.Arguments),
++        Duration = s.Duration,
++        MinimumDuration = s.MinimumDuration,
++        MaximumDuration = s.MaximumDuration,
++        Tolerance = DocumentText.From(s.Tolerance),
++        InstrumentId = s.InstrumentId,
++        Note = s.Note,
++        Children = s.Children.Select(WriteStep).ToList()
++    };
++
+     private static Dictionary<string, string> Map(IReadOnlyDictionary<string, string> map)
+         => map.OrderBy(p => p.Key, StringComparer.Ordinal)
+             .ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
+diff --git a/src/next/BioFoundry.Next.Core/Programs/ProgramDocument.cs b/src/next/BioFoundry.Next.Core/Programs/ProgramDocument.cs
+index 2d302c4..88419a5 100644
+--- a/src/next/BioFoundry.Next.Core/Programs/ProgramDocument.cs
++++ b/src/next/BioFoundry.Next.Core/Programs/ProgramDocument.cs
+@@ -255,6 +255,18 @@ public sealed class RecipeStepDocument
+     public Guid? InstrumentId { get; set; }
+ 
+     public string Note { get; set; } = string.Empty;
++
++    /// <summary>
++    /// 块里面的步骤。只有「重复」这类容器动词才会有。
++    /// </summary>
++    /// <remarks>
++    /// <b>存盘必须带上它。</b>漏掉的话，建好一个重复块、存盘、再打开，
++    /// 块里的步骤全没了——而界面上那个块还在，看起来只是"空块"，
++    /// 谁也不会想到是存盘丢的。这类丢数据的错没有任何补救余地。
++    ///
++    /// 老文件里没有这个字段，反序列化出来是空表，正好等于"平铺的一步"。
++    /// </remarks>
++    public List<RecipeStepDocument> Children { get; set; } = new();
+ }
+ 
+ public sealed class SignatureDocument
+diff --git a/src/next/BioFoundry.Next.Core/Recipes/Recipe.cs b/src/next/BioFoundry.Next.Core/Recipes/Recipe.cs
+index 3d4cc56..7970141 100644
+--- a/src/next/BioFoundry.Next.Core/Recipes/Recipe.cs
++++ b/src/next/BioFoundry.Next.Core/Recipes/Recipe.cs
+@@ -152,7 +152,27 @@ public sealed class Recipe : ISignableContent
+     public RecipeVariable? FindVariable(string key)
+         => Variables.FirstOrDefault(v => string.Equals(v.Key, key, StringComparison.Ordinal));
+ 
+-    public RecipeStep? FindStep(Guid id) => Steps.FirstOrDefault(s => s.Id == id);
++    /// <summary>
++    /// 全部步骤，含块里面的，先序。
++    /// </summary>
++    /// <remarks>
++    /// 凡是"对每一步做点什么"的地方都必须走这里，不能直接遍历
++    /// <see cref="Steps"/>——那只有顶层。漏掉的表现都是安静的：
++    /// 改名漏掉块里的引用、算哈希漏掉块里的改动（签名不失效）、
++    /// 校验漏掉块里没填全的参数（跑到那一步才炸）。
++    /// </remarks>
++    public IEnumerable<RecipeStep> AllSteps => Steps.SelectMany(s => s.SelfAndDescendants());
++
++    public RecipeStep? FindStep(Guid id) => AllSteps.FirstOrDefault(s => s.Id == id);
++
++    /// <summary>找一步的直接上级。顶层的返回 null。</summary>
++    /// <remarks>没有父指针，从根找一遍。理由见 <see cref="RecipeStep.Children"/>。</remarks>
++    public RecipeStep? FindParent(RecipeStep step)
++        => AllSteps.FirstOrDefault(s => s.Children.Contains(step));
++
++    /// <summary>这一步所在的那一层。移动、删除都要先拿到它。</summary>
++    public IList<RecipeStep> SiblingsOf(RecipeStep step)
++        => FindParent(step)?.Children ?? (IList<RecipeStep>)Steps;
+ 
+     /// <summary>批次可以填的变量。批次编辑器只该看见这些。</summary>
+     public IEnumerable<RecipeVariable> BatchEditableVariables
+@@ -189,7 +209,7 @@ public sealed class Recipe : ISignableContent
+         }
+ 
+         var rewritten = 0;
+-        foreach (var step in Steps)
++        foreach (var step in AllSteps)
+         {
+             if (step.RewriteReference(oldKey, newKey))
+             {
+@@ -323,7 +343,9 @@ public sealed class Recipe : ISignableContent
+                 v.IsBatchEditable ? "1" : "0", v.IsRequired ? "1" : "0", v.Note);
+         }
+ 
+-        foreach (var s in Steps)
++        // 带上层级。把一步拖进/拖出循环块，别的什么都没改，
++        // 但它从"做一次"变成了"做三次"——那必须让签名失效。
++        void WriteStep(RecipeStep s, int depth)
+         {
+             // 参数表按名字排序。字典遍历顺序不保证稳定，
+             // 不排的话同一份配方在两台机器上会算出两个哈希，
+@@ -332,9 +354,20 @@ public sealed class Recipe : ISignableContent
+                 .OrderBy(p => p.Key, StringComparer.Ordinal)
+                 .Select(p => $"{p.Key}={p.Value}"));
+ 
+-            Field(builder, "step", s.Id.ToString("D"), s.OperationId, s.DisplayName,
++            Field(builder, "step", depth.ToString(CultureInfo.InvariantCulture),
++                s.Id.ToString("D"), s.OperationId, s.DisplayName,
+                 s.Tolerance.ToString(), s.Duration, s.MinimumDuration, s.MaximumDuration,
+                 s.InstrumentId?.ToString("D") ?? string.Empty, s.Note, arguments);
++
++            foreach (var child in s.Children)
++            {
++                WriteStep(child, depth + 1);
++            }
++        }
++
++        foreach (var s in Steps)
++        {
++            WriteStep(s, 0);
+         }
+ 
+         return builder.ToString();
+diff --git a/src/next/BioFoundry.Next.Core/Recipes/RecipeStep.cs b/src/next/BioFoundry.Next.Core/Recipes/RecipeStep.cs
+index d1bc9df..d50263b 100644
+--- a/src/next/BioFoundry.Next.Core/Recipes/RecipeStep.cs
++++ b/src/next/BioFoundry.Next.Core/Recipes/RecipeStep.cs
+@@ -1,3 +1,5 @@
++using System.Collections.ObjectModel;
++using System.Collections.Specialized;
+ using System.Runtime.CompilerServices;
+ using BioFoundry.Next.Core.Audit;
+ using BioFoundry.Next.Core.Processes;
+@@ -35,6 +37,8 @@ public sealed class RecipeStep
+     {
+         Id = id;
+         OperationId = operationId;
++
++        Children.CollectionChanged += OnChildrenChanged;
+     }
+ 
+     public Guid Id { get; }
+@@ -42,6 +46,31 @@ public sealed class RecipeStep
+     /// <summary>对应 <see cref="ProcessOperation.Id"/>。</summary>
+     public string OperationId { get; }
+ 
++    /// <summary>
++    /// 块里面的步骤。只有 <see cref="ProcessOperation.IsContainer"/> 的动词才会有。
++    /// </summary>
++    /// <remarks>
++    /// <b>不放父指针。</b>父子两边各存一份关系，就有两处可以不同步；
++    /// 移动一步时漏掉一边，树会分叉成两棵，而这种错在界面上看不出来。
++    /// 要找父节点就从根遍历一次——步骤数量是几十的量级，这点开销不值得
++    /// 用一个恒需维护的不变式去换。
++    /// </remarks>
++    public ObservableCollection<RecipeStep> Children { get; } = new();
++
++    /// <summary>自己和全部后代，先序。改名、算哈希、校验都走这里。</summary>
++    public IEnumerable<RecipeStep> SelfAndDescendants()
++    {
++        yield return this;
++
++        foreach (var child in Children)
++        {
++            foreach (var node in child.SelfAndDescendants())
++            {
++                yield return node;
++            }
++        }
++    }
++
+     /// <summary>卡片上的一行字。可以带变量，例如 <c>用 {溶剂} 洗涤</c>。</summary>
+     public string DisplayName
+     {
+@@ -206,6 +235,13 @@ public sealed class RecipeStep
+         copy._instrumentId = _instrumentId;
+         copy._note = _note;
+ 
++        // 子步骤要一起复制。漏掉的话派生新版本会得到一个空壳循环，
++        // 而外面看起来一切正常——直到跑的时候什么都没做。
++        foreach (var child in Children)
++        {
++            copy.Children.Add(child.Clone());
++        }
++
+         return copy;
+     }
+ 
+@@ -232,6 +268,44 @@ public sealed class RecipeStep
+         return true;
+     }
+ 
++    /// <summary>
++    /// 子步骤的变更沿着树往上传。
++    /// </summary>
++    /// <remarks>
++    /// 这样 <see cref="Recipe"/> 只需要盯住顶层那几步，
++    /// 不必在每次增删子步骤时重新铺一遍订阅——那种"记得两处都要改"的代码
++    /// 迟早会漏掉一处，而漏掉的表现是审计里少了一条记录，没人会发现。
++    /// </remarks>
++    private void OnChildrenChanged(object? sender, NotifyCollectionChangedEventArgs e)
++    {
++        if (e.Action == NotifyCollectionChangedAction.Reset)
++        {
++            foreach (var child in Children)
++            {
++                child.Changed -= OnChildChanged;
++                child.Changed += OnChildChanged;
++            }
++
++            Raise("子步骤", null, "整体替换");
++            return;
++        }
++
++        foreach (RecipeStep child in e.OldItems ?? Array.Empty<object>())
++        {
++            child.Changed -= OnChildChanged;
++            Raise("子步骤", child.DisplayName, null);
++        }
++
++        foreach (RecipeStep child in e.NewItems ?? Array.Empty<object>())
++        {
++            child.Changed += OnChildChanged;
++            Raise("子步骤", null, child.DisplayName);
++        }
++    }
++
++    private void OnChildChanged(object? sender, ModelChangedEventArgs e)
++        => Changed?.Invoke(this, e);
++
+     private void Set<T>(ref T field, T value, [CallerMemberName] string? property = null)
+     {
+         if (EqualityComparer<T>.Default.Equals(field, value))
+diff --git a/src/next/BioFoundry.Next.Core/Recipes/RecipeValidator.cs b/src/next/BioFoundry.Next.Core/Recipes/RecipeValidator.cs
+index ef63e56..33eb915 100644
+--- a/src/next/BioFoundry.Next.Core/Recipes/RecipeValidator.cs
++++ b/src/next/BioFoundry.Next.Core/Recipes/RecipeValidator.cs
+@@ -199,7 +199,7 @@ public static class RecipeValidator
+             return;
+         }
+ 
+-        foreach (var step in recipe.Steps)
++        foreach (var step in recipe.AllSteps)
+         {
+             var operation = catalog.Find(step.OperationId);
+             if (operation is null)
+@@ -212,7 +212,9 @@ public static class RecipeValidator
+                 continue;
+             }
+ 
+-            foreach (var key in operation.RequiredParameterKeys)
++            // 按当前取值算必填：「重复」按固定次数走的时候不该要求填条件。
++            // 用无条件的那份，用户会看到"必填项没填"却找不到那个格子在哪。
++            foreach (var key in operation.RequiredParameterKeysFor(step.Arguments))
+             {
+                 if (!step.Arguments.TryGetValue(key, out var value) || string.IsNullOrWhiteSpace(value))
+                 {
+@@ -226,10 +228,16 @@ public static class RecipeValidator
+ 
+             CheckDurations(step, operation, issues);
+             CheckMalformed(step, issues);
++            CheckChoices(step, operation, issues);
++            CheckBlock(recipe, step, operation, issues);
++            CheckExpandable(step, operation, issues);
+         }
+ 
++        CheckNesting(recipe, catalog, issues);
++        CheckJumps(recipe, catalog, issues);
++
+         if (recipe.Subject == ProcessSubjectKind.Vessel
+-            && !recipe.Steps.Any(s => catalog.Find(s.OperationId)?.IsEntry == true))
++            && !recipe.AllSteps.Any(s => catalog.Find(s.OperationId)?.IsEntry == true))
+         {
+             issues.Add(new RecipeIssue(
+                 IssueSeverity.Warning,
+@@ -309,6 +317,353 @@ public static class RecipeValidator
+         }
+     }
+ 
++    /// <summary>
++    /// 选项类参数填的值得是声明过的候选之一。
++    /// </summary>
++    /// <remarks>
++    /// 不查的话，一个认不出来的「方式」会让整个块的校验静默失效——
++    /// CheckBlock 里那几条判断全是按走法分支的，走法对不上就一条都不触发。
++    /// RepeatModes 的注释写着"字符串对不上就是对不上，不会退化成别的语义"，
++    /// 那句话要成立，就得有人真的去查这件事。
++    ///
++    /// 变量引用放行：<c>{走法}</c> 要到展开时才知道取什么值。
++    /// </remarks>
++    private static void CheckChoices(
++        RecipeStep step, ProcessOperation operation, List<RecipeIssue> issues)
++    {
++        foreach (var parameter in operation.Parameters)
++        {
++            if (parameter.Choices is not { Count: > 0 } choices
++                || !parameter.AppliesTo(step.Arguments)
++                || !step.Arguments.TryGetValue(parameter.Key, out var value)
++                || string.IsNullOrWhiteSpace(value)
++                || new ValueTemplate(value).References.Count > 0)
++            {
++                continue;
++            }
++
++            if (!choices.Contains(value, StringComparer.Ordinal))
++            {
++                issues.Add(new RecipeIssue(
++                    IssueSeverity.Error,
++                    $"步骤「{Label(step, operation)}」的「{parameter.DisplayName}」填了「{value}」，不是可选值",
++                    $"改成：{string.Join(" / ", choices)}",
++                    null, step.Id));
++            }
++        }
++    }
++
++    /// <summary>
++    /// 块本身的毛病。
++    /// </summary>
++    /// <remarks>
++    /// 循环块带来了平铺列表里不存在的几种错法，而它们都很安静：
++    /// 空块什么也不做、非容器步骤挂着子步骤会被执行器忽略、
++    /// 按条件循环没有上限在编辑器里完全看不出来——要等到黑灯运行那晚才知道。
++    /// </remarks>
++    private static void CheckBlock(
++        Recipe recipe, RecipeStep step, ProcessOperation operation, List<RecipeIssue> issues)
++    {
++        if (!operation.IsContainer)
++        {
++            // 「否则」只是块里的一条分隔线，自己不装东西，但必须待在分支块里。
++            if (string.Equals(step.OperationId, BlockOperations.Otherwise, StringComparison.Ordinal)
++                && !IsDirectChildOfBranch(recipe, step))
++            {
++                issues.Add(new RecipeIssue(
++                    IssueSeverity.Error,
++                    $"「否则」只能放在「条件分支」块里面",
++                    "分隔线由分支块自己管，正常不会跑到外面来——多半是拖出来的。"
++                    + "拖回那个分支块里，或者删掉",
++                    null, step.Id));
++            }
++
++            if (step.Children.Count > 0)
++            {
++                issues.Add(new RecipeIssue(
++                    IssueSeverity.Error,
++                    $"步骤「{Label(step, operation)}」装了子步骤，但这个动词不是块",
++                    "把子步骤挪到外面，或者换成「重复」这类能装东西的指令",
++                    null, step.Id));
++            }
++
++            return;
++        }
++
++        if (step.Children.Count == 0)
++        {
++            issues.Add(new RecipeIssue(
++                IssueSeverity.Warning,
++                $"「{Label(step, operation)}」是个空块，什么也不会做",
++                "把要重复的步骤拖进来，或者删掉这个块",
++                null, step.Id));
++        }
++
++        if (string.Equals(step.OperationId, BlockOperations.Branch, StringComparison.Ordinal))
++        {
++            CheckBranch(step, operation, issues);
++            return;
++        }
++
++        if (!string.Equals(step.OperationId, BlockOperations.Repeat, StringComparison.Ordinal))
++        {
++            return;
++        }
++
++        step.Arguments.TryGetValue(RepeatModes.Keys.Mode, out var mode);
++
++        // 按条件循环必须有上限。这一条是黑灯运行的底线，不是风格问题：
++        // 没有上限时条件不满足就一直转，那台设备会被占到有人来看为止。
++        // 调度器也要靠这个上限估最坏时长来预留资源。
++        if (RepeatModes.IsConditional(mode)
++            && (!step.Arguments.TryGetValue(RepeatModes.Keys.MaximumRounds, out var cap)
++                || string.IsNullOrWhiteSpace(cap)))
++        {
++            issues.Add(new RecipeIssue(
++                IssueSeverity.Error,
++                $"「{Label(step, operation)}」按条件循环，但没给轮数上限",
++                "填「最多几轮」。条件一直不满足时，没有上限就是死循环",
++                null, step.Id));
++        }
++
++    }
++
++    /// <summary>
++    /// 展不开的块要在<b>编辑器里</b>就说出来。
++    /// </summary>
++    /// <remarks>
++    /// 只有物化那一层拒绝的话，编方法的人这里看到的是全绿，
++    /// 等他建好批次、点了发布才撞上——那时候他已经照这个结构编完了整段工序。
++    /// </remarks>
++    private static void CheckExpandable(
++        RecipeStep step, ProcessOperation operation, List<RecipeIssue> issues)
++    {
++        if (!operation.IsContainer)
++        {
++            return;
++        }
++
++        step.Arguments.TryGetValue(RepeatModes.Keys.Mode, out var mode);
++
++        if (BlockOperations.CanExpandStatically(step.OperationId, mode))
++        {
++            return;
++        }
++
++        var reason = step.OperationId switch
++        {
++            BlockOperations.Branch => "走哪一支要到运行时才知道",
++            BlockOperations.Guard => "出不出错要到运行时才知道",
++            _ => "轮数要到运行时才知道"
++        };
++
++        issues.Add(new RecipeIssue(
++            IssueSeverity.Warning,
++            $"「{Label(step, operation)}」现在还展不成批次",
++            $"{reason}，而运行层还没接进来。这份配方可以编、可以存，"
++                + "但发布批次时会被拒绝",
++            null, step.Id));
++    }
++
++    private static bool IsDirectChildOfBranch(Recipe recipe, RecipeStep step)
++        => recipe.FindParent(step) is { } parent
++        && string.Equals(parent.OperationId, BlockOperations.Branch, StringComparison.Ordinal);
++
++    /// <summary>
++    /// 条件分支：两支要么分清楚，要么就别声称有两支。
++    /// </summary>
++    private static void CheckBranch(
++        RecipeStep step, ProcessOperation operation, List<RecipeIssue> issues)
++    {
++        step.Arguments.TryGetValue(BranchModes.Keys.Otherwise, out var otherwise);
++
++        var dividers = step.Children.Count(c =>
++            string.Equals(c.OperationId, BlockOperations.Otherwise, StringComparison.Ordinal));
++
++        if (string.Equals(otherwise, BranchModes.OtherArm, StringComparison.Ordinal) && dividers == 0)
++        {
++            issues.Add(new RecipeIssue(
++                IssueSeverity.Error,
++                $"「{Label(step, operation)}」说要走另一支，但块里没有「否则」",
++                "把「否则」这一项改回「跳过」再改成「走另一支」，分隔线会自动补上。"
++                    + "不需要另一支就保持「跳过」",
++                null, step.Id));
++        }
++
++        if (dividers > 1)
++        {
++            issues.Add(new RecipeIssue(
++                IssueSeverity.Error,
++                $"「{Label(step, operation)}」里有 {dividers} 条「否则」",
++                "一个分支只能分成两支。多出来的删掉——多半是从别的分支拖进来的，"
++                    + "或者把这一段拆成嵌套的分支",
++                null, step.Id));
++        }
++
++        if (string.Equals(otherwise, BranchModes.Skip, StringComparison.Ordinal) && dividers > 0)
++        {
++            issues.Add(new RecipeIssue(
++                IssueSeverity.Warning,
++                $"「{Label(step, operation)}」设成条件不成立就跳过，但块里有「否则」",
++                "那条「否则」下面的步骤永远不会跑。把「否则」这一项改成「走另一支」，"
++                    + "或者删掉分隔线",
++                null, step.Id));
++        }
++    }
++
++    /// <summary>
++    /// 标记与条件跳转。
++    /// </summary>
++    /// <remarks>
++    /// 步骤从列表变成树之后，<b>跨块跳转不再有定义</b>：
++    /// 跳进一个循环体的中间，那一轮算第几轮？跳出去之后循环还算不算在跑？
++    /// 这两个问题没有答案，所以只允许跳同一层的标记，由这里拦住。
++    ///
++    /// 跳转本来就是这套指令里门槛最高的一个。有了「条件分支」和「重复」之后
++    /// 它只剩不规则回跳这一种用途——留着，但要把它能造成的坏事都挡在编辑期。
++    /// </remarks>
++    private static void CheckJumps(
++        Recipe recipe, IProcessOperationCatalog catalog, List<RecipeIssue> issues)
++    {
++        var labels = new Dictionary<string, RecipeStep>(StringComparer.Ordinal);
++
++        foreach (var step in recipe.AllSteps)
++        {
++            if (!string.Equals(step.OperationId, "logic.label", StringComparison.Ordinal)
++                || !step.Arguments.TryGetValue("标记名", out var name)
++                || string.IsNullOrWhiteSpace(name))
++            {
++                continue;
++            }
++
++            if (!labels.TryAdd(name, step))
++            {
++                issues.Add(new RecipeIssue(
++                    IssueSeverity.Error,
++                    $"有两个标记都叫「{name}」",
++                    "标记名要唯一，跳转靠它找位置。改掉其中一个",
++                    null, step.Id));
++            }
++        }
++
++        foreach (var step in recipe.AllSteps)
++        {
++            if (!string.Equals(step.OperationId, "logic.goto-if", StringComparison.Ordinal)
++                || !step.Arguments.TryGetValue("目标标记", out var target)
++                || string.IsNullOrWhiteSpace(target)
++                || new ValueTemplate(target).References.Count > 0)
++            {
++                continue;
++            }
++
++            if (!labels.TryGetValue(target, out var label))
++            {
++                issues.Add(new RecipeIssue(
++                    IssueSeverity.Error,
++                    $"跳转的目标标记「{target}」不存在",
++                    "先放一条「标记」并起这个名字，或者把目标改成已有的标记",
++                    null, step.Id));
++                continue;
++            }
++
++            if (recipe.FindParent(label) != recipe.FindParent(step))
++            {
++                issues.Add(new RecipeIssue(
++                    IssueSeverity.Error,
++                    $"跳转的目标标记「{target}」和这一步不在同一层",
++                    "跨块跳转没有定义——跳进循环体中间算第几轮，跳出去循环还算不算在跑，"
++                        + "都答不上来。把标记挪到同一层，或者改用「条件分支」「重复」",
++                    null, step.Id));
++            }
++        }
++    }
++
++    /// <summary>
++    /// 嵌套深度，以及最坏情况下一共要跑多少轮。
++    /// </summary>
++    /// <remarks>
++    /// 两层循环各十轮就是一百轮。<b>调度器按最坏情况预留资源</b>，
++    /// 数字大到一定程度，这条工序会把整个台面占住而排不进别的批次——
++    /// 编的人不会想到这一层，所以要在这里说出来。
++    /// </remarks>
++    private static void CheckNesting(
++        Recipe recipe, IProcessOperationCatalog catalog, List<RecipeIssue> issues)
++    {
++        const int maximumDepth = 5;
++        const int loudRounds = 500;
++
++        void Walk(RecipeStep step, int depth, long rounds)
++        {
++            if (depth > maximumDepth)
++            {
++                issues.Add(new RecipeIssue(
++                    IssueSeverity.Warning,
++                    $"步骤「{step.DisplayName}」嵌到了第 {depth} 层",
++                    $"超过 {maximumDepth} 层就没人读得懂了。把里面的一段抽成子配方，用「调用配方」引进来",
++                    null, step.Id));
++                return;
++            }
++
++            var next = rounds * WorstCaseRounds(step);
++
++            if (next >= loudRounds && step.Children.Count > 0)
++            {
++                issues.Add(new RecipeIssue(
++                    IssueSeverity.Warning,
++                    $"「{step.DisplayName}」最坏情况要跑 {next} 轮",
++                    "调度器按最坏情况预留资源，轮数太大这条工序会长时间占住台面。"
++                        + "确认上限是不是可以收紧",
++                    null, step.Id));
++            }
++
++            foreach (var child in step.Children)
++            {
++                Walk(child, depth + 1, next);
++            }
++        }
++
++        foreach (var step in recipe.Steps)
++        {
++            Walk(step, 1, 1);
++        }
++    }
++
++    /// <summary>这一步最坏会重复几轮。不是循环的算一轮。</summary>
++    /// <remarks>
++    /// 轮数写成变量时按一轮算——真实值要到批次展开才知道。
++    /// <b>宁可少报也不要瞎猜</b>：拿一个编出来的数字去吓人，
++    /// 几次之后这条提示就没人看了。
++    /// </remarks>
++    private static long WorstCaseRounds(RecipeStep step)
++    {
++        if (!string.Equals(step.OperationId, "logic.repeat", StringComparison.Ordinal))
++        {
++            return 1;
++        }
++
++        step.Arguments.TryGetValue(RepeatModes.Keys.Mode, out var mode);
++
++        // 每种走法只读它自己那个字段。切换走法时旧字段的值会留在 Arguments 里，
++        // 拿它去算最坏轮数，等于从一个界面上根本看不见的数字编出一条提示。
++        var key = mode switch
++        {
++            RepeatModes.FixedCount => RepeatModes.Keys.Count,
++            RepeatModes.CheckFirst or RepeatModes.CheckAfter => RepeatModes.Keys.MaximumRounds,
++            _ => null            // 逐个位号：位号有几个要看台面，这一层不知道
++        };
++
++        if (key is null)
++        {
++            return 1;
++        }
++
++        return step.Arguments.TryGetValue(key, out var text)
++            && long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var rounds)
++            && rounds > 0
++                ? rounds
++                : 1;
++    }
++
+     /// <summary>引用了不存在的变量，以及声明了没人用的变量。</summary>
+     private static void CheckReferences(Recipe recipe, List<RecipeIssue> issues)
+     {
+@@ -319,7 +674,7 @@ public static class RecipeValidator
+ 
+         var used = new HashSet<string>(StringComparer.Ordinal);
+ 
+-        foreach (var step in recipe.Steps)
++        foreach (var step in recipe.AllSteps)
+         {
+             foreach (var key in step.References)
+             {
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+index 310f8a1..2d14163 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+@@ -1612,7 +1612,82 @@
+   <Style Selector="TextBlock.stepNo">
+     <Setter Property="FontSize" Value="11" />
+     <Setter Property="Foreground" Value="{StaticResource Text.Tertiary}" />
+-    <Setter Property="MinWidth" Value="15" />
++    <!-- 层次编号是 2.1 这种，比一位数宽。给窄了后面的图标会跟着抖 -->
++    <Setter Property="MinWidth" Value="26" />
++  </Style>
++
++  <!--
++    折叠钮。三角形指向右边表示折着，转 90 度朝下表示展开——
++    和文件树、代码编辑器一致，不另发明一套。
++    旋转而不是换两个图形：换图形要维护两份路径数据，
++    而这两个形状本来就是同一个三角。
++  -->
++  <Style Selector="Button.fold">
++    <Setter Property="Width" Value="14" />
++    <Setter Property="Height" Value="14" />
++    <Setter Property="Padding" Value="0" />
++    <Setter Property="Background" Value="Transparent" />
++    <Setter Property="BorderThickness" Value="0" />
++    <Setter Property="Cursor" Value="Hand" />
++    <Setter Property="VerticalAlignment" Value="Center" />
++    <Setter Property="Template">
++      <ControlTemplate>
++        <Border Background="{TemplateBinding Background}" CornerRadius="2">
++          <ContentPresenter Content="{TemplateBinding Content}"
++                            HorizontalAlignment="Center" VerticalAlignment="Center" />
++        </Border>
++      </ControlTemplate>
++    </Setter>
++  </Style>
++
++  <Style Selector="Button.fold:pointerover">
++    <Setter Property="Background" Value="{StaticResource TaskCard.HoverBackground}" />
++  </Style>
++
++  <!-- 展开态：三角朝下。折叠态保持朝右，不加变换 -->
++  <Style Selector="Button.fold Path">
++    <Setter Property="RenderTransform" Value="rotate(90deg)" />
++  </Style>
++
++  <Style Selector="Button.fold Path.folded">
++    <Setter Property="RenderTransform" Value="none" />
++  </Style>
++
++  <!--
++    拖动时的落点线。
++    <b>它的缩进就是落点所在的层</b>——这条线不只说"插在这两行之间"，
++    更要说"插到哪一层"。放进块里和放在块后面，在屏幕上只差这一点缩进，
++    而在流程上差的是做三轮还是做一次。
++  -->
++  <Style Selector="Border.dropLine">
++    <Setter Property="Height" Value="2" />
++    <Setter Property="CornerRadius" Value="1" />
++    <Setter Property="Background" Value="{StaticResource Accent}" />
++    <Setter Property="IsHitTestVisible" Value="False" />
++  </Style>
++
++  <!-- 块里步骤左边那条竖线。缩进本身已经说明了层级，
++       这条线是给"一眼看出循环体到哪结束"用的 -->
++  <Style Selector="Border.stepGuide">
++    <Setter Property="Width" Value="2" />
++    <Setter Property="Margin" Value="0,3" />
++    <Setter Property="CornerRadius" Value="1" />
++    <Setter Property="Background" Value="{StaticResource Panel.BorderStrong}" />
++  </Style>
++
++  <!--
++    块头第二行：这个循环怎么走、走几轮。
++    换行而不是省略号——这句话辛辛苦苦算出来的轮数和步数
++    正好排在最后，用省略号等于把唯一有信息量的部分裁掉。
++    「动作」那一列只有 168 宽，条件循环那句话必然放不下一行。
++  -->
++  <Style Selector="TextBlock.blockSummary">
++    <Setter Property="FontSize" Value="10.5" />
++    <Setter Property="LineHeight" Value="13" />
++    <Setter Property="Foreground" Value="{StaticResource Text.Tertiary}" />
++    <Setter Property="Margin" Value="11,1,11,0" />
++    <Setter Property="TextWrapping" Value="Wrap" />
++    <Setter Property="MaxLines" Value="2" />
+   </Style>
+ 
+   <Style Selector="TextBlock.td">
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Icons.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Icons.axaml
+index 73286d6..fac6c7f 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Icons.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Icons.axaml
+@@ -133,6 +133,14 @@
+ 
+   <!-- 上移 / 下移 -->
+   <StreamGeometry x:Key="Icon.MoveUp.Stroke">M8,14 V3 M3,8 L8,3 L13,8</StreamGeometry>
++
++  <!--
++    进出块。方向语义：向右 = 进到里面一层，向左 = 退回外面一层。
++    和大纲编辑器的 Tab / Shift+Tab 一致，不另发明一套。
++    竖线代表块的边界，箭头是那一步相对边界往哪边走。
++  -->
++  <StreamGeometry x:Key="Icon.MoveInto.Stroke">M4,3 V13 M7,8 H13 M10,5 L13,8 L10,11</StreamGeometry>
++  <StreamGeometry x:Key="Icon.MoveOut.Stroke">M12,3 V13 M9,8 H3 M6,5 L3,8 L6,11</StreamGeometry>
+   <StreamGeometry x:Key="Icon.MoveDown.Stroke">M8,2 V13 M3,8 L8,13 L13,8</StreamGeometry>
+ 
+   <!-- 另存为副本：两张叠起来的纸 -->
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/TaskIcons.axaml b/src/next/BioFoundry.Next.Desktop/Themes/TaskIcons.axaml
+index 7685bce..22fbeef 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/TaskIcons.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/TaskIcons.axaml
+@@ -348,6 +348,39 @@
+   </DrawingImage>
+ 
+   <!-- 重复：环形箭头 + 计数 -->
++  <!-- 条件分支：一条路岔成两条 -->
++  <DrawingImage x:Key="TaskIcon.Branch">
++    <DrawingGroup>
++      <GeometryDrawing Geometry="M16,4 V13">
++        <GeometryDrawing.Pen><Pen Brush="#5b7fbf" Thickness="2" LineCap="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Geometry="M16,13 L8,21 V26 M16,13 L24,21 V26">
++        <GeometryDrawing.Pen><Pen Brush="#5b7fbf" Thickness="2" LineJoin="Round" LineCap="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Brush="#5b7fbf" Geometry="M5,26 h6 v3 h-6 Z M21,26 h6 v3 h-6 Z" />
++    </DrawingGroup>
++  </DrawingImage>
++
++  <!-- 否则：两支之间的那条分隔线 -->
++  <DrawingImage x:Key="TaskIcon.Otherwise">
++    <DrawingGroup>
++      <GeometryDrawing Geometry="M4,16 H28">
++        <GeometryDrawing.Pen><Pen Brush="#8a8a8a" Thickness="2" LineCap="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Brush="#8a8a8a" Geometry="M13,7 h6 v4 h-6 Z M13,21 h6 v4 h-6 Z" />
++    </DrawingGroup>
++  </DrawingImage>
++
++  <!-- 失败保护：盾牌里一个感叹号 -->
++  <DrawingImage x:Key="TaskIcon.Guard">
++    <DrawingGroup>
++      <GeometryDrawing Geometry="M16,4 L27,8 V16 C27,22 22,26 16,28 C10,26 5,22 5,16 V8 Z">
++        <GeometryDrawing.Pen><Pen Brush="#c98a2e" Thickness="2" LineJoin="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Brush="#c98a2e" Geometry="M15,10 h2 v8 h-2 Z M15,20 h2 v2 h-2 Z" />
++    </DrawingGroup>
++  </DrawingImage>
++
+   <DrawingImage x:Key="TaskIcon.Repeat">
+     <DrawingGroup>
+       <GeometryDrawing Geometry="M26,16 A10,10 0 1 1 23,8.8">
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeStepViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeStepViewModel.cs
+index 0c2943f..0eaeb09 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeStepViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeStepViewModel.cs
+@@ -1,4 +1,5 @@
+ using System.Collections.ObjectModel;
++using Avalonia;
+ using BioFoundry.Next.Core.Audit;
+ using BioFoundry.Next.Core.Processes;
+ using BioFoundry.Next.Core.Recipes;
+@@ -20,11 +21,16 @@ public sealed class RecipeStepViewModel : ObservableObject
+     private readonly ProcessOperation? _operation;
+     private bool _isSelected;
+ 
+-    public RecipeStepViewModel(RecipeStep model, ProcessOperation? operation, int number)
++    public RecipeStepViewModel(
++        RecipeStep model, ProcessOperation? operation, string number, int depth,
++        bool isCollapsed, RelayCommand toggleCollapse)
+     {
+         _model = model;
+         _operation = operation;
+         Number = number;
++        Depth = depth;
++        IsCollapsed = isCollapsed;
++        ToggleCollapseCommand = toggleCollapse;
+ 
+         _model.Changed += OnModelChanged;
+     }
+@@ -33,7 +39,157 @@ public sealed class RecipeStepViewModel : ObservableObject
+ 
+     public ProcessOperation? Operation => _operation;
+ 
+-    public int Number { get; }
++    /// <summary>层次编号，形如 <c>2.1</c>。平铺时就是一个数字。</summary>
++    /// <remarks>
++    /// <b>嵌套之后不能再用一串流水号。</b>循环块里的第三步和块外面的第三步
++    /// 是两回事，同一套编号会让人以为它们平级——而"这一步在不在循环里"
++    /// 恰恰是读方法时最需要一眼看出来的事。
++    /// </remarks>
++    public string Number { get; }
++
++    /// <summary>嵌了几层。0 是顶层。</summary>
++    public int Depth { get; }
++
++    /// <summary>
++    /// 行首缩进。
++    /// </summary>
++    /// <remarks>
++    /// <b>11 是这一列本来就有的左右内边距，不能被缩进吃掉。</b>
++    /// 上一版直接写成 <c>Depth * 18</c>，顶层 Depth=0 于是 Margin 变成全 0，
++    /// 整列图标贴着表格左边框——所有行都受影响，而问题是嵌套引入的。
++    ///
++    /// 每层 14 而不是 18：第一列宽 150 是固定的，18 一层到第四层就把
++    /// 编号和红点挤进「动作」列里叠字。14 配上校验器五层的上限刚好放得下。
++    /// </remarks>
++    public Thickness Indent => new(11 + (Depth * 14), 0, 11, 0);
++
++    /// <summary>在块里面。界面据此画左边那条竖线。</summary>
++    public bool IsNested => Depth > 0;
++
++    /// <summary>这一步能装子步骤。</summary>
++    public bool IsContainer => _operation?.IsContainer == true;
++
++    /// <summary>装着东西的块才给折叠钮。空块折起来没有意义，还会让人以为里面有东西。</summary>
++    public bool CanCollapse => IsContainer && _model.Children.Count > 0;
++
++    /// <summary>折起来了。</summary>
++    public bool IsCollapsed { get; }
++
++    public RelayCommand ToggleCollapseCommand { get; }
++
++    /// <summary>
++    /// 块头上那句话：这个循环怎么走、走几轮。
++    /// </summary>
++    /// <remarks>
++    /// 走法必须写在块头上，不能只藏在下面的参数面板里。
++    /// 「重复」两个字看不出是做三次、还是做到条件满足为止、
++    /// 还是至少做一次再判断——而这三种在化学上是完全不同的工序。
++    /// </remarks>
++    public string BlockSummary
++    {
++        get
++        {
++            if (!IsContainer)
++            {
++                return string.Empty;
++            }
++
++            if (string.Equals(_model.OperationId, BlockOperations.Branch, StringComparison.Ordinal))
++            {
++                return BranchSummary();
++            }
++
++            if (string.Equals(_model.OperationId, BlockOperations.Guard, StringComparison.Ordinal))
++            {
++                return GuardSummary();
++            }
++
++            _model.Arguments.TryGetValue(RepeatModes.Keys.Mode, out var mode);
++
++            var rounds = mode switch
++            {
++                RepeatModes.FixedCount => Argument(RepeatModes.Keys.Count) is { } n
++                    ? $"{n} 轮"
++                    : "轮数未填",
++                RepeatModes.CheckFirst or RepeatModes.CheckAfter =>
++                    Argument(RepeatModes.Keys.Condition) is { } c
++                        ? $"{c}，最多 {Argument(RepeatModes.Keys.MaximumRounds) ?? "?"} 轮"
++                        : "条件未填",
++                RepeatModes.EachZone => Argument(RepeatModes.Keys.ZoneGroup) ?? "位号组未填",
++                _ => "走法未选"
++            };
++
++            // 折起来时必须写明藏了几步。只画一个箭头的话，
++            // 折着的块和空块长得一模一样，而这两件事差得很远。
++            var body = _model.Children.Count == 0
++                ? "空块"
++                : IsCollapsed
++                    ? $"{_model.Children.Count} 步（已折叠）"
++                    : $"{_model.Children.Count} 步";
++
++            return string.IsNullOrEmpty(mode)
++                ? $"{rounds} · {body}"
++                : $"{mode} · {rounds} · {body}";
++        }
++    }
++
++    /// <summary>分支块头：条件是什么、不成立时怎么走、里面几步。</summary>
++    private string BranchSummary()
++    {
++        var condition = Argument(BranchModes.Keys.Condition) ?? "条件未填";
++        var otherwise = Argument(BranchModes.Keys.Otherwise) ?? BranchModes.Skip;
++
++        var arms = _model.Children.Count(c =>
++            string.Equals(c.OperationId, BlockOperations.Otherwise, StringComparison.Ordinal));
++
++        // 两支各有几步要分开数。合起来说"5 步"的话，
++        // 看的人不知道成立那一支到底有没有内容。
++        var body = arms > 0
++            ? Split()
++            : _model.Children.Count == 0 ? "空块" : $"{_model.Children.Count} 步";
++
++        var tail = string.Equals(otherwise, BranchModes.OtherArm, StringComparison.Ordinal)
++            ? "否则走另一支"
++            : "否则跳过";
++
++        return $"{condition} · {tail} · {body}";
++
++        string Split()
++        {
++            var head = 0;
++            foreach (var child in _model.Children)
++            {
++                if (string.Equals(child.OperationId, BlockOperations.Otherwise, StringComparison.Ordinal))
++                {
++                    break;
++                }
++
++                head++;
++            }
++
++            return $"成立 {head} 步 / 否则 {_model.Children.Count - head - 1} 步";
++        }
++    }
++
++    /// <summary>失败保护块头：出错怎么办、重试几次、护着几步。</summary>
++    private string GuardSummary()
++    {
++        var onError = Argument("出错时") ?? "未选处置";
++        var retries = Argument("重试次数");
++
++        var retry = string.IsNullOrEmpty(retries) || retries == "0"
++            ? "不重试"
++            : $"重试 {retries} 次";
++
++        var body = _model.Children.Count == 0 ? "空块" : $"护着 {_model.Children.Count} 步";
++
++        return $"{onError} · {retry} · {body}";
++    }
++
++    private string? Argument(string key)
++        => _model.Arguments.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value)
++            ? value
++            : null;
+ 
+     /// <summary>动作列。目录里找不到这个动词时退回显示 Id，并标成缺失。</summary>
+     public string OperationName => _operation?.DisplayName ?? _model.OperationId;
+@@ -80,7 +236,11 @@ public sealed class RecipeStepViewModel : ObservableObject
+ 
+         var first = true;
+ 
+-        foreach (var parameter in _operation.Parameters)
++        // 只看当前走法下用得上的参数。不过滤的话，「重复」按固定次数走时
++        // 会把「条件」当成漏填的必填项——而那个格子在界面上根本不存在，
++        // 用户看着一个红点却找不到要填哪里。
++        // 校验器已经改用 RequiredParameterKeysFor，这里不跟上就是两处判据打架。
++        foreach (var parameter in _operation.Parameters.Where(p => p.AppliesTo(_model.Arguments)))
+         {
+             _model.Arguments.TryGetValue(parameter.Key, out var raw);
+ 
+@@ -151,5 +311,8 @@ public sealed class RecipeStepViewModel : ObservableObject
+     {
+         RaisePropertyChanged(nameof(Note));
+         RaisePropertyChanged(nameof(HasMissingRequired));
++        // 块头那句话跟着参数和子步骤走。漏了它，改完轮数块头还写着旧的数字，
++        // 而块头正是大多数人唯一会看的那一行。
++        RaisePropertyChanged(nameof(BlockSummary));
+     }
+ }
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeViewModel.cs
+index 4bac36b..4596080 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeViewModel.cs
+@@ -41,6 +41,19 @@ public sealed class RecipeViewModel : ObservableObject
+ 
+     private readonly EditStack _edits = new();
+ 
++    /// <summary>
++    /// 折起来的块。
++    /// </summary>
++    /// <remarks>
++    /// <b>只存在于界面，不进配方文件。</b>折叠是"我现在想看什么"，
++    /// 不是方法本身的属性——存进文件的话，另一个人打开会看到一份
++    /// 按我的阅读习惯折好的方法，而他要找的东西恰好被折起来了。
++    ///
++    /// 默认展开。折叠是用户主动要求的动作，不是默认姿势——
++    /// 一份打开就折着的方法，等于把最容易读错的那一半藏起来。
++    /// </remarks>
++    private readonly HashSet<Guid> _collapsed = new();
++
+     public RecipeViewModel(IWorkcellSession session, IProcessOperationCatalog operations)
+     {
+         _session = session;
+@@ -55,6 +68,14 @@ public sealed class RecipeViewModel : ObservableObject
+             var item = new TaskLibraryItemViewModel(
+                 captured, new RelayCommand(() => AddStep(captured), () => _recipe is not null));
+ 
++            // 「否则」不摆进库里：它不是"做一件事"，而是分支块的形状的一部分，
++            // 由「否则」那个参数自动增删。摆出来的话，用户会把它拖到分支外面去，
++            // 然后收到一条自己也不知道怎么惹来的错误。
++            if (string.Equals(captured.Id, BlockOperations.Otherwise, StringComparison.Ordinal))
++            {
++                continue;
++            }
++
+             (captured.IsWorkflow ? LogicTasks : Tasks).Add(item);
+         }
+ 
+@@ -65,6 +86,8 @@ public sealed class RecipeViewModel : ObservableObject
+         RemoveStepCommand = new RelayCommand(RemoveStep, () => SelectedStep is not null);
+         MoveStepUpCommand = new RelayCommand(() => MoveStep(-1), () => CanMoveStep(-1));
+         MoveStepDownCommand = new RelayCommand(() => MoveStep(1), () => CanMoveStep(1));
++        MoveStepOutCommand = new RelayCommand(MoveStepOut, () => CanMoveStepOut);
++        MoveStepIntoCommand = new RelayCommand(MoveStepInto, () => CanMoveStepInto);
+ 
+         AddVariableCommand = new RelayCommand(AddVariable, () => _recipe is not null);
+         RemoveVariableCommand = new RelayCommand(RemoveVariable, () => SelectedVariable is not null);
+@@ -131,10 +154,13 @@ public sealed class RecipeViewModel : ObservableObject
+     /// 不绑定硬件的那些——标记、条件跳转、重复、进入安全态、报警、
+     /// 抛出异常、等待放行、记录检查点、结束程序。
+     ///
+-    /// <b>分支用「标记 + 条件跳转」表达，不做嵌套块。</b>
+-    /// 嵌套块要把步骤列表改成步骤树，那是独立的一刀；
+-    /// 而 SOP 本身就是线性的，化学流程里的分支绝大多数是
+-    /// "到终点就往下、没到就再等一轮"这种回跳。
++    /// <b>「重复」是块，装着它要重复的步骤。</b>原来靠标记 + 回跳表达，
++    /// 那是汇编的写法：读的人得在脑子里把循环体拼回来，也没法把一步放进循环里。
++    ///
++    /// 条件分支还是标记 + 条件跳转，暂时没改成块。
++    /// 化学流程里的分支绝大多数是"到终点就往下、没到就再等一轮"这种回跳，
++    /// 而那种回跳用「重复 · 先做后判断」表达得更直白。
++    /// 真出现需要 if / else 两条并行支路的场景，再把它也做成块。
+     /// </remarks>
+     public ObservableCollection<TaskLibraryItemViewModel> LogicTasks { get; } = new();
+ 
+@@ -187,6 +213,12 @@ public sealed class RecipeViewModel : ObservableObject
+ 
+     public RelayCommand MoveStepDownCommand { get; }
+ 
++    /// <summary>把选中的步骤挪出它所在的块，落到块的后面。</summary>
++    public RelayCommand MoveStepOutCommand { get; }
++
++    /// <summary>把选中的步骤挪进它<b>上面那个</b>块里。</summary>
++    public RelayCommand MoveStepIntoCommand { get; }
++
+     public RelayCommand AddVariableCommand { get; }
+ 
+     public RelayCommand RemoveVariableCommand { get; }
+@@ -213,6 +245,7 @@ public sealed class RecipeViewModel : ObservableObject
+ 
+             // 换了配方就清栈：跨配方撤销退回去的是另一份配方的状态，那是错的。
+             _edits.Clear();
++            _collapsed.Clear();
+             RebuildRecipe();
+         }
+     }
+@@ -381,9 +414,21 @@ public sealed class RecipeViewModel : ObservableObject
+         {
+             if (_selectedStep is { } step && !string.Equals(step.Model.Note, value, StringComparison.Ordinal))
+             {
+-                step.Model.Note = value ?? string.Empty;
++                // 走撤销栈。<b>部分可撤比不能撤更糟</b>——用户改完说明按 Ctrl+Z，
++                // 退回去的是上一次的参数编辑，而说明纹丝不动。
++                // 连续打字合并成一条，键同参数编辑。
++                var before = step.Model.Note;
++                var after = value ?? string.Empty;
++                var model = step.Model;
++
++                model.Note = after;
+                 RaisePropertyChanged();
+                 Revalidate();
++
++                _edits.Push("改步骤说明",
++                    () => { model.Note = before; ReloadAfterUndo(); },
++                    () => { model.Note = after; ReloadAfterUndo(); },
++                    $"note:{model.Id}");
+             }
+         }
+     }
+@@ -409,9 +454,17 @@ public sealed class RecipeViewModel : ObservableObject
+                 return;
+             }
+ 
+-            step.Model.Tolerance = tolerance;
++            var before = step.Model.Tolerance;
++            var model = step.Model;
++
++            model.Tolerance = tolerance;
+             RaisePropertyChanged();
+             Revalidate();
++
++            // 不合并：换时序等级是一次结构性的决定，不是连续输入。
++            _edits.Push("改超时后果",
++                () => { model.Tolerance = before; ReloadAfterUndo(); },
++                () => { model.Tolerance = tolerance; ReloadAfterUndo(); });
+         }
+     }
+ 
+@@ -461,11 +514,7 @@ public sealed class RecipeViewModel : ObservableObject
+ 
+         if (_recipe is { } recipe)
+         {
+-            var number = 1;
+-            foreach (var step in recipe.Steps)
+-            {
+-                Steps.Add(new RecipeStepViewModel(step, _operations.Find(step.OperationId), number++));
+-            }
++            AddStepRows(recipe.Steps, string.Empty, 0);
+ 
+             foreach (var variable in recipe.Variables)
+             {
+@@ -566,7 +615,10 @@ public sealed class RecipeViewModel : ObservableObject
+         var step = view.Model;
+         var options = VariableTokens();
+ 
+-        foreach (var parameter in operation.Parameters)
++        // 只摆当前走法下用得上的格子。「重复」按固定次数走时，
++        // 条件和位号组不该出现——五个格子一起摆出来，填的人得先猜哪几个和自己有关，
++        // 而猜错的那几个会被真的填上值，之后谁也说不清这一步按什么跑。
++        foreach (var parameter in operation.Parameters.Where(p => p.AppliesTo(step.Arguments)))
+         {
+             var key = parameter.Key;
+ 
+@@ -585,12 +637,60 @@ public sealed class RecipeViewModel : ObservableObject
+                     var before = step.Arguments.TryGetValue(key, out var old) ? old : string.Empty;
+                     step.SetArgument(key, value);
+ 
++                    // 选「走另一支」就把那条分隔线一并放进去，不让用户自己去库里找。
++                    var arms = SyncBranchArms(step, key);
++
++                    if (arms is not null)
++                    {
++                        // 结构变了就不和上一次编辑合并：合并之后撤销只会退回参数值，
++                        // 而那条分隔线还留在块里，两者对不上。
++                        _edits.Break();
++                    }
++
+                     _edits.Push($"改「{parameter.DisplayName}」",
+-                        () => { step.SetArgument(key, before); ReloadAfterUndo(); },
+-                        () => { step.SetArgument(key, value); ReloadAfterUndo(); },
+-                        $"arg:{step.Id}:{key}");
++                        () =>
++                        {
++                            arms?.Undo();
++                            step.SetArgument(key, before);
++                            ReloadAfterUndo();
++                            if (arms is not null) { RenumberSteps(); }
++                        },
++                        () =>
++                        {
++                            step.SetArgument(key, value);
++                            arms?.Redo();
++                            ReloadAfterUndo();
++                            if (arms is not null) { RenumberSteps(); }
++                        },
++                        arms is null ? $"arg:{step.Id}:{key}" : null);
+ 
+                     OnStepEdited();
++
++                    if (arms is not null)
++                    {
++                        RenumberSteps();
++                        SelectedStep = Steps.FirstOrDefault(s => s.Model == step);
++                    }
++
++                    // 有别的参数依赖这一项的取值（「重复」的方式决定摆哪几个格子），
++                    // 就把不再适用的那些值清掉，再把面板重新摆一遍。
++                    //
++                    // <b>清值是必须的，不只是好看。</b>留着的话，上一个走法填的
++                    // 「条件」在界面上彻底看不见，却照样进 References（于是那个变量
++                    // 删不掉）、进 ToCanonicalString（于是签名对不上，而没人看得出
++                    // 哪里变了）。看不见又有效的状态，是最难查的一类问题。
++                    if (operation.Parameters.Any(o =>
++                            string.Equals(o.OnlyWhenKey, key, StringComparison.Ordinal)))
++                    {
++                        foreach (var stale in operation.Parameters.Where(o =>
++                                     string.Equals(o.OnlyWhenKey, key, StringComparison.Ordinal)
++                                     && !o.AppliesTo(step.Arguments)))
++                        {
++                            step.SetArgument(stale.Key, null);
++                        }
++
++                        RebuildParameters();
++                    }
+                 }));
+         }
+ 
+@@ -698,8 +798,10 @@ public sealed class RecipeViewModel : ObservableObject
+         }
+ 
+         // 重建之后原来那个选中项已经不在列表里了，按 Id 找回来。
++        // 同样走属性清空：变量被删掉时找不回来，写字段会让下面这句被
++        // "值没变"挡掉，右栏编辑器继续读写一个已经从配方里移除的变量。
+         var selectedId = _selectedVariable?.Model.Id;
+-        _selectedVariable = null;
++        SelectedVariable = null;
+         SelectedVariable = Variables.FirstOrDefault(v => v.Model.Id == selectedId);
+ 
+         OnVariableEdited();
+@@ -725,6 +827,24 @@ public sealed class RecipeViewModel : ObservableObject
+         RaisePropertyChanged(nameof(HasErrors));
+     }
+ 
++    /// <summary>把某一步外面折着的块全部展开。展开过就返回 true。</summary>
++    private bool RevealAncestorsOf(Guid stepId)
++    {
++        if (_recipe is not { } recipe || _collapsed.Count == 0)
++        {
++            return false;
++        }
++
++        var opened = false;
++
++        for (var node = recipe.FindStep(stepId); node is not null; node = recipe.FindParent(node))
++        {
++            opened |= _collapsed.Remove(node.Id);
++        }
++
++        return opened;
++    }
++
+     /// <summary>点一条问题就跳到出问题的地方。跳不过去的返回 null，界面上不显示"定位"。</summary>
+     private RelayCommand? RevealCommandFor(RecipeIssue issue)
+     {
+@@ -732,6 +852,15 @@ public sealed class RecipeViewModel : ObservableObject
+         {
+             return new RelayCommand(() =>
+             {
++                // 先把它外面折着的块一层层展开。
++                // 只在可见行里找的话，问题出在折起来的块里时，
++                // 「定位」按钮是亮的、点下去什么也不发生——
++                // 比不给这个按钮更糟：用户会以为软件卡了。
++                if (RevealAncestorsOf(stepId))
++                {
++                    RenumberSteps();
++                }
++
+                 if (Steps.FirstOrDefault(s => s.Model.Id == stepId) is { } step)
+                 {
+                     SelectedStep = step;
+@@ -880,19 +1009,47 @@ public sealed class RecipeViewModel : ObservableObject
+         };
+ 
+         // 参数里有缺省值的先填上，省得每一步都从空白开始。
+-        foreach (var parameter in operation.Parameters.Where(p => !string.IsNullOrWhiteSpace(p.DefaultValue)))
++        // <b>分两趟。</b>条件参数是否适用，取决于它依赖的那一项的取值——
++        // 一趟走完的话，「次数」在「方式」还没填上时就被判成不适用，
++        // 于是新插入的重复块连缺省的 3 轮都没有。
++        var withDefault = operation.Parameters
++            .Where(p => !string.IsNullOrWhiteSpace(p.DefaultValue))
++            .ToList();
++
++        foreach (var parameter in withDefault.Where(p => p.OnlyWhenKey is null))
+         {
+             step.SetArgument(parameter.Key, parameter.DefaultValue!);
+         }
+ 
++        foreach (var parameter in withDefault.Where(p => p.OnlyWhenKey is not null))
++        {
++            if (parameter.AppliesTo(step.Arguments))
++            {
++                step.SetArgument(parameter.Key, parameter.DefaultValue!);
++            }
++        }
++
+         customize?.Invoke(step);
+ 
+-        var at = _selectedStep is null ? recipe.Steps.Count : recipe.Steps.IndexOf(_selectedStep.Model) + 1;
+-        recipe.Steps.Insert(at, step);
++        // 插到哪一层，取决于选中的是什么：
++        //   选中一个块  -> 插到块<b>里面</b>的末尾。"我要在重复里面放一个过滤"
++        //                  应该是一个动作，不是先插到外面再想办法搬进去。
++        //   选中块里的一步 -> 插到它后面，仍然在块里
++        //   没选中     -> 顶层末尾
++        var (list, at) = InsertTarget(recipe);
++
++        // 插进一个折着的块就把它展开。不展开的话新步骤没有行对象，
++        // 既看不见也选不上，用户只会觉得"点了没反应"。
++        if (_selectedStep is { } target && ReferenceEquals(list, target.Model.Children))
++        {
++            _collapsed.Remove(target.Model.Id);
++        }
++
++        list.Insert(at, step);
+ 
+         _edits.Push($"插入「{operation.DisplayName}」",
+-            () => { recipe.Steps.Remove(step); RenumberSteps(); },
+-            () => { recipe.Steps.Insert(at, step); RenumberSteps(); });
++            () => { list.Remove(step); RenumberSteps(); },
++            () => { list.Insert(at, step); RenumberSteps(); });
+ 
+         RenumberSteps();
+         SelectedStep = Steps.FirstOrDefault(s => s.Model == step);
+@@ -906,16 +1063,31 @@ public sealed class RecipeViewModel : ObservableObject
+             return;
+         }
+ 
+-        var index = recipe.Steps.IndexOf(step.Model);
++        // 在它自己那一层里删。用 recipe.Steps 的话，块里的步骤根本找不到，
++        // IndexOf 返回 -1、Remove 什么也不做，界面上按了删除毫无反应。
+         var model = step.Model;
+-        recipe.Steps.Remove(model);
++        var parent = recipe.FindParent(model);          // 删之前拿，删完就找不到了
++        var siblings = recipe.SiblingsOf(model);
++        var index = siblings.IndexOf(model);
++        siblings.Remove(model);
+ 
+         _edits.Push($"删除「{step.OperationName}」",
+-            () => { recipe.Steps.Insert(index, model); RenumberSteps(); },
+-            () => { recipe.Steps.Remove(model); RenumberSteps(); });
++            () => { siblings.Insert(index, model); RenumberSteps(); },
++            () => { siblings.Remove(model); RenumberSteps(); });
+ 
+         RenumberSteps();
+-        SelectedStep = Steps.ElementAtOrDefault(Math.Min(index, Steps.Count - 1));
++
++        // 删完选谁：同一层里顶上来的那一个；这一层空了就退到它所在的块。
++        //
++        // <b>不能拿 index 去 Steps 里取。</b>index 是它在<b>兄弟列表</b>里的位置，
++        // 而 Steps 是摊平之后的显示行——嵌套之后这两个下标早就不是一回事了。
++        // 删掉块里的一步会跳去选中一个毫不相干的行，而那一步看起来完全正常。
++        var next = siblings.ElementAtOrDefault(Math.Min(index, siblings.Count - 1))
++                   ?? parent;
++
++        SelectedStep = next is null
++            ? Steps.FirstOrDefault()
++            : Steps.FirstOrDefault(s => s.Model == next);
+     }
+ 
+     private bool CanMoveStep(int delta)
+@@ -925,8 +1097,11 @@ public sealed class RecipeViewModel : ObservableObject
+             return false;
+         }
+ 
+-        var target = recipe.Steps.IndexOf(step.Model) + delta;
+-        return target >= 0 && target < recipe.Steps.Count;
++        // 只在同一层里上下移。跨层移动（拖进 / 拖出块）是拖拽的事，
++        // 用箭头做的话，按一下"上移"突然掉进一个循环里，没人预料得到。
++        var siblings = recipe.SiblingsOf(step.Model);
++        var target = siblings.IndexOf(step.Model) + delta;
++        return target >= 0 && target < siblings.Count;
+     }
+ 
+     private void MoveStep(int delta)
+@@ -936,19 +1111,365 @@ public sealed class RecipeViewModel : ObservableObject
+             return;
+         }
+ 
+-        var index = recipe.Steps.IndexOf(step.Model);
++        var siblings = recipe.SiblingsOf(step.Model);
++        var index = siblings.IndexOf(step.Model);
+         var target = index + delta;
+-        recipe.Steps.Move(index, target);
++        var model = step.Model;
++
++        siblings.RemoveAt(index);
++        siblings.Insert(target, model);
+ 
+         _edits.Push(delta < 0 ? "上移步骤" : "下移步骤",
+-            () => { recipe.Steps.Move(target, index); RenumberSteps(); },
+-            () => { recipe.Steps.Move(index, target); RenumberSteps(); });
++            () => { siblings.RemoveAt(target); siblings.Insert(index, model); RenumberSteps(); },
++            () => { siblings.RemoveAt(index); siblings.Insert(target, model); RenumberSteps(); });
+ 
+         RenumberSteps();
+         SelectedStep = Steps.FirstOrDefault(s => s.Model == step.Model);
+     }
+ 
+     /// <summary>序号跟着顺序走，所以重排之后整表重建。步骤数是几十的量级，不值得做增量。</summary>
++    /// <summary>
++    /// 把步骤树摊平成一串行，带上层级编号和缩进深度。
++    /// </summary>
++    /// <remarks>
++    /// <b>界面上仍然是一张平表，不是 TreeView。</b>层级靠编号和缩进表达，
++    /// 折叠是可选的，且默认展开——树控件的默认姿势是折起来，
++    /// 那等于把方法里最容易读错的那一半先藏了。
++    /// </remarks>
++    private void AddStepRows(IEnumerable<CoreRecipeStep> steps, string prefix, int depth)
++    {
++        var number = 1;
++
++        foreach (var step in steps)
++        {
++            var label = prefix.Length == 0 ? number.ToString() : $"{prefix}.{number}";
++            number++;
++
++            // 空块不给折叠钮（CanCollapse 要求 Children 非空），所以一个
++            // 在折叠状态下被清空的块会永远展不开，往里插的步骤连行都不生成。
++            // 在这里顺手摘掉，是唯一一处必然会走到的地方。
++            if (step.Children.Count == 0)
++            {
++                _collapsed.Remove(step.Id);
++            }
++
++            var collapsed = _collapsed.Contains(step.Id);
++
++            Steps.Add(new RecipeStepViewModel(
++                step, _operations.Find(step.OperationId), label, depth,
++                collapsed, new RelayCommand(() => ToggleCollapse(step))));
++
++            if (step.Children.Count > 0 && !collapsed)
++            {
++                AddStepRows(step.Children, label, depth + 1);
++            }
++        }
++    }
++
++    /// <summary>一次结构性改动的互逆动作。</summary>
++    private sealed record ArmChange(Action Undo, Action Redo);
++
++    /// <summary>
++    /// 「条件分支」的两支跟着「否则」这个参数走，分隔线自动增删。
++    /// </summary>
++    /// <remarks>
++    /// <b>不让用户自己去库里找那条分隔线。</b>手动放的话，流程是：
++    /// 插入分支 → 把「否则」改成走另一支 → 收到一条校验错误 → 才知道
++    /// 还得去库里找一个叫「否则」的东西塞进块里。
++    /// 用一条错误消息当说明书，正是这个产品要消掉的那种体验。
++    ///
++    /// 反过来改回「跳过」时，<b>只在另一支是空的才收掉分隔线</b>：
++    /// 下面还有步骤的话，删掉分隔线等于把那几步悄悄并进"成立"那一支——
++    /// 它们会从"条件不成立时做"变成"条件成立时做"，语义正好反过来，
++    /// 而屏幕上只是少了一根线。这种情况留给校验器出声，由人来决定怎么办。
++    /// </remarks>
++    private ArmChange? SyncBranchArms(CoreRecipeStep step, string key)
++    {
++        if (!string.Equals(step.OperationId, BlockOperations.Branch, StringComparison.Ordinal)
++            || !string.Equals(key, BranchModes.Keys.Otherwise, StringComparison.Ordinal))
++        {
++            return null;
++        }
++
++        step.Arguments.TryGetValue(BranchModes.Keys.Otherwise, out var mode);
++        var wantsArm = string.Equals(mode, BranchModes.OtherArm, StringComparison.Ordinal);
++
++        var divider = step.Children.FirstOrDefault(c =>
++            string.Equals(c.OperationId, BlockOperations.Otherwise, StringComparison.Ordinal));
++
++        if (wantsArm && divider is null)
++        {
++            // 放在末尾：已经写好的那些步骤本来就是"条件成立时做的"，
++            // 新开的这一支从这里往下。放在开头会把它们整段变成另一支。
++            var added = new CoreRecipeStep(Guid.NewGuid(), BlockOperations.Otherwise);
++            var at = step.Children.Count;
++
++            step.Children.Add(added);
++
++            return new ArmChange(
++                () => step.Children.Remove(added),
++                () => step.Children.Insert(Math.Min(at, step.Children.Count), added));
++        }
++
++        if (!wantsArm && divider is not null)
++        {
++            var at = step.Children.IndexOf(divider);
++
++            if (at < step.Children.Count - 1)
++            {
++                return null;
++            }
++
++            step.Children.Remove(divider);
++
++            return new ArmChange(
++                () => step.Children.Insert(Math.Min(at, step.Children.Count), divider),
++                () => step.Children.Remove(divider));
++        }
++
++        return null;
++    }
++
++    /// <summary>拖动松手时，落到目标行的哪一侧。</summary>
++    public enum StepDrop
++    {
++        /// <summary>落在目标行前面，和它同层。</summary>
++        Before,
++
++        /// <summary>落在目标行后面，和它同层。</summary>
++        After,
++
++        /// <summary>落进目标块里面（目标必须是块）。</summary>
++        Inside
++    }
++
++    /// <summary>
++    /// 这一拖能不能放。
++    /// </summary>
++    /// <remarks>
++    /// <b>最要紧的一条是"块不能拖进自己肚子里"。</b>那会把整棵子树从配方上摘下来——
++    /// 它既不在顶层也不在任何祖先的孩子里，只剩自己指着自己。
++    /// 界面上表现为一批步骤凭空消失，而撤销栈里那一条也还原不回来。
++    /// 这种结构性损坏必须在动手之前拦住，不能靠事后校验。
++    /// </remarks>
++    public bool CanDropStep(RecipeStepViewModel dragged, RecipeStepViewModel target, StepDrop where)
++    {
++        // 按<b>模型</b>比，不按行对象比：行对象每次重建都是新的，
++        // 比引用会让"拖到自己身上"在某些时刻漏过去，白走一遍搬家流程。
++        if (_recipe is null || ReferenceEquals(dragged.Model, target.Model))
++        {
++            return false;
++        }
++
++        if (where == StepDrop.Inside && !target.IsContainer)
++        {
++            return false;
++        }
++
++        // 目标是自己的后代 —— 拖进去等于把自己从树上摘掉。
++        return !dragged.Model.SelfAndDescendants().Contains(target.Model);
++    }
++
++    /// <summary>把拖动的那一步放到目标位置。</summary>
++    public void DropStep(RecipeStepViewModel dragged, RecipeStepViewModel target, StepDrop where)
++    {
++        if (_recipe is not { } recipe || !CanDropStep(dragged, target, where))
++        {
++            return;
++        }
++
++        var from = recipe.SiblingsOf(dragged.Model);
++
++        if (where == StepDrop.Inside)
++        {
++            _collapsed.Remove(target.Model.Id);
++            Relocate(dragged.Model, from, target.Model.Children, 0, "拖进块里");
++            return;
++        }
++
++        var to = recipe.SiblingsOf(target.Model);
++        var at = to.IndexOf(target.Model) + (where == StepDrop.After ? 1 : 0);
++
++        Relocate(dragged.Model, from, to, at, "拖动步骤");
++    }
++
++    /// <summary>
++    /// 上下箭头只在同层走，进出块靠这两个。
++    /// </summary>
++    /// <remarks>
++    /// <b>不把跨层并进上下箭头。</b>按一下"下移"突然掉进一个循环里，
++    /// 没人预料得到——而循环里外差的是"做一次"还是"做三轮"，
++    /// 这种误操作不会当场露馅，要等跑出来才发现。
++    /// 进出是另一件事，就给另外两个按钮。
++    /// </remarks>
++    public bool CanMoveStepOut
++        => _recipe is { } recipe
++        && _selectedStep is { } step
++        && recipe.FindParent(step.Model) is not null;
++
++    private void MoveStepOut()
++    {
++        if (_recipe is not { } recipe
++            || _selectedStep is not { } step
++            || recipe.FindParent(step.Model) is not { } parent)
++        {
++            return;
++        }
++
++        // 落到块的正后面，而不是块所在层的末尾——
++        // 挪出来的那一步在流程上紧跟着这个循环，位置要对得上人的预期。
++        var outer = recipe.SiblingsOf(parent);
++        Relocate(step.Model, parent.Children, outer, outer.IndexOf(parent) + 1, "移出块");
++    }
++
++    /// <summary>上面紧挨着的同层步骤是个块，才能挪进去。</summary>
++    public bool CanMoveStepInto => PrecedingContainer() is not null;
++
++    private void MoveStepInto()
++    {
++        if (_recipe is not { } recipe
++            || _selectedStep is not { } step
++            || PrecedingContainer() is not { } target)
++        {
++            return;
++        }
++
++        var siblings = recipe.SiblingsOf(step.Model);
++        _collapsed.Remove(target.Id);
++        Relocate(step.Model, siblings, target.Children, target.Children.Count, "移入块");
++    }
++
++    /// <summary>选中项上面紧挨着的那个同层步骤，如果它是块。</summary>
++    private CoreRecipeStep? PrecedingContainer()
++    {
++        if (_recipe is not { } recipe || _selectedStep is not { } step)
++        {
++            return null;
++        }
++
++        var siblings = recipe.SiblingsOf(step.Model);
++        var index = siblings.IndexOf(step.Model);
++
++        if (index <= 0)
++        {
++            return null;
++        }
++
++        var previous = siblings[index - 1];
++        return _operations.Find(previous.OperationId)?.IsContainer == true ? previous : null;
++    }
++
++    /// <summary>
++    /// 把一步从一个列表挪到另一个列表。所有跨层移动的唯一出口。
++    /// </summary>
++    /// <remarks>
++    /// <b>先删后插，而且撤销要按相反顺序还原。</b>同一个列表内部移动时，
++    /// 删掉之后目标下标可能已经左移一位——这里统一走"删了再算"的路子，
++    /// 调用方给的下标是删除<b>之前</b>的语义，由这里负责修正。
++    /// </remarks>
++    private void Relocate(
++        CoreRecipeStep model,
++        IList<CoreRecipeStep> from,
++        IList<CoreRecipeStep> to,
++        int at,
++        string label)
++    {
++        var origin = from.IndexOf(model);
++        if (origin < 0)
++        {
++            return;
++        }
++
++        from.RemoveAt(origin);
++
++        // 同一个列表里往后挪：删掉那一格之后，目标位置整体左移一位。
++        var target = ReferenceEquals(from, to) && at > origin ? at - 1 : at;
++        target = Math.Clamp(target, 0, to.Count);
++        to.Insert(target, model);
++
++        _edits.Push(label,
++            () =>
++            {
++                to.RemoveAt(target);
++                from.Insert(origin, model);
++                RenumberSteps();
++                SelectedStep = Steps.FirstOrDefault(s => s.Model == model);
++            },
++            () =>
++            {
++                from.RemoveAt(origin);
++                to.Insert(target, model);
++                RenumberSteps();
++                SelectedStep = Steps.FirstOrDefault(s => s.Model == model);
++            });
++
++        RenumberSteps();
++        SelectedStep = Steps.FirstOrDefault(s => s.Model == model);
++    }
++
++    /// <summary>
++    /// 折起 / 展开一个块。
++    /// </summary>
++    /// <remarks>
++    /// <b>不进撤销栈。</b>撤销退回的应该是"我改了方法"，
++    /// 折叠没有改任何会被跑出来的东西。混进去的话，用户按 Ctrl+Z
++    /// 想退回上一次编辑，得先按掉好几次展开折叠。
++    ///
++    /// 折起来时，如果当前选中的步骤正好在这个块里面，把选中挪到块本身——
++    /// 否则选中项从表里消失了，而底部的参数面板还显示着它，
++    /// 在那儿改值会改到一步看不见的步骤上。
++    /// </remarks>
++    private void ToggleCollapse(CoreRecipeStep step)
++    {
++        var nowCollapsed = _collapsed.Add(step.Id);
++        if (!nowCollapsed)
++        {
++            _collapsed.Remove(step.Id);
++        }
++
++        var keep = _selectedStep?.Model;
++
++        if (nowCollapsed
++            && keep is not null
++            && step.Children.SelectMany(c => c.SelfAndDescendants()).Contains(keep))
++        {
++            keep = step;
++        }
++
++        RenumberSteps();
++        SelectedStep = keep is null ? null : Steps.FirstOrDefault(s => s.Model == keep);
++    }
++
++    /// <summary>
++    /// 新步骤插到哪一层的哪个位置。
++    /// </summary>
++    /// <remarks>
++    /// 规矩只有一条：<b>插到选中那一步的后面，和它同一层</b>。
++    ///
++    /// 上一版多了一条"选中的是块就插到块里面"，结果是加完一个「重复」之后，
++    /// 后面选什么都掉进那个块里，而且出不来——因为块里的步骤被选中之后，
++    /// 它的同层就是块内，于是一直往里加。<b>一条会传染的特例，比没有特例更糟。</b>
++    ///
++    /// 只留一个例外：<b>空块</b>。空块后面插一步是没有意义的动作——
++    /// 建它就是为了往里面放东西，而这时"里面"是唯一说得通的去处。
++    /// 块里一旦有了步骤，就回到那条唯一的规矩：选中块内某一步，往它后面加。
++    /// </remarks>
++    private (IList<CoreRecipeStep> List, int At) InsertTarget(CoreRecipe recipe)
++    {
++        if (_selectedStep is not { } selected)
++        {
++            return (recipe.Steps, recipe.Steps.Count);
++        }
++
++        if (selected.IsContainer && selected.Model.Children.Count == 0)
++        {
++            return (selected.Model.Children, 0);
++        }
++
++        var siblings = recipe.SiblingsOf(selected.Model);
++        return (siblings, siblings.IndexOf(selected.Model) + 1);
++    }
++
+     private void RenumberSteps()
+     {
+         foreach (var step in Steps)
+@@ -956,18 +1477,27 @@ public sealed class RecipeViewModel : ObservableObject
+             step.Detach();
+         }
+ 
++        var keep = _selectedStep?.Model;
++
+         Steps.Clear();
+-        _selectedStep = null;
++
++        // <b>走属性，不写字段。</b>直接写字段的话，重建之后如果选不回任何一行
++        // （删掉了最后一步、或者那一步被折进了块里），下面这句
++        // SelectedStep = null 会被"值没变"挡掉直接返回——
++        // 于是 RebuildParameters 不跑、HasSelectedStep 不发通知，
++        // 底部参数面板继续挂在一个已经不在配方里的步骤上。
++        // 在那儿改一个值，会写进一个孤儿对象，存盘时静默丢失；
++        // 而那次改动还会顺手清掉重做分支，连撤都撤不回来。
++        SelectedStep = null;
+ 
+         if (_recipe is { } recipe)
+         {
+-            var number = 1;
+-            foreach (var step in recipe.Steps)
+-            {
+-                Steps.Add(new RecipeStepViewModel(step, _operations.Find(step.OperationId), number++));
+-            }
++            AddStepRows(recipe.Steps, string.Empty, 0);
+         }
+ 
++        // 原来选中的那一步还在树上就选回去。调用方想选别的，随后覆盖即可。
++        SelectedStep = keep is null ? null : Steps.FirstOrDefault(s => s.Model == keep);
++
+         RefreshSteps();
+         Revalidate();
+         RaiseCommandStates();
+@@ -1062,8 +1592,16 @@ public sealed class RecipeViewModel : ObservableObject
+         }
+     }
+ 
++    /// <summary>
++    /// 有几步引用了这个变量。删除保护的唯一判据。
++    /// </summary>
++    /// <remarks>
++    /// <b>必须走 AllSteps。</b>只数顶层的话，只在循环块里用到的变量会被算成
++    /// "没人用"，于是从引用它的步骤脚下被删掉——那些步骤的参数从此指向一个
++    /// 不存在的变量，而症状要到展开批次时才出现。
++    /// </remarks>
+     private static int UsageCount(CoreRecipe recipe, string key)
+-        => recipe.Steps.Count(s => s.References.Contains(key, StringComparer.Ordinal));
++        => recipe.AllSteps.Count(s => s.References.Contains(key, StringComparer.Ordinal));
+ 
+     private static string ToleranceText(TimingTolerance tolerance) => tolerance switch
+     {
+@@ -1087,11 +1625,14 @@ public sealed class RecipeViewModel : ObservableObject
+         RemoveStepCommand.RaiseCanExecuteChanged();
+         MoveStepUpCommand.RaiseCanExecuteChanged();
+         MoveStepDownCommand.RaiseCanExecuteChanged();
++        MoveStepOutCommand.RaiseCanExecuteChanged();
++        MoveStepIntoCommand.RaiseCanExecuteChanged();
+         AddVariableCommand.RaiseCanExecuteChanged();
+         RemoveVariableCommand.RaiseCanExecuteChanged();
+ 
+-        // 三个库都要刷。拆成三个集合之后只刷 Tasks 的话，
+-        // 新建配方之后逻辑指令和宏任务永远是灰的——CanExecute 从来没被重新问过。
++        // 动词库和逻辑指令库都要刷：它们的插入命令带 CanExecute（要有配方才能插），
++        // 拆成两个集合之后只刷前一个的话，新建配方之后逻辑指令永远是灰的。
++        // 宏任务的命令没有断言、永远可执行，刷它只是为了少一条特例。
+         foreach (var task in Tasks.Concat(LogicTasks))
+         {
+             task.AddCommand.RaiseCanExecuteChanged();
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/TaskLibraryItemViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/TaskLibraryItemViewModel.cs
+index 8b512fe..535156b 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/TaskLibraryItemViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/TaskLibraryItemViewModel.cs
+@@ -88,6 +88,9 @@ public static class TaskIcons
+         ["logic.label"] = "Label",
+         ["logic.goto-if"] = "GotoIf",
+         ["logic.repeat"] = "Repeat",
++        ["logic.branch"] = "Branch",
++        ["logic.otherwise"] = "Otherwise",
++        ["logic.guard"] = "Guard",
+         ["logic.safe-state"] = "SafeState",
+         ["logic.alarm"] = "Alarm",
+         ["logic.raise"] = "Raise",
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
+index 8a4b25d..4a09773 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
+@@ -182,6 +182,22 @@
+                   StrokeThickness="1.7" Width="16" Height="16" Stretch="Uniform" />
+           </Button>
+ 
++          <!--
++            进出块单独两个钮，不并进上下箭头。
++            按一下"下移"突然掉进一个循环里，没人预料得到——
++            而循环里外差的是做一次还是做三轮，这种误操作不会当场露馅。
++          -->
++          <Button Classes="tbtn" Command="{Binding MoveStepIntoCommand}"
++                  ToolTip.Tip="移进上面那个块里">
++            <Path Data="{StaticResource Icon.MoveInto.Stroke}" Stroke="{StaticResource Text.Primary}"
++                  StrokeThickness="1.6" StrokeJoin="Round" Width="16" Height="16" Stretch="Uniform" />
++          </Button>
++          <Button Classes="tbtn" Command="{Binding MoveStepOutCommand}"
++                  ToolTip.Tip="移出所在的块">
++            <Path Data="{StaticResource Icon.MoveOut.Stroke}" Stroke="{StaticResource Text.Primary}"
++                  StrokeThickness="1.6" StrokeJoin="Round" Width="16" Height="16" Stretch="Uniform" />
++          </Button>
++
+           <Border Classes="vdiv" />
+ 
+           <TextBlock Text="配方" VerticalAlignment="Center" Classes="body" />
+@@ -409,7 +425,7 @@
+       <!-- 表头 .thead -->
+       <Border DockPanel.Dock="Top" Background="{StaticResource Table.HeaderBackground}"
+               BorderBrush="{StaticResource Panel.BorderStrong}" BorderThickness="0,0,0,1">
+-        <Grid ColumnDefinitions="150,168,*,140">
++        <Grid ColumnDefinitions="200,168,*,140">
+           <TextBlock Grid.Column="0" Text="步骤" Classes="th" />
+           <TextBlock Grid.Column="1" Text="动作" Classes="th" />
+           <TextBlock Grid.Column="2" Text="参数（{} 为配方变量）" Classes="th" />
+@@ -425,16 +441,60 @@
+       -->
+       <Panel>
+         <ScrollViewer IsVisible="{Binding HasRecipe}">
+-          <ItemsControl ItemsSource="{Binding Steps}">
++          <!--
++            落点线和步骤表叠在同一个 Panel 里，一起滚。
++            放到 ScrollViewer 外面的话，滚动之后线会留在原地，
++            指着一行完全不相干的步骤——而这条线是拖动时唯一的依据。
++          -->
++          <Panel>
++          <ItemsControl x:Name="StepList" ItemsSource="{Binding Steps}">
+             <ItemsControl.ItemTemplate>
+               <DataTemplate>
+                 <Button Classes="stepRow" Classes.selected="{Binding IsSelected}"
+                         HorizontalAlignment="Stretch"
+                         Command="{Binding $parent[ItemsControl].DataContext.SelectStepCommand}"
+                         CommandParameter="{Binding}">
+-                  <Grid ColumnDefinitions="150,168,*,140">
+-
+-                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" Margin="11,0">
++                  <!--
++                    第一列 200 而不是 150：这一列要装下
++                    缩进(11+14×层) + 导引线2 + 折叠位14 + 图标17 + 编号26 + 红点6 + 四道间距32。
++                    150 只够到第二层，第三层起编号和红点会压到「动作」列的字上。
++                    校验器允许到五层，那就得按五层留：11+70+97 = 189。
++                    多出来的 50 从参数列（星号列）里出，「动作」列不动。
++                  -->
++                  <Grid ColumnDefinitions="200,168,*,140">
++
++                    <!--
++                      缩进 + 一条竖导引线表示"这一步在块里面"。
++                      是平表不是 TreeView：步骤表要能一眼从头读到尾。
++                      折叠给了，但默认展开——树控件的默认姿势是折起来，
++                      那等于把方法里最容易读错的那一半先藏了。
++
++                      折叠钮外面套一个定宽 14 的 Panel：让它占位而不是
++                      参与 Spacing 链。不占位的话，没有钮的行会整体左移，
++                      深一层的行反而比浅一层的更靠左，缩进就读反了。
++                    -->
++                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8"
++                                Margin="{Binding Indent}">
++                      <Border Classes="stepGuide" IsVisible="{Binding IsNested}" />
++                      <!--
++                        折叠钮。只有装着东西的块才给——空块折起来没有意义，
++                        还会让人以为里面有东西。
++                        它是行里的一个独立按钮，选中的<b>步骤</b>不变——
++                        但行对象会随整表重建，所以底部参数面板会重新摆一遍。
++                        只有折起来的块里正好装着当前选中项时，选中才会挪到块本身：
++                        否则选中项从表里消失了，而参数面板还挂着它，
++                        在那儿改值会改到一步看不见的步骤上。
++                      -->
++                      <Panel Width="14" VerticalAlignment="Center">
++                        <Button Classes="fold" IsVisible="{Binding CanCollapse}"
++                                Command="{Binding ToggleCollapseCommand}"
++                                ToolTip.Tip="折起 / 展开这个块">
++                          <Path Width="8" Height="8" Stretch="Uniform"
++                                Fill="{StaticResource Text.Tertiary}"
++                                Classes.folded="{Binding IsCollapsed}"
++                                Data="M2,1 L6,4.5 L2,8 Z" />
++                        </Button>
++                      </Panel>
+                       <Image Width="17" Height="17" VerticalAlignment="Center"
+                              Source="{Binding IconKey, Converter={StaticResource ResourceLookup}, ConverterParameter='TaskIcon.{0}'}" />
+                       <TextBlock Text="{Binding Number}" Classes="stepNo" VerticalAlignment="Center" />
+@@ -444,8 +504,14 @@
+                                ToolTip.Tip="这一步还有必填参数没填" />
+                     </StackPanel>
+ 
+-                    <TextBlock Grid.Column="1" Text="{Binding OperationName}" Classes="td"
+-                               Classes.missing="{Binding IsUnknownOperation}" />
++                    <StackPanel Grid.Column="1" Orientation="Vertical" VerticalAlignment="Center">
++                      <TextBlock Text="{Binding OperationName}" Classes="td"
++                                 Classes.missing="{Binding IsUnknownOperation}" />
++                      <!-- 走法写在块头上。「重复」两个字看不出是做三次、
++                           还是做到条件满足为止、还是至少做一次再判断 -->
++                      <TextBlock Text="{Binding BlockSummary}" Classes="blockSummary"
++                                 IsVisible="{Binding IsContainer}" />
++                    </StackPanel>
+ 
+                     <ItemsControl Grid.Column="2" ItemsSource="{Binding Segments}" Margin="11,4">
+                       <ItemsControl.ItemsPanel>
+@@ -476,6 +542,10 @@
+               </DataTemplate>
+             </ItemsControl.ItemTemplate>
+           </ItemsControl>
++
++          <Border x:Name="DropLine" Classes="dropLine" IsVisible="False"
++                  HorizontalAlignment="Stretch" VerticalAlignment="Top" />
++          </Panel>
+         </ScrollViewer>
+ 
+         <!--
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml.cs b/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml.cs
+index c2ed3ac..2049409 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml.cs
++++ b/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml.cs
+@@ -1,11 +1,263 @@
++using Avalonia;
+ using Avalonia.Controls;
++using Avalonia.Input;
++using Avalonia.Interactivity;
+ using Avalonia.Markup.Xaml;
++using Avalonia.VisualTree;
++using BioFoundry.Next.Desktop.ViewModels.Recipe;
+ 
+ namespace BioFoundry.Next.Desktop.Views.Recipe;
+ 
++/// <summary>
++/// 配方页的拖动。
++/// </summary>
++/// <remarks>
++/// 和台面页用同一套做法：<b>指针捕获 + 自绘落点线，不用 Avalonia 的 DragDrop</b>。
++/// 那套 API 把拖动交给系统，拿不到自定义视觉——而这里最需要的恰恰是视觉：
++/// 一条按目标层级缩进的横线，告诉人松手之后这一步会落在哪一层。
++/// 没有这条线，"放进块里"和"放在块后面"两个结果在屏幕上长得一模一样，
++/// 而它们的区别是做三轮还是做一次。
++/// </remarks>
+ public partial class RecipeView : UserControl
+ {
+-    public RecipeView() => InitializeComponent();
++    /// <summary>按住不动不算拖动。手抖几个像素就开始拖，点选会变得很难用。</summary>
++    private const double DragThresholdInPixels = 4;
++
++    /// <summary>落在行的中间这一段（上下各留 30%）才算"放进块里"。</summary>
++    private const double InsideBandFraction = 0.3;
++
++    private readonly ItemsControl _stepList;
++    private readonly Border _dropLine;
++
++    private RecipeStepViewModel? _candidate;
++    private RecipeStepViewModel? _dragging;
++    private Point _pressPoint;
++
++    private RecipeStepViewModel? _dropTarget;
++    private RecipeViewModel.StepDrop _dropWhere;
++
++    public RecipeView()
++    {
++        InitializeComponent();
++
++        _stepList = Require<ItemsControl>("StepList");
++        _dropLine = Require<Border>("DropLine");
++
++        // ⚠ 隧道路由，不能用 XAML 的 PointerPressed="..."。
++        // 每一行都是 Button，而 Button 会处理 PointerPressed 并把 Handled 置真；
++        // 冒泡阶段注册的处理器根本收不到，拖动会完全没反应。
++        // 这一条在台面页上已经踩过一次，这里直接照抄结论。
++        _stepList.AddHandler(PointerPressedEvent, OnPointerPressedTunnel, RoutingStrategies.Tunnel);
++        _stepList.AddHandler(PointerMovedEvent, OnPointerMovedTunnel, RoutingStrategies.Tunnel);
++        _stepList.AddHandler(PointerReleasedEvent, OnPointerReleasedTunnel, RoutingStrategies.Tunnel);
++    }
+ 
+     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
++
++    private T Require<T>(string name) where T : Control
++        => this.FindControl<T>(name)
++           ?? throw new InvalidOperationException($"RecipeView 缺少名为 {name} 的 {typeof(T).Name}");
++
++    private RecipeViewModel? Model => DataContext as RecipeViewModel;
++
++    private void OnPointerPressedTunnel(object? sender, PointerPressedEventArgs e)
++    {
++        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
++        {
++            return;
++        }
++
++        // 折叠钮上按下不算拖动起点：那一下是要折起来，不是要搬家。
++        if (FindAncestor<Button>(e.Source as Visual) is { Classes: var classes } && classes.Contains("fold"))
++        {
++            return;
++        }
++
++        _candidate = FindDataContext<RecipeStepViewModel>(e.Source as Visual);
++        _pressPoint = e.GetPosition(_stepList);
++
++        // 不置 Handled：点一下选中这一行的行为要照常工作。
++    }
++
++    private void OnPointerMovedTunnel(object? sender, PointerEventArgs e)
++    {
++        var position = e.GetPosition(_stepList);
++
++        if (_dragging is not null)
++        {
++            UpdateDropTarget(position);
++            return;
++        }
++
++        if (_candidate is not { } candidate)
++        {
++            return;
++        }
++
++        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
++        {
++            _candidate = null;
++            return;
++        }
++
++        var moved = position - _pressPoint;
++        if (Math.Abs(moved.X) < DragThresholdInPixels && Math.Abs(moved.Y) < DragThresholdInPixels)
++        {
++            return;
++        }
++
++        _candidate = null;
++        _dragging = candidate;
++
++        // 捕获指针，否则拖出列表范围之后收不到移动和抬起。
++        e.Pointer.Capture(_stepList);
++        UpdateDropTarget(position);
++    }
++
++    private void OnPointerReleasedTunnel(object? sender, PointerReleasedEventArgs e)
++    {
++        _candidate = null;
++
++        if (_dragging is not { } dragged)
++        {
++            return;
++        }
++
++        _dragging = null;
++        _dropLine.IsVisible = false;
++        e.Pointer.Capture(null);
++
++        if (Model is { } model && _dropTarget is { } target)
++        {
++            model.DropStep(dragged, target, _dropWhere);
++        }
++
++        _dropTarget = null;
++
++        // 拖动结束后必须吃掉这次抬起：否则按钮会当成一次普通点击，
++        // 把选中项改成松手时压着的那一行，而不是刚拖过去的那一步。
++        e.Handled = true;
++    }
++
++    /// <summary>
++    /// 按指针位置算出落点，并把那条横线摆过去。
++    /// </summary>
++    /// <remarks>
++    /// 行分三段：上 30% 落在这一行之前，下 30% 落在之后，
++    /// 中间 40% 且目标是块时落进块里。<b>中间那一段只在块上有意义</b>——
++    /// 普通行的中段按"落在它后面"处理，不然拖到一半会有一段死区，
++    /// 人会以为拖不动。
++    /// </remarks>
++    private void UpdateDropTarget(Point position)
++    {
++        _dropTarget = null;
++        _dropLine.IsVisible = false;
++
++        if (Model is not { } model || _dragging is not { } dragged)
++        {
++            return;
++        }
++
++        foreach (var row in Rows())
++        {
++            var bounds = row.Bounds;
++
++            if (row.TranslatePoint(new Point(0, 0), _stepList) is not { } origin
++                || position.Y < origin.Y
++                || position.Y > origin.Y + bounds.Height
++                || row.DataContext is not RecipeStepViewModel candidate)
++            {
++                continue;
++            }
++
++            var offset = (position.Y - origin.Y) / Math.Max(bounds.Height, 1);
++
++            var where = candidate.IsContainer
++                && offset > InsideBandFraction
++                && offset < 1 - InsideBandFraction
++                    ? RecipeViewModel.StepDrop.Inside
++                    : offset < 0.5
++                        ? RecipeViewModel.StepDrop.Before
++                        : RecipeViewModel.StepDrop.After;
++
++            if (!model.CanDropStep(dragged, candidate, where))
++            {
++                return;
++            }
++
++            _dropTarget = candidate;
++            _dropWhere = where;
++
++            // 线的缩进跟着落点所在的层走：落进块里就比块头再缩一级。
++            var depth = candidate.Depth + (where == RecipeViewModel.StepDrop.Inside ? 1 : 0);
++            var y = where == RecipeViewModel.StepDrop.Before ? origin.Y : origin.Y + bounds.Height;
++
++            _dropLine.Margin = new Thickness(11 + (depth * 14), y - 1, 12, 0);
++            _dropLine.IsVisible = true;
++            return;
++        }
++
++        // 拖到最后一行下面的空白处 = 放到最外层的末尾。
++        //
++        // 不接这一段的话，"把这一步挪到最后"就没法做：列表末尾以下没有行，
++        // 一路拖到底反而什么都不会发生。
++        // <b>落到最后一个顶层步骤后面，不是最后一行后面</b>——
++        // 最后一行很可能是某个块里的步骤，跟着它走会把这一步塞进那个块，
++        // 而人拖到空白处的意思恰恰是"拿出来放到最后"。
++        var last = model.Steps.LastOrDefault(s => s.Depth == 0);
++
++        if (last is not null
++            && position.Y > 0
++            && model.CanDropStep(dragged, last, RecipeViewModel.StepDrop.After))
++        {
++            _dropTarget = last;
++            _dropWhere = RecipeViewModel.StepDrop.After;
++
++            var bottom = Rows().LastOrDefault();
++            var edge = bottom?.TranslatePoint(new Point(0, bottom.Bounds.Height), _stepList);
++
++            _dropLine.Margin = new Thickness(11, (edge?.Y ?? position.Y) - 1, 12, 0);
++            _dropLine.IsVisible = true;
++        }
++    }
++
++    /// <summary>
++    /// 步骤表里的每一行。
++    /// </summary>
++    /// <remarks>
++    /// <b>按样式类找，不按视觉层数找。</b>ItemsControl 到行之间隔着
++    /// ItemsPresenter 和面板，层数随模板和是否虚拟化而变——
++    /// 数着层往下走，换个面板就全错位，而且错得很安静（一行都匹配不上，
++    /// 拖动看起来只是"没反应"）。stepRow 这个类名是我们自己定的，稳。
++    /// </remarks>
++    private IEnumerable<Control> Rows()
++        => _stepList.GetVisualDescendants()
++            .OfType<Button>()
++            .Where(b => b.Classes.Contains("stepRow"));
++
++    private static T? FindAncestor<T>(Visual? source) where T : class
++    {
++        for (var current = source; current is not null; current = current.GetVisualParent())
++        {
++            if (current is T match)
++            {
++                return match;
++            }
++        }
++
++        return null;
++    }
++
++    private static T? FindDataContext<T>(Visual? source) where T : class
++    {
++        for (var current = source; current is not null; current = current.GetVisualParent())
++        {
++            if (current is Control { DataContext: T match })
++            {
++                return match;
++            }
++        }
++
++        return null;
++    }
+ }

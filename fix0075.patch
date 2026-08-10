@@ -1,0 +1,173 @@
+From 42c72556c1e9a3451bd7ae069546a8766fad3645 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 10 Aug 2026 07:40:57 +0000
+Subject: [PATCH] =?UTF-8?q?=E6=A0=A1=E6=A0=B8=E5=BC=B9=E7=AA=97=E4=B8=8D?=
+ =?UTF-8?q?=E5=86=8D=E5=88=87=E6=8E=89=E5=8D=8A=E6=9D=A1=EF=BC=9B=E5=AF=BC?=
+ =?UTF-8?q?=E5=85=A5=20/=20=E5=AF=BC=E5=87=BA=E6=94=B9=E6=88=90=E8=83=BD?=
+ =?UTF-8?q?=E7=82=B9=E3=80=81=E7=82=B9=E4=BA=86=E8=87=AA=E5=B7=B1=E8=A7=A3?=
+ =?UTF-8?q?=E9=87=8A?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+两处：
+
+一、弹窗内容被页脚切掉。窗体是 SizeToContent="Height"，量高度时给的
+是无限高，而里面用了 RowDefinitions="Auto,*,Auto"——星号行在无限高里
+分不到确定的份额，量出来偏小。三行都改成 Auto，限高交给 ScrollViewer
+自己（MaxHeight 440）：条数少时按内容收，条数多时在框里滚。
+MessageDialog 本来就是这个形状。
+
+二、导入 / 导出点不动。原来按"有没有行"禁用，而我在那两个钮上挂的
+"为什么点不动"是 ToolTip——<b>禁用的控件在 Avalonia 里收不到指针事件，
+提示根本弹不出来</b>。用户看到的只是两个死钮。
+
+改成能点、点了自己解释：没有反应位、配方没有「批次可覆盖」的变量，
+各自弹一条说清楚下一步该做什么。没东西可导的时候，说清楚为什么
+比拦住更有用——尤其"先在左边勾几个位子"这句话，拦着的时候一个字都传不出去。
+
+顺带把两处说反了的注释改掉（原来写着"禁用并说清楚在等什么"）。
+现在的规矩是：凡是"本该能用、只是这会儿没条件"的钮，一律不用禁用表达；
+只有真的还没做出来的功能（排入日程、仍然排程）才留着灰在那儿，
+灰着本身就是它要说的话。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../ViewModels/Batch/BatchViewModel.cs        | 43 ++++++++++++++++++-
+ .../Views/Batch/BatchView.axaml               |  6 ++-
+ .../Views/Dialogs/CheckDialog.axaml           | 19 +++++---
+ 3 files changed, 59 insertions(+), 9 deletions(-)
+
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Batch/BatchViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Batch/BatchViewModel.cs
+index 0abf532..6c1ed7c 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Batch/BatchViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Batch/BatchViewModel.cs
+@@ -82,8 +82,11 @@ public sealed class BatchViewModel : ObservableObject
+         _openRecipe = openRecipe;
+ 
+         CheckCommand = new AsyncRelayCommand(CheckAsync, () => _batch is not null);
+-        ExportCsvCommand = new AsyncRelayCommand(ExportAsync, () => Rows.Count > 0);
+-        ImportCsvCommand = new AsyncRelayCommand(ImportAsync, () => IsEditable && Rows.Count > 0);
++        // <b>能点，点了自己解释。</b>原来按"有没有行"禁用，而禁用的钮在
++        // Avalonia 里收不到指针事件——挂在上面那句"为什么点不动"根本弹不出来，
++        // 用户看到的只是一个死钮。没东西可导的时候，说清楚为什么比拦住更有用。
++        ExportCsvCommand = new AsyncRelayCommand(ExportAsync, () => _batch is not null);
++        ImportCsvCommand = new AsyncRelayCommand(ImportAsync, () => IsEditable);
+ 
+         NewBatchCommand = new RelayCommand(NewBatch, () => Recipes().Any());
+         CloneBatchCommand = new RelayCommand(CloneBatch, () => _batch is not null);
+@@ -854,6 +857,17 @@ public sealed class BatchViewModel : ObservableObject
+             return;
+         }
+ 
++        if (Columns.Count == 0)
++        {
++            await _dialogs.ShowIssuesAsync("导出变量矩阵", [new DialogIssue(
++                DialogIssueLevel.Error,
++                "这份配方没有任何「批次可覆盖」的变量，导出来只有一列位置",
++                "先请方法工程师在配方页把该让批次改的变量勾上「批次可覆盖」")])
++                .ConfigureAwait(true);
++
++            return;
++        }
++
+         var columns = new List<string> { PositionColumn };
+         columns.AddRange(Columns.Select(c => c.Key));
+ 
+@@ -918,6 +932,31 @@ public sealed class BatchViewModel : ObservableObject
+             return;
+         }
+ 
++        // 按位置认行，没有位子就没有东西可对。先说清楚，别让人挑完文件才发现。
++        if (_batch.Targets.Count == 0)
++        {
++            await _dialogs.ShowIssuesAsync("导入变量矩阵", [new DialogIssue(
++                DialogIssueLevel.Error,
++                "这个批次还没有选任何反应位",
++                "导入是按「位置」那一列认行的，没有位子就对不上任何一行。"
++                    + "先在左边勾几个位子")])
++                .ConfigureAwait(true);
++
++            return;
++        }
++
++        if (Columns.Count == 0)
++        {
++            await _dialogs.ShowIssuesAsync("导入变量矩阵", [new DialogIssue(
++                DialogIssueLevel.Error,
++                "这份配方没有任何「批次可覆盖」的变量",
++                "矩阵一列都没有，导进来的值没有地方放。"
++                    + "先请方法工程师在配方页把该让批次改的变量勾上「批次可覆盖」")])
++                .ConfigureAwait(true);
++
++            return;
++        }
++
+         var path = await _dialogs.PickCsvAsync("导入变量矩阵").ConfigureAwait(true);
+ 
+         if (path is null)
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Batch/BatchView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Batch/BatchView.axaml
+index 36c339e..91967d8 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Batch/BatchView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Batch/BatchView.axaml
+@@ -66,8 +66,10 @@
+ 
+         <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="8">
+           <!--
+-            这两个还没接。<b>禁用并说清楚在等什么</b>，不是画一个点了没反应的钮：
+-            点了没反应的钮会被当成坏了，而坏了的软件不会有人再去点第二次。
++            「排入日程」留着但禁用——排程页还没有，它现在真的没有事可做。
++            <b>灰着就是它要说的话</b>：禁用的控件在 Avalonia 里收不到指针事件，
++            挂 ToolTip 也弹不出来。凡是"本该能用、只是这会儿没条件"的钮，
++            一律不用禁用表达，改成能点、点了自己解释（导入 / 导出就是这么处理的）。
+           -->
+           <Button Classes="std" Content="校核" Command="{Binding CheckCommand}"
+                   ToolTip.Tip="配方本身、这批展不展得开、台面跑不跑得了——三样一起查" />
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Dialogs/CheckDialog.axaml b/src/next/BioFoundry.Next.Desktop/Views/Dialogs/CheckDialog.axaml
+index 766514e..5cf69cc 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Dialogs/CheckDialog.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Dialogs/CheckDialog.axaml
+@@ -20,7 +20,14 @@
+   -->
+ 
+   <Border BorderBrush="{StaticResource Dialog.Border}" BorderThickness="1">
+-    <Grid RowDefinitions="Auto,*,Auto">
++    <!--
++      三行都是 Auto，<b>不能有星号行</b>。窗体是 SizeToContent="Height"，
++      量高度时给的是无限高——星号行在无限高里分不到确定的份额，
++      量出来偏小，于是列表被页脚切掉半条。
++      限高交给 ScrollViewer 自己（下面那个 MaxHeight），
++      条数少时按内容收，条数多时在框里滚。MessageDialog 也是这个形状。
++    -->
++    <Grid RowDefinitions="Auto,Auto,Auto">
+ 
+       <!-- 标题栏 -->
+       <Border Grid.Row="0" Height="30"
+@@ -45,8 +52,8 @@
+         </Grid>
+       </Border>
+ 
+-      <!-- 结果列表。条数不定，所以这一行是星号 + 自己滚 -->
+-      <ScrollViewer Grid.Row="1" AllowAutoHide="False" Padding="22,14,22,6">
++      <!-- 结果列表。条数不定，所以自己限高、自己滚，不占星号行（理由见上） -->
++      <ScrollViewer Grid.Row="1" AllowAutoHide="False" Padding="22,14,22,6" MaxHeight="440">
+         <ItemsControl x:Name="IssueList">
+           <ItemsControl.ItemTemplate>
+             <DataTemplate>
+@@ -96,8 +103,10 @@
+           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10">
+             <Button Classes="std" Content="关闭" Click="OnDismiss" />
+             <!--
+-              原型这里是「仍然排程」。排程页还没有，所以禁用并说清楚在等什么——
+-              画一个点了没反应的钮，用户会当它坏了。
++              原型这里是「仍然排程」。排程页还没有，所以留着但禁用。
++              <b>提示语指望不上</b>：禁用的控件在 Avalonia 里收不到指针事件，
++              ToolTip 根本不会弹。灰着本身就是它要说的话——
++              真正需要解释的钮不该用禁用来表达，那种要么能点、点了自己解释。
+             -->
+             <Button Classes="std primary" Content="仍然排程" MinWidth="96" IsEnabled="False"
+                     ToolTip.Tip="要等排程页。见 ROADMAP" />
+-- 
+2.43.0
+

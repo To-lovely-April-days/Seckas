@@ -1,0 +1,619 @@
+From e055e7cf29bda65085efa8cbb8d8f3702961c99b Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 10 Aug 2026 04:18:22 +0000
+Subject: [PATCH] =?UTF-8?q?=E5=85=B6=E4=BD=99=E9=80=BB=E8=BE=91=E6=8C=87?=
+ =?UTF-8?q?=E4=BB=A4=EF=BC=9A=E6=9D=A1=E4=BB=B6=E5=88=86=E6=94=AF=E3=80=81?=
+ =?UTF-8?q?=E5=A4=B1=E8=B4=A5=E4=BF=9D=E6=8A=A4=EF=BC=8C=E4=BB=A5=E5=8F=8A?=
+ =?UTF-8?q?=E8=B7=B3=E8=BD=AC=E7=9A=84=E8=B6=8A=E7=95=8C=E6=8B=A6=E6=88=AA?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+上一刀只把「重复」做成了块，那只是被点名的那个例子。逐条过了一遍
+十一条逻辑指令，该补的补，该限的限。
+
+一、条件分支（新）
+   和「重复」是同一笔账：以前只能写成 标记 + 条件跳转，
+   读的人得自己找那个标记在哪、中间夹了哪些步骤。装成块之后，
+   "条件成立时多做这几步"是看得见的一段。
+   「否则」那一支用块里的一条分隔指令表达，<b>不给步骤树加第二个孩子列表</b>——
+   加第二个列表意味着遍历、改名、算哈希、存盘、拖放每一处都要多考虑一种形状，
+   而这五处漏掉任何一处都是安静的错。一条分隔线换来的复杂度低得多。
+
+二、失败保护（新）
+   <b>这一条是黑灯实验室特有的。</b>白天有人守着，一步失败了喊一声就行；
+   夜里没人，失败之后那台设备保持在什么状态、要不要重试、谁会知道，
+   全得提前写下来。原来只有动词自带的 RequiresSafeStateOnFault，
+   那是全局一刀切，表达不了"这一段特别危险，失败就立刻切热泄压"。
+   重试次数那一项写清楚了它的危险：加料、称量重试一次就多加了一份料。
+
+三、条件跳转：拦住跨块跳转
+   步骤从列表变成树之后，<b>跨块跳转不再有定义</b>——跳进循环体中间
+   那一轮算第几轮？跳出去之后循环还算不算在跑？两个问题都没有答案。
+   这是上一刀改成树时留下的洞，现在补上：只允许跳同一层的标记。
+   顺带查标记名唯一、目标存在。
+   动词说明也改了：往前多做几步用「条件分支」，反复做用「重复」，
+   这条只留给不规则的回跳。
+
+四、"展不开"的判据收到一处
+   BlockOperations.CanExpandStatically：只有按固定次数走的「重复」能
+   在展开批次时静态摊平。这份名单有四个下游（校验器、物化器、块头摘要、
+   将来的运行层），散在各处的话，加一个块类动词就要记得改四个地方，
+   而漏掉哪一个都不会报错——只会安静地少做一件事。
+   物化器对展不开的块一律报错，绝不"当普通一步处理"：
+   那会把块里的内容原样摊平，一个本该按条件跳过的分支变成无条件执行。
+
+五、其余七条（等待条件、进入安全态、报警、抛出异常、等待放行、
+   记录检查点、运行过程、结束程序）本来就是叶子指令，参数声明也齐，
+   这一刀没动。它们回答的是"做一件事"，不是"怎么组织后面的步骤"。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../Batches/BatchMaterializer.cs              |  20 +-
+ .../Processes/BranchModes.cs                  |  54 ++++++
+ .../BuiltInProcessOperationCatalog.cs         |  75 +++++++-
+ .../Recipes/RecipeValidator.cs                | 177 ++++++++++++++++--
+ .../Themes/TaskIcons.axaml                    |  33 ++++
+ .../ViewModels/Recipe/RecipeStepViewModel.cs  |  63 +++++++
+ .../Recipe/TaskLibraryItemViewModel.cs        |   3 +
+ 7 files changed, 409 insertions(+), 16 deletions(-)
+ create mode 100644 src/next/BioFoundry.Next.Core/Processes/BranchModes.cs
+
+diff --git a/src/next/BioFoundry.Next.Core/Batches/BatchMaterializer.cs b/src/next/BioFoundry.Next.Core/Batches/BatchMaterializer.cs
+index 6317986..ae44895 100644
+--- a/src/next/BioFoundry.Next.Core/Batches/BatchMaterializer.cs
++++ b/src/next/BioFoundry.Next.Core/Batches/BatchMaterializer.cs
+@@ -125,13 +125,25 @@ public static class BatchMaterializer
+ 
+         template.Arguments.TryGetValue(RepeatModes.Keys.Mode, out var mode);
+ 
+-        if (!string.Equals(mode, RepeatModes.FixedCount, StringComparison.Ordinal))
++        // 展不开的块一律报错，绝不"当普通一步处理"。
++        // 当普通一步处理会把块里的内容原样摊平——一个本该按条件跳过的分支
++        // 变成了无条件执行，一段本该出错才走的处置变成了每次都走，
++        // 而生成出来的流程看起来完全正常。
++        if (!BlockOperations.CanExpandStatically(template.OperationId, mode))
+         {
++            var (what, why) = template.OperationId switch
++            {
++                BlockOperations.Branch => ("条件分支", "走哪一支要到运行时才知道"),
++                BlockOperations.Guard => ("失败保护", "出不出错要到运行时才知道"),
++                _ => ($"按「{(string.IsNullOrWhiteSpace(mode) ? "未选" : mode)}」走的循环",
++                      "轮数要到运行时才知道")
++            };
++
+             issues.Add(new BatchIssue(
+                 IssueSeverity.Error,
+-                $"「{label}」是按「{(string.IsNullOrWhiteSpace(mode) ? "未选" : mode)}」走的循环，展不成批次",
+-                "轮数要到运行时才知道，运行层还没接进来。"
+-                    + "先改成「固定次数」，或者把这一段单独做成一份配方",
++                $"「{label}」是{what}，展不成批次",
++                $"{why}，而运行层还没接进来。"
++                    + "循环可以先改成「固定次数」；分支和失败保护只能等运行层",
+                 row.Index));
+             return;
+         }
+diff --git a/src/next/BioFoundry.Next.Core/Processes/BranchModes.cs b/src/next/BioFoundry.Next.Core/Processes/BranchModes.cs
+new file mode 100644
+index 0000000..ec0b890
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Core/Processes/BranchModes.cs
+@@ -0,0 +1,54 @@
++namespace BioFoundry.Next.Core.Processes;
++
++/// <summary>
++/// 「条件分支」的两种收尾，以及块类动词共用的一点判定。
++/// </summary>
++/// <remarks>
++/// 写成常量而不是枚举，理由同 <see cref="RepeatModes"/>：
++/// 这些中文串本身就是存进方法文件的值，转换失败时最容易的写法是
++/// "落到第一个值"，而那会把一条走另一支的分支悄悄变成跳过。
++/// </remarks>
++public static class BranchModes
++{
++    /// <summary>条件不成立就跳过整块，往下走。</summary>
++    public const string Skip = "跳过";
++
++    /// <summary>条件不成立走另一支——块里要有一条「否则」把两支分开。</summary>
++    public const string OtherArm = "走另一支";
++
++    public static class Keys
++    {
++        public const string Condition = "条件";
++        public const string Otherwise = "否则";
++    }
++}
++
++/// <summary>块类动词的 Id，以及"这个块能不能静态展开"。</summary>
++/// <remarks>
++/// <b>集中在一处，是因为这份名单有四个下游</b>：校验器、物化器、
++/// 界面的块头摘要、以及将来的运行层。散在各处的话，加一个块类动词
++/// 就要记得改四个地方，而漏掉哪一个都不会报错——只会安静地少做一件事。
++/// </remarks>
++public static class BlockOperations
++{
++    public const string Repeat = "logic.repeat";
++    public const string Branch = "logic.branch";
++    public const string Otherwise = "logic.otherwise";
++    public const string Guard = "logic.guard";
++
++    /// <summary>
++    /// 这一步能不能在展开批次时静态摊平。
++    /// </summary>
++    /// <remarks>
++    /// 只有按固定次数走的「重复」可以——轮数在编辑期就知道。
++    /// 条件分支、失败保护、按条件循环都要到运行时才知道走哪条路，
++    /// 而运行层还没接进来。
++    ///
++    /// <b>这里返回 false 的，物化器必须报错而不是"当普通一步处理"。</b>
++    /// 当普通一步处理会把块里的内容原样摊平——一个本该按条件跳过的分支
++    /// 变成了无条件执行，而流程看起来完全正常。
++    /// </remarks>
++    public static bool CanExpandStatically(string operationId, string? mode)
++        => string.Equals(operationId, Repeat, StringComparison.Ordinal)
++        && string.Equals(mode, RepeatModes.FixedCount, StringComparison.Ordinal);
++}
+diff --git a/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs b/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs
+index 308e153..421492c 100644
+--- a/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs
++++ b/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs
+@@ -440,13 +440,17 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             DisplayName = "条件跳转",
+             Category = InstrumentCategory.Misc,
+             RequiredCapability = null,
+-            Description = "条件满足时跳到某个标记，否则往下走",
++            Description = "条件满足时跳到同一层的某个标记。"
++                + "往前多做几步用「条件分支」，反复做用「重复」，这条只留给不规则的回跳",
+             Shape = OperationShape.Discrete,
+             DefaultTolerance = TimingTolerance.Flexible,
+             Parameters =
+             [
+                 new("条件", "什么条件", ValueKind.Text, IsRequired: true,
+                     Note: "例如「转化率 < 95%」。写不出条件的分支，多半是还没想清楚判据"),
++                // 只能跳同一层的标记。跨块跳转在步骤树上没有定义——
++                // 跳进一个循环体的中间，那一轮算第几轮？跳出去之后循环还算不算在跑？
++                // 这两个问题没有答案，所以不允许，由校验器拦住。
+                 new("目标标记", "跳到哪个标记", ValueKind.Text, IsRequired: true),
+                 new("最多跳几次", "最多跳几次", ValueKind.Number, Unit: "次", DefaultValue: "10",
+                     Note: "回跳必须有上限。条件永远不满足时，没有上限就是死循环——"
+@@ -511,6 +515,75 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+                         + "调度器也按这个上限预留资源")
+             ]
+         },
++        // 条件分支。<b>和「重复」是同一笔账</b>：以前只能写成
++        // 标记 + 条件跳转，读的人得自己找那个标记在哪、中间夹了哪些步骤。
++        // 装成块之后，"条件成立时多做这几步"是看得见的一段。
++        //
++        // 「否则」那一支用块里的一条分隔指令表达，不给步骤树加第二个孩子列表——
++        // 加第二个列表意味着遍历、改名、算哈希、存盘、拖放每一处都要多考虑一种形状，
++        // 而这五处里漏掉任何一处都是安静的错。一条分隔线换来的复杂度低得多。
++        new()
++        {
++            Id = "logic.branch",
++            DisplayName = "条件分支",
++            Category = InstrumentCategory.Misc,
++            RequiredCapability = null,
++            Description = "条件成立时执行块里的步骤",
++            Shape = OperationShape.Discrete,
++            DefaultTolerance = TimingTolerance.Flexible,
++            IsContainer = true,
++            Parameters =
++            [
++                new("条件", "条件", ValueKind.Text, IsRequired: true,
++                    Note: "例如「转化率 ≥ 95%」「滤液 pH ≥ 7」。"
++                        + "目前由驱动解释，没有表达式求值器"),
++                new("否则", "否则", ValueKind.Choice, IsRequired: true,
++                    DefaultValue: BranchModes.Skip,
++                    Choices: [BranchModes.Skip, BranchModes.OtherArm],
++                    Note: "选「走另一支」之后，在块里插一条「否则」把两支分开")
++            ]
++        },
++        new()
++        {
++            Id = "logic.otherwise",
++            DisplayName = "否则",
++            Category = InstrumentCategory.Misc,
++            RequiredCapability = null,
++            Description = "条件分支里的分隔线：它上面是成立时走的，下面是不成立时走的",
++            Shape = OperationShape.Discrete,
++            DefaultTolerance = TimingTolerance.Flexible,
++            Parameters = []
++        },
++
++        // 失败保护。<b>这一条是黑灯实验室特有的。</b>
++        // 白天有人守着，一步失败了喊一声就行；夜里没人，失败之后那台设备
++        // 保持在什么状态、要不要重试、谁会知道，全得提前写下来。
++        // 现在这些只能靠动词自带的 RequiresSafeStateOnFault，那是全局一刀切，
++        // 表达不了"这一段特别危险，失败就立刻切热泄压"。
++        new()
++        {
++            Id = "logic.guard",
++            DisplayName = "失败保护",
++            Category = InstrumentCategory.Misc,
++            RequiredCapability = null,
++            Description = "块里的步骤出错时，按这里写的办法处置",
++            Shape = OperationShape.Discrete,
++            DefaultTolerance = TimingTolerance.Critical,
++            RequiresSafeStateOnFault = true,
++            IsContainer = true,
++            Parameters =
++            [
++                new("出错时", "出错时", ValueKind.Choice, IsRequired: true,
++                    DefaultValue: "进入安全态并中断",
++                    Choices: ["进入安全态并中断", "报警并中断", "记录后继续"],
++                    Note: "「记录后继续」要想清楚：后面的步骤会在一个失败过的体系上继续做"),
++                new("重试次数", "重试次数", ValueKind.Number, Unit: "次", DefaultValue: "0",
++                    Note: "只对可重复的步骤有意义。加料、称量重试一次就多加了一份料——"
++                        + "这类步骤的重试次数必须是 0"),
++                new("重试前等待", "重试前等待", ValueKind.Duration, Unit: "min",
++                    Note: "给设备一点恢复时间。留空表示立刻重试")
++            ]
++        },
+         new()
+         {
+             Id = "logic.safe-state",
+diff --git a/src/next/BioFoundry.Next.Core/Recipes/RecipeValidator.cs b/src/next/BioFoundry.Next.Core/Recipes/RecipeValidator.cs
+index 79c0c03..96bd6d9 100644
+--- a/src/next/BioFoundry.Next.Core/Recipes/RecipeValidator.cs
++++ b/src/next/BioFoundry.Next.Core/Recipes/RecipeValidator.cs
+@@ -229,10 +229,12 @@ public static class RecipeValidator
+             CheckDurations(step, operation, issues);
+             CheckMalformed(step, issues);
+             CheckChoices(step, operation, issues);
+-            CheckBlock(step, operation, issues);
++            CheckBlock(recipe, step, operation, issues);
++            CheckExpandable(step, operation, issues);
+         }
+ 
+         CheckNesting(recipe, catalog, issues);
++        CheckJumps(recipe, catalog, issues);
+ 
+         if (recipe.Subject == ProcessSubjectKind.Vessel
+             && !recipe.AllSteps.Any(s => catalog.Find(s.OperationId)?.IsEntry == true))
+@@ -360,10 +362,21 @@ public static class RecipeValidator
+     /// 按条件循环没有上限在编辑器里完全看不出来——要等到黑灯运行那晚才知道。
+     /// </remarks>
+     private static void CheckBlock(
+-        RecipeStep step, ProcessOperation operation, List<RecipeIssue> issues)
++        Recipe recipe, RecipeStep step, ProcessOperation operation, List<RecipeIssue> issues)
+     {
+         if (!operation.IsContainer)
+         {
++            // 「否则」只是块里的一条分隔线，自己不装东西，但必须待在分支块里。
++            if (string.Equals(step.OperationId, BlockOperations.Otherwise, StringComparison.Ordinal)
++                && !IsDirectChildOfBranch(recipe, step))
++            {
++                issues.Add(new RecipeIssue(
++                    IssueSeverity.Error,
++                    $"「否则」只能放在「条件分支」块里面",
++                    "把它拖进一个条件分支块，或者删掉。分支外面的「否则」什么也不分隔",
++                    null, step.Id));
++            }
++
+             if (step.Children.Count > 0)
+             {
+                 issues.Add(new RecipeIssue(
+@@ -385,7 +398,13 @@ public static class RecipeValidator
+                 null, step.Id));
+         }
+ 
+-        if (!string.Equals(step.OperationId, "logic.repeat", StringComparison.Ordinal))
++        if (string.Equals(step.OperationId, BlockOperations.Branch, StringComparison.Ordinal))
++        {
++            CheckBranch(step, operation, issues);
++            return;
++        }
++
++        if (!string.Equals(step.OperationId, BlockOperations.Repeat, StringComparison.Ordinal))
+         {
+             return;
+         }
+@@ -406,21 +425,157 @@ public static class RecipeValidator
+                 null, step.Id));
+         }
+ 
+-        // 展不开的走法要在<b>编辑器里</b>就说出来。
+-        // 只有物化那一层拒绝的话，编方法的人这里看到的是全绿，
+-        // 等他建好批次、点了发布才撞上——那时候他已经按这个走法编完了整段工序。
+-        if (!string.Equals(mode, RepeatModes.FixedCount, StringComparison.Ordinal)
+-            && !string.IsNullOrWhiteSpace(mode))
++    }
++
++    /// <summary>
++    /// 展不开的块要在<b>编辑器里</b>就说出来。
++    /// </summary>
++    /// <remarks>
++    /// 只有物化那一层拒绝的话，编方法的人这里看到的是全绿，
++    /// 等他建好批次、点了发布才撞上——那时候他已经照这个结构编完了整段工序。
++    /// </remarks>
++    private static void CheckExpandable(
++        RecipeStep step, ProcessOperation operation, List<RecipeIssue> issues)
++    {
++        if (!operation.IsContainer)
++        {
++            return;
++        }
++
++        step.Arguments.TryGetValue(RepeatModes.Keys.Mode, out var mode);
++
++        if (BlockOperations.CanExpandStatically(step.OperationId, mode))
++        {
++            return;
++        }
++
++        var reason = step.OperationId switch
++        {
++            BlockOperations.Branch => "走哪一支要到运行时才知道",
++            BlockOperations.Guard => "出不出错要到运行时才知道",
++            _ => "轮数要到运行时才知道"
++        };
++
++        issues.Add(new RecipeIssue(
++            IssueSeverity.Warning,
++            $"「{Label(step, operation)}」现在还展不成批次",
++            $"{reason}，而运行层还没接进来。这份配方可以编、可以存，"
++                + "但发布批次时会被拒绝",
++            null, step.Id));
++    }
++
++    private static bool IsDirectChildOfBranch(Recipe recipe, RecipeStep step)
++        => recipe.FindParent(step) is { } parent
++        && string.Equals(parent.OperationId, BlockOperations.Branch, StringComparison.Ordinal);
++
++    /// <summary>
++    /// 条件分支：两支要么分清楚，要么就别声称有两支。
++    /// </summary>
++    private static void CheckBranch(
++        RecipeStep step, ProcessOperation operation, List<RecipeIssue> issues)
++    {
++        step.Arguments.TryGetValue(BranchModes.Keys.Otherwise, out var otherwise);
++
++        var dividers = step.Children.Count(c =>
++            string.Equals(c.OperationId, BlockOperations.Otherwise, StringComparison.Ordinal));
++
++        if (string.Equals(otherwise, BranchModes.OtherArm, StringComparison.Ordinal) && dividers == 0)
++        {
++            issues.Add(new RecipeIssue(
++                IssueSeverity.Error,
++                $"「{Label(step, operation)}」说要走另一支，但块里没有「否则」",
++                "在块里插一条「否则」，把成立时走的和不成立时走的分开。"
++                    + "不需要另一支的话，把「否则」这一项改回「跳过」",
++                null, step.Id));
++        }
++
++        if (dividers > 1)
++        {
++            issues.Add(new RecipeIssue(
++                IssueSeverity.Error,
++                $"「{Label(step, operation)}」里有 {dividers} 条「否则」",
++                "一个分支只能分成两支。多出来的删掉，或者拆成嵌套的分支",
++                null, step.Id));
++        }
++
++        if (string.Equals(otherwise, BranchModes.Skip, StringComparison.Ordinal) && dividers > 0)
+         {
+             issues.Add(new RecipeIssue(
+                 IssueSeverity.Warning,
+-                $"「{Label(step, operation)}」按「{mode}」走，现在还展不成批次",
+-                "轮数要到运行时才知道，运行层还没接进来。这份配方可以编、可以存，"
+-                    + "但发布批次时会被拒绝。要现在就能跑，改成「固定次数」",
++                $"「{Label(step, operation)}」设成条件不成立就跳过，但块里有「否则」",
++                "那条「否则」下面的步骤永远不会跑。把「否则」这一项改成「走另一支」，"
++                    + "或者删掉分隔线",
+                 null, step.Id));
+         }
+     }
+ 
++    /// <summary>
++    /// 标记与条件跳转。
++    /// </summary>
++    /// <remarks>
++    /// 步骤从列表变成树之后，<b>跨块跳转不再有定义</b>：
++    /// 跳进一个循环体的中间，那一轮算第几轮？跳出去之后循环还算不算在跑？
++    /// 这两个问题没有答案，所以只允许跳同一层的标记，由这里拦住。
++    ///
++    /// 跳转本来就是这套指令里门槛最高的一个。有了「条件分支」和「重复」之后
++    /// 它只剩不规则回跳这一种用途——留着，但要把它能造成的坏事都挡在编辑期。
++    /// </remarks>
++    private static void CheckJumps(
++        Recipe recipe, IProcessOperationCatalog catalog, List<RecipeIssue> issues)
++    {
++        var labels = new Dictionary<string, RecipeStep>(StringComparer.Ordinal);
++
++        foreach (var step in recipe.AllSteps)
++        {
++            if (!string.Equals(step.OperationId, "logic.label", StringComparison.Ordinal)
++                || !step.Arguments.TryGetValue("标记名", out var name)
++                || string.IsNullOrWhiteSpace(name))
++            {
++                continue;
++            }
++
++            if (!labels.TryAdd(name, step))
++            {
++                issues.Add(new RecipeIssue(
++                    IssueSeverity.Error,
++                    $"有两个标记都叫「{name}」",
++                    "标记名要唯一，跳转靠它找位置。改掉其中一个",
++                    null, step.Id));
++            }
++        }
++
++        foreach (var step in recipe.AllSteps)
++        {
++            if (!string.Equals(step.OperationId, "logic.goto-if", StringComparison.Ordinal)
++                || !step.Arguments.TryGetValue("目标标记", out var target)
++                || string.IsNullOrWhiteSpace(target)
++                || new ValueTemplate(target).References.Count > 0)
++            {
++                continue;
++            }
++
++            if (!labels.TryGetValue(target, out var label))
++            {
++                issues.Add(new RecipeIssue(
++                    IssueSeverity.Error,
++                    $"跳转的目标标记「{target}」不存在",
++                    "先放一条「标记」并起这个名字，或者把目标改成已有的标记",
++                    null, step.Id));
++                continue;
++            }
++
++            if (recipe.FindParent(label) != recipe.FindParent(step))
++            {
++                issues.Add(new RecipeIssue(
++                    IssueSeverity.Error,
++                    $"跳转的目标标记「{target}」和这一步不在同一层",
++                    "跨块跳转没有定义——跳进循环体中间算第几轮，跳出去循环还算不算在跑，"
++                        + "都答不上来。把标记挪到同一层，或者改用「条件分支」「重复」",
++                    null, step.Id));
++            }
++        }
++    }
++
+     /// <summary>
+     /// 嵌套深度，以及最坏情况下一共要跑多少轮。
+     /// </summary>
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/TaskIcons.axaml b/src/next/BioFoundry.Next.Desktop/Themes/TaskIcons.axaml
+index 7685bce..22fbeef 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/TaskIcons.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/TaskIcons.axaml
+@@ -348,6 +348,39 @@
+   </DrawingImage>
+ 
+   <!-- 重复：环形箭头 + 计数 -->
++  <!-- 条件分支：一条路岔成两条 -->
++  <DrawingImage x:Key="TaskIcon.Branch">
++    <DrawingGroup>
++      <GeometryDrawing Geometry="M16,4 V13">
++        <GeometryDrawing.Pen><Pen Brush="#5b7fbf" Thickness="2" LineCap="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Geometry="M16,13 L8,21 V26 M16,13 L24,21 V26">
++        <GeometryDrawing.Pen><Pen Brush="#5b7fbf" Thickness="2" LineJoin="Round" LineCap="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Brush="#5b7fbf" Geometry="M5,26 h6 v3 h-6 Z M21,26 h6 v3 h-6 Z" />
++    </DrawingGroup>
++  </DrawingImage>
++
++  <!-- 否则：两支之间的那条分隔线 -->
++  <DrawingImage x:Key="TaskIcon.Otherwise">
++    <DrawingGroup>
++      <GeometryDrawing Geometry="M4,16 H28">
++        <GeometryDrawing.Pen><Pen Brush="#8a8a8a" Thickness="2" LineCap="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Brush="#8a8a8a" Geometry="M13,7 h6 v4 h-6 Z M13,21 h6 v4 h-6 Z" />
++    </DrawingGroup>
++  </DrawingImage>
++
++  <!-- 失败保护：盾牌里一个感叹号 -->
++  <DrawingImage x:Key="TaskIcon.Guard">
++    <DrawingGroup>
++      <GeometryDrawing Geometry="M16,4 L27,8 V16 C27,22 22,26 16,28 C10,26 5,22 5,16 V8 Z">
++        <GeometryDrawing.Pen><Pen Brush="#c98a2e" Thickness="2" LineJoin="Round" /></GeometryDrawing.Pen>
++      </GeometryDrawing>
++      <GeometryDrawing Brush="#c98a2e" Geometry="M15,10 h2 v8 h-2 Z M15,20 h2 v2 h-2 Z" />
++    </DrawingGroup>
++  </DrawingImage>
++
+   <DrawingImage x:Key="TaskIcon.Repeat">
+     <DrawingGroup>
+       <GeometryDrawing Geometry="M26,16 A10,10 0 1 1 23,8.8">
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeStepViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeStepViewModel.cs
+index 181aec4..0eaeb09 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeStepViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeStepViewModel.cs
+@@ -94,6 +94,16 @@ public sealed class RecipeStepViewModel : ObservableObject
+                 return string.Empty;
+             }
+ 
++            if (string.Equals(_model.OperationId, BlockOperations.Branch, StringComparison.Ordinal))
++            {
++                return BranchSummary();
++            }
++
++            if (string.Equals(_model.OperationId, BlockOperations.Guard, StringComparison.Ordinal))
++            {
++                return GuardSummary();
++            }
++
+             _model.Arguments.TryGetValue(RepeatModes.Keys.Mode, out var mode);
+ 
+             var rounds = mode switch
+@@ -123,6 +133,59 @@ public sealed class RecipeStepViewModel : ObservableObject
+         }
+     }
+ 
++    /// <summary>分支块头：条件是什么、不成立时怎么走、里面几步。</summary>
++    private string BranchSummary()
++    {
++        var condition = Argument(BranchModes.Keys.Condition) ?? "条件未填";
++        var otherwise = Argument(BranchModes.Keys.Otherwise) ?? BranchModes.Skip;
++
++        var arms = _model.Children.Count(c =>
++            string.Equals(c.OperationId, BlockOperations.Otherwise, StringComparison.Ordinal));
++
++        // 两支各有几步要分开数。合起来说"5 步"的话，
++        // 看的人不知道成立那一支到底有没有内容。
++        var body = arms > 0
++            ? Split()
++            : _model.Children.Count == 0 ? "空块" : $"{_model.Children.Count} 步";
++
++        var tail = string.Equals(otherwise, BranchModes.OtherArm, StringComparison.Ordinal)
++            ? "否则走另一支"
++            : "否则跳过";
++
++        return $"{condition} · {tail} · {body}";
++
++        string Split()
++        {
++            var head = 0;
++            foreach (var child in _model.Children)
++            {
++                if (string.Equals(child.OperationId, BlockOperations.Otherwise, StringComparison.Ordinal))
++                {
++                    break;
++                }
++
++                head++;
++            }
++
++            return $"成立 {head} 步 / 否则 {_model.Children.Count - head - 1} 步";
++        }
++    }
++
++    /// <summary>失败保护块头：出错怎么办、重试几次、护着几步。</summary>
++    private string GuardSummary()
++    {
++        var onError = Argument("出错时") ?? "未选处置";
++        var retries = Argument("重试次数");
++
++        var retry = string.IsNullOrEmpty(retries) || retries == "0"
++            ? "不重试"
++            : $"重试 {retries} 次";
++
++        var body = _model.Children.Count == 0 ? "空块" : $"护着 {_model.Children.Count} 步";
++
++        return $"{onError} · {retry} · {body}";
++    }
++
+     private string? Argument(string key)
+         => _model.Arguments.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value)
+             ? value
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/TaskLibraryItemViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/TaskLibraryItemViewModel.cs
+index 8b512fe..535156b 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/TaskLibraryItemViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/TaskLibraryItemViewModel.cs
+@@ -88,6 +88,9 @@ public static class TaskIcons
+         ["logic.label"] = "Label",
+         ["logic.goto-if"] = "GotoIf",
+         ["logic.repeat"] = "Repeat",
++        ["logic.branch"] = "Branch",
++        ["logic.otherwise"] = "Otherwise",
++        ["logic.guard"] = "Guard",
+         ["logic.safe-state"] = "SafeState",
+         ["logic.alarm"] = "Alarm",
+         ["logic.raise"] = "Raise",
+-- 
+2.43.0
+

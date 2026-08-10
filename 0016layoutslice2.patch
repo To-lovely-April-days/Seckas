@@ -1,0 +1,543 @@
+From a8cc6d9fa09cd79c1113dfeb709a9dcc474a05ea Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 9 Aug 2026 07:02:02 +0000
+Subject: [PATCH] =?UTF-8?q?Layout=20=E7=AC=AC=E4=BA=8C=E5=88=80=EF=BC=9A?=
+ =?UTF-8?q?=E6=8B=96=E6=8B=BD=E6=94=BE=E7=BD=AE=E3=80=81=E5=8F=B0=E9=9D=A2?=
+ =?UTF-8?q?=E5=86=85=E6=8B=96=E5=8A=A8=E3=80=81=E6=97=8B=E8=BD=AC=E6=89=8B?=
+ =?UTF-8?q?=E6=9F=84=E3=80=81=E8=BE=B9=E7=95=8C=E7=BA=A6=E6=9D=9F?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+四件事：
+
+1. 仪器库拖到台面。用 Avalonia DragDrop（跨控件的标准做法），
+   落点以仪器中心对齐指针——用左上角对齐的话松手时仪器会跳一下。
+   拖放失败只记日志不阻断，仪器库仍然可以点击放置。
+
+2. 台面内拖动仪器。用指针捕获，统一在台面层处理：
+   按下时靠 e.Source 往上找 DataContext 判断点中了仪器、手柄还是空白。
+   这样不用和仪器按钮自身的点击处理抢事件，也不用把仪器换成 Border
+   （换了就丢掉键盘焦点和无障碍支持）。
+   超过 3px 才算拖动，否则当点击处理。
+
+3. 旋转手柄。选中时出现在底边中央，跟着仪器一起转，
+   所以"手柄指向哪、仪器就朝向哪"是直观的。
+   角度用 atan2(dx, -dy)+180，等价于 atan2(-dx, dy)，
+   符合 Avalonia 顺时针旋转的约定：手柄在正下方时为 0°。
+
+4. 边界约束。Deck.Clamp 按未旋转的占地矩形算，防止仪器被拖到台面外找不回来。
+   拖动和属性面板输入都走 LayoutViewModel.MoveTo，约束只有一处实现。
+   不做精确的旋转包围盒——目的是防丢失，不是碰撞检测。
+
+另外这些视图用的是手写 InitializeComponent，x:Name 不会生成字段，
+所以命名元素统一用 FindControl 取，避免依赖源生成器行为。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../BioFoundry.Next.Core/Workcell/Deck.cs     |  18 ++
+ .../Themes/Controls.axaml                     |  16 ++
+ .../ViewModels/Layout/LayoutViewModel.cs      |  61 +++++
+ .../Views/Layout/LayoutView.axaml             |  32 ++-
+ .../Views/Layout/LayoutView.axaml.cs          | 252 ++++++++++++++++--
+ 5 files changed, 356 insertions(+), 23 deletions(-)
+
+diff --git a/src/next/BioFoundry.Next.Core/Workcell/Deck.cs b/src/next/BioFoundry.Next.Core/Workcell/Deck.cs
+index 278d8b4..e1c538b 100644
+--- a/src/next/BioFoundry.Next.Core/Workcell/Deck.cs
++++ b/src/next/BioFoundry.Next.Core/Workcell/Deck.cs
+@@ -23,6 +23,24 @@ public sealed class Deck
+     /// <summary>按 ID 找一台仪器。找不到返回 null。</summary>
+     public PlacedInstrument? Find(Guid id) => Instruments.FirstOrDefault(i => i.Id == id);
+ 
++    /// <summary>
++    /// 把一个落点约束在台面范围内。
++    /// </summary>
++    /// <remarks>
++    /// 按未旋转的占地矩形算。旋转后的实际包围盒会更大，这里不追求精确——
++    /// 目的是防止仪器被拖到台面外面找不回来，不是做碰撞检测。
++    /// 仪器比台面还大时退化为贴左上角，而不是产生负数坐标。
++    /// </remarks>
++    public (double Left, double Top) Clamp(double leftInMillimeters, double topInMillimeters,
++        double itemWidthInMillimeters, double itemDepthInMillimeters)
++    {
++        var maxLeft = Math.Max(0, WidthInMillimeters - itemWidthInMillimeters);
++        var maxTop = Math.Max(0, DepthInMillimeters - itemDepthInMillimeters);
++
++        return (Math.Clamp(leftInMillimeters, 0, maxLeft),
++                Math.Clamp(topInMillimeters, 0, maxTop));
++    }
++
+     /// <summary>
+     /// 生成一个不重复的实例名，形如「Incubator」「Incubator 2」。
+     /// </summary>
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+index aa04d8a..fc1681f 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+@@ -421,6 +421,22 @@
+     <Setter Property="BorderThickness" Value="2" />
+   </Style>
+ 
++  <!-- 旋转手柄。压在底边上一半，既能看清又不占仪器内部空间 -->
++  <Style Selector="Border.rotateHandle">
++    <Setter Property="Width" Value="14" />
++    <Setter Property="Height" Value="14" />
++    <Setter Property="CornerRadius" Value="7" />
++    <Setter Property="Margin" Value="0,0,0,-7" />
++    <Setter Property="Background" Value="{StaticResource Card.Background}" />
++    <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
++    <Setter Property="BorderThickness" Value="2" />
++    <Setter Property="Cursor" Value="Hand" />
++  </Style>
++
++  <Style Selector="Border.rotateHandle:pointerover">
++    <Setter Property="Background" Value="{StaticResource Accent}" />
++  </Style>
++
+   <Style Selector="TextBlock.deckLabel">
+     <Setter Property="FontSize" Value="10" />
+     <Setter Property="Foreground" Value="{StaticResource Text.Body}" />
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs
+index 4bffa8d..864421c 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs
+@@ -340,6 +340,30 @@ public sealed class LayoutViewModel : ObservableObject
+             top += stepInMillimeters;
+         }
+ 
++        PlaceAt(definition, left, top);
++    }
++
++    /// <summary>
++    /// 把一个型号放到指定毫米坐标（拖拽落点走这里）。
++    /// </summary>
++    /// <param name="centerOnPoint">
++    /// true 表示传入的是希望的中心点，会自动换算成左上角——
++    /// 拖拽时鼠标在仪器中间，用中心对齐才不会跳一下。
++    /// </param>
++    public PlacedInstrumentViewModel PlaceAt(
++        InstrumentDefinition definition, double leftInMillimeters, double topInMillimeters,
++        bool centerOnPoint = false)
++    {
++        if (centerOnPoint)
++        {
++            leftInMillimeters -= definition.WidthInMillimeters / 2;
++            topInMillimeters -= definition.DepthInMillimeters / 2;
++        }
++
++        var (left, top) = Deck.Clamp(
++            leftInMillimeters, topInMillimeters,
++            definition.WidthInMillimeters, definition.DepthInMillimeters);
++
+         var model = new PlacedInstrument(Guid.NewGuid(), definition.Id)
+         {
+             InstanceName = Deck.SuggestInstanceName(definition.Model),
+@@ -355,8 +379,45 @@ public sealed class LayoutViewModel : ObservableObject
+ 
+         RaisePropertyChanged(nameof(IsEmpty));
+         AppLog.Info($"放置仪器 {model.InstanceName} ({definition.Id}) @ {model.LeftInMillimeters},{model.TopInMillimeters} mm");
++
++        return viewModel;
++    }
++
++    /// <summary>按 ID 找型号定义。拖放时从数据里拿到的是 Id。</summary>
++    public InstrumentDefinition? FindDefinition(string definitionId)
++        => _definitionsById.GetValueOrDefault(definitionId);
++
++    /// <summary>
++    /// 把一台仪器移到指定毫米坐标，自动约束在台面内。
++    /// </summary>
++    /// <remarks>
++    /// 拖动和属性面板输入最终都走这里，保证约束只有一处实现。
++    /// </remarks>
++    public void MoveTo(PlacedInstrumentViewModel instrument, double leftInMillimeters, double topInMillimeters)
++    {
++        var (left, top) = Deck.Clamp(
++            leftInMillimeters, topInMillimeters,
++            instrument.WidthInMillimeters, instrument.DepthInMillimeters);
++
++        instrument.LeftInMillimeters = Math.Round(left, 1);
++        instrument.TopInMillimeters = Math.Round(top, 1);
+     }
+ 
++    /// <summary>设置旋转角，归一化到 [0, 360)。</summary>
++    public static void Rotate(PlacedInstrumentViewModel instrument, double degrees)
++    {
++        var normalized = degrees % 360;
++        if (normalized < 0)
++        {
++            normalized += 360;
++        }
++
++        instrument.RotationInDegrees = Math.Round(normalized);
++    }
++
++    /// <summary>像素增量换算成毫米增量。拖动时用。</summary>
++    public double PixelsToMillimeters(double pixels) => Scale > 0 ? pixels / Scale : 0;
++
+     private void DeleteSelected()
+     {
+         if (Selected is not { } target)
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
+index 9fa6508..13d527a 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
+@@ -19,9 +19,12 @@
+         <ItemsControl ItemsSource="{Binding Library}" Margin="0,6,0,40">
+           <ItemsControl.ItemTemplate>
+             <DataTemplate>
+-              <!-- 整块可点，点一下放到台面中心。设计稿 .lib-item -->
++              <!-- 拖到台面上放到落点；直接点一下则放到台面中心。设计稿 .lib-item{cursor:grab} -->
+               <Button Classes="libItem" Command="{Binding PlaceCommand}"
+-                      ToolTip.Tip="{Binding ToolTipText}">
++                      ToolTip.Tip="{Binding ToolTipText}"
++                      PointerPressed="OnLibraryPointerPressed"
++                      PointerMoved="OnLibraryPointerMoved"
++                      PointerReleased="OnLibraryPointerReleased">
+                 <StackPanel Width="88">
+                   <Border Classes="libThumb">
+                     <Image Width="76" Height="44"
+@@ -45,11 +48,18 @@
+                     HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                     Background="{StaticResource Stage.Background}"
+                     SizeChanged="OnStageSizeChanged">
+-        <!-- 点空白处取消选中 -->
+-        <Panel Background="Transparent" PointerPressed="OnStagePressed">
++        <!--
++          指针交互统一在台面层处理：按下时靠 e.Source 往上找 DataContext
++          判断点中了仪器、旋转手柄还是空白。这样不用和仪器按钮自身的点击处理抢事件，
++          也不用把仪器换成 Border（换了就丢掉键盘焦点和无障碍支持）。
++        -->
++        <Panel x:Name="DeckSurface" Background="Transparent"
++               PointerPressed="OnDeckPointerPressed"
++               PointerMoved="OnDeckPointerMoved"
++               PointerReleased="OnDeckPointerReleased">
+           <!-- 台面与外围同为白底，边界用极淡虚线。与设计稿一致：
+                那边 stage 是纯白且不画台面矩形，所以等比留白看不出来。 -->
+-          <Border Classes="deck"
++          <Border x:Name="DeckBounds" Classes="deck"
+                   Width="{Binding DeckWidth}" Height="{Binding DeckHeight}">
+ 
+             <ItemsControl ItemsSource="{Binding PlacedInstruments}">
+@@ -71,7 +81,6 @@
+                 <DataTemplate>
+                   <Button Classes="deckItem" Classes.selected="{Binding IsSelected}"
+                           Width="{Binding Width}" Height="{Binding Height}"
+-                          Click="OnInstrumentClicked"
+                           ToolTip.Tip="{Binding FootprintText}">
+                     <Button.RenderTransform>
+                       <RotateTransform Angle="{Binding RotationInDegrees}" />
+@@ -88,6 +97,17 @@
+ 
+                       <TextBlock Grid.Row="1" Text="{Binding InstanceName}"
+                                  Classes="deckLabel" Margin="10,0,6,5" />
++
++                      <!--
++                        旋转手柄。只在选中时出现，画在底边中央——
++                        它跟着仪器一起转，所以"手柄指向哪，仪器就朝向哪"这件事是直观的。
++                        名字 RotateHandle 会被 code-behind 用来区分"点在仪器上"和"点在手柄上"。
++                      -->
++                      <Border x:Name="RotateHandle" Classes="rotateHandle"
++                              Grid.Row="0" Grid.RowSpan="2"
++                              IsVisible="{Binding IsSelected}"
++                              HorizontalAlignment="Center" VerticalAlignment="Bottom"
++                              ToolTip.Tip="拖动旋转" />
+                     </Grid>
+                   </Button>
+                 </DataTemplate>
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml.cs b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml.cs
+index da19c26..b25ad29 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml.cs
++++ b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml.cs
+@@ -1,51 +1,269 @@
++using Avalonia;
+ using Avalonia.Controls;
+ using Avalonia.Input;
+ using Avalonia.Interactivity;
+ using Avalonia.Markup.Xaml;
++using Avalonia.VisualTree;
++using BioFoundry.Next.Core.Workcell;
++using BioFoundry.Next.Desktop.Mvvm;
+ using BioFoundry.Next.Desktop.ViewModels.Layout;
+ 
+ namespace BioFoundry.Next.Desktop.Views.Layout;
+ 
+ public partial class LayoutView : UserControl
+ {
+-    public LayoutView() => InitializeComponent();
++    /// <summary>拖放时携带型号 Id 用的数据格式。</summary>
++    private const string InstrumentDefinitionFormat = "biofoundry/instrument-definition-id";
++
++    /// <summary>超过这个像素距离才算拖动，否则当成点击。</summary>
++    private const double DragThresholdInPixels = 3;
++
++    // 台面内拖动仪器
++    private PlacedInstrumentViewModel? _draggingInstrument;
++    private Point _dragOriginInPixels;
++    private double _dragOriginLeftInMillimeters;
++    private double _dragOriginTopInMillimeters;
++    private bool _dragExceededThreshold;
++
++    // 从仪器库拖出
++    private InstrumentDefinition? _libraryDragCandidate;
++    private Point _libraryPressPoint;
++
++    // 旋转手柄
++    private PlacedInstrumentViewModel? _rotatingInstrument;
++
++    // 这些视图用的是手写 InitializeComponent，x:Name 不会生成字段，所以用 FindControl 取。
++    private readonly Panel _deckSurface;
++    private readonly Border _deckBounds;
++
++    public LayoutView()
++    {
++        InitializeComponent();
++
++        _deckSurface = this.FindControl<Panel>("DeckSurface")
++                       ?? throw new InvalidOperationException("LayoutView 缺少名为 DeckSurface 的元素");
++        _deckBounds = this.FindControl<Border>("DeckBounds")
++                      ?? throw new InvalidOperationException("LayoutView 缺少名为 DeckBounds 的元素");
++
++        // 拖放目标是台面。用 AddHandler 而不是 XAML 附加事件语法，
++        // 避免不同版本 XAML 附加事件写法的差异。
++        DragDrop.SetAllowDrop(_deckSurface, true);
++        _deckSurface.AddHandler(DragDrop.DragOverEvent, OnDeckDragOver);
++        _deckSurface.AddHandler(DragDrop.DropEvent, OnDeckDrop);
++    }
+ 
+     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
+ 
+     private LayoutViewModel? Model => DataContext as LayoutViewModel;
+ 
+-    /// <summary>点中一台仪器就选中它。</summary>
+-    /// <remarks>
+-    /// 用 Click 而不是 PointerPressed，是为了让按钮自己处理键盘激活（空格/回车），
+-    /// 保住无障碍可达性。
+-    /// </remarks>
+-    private void OnInstrumentClicked(object? sender, RoutedEventArgs e)
++    // ==================== 仪器库 → 台面 ====================
++
++    private void OnLibraryPointerPressed(object? sender, PointerPressedEventArgs e)
++    {
++        if (sender is Control { DataContext: InstrumentLibraryItemViewModel item }
++            && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
++        {
++            _libraryDragCandidate = item.Definition;
++            _libraryPressPoint = e.GetPosition(this);
++        }
++    }
++
++    private async void OnLibraryPointerMoved(object? sender, PointerEventArgs e)
+     {
+-        if (sender is Button { DataContext: PlacedInstrumentViewModel instrument } && Model is { } model)
++        if (_libraryDragCandidate is not { } definition)
+         {
+-            model.Selected = instrument;
++            return;
+         }
+ 
+-        // 不让事件继续冒到台面空白区，否则刚选中就被清掉。
++        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
++        {
++            _libraryDragCandidate = null;
++            return;
++        }
++
++        var moved = e.GetPosition(this) - _libraryPressPoint;
++        if (Math.Abs(moved.X) < DragThresholdInPixels && Math.Abs(moved.Y) < DragThresholdInPixels)
++        {
++            return;
++        }
++
++        // 拖动一旦开始就交给 DragDrop 接管，清掉候选避免重复触发。
++        _libraryDragCandidate = null;
++
++        var data = new DataObject();
++        data.Set(InstrumentDefinitionFormat, definition.Id);
++
++        try
++        {
++            await DragDrop.DoDragDrop(e, data, DragDropEffects.Copy);
++        }
++        catch (Exception ex)
++        {
++            // 拖放失败不能让界面卡住——仪器库仍然可以点击放置。
++            AppLog.Warn("拖放仪器失败，可以改用点击放置", ex);
++        }
++    }
++
++    private void OnLibraryPointerReleased(object? sender, PointerReleasedEventArgs e)
++        => _libraryDragCandidate = null;
++
++    private void OnDeckDragOver(object? sender, DragEventArgs e)
++    {
++        e.DragEffects = e.Data.Contains(InstrumentDefinitionFormat)
++            ? DragDropEffects.Copy
++            : DragDropEffects.None;
+         e.Handled = true;
+     }
+ 
+-    /// <summary>点台面空白处取消选中。</summary>
+-    private void OnStagePressed(object? sender, PointerPressedEventArgs e)
++    private void OnDeckDrop(object? sender, DragEventArgs e)
+     {
+-        if (!e.Handled && Model is { } model)
++        if (Model is not { } model
++            || e.Data.Get(InstrumentDefinitionFormat) is not string definitionId
++            || model.FindDefinition(definitionId) is not { } definition)
+         {
+-            model.Selected = null;
++            return;
+         }
++
++        // 落点取相对台面本体的位置，再换算成毫米。
++        // 以中心对齐：拖动时指针在仪器中间，用左上角对齐会让仪器落下时跳一下。
++        var point = e.GetPosition(_deckBounds);
++        model.PlaceAt(
++            definition,
++            model.PixelsToMillimeters(point.X),
++            model.PixelsToMillimeters(point.Y),
++            centerOnPoint: true);
++
++        e.Handled = true;
+     }
+ 
++    // ==================== 台面内拖动 ====================
++
+     /// <summary>
+-    /// 把视口尺寸交给 ViewModel，由它算出「铺满」对应的毫米→像素比例。
++    /// 台面上按下指针。
+     /// </summary>
+     /// <remarks>
+-    /// 缩放基准放在 ViewModel 而不是视图里，是因为仪器的像素几何也要跟着重算；
+-    /// 两边各算一套迟早会对不上。
++    /// 统一在台面层处理，靠 e.Source 往上找 DataContext 判断点中了谁——
++    /// 这样不用和仪器按钮自身的点击处理抢事件，也不用把仪器换成 Border
++    /// （换了就丢掉键盘焦点和无障碍支持）。
+     /// </remarks>
++    private void OnDeckPointerPressed(object? sender, PointerPressedEventArgs e)
++    {
++        if (Model is not { } model || !e.GetCurrentPoint(_deckBounds).Properties.IsLeftButtonPressed)
++        {
++            return;
++        }
++
++        // 先看是不是按在旋转手柄上。手柄在仪器之上，要优先判断。
++        if (FindDataContext<PlacedInstrumentViewModel>(e.Source as Visual, "RotateHandle") is { } rotateTarget)
++        {
++            _rotatingInstrument = rotateTarget;
++            model.Selected = rotateTarget;
++            e.Pointer.Capture(_deckBounds);
++            e.Handled = true;
++            return;
++        }
++
++        if (FindDataContext<PlacedInstrumentViewModel>(e.Source as Visual) is not { } instrument)
++        {
++            model.Selected = null;
++            return;
++        }
++
++        model.Selected = instrument;
++
++        _draggingInstrument = instrument;
++        _dragOriginInPixels = e.GetPosition(_deckBounds);
++        _dragOriginLeftInMillimeters = instrument.LeftInMillimeters;
++        _dragOriginTopInMillimeters = instrument.TopInMillimeters;
++        _dragExceededThreshold = false;
++
++        e.Pointer.Capture(_deckBounds);
++    }
++
++    private void OnDeckPointerMoved(object? sender, PointerEventArgs e)
++    {
++        if (Model is not { } model)
++        {
++            return;
++        }
++
++        var point = e.GetPosition(_deckBounds);
++
++        if (_rotatingInstrument is { } rotating)
++        {
++            // 手柄拖到哪，仪器就朝向哪：算指针相对仪器中心的角度。
++            // 手柄画在正下方，所以 0° 对应指针在中心正下方，故用 atan2(x, y) 而不是 (y, x)。
++            var centerX = (rotating.LeftInMillimeters + rotating.WidthInMillimeters / 2) * model.Scale;
++            var centerY = (rotating.TopInMillimeters + rotating.DepthInMillimeters / 2) * model.Scale;
++
++            var angle = Math.Atan2(point.X - centerX, centerY - point.Y) * 180 / Math.PI;
++            LayoutViewModel.Rotate(rotating, angle + 180);
++            return;
++        }
++
++        if (_draggingInstrument is not { } dragging)
++        {
++            return;
++        }
++
++        var delta = point - _dragOriginInPixels;
++
++        if (!_dragExceededThreshold)
++        {
++            if (Math.Abs(delta.X) < DragThresholdInPixels && Math.Abs(delta.Y) < DragThresholdInPixels)
++            {
++                return;
++            }
++
++            _dragExceededThreshold = true;
++        }
++
++        model.MoveTo(
++            dragging,
++            _dragOriginLeftInMillimeters + model.PixelsToMillimeters(delta.X),
++            _dragOriginTopInMillimeters + model.PixelsToMillimeters(delta.Y));
++    }
++
++    private void OnDeckPointerReleased(object? sender, PointerReleasedEventArgs e)
++    {
++        if (_draggingInstrument is { } dragged && _dragExceededThreshold)
++        {
++            AppLog.Info($"移动 {dragged.InstanceName} → {dragged.LeftInMillimeters:0},{dragged.TopInMillimeters:0} mm");
++        }
++
++        _draggingInstrument = null;
++        _rotatingInstrument = null;
++        _dragExceededThreshold = false;
++        e.Pointer.Capture(null);
++    }
++
++    /// <summary>视口尺寸变化时重算「铺满」基准。</summary>
+     private void OnStageSizeChanged(object? sender, SizeChangedEventArgs e)
+         => Model?.SetViewport(e.NewSize.Width, e.NewSize.Height);
++
++    /// <summary>
++    /// 从命中的元素往上找承载指定类型 DataContext 的祖先。
++    /// </summary>
++    /// <param name="requiredName">
++    /// 传入时要求路径上存在该 Name 的元素，用来区分"点在仪器上"和"点在仪器的旋转手柄上"。
++    /// </param>
++    private static T? FindDataContext<T>(Visual? source, string? requiredName = null) where T : class
++    {
++        var nameMatched = requiredName is null;
++
++        for (var current = source; current is not null; current = current.GetVisualParent())
++        {
++            if (!nameMatched && current is Control { Name: { } name } && name == requiredName)
++            {
++                nameMatched = true;
++            }
++
++            if (nameMatched && current is Control { DataContext: T match })
++            {
++                return match;
++            }
++        }
++
++        return null;
++    }
+ }
+-- 
+2.43.0
+

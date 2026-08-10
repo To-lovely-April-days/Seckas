@@ -1,0 +1,225 @@
+From 71d0e218578411bb889da3defd3c0eada1820a58 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 10 Aug 2026 13:56:30 +0000
+Subject: [PATCH] =?UTF-8?q?=E6=92=A4=E6=8E=89=E8=AE=BE=E5=A4=87=E5=9B=BE?=
+ =?UTF-8?q?=201.4=20=E5=80=8D=E7=9A=84=E6=BA=A2=E5=87=BA=EF=BC=9A=E6=8E=A2?=
+ =?UTF-8?q?=E5=87=BA=E5=8D=A0=E5=9C=B0=E7=9A=84=E9=83=A8=E5=88=86=E4=BC=9A?=
+ =?UTF-8?q?=E8=A2=AB=E8=BE=B9=E7=95=8C=E5=88=87=E6=8E=89?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+上一轮我把设备图画到占地矩形的 1.4 倍并让它探出去，理由是四分之三
+视角的产品图本来就比俯视占地高。理由本身没错，做法错了：探出去的
+部分没有任何东西替它让路——台面边框、视口、相邻设备，谁在那儿谁就
+切它一刀。表现就是"有的设备被裁了"。
+
+而"有的设备被裁了一刀"比"设备小一点"糟得多：前者看起来是软件坏了，
+后者只是需要放大一档。
+
+现在设备图严格按占地矩形自适应：Stretch=Uniform，长宽比对不上时留白，
+不拉伸也不裁切。拖动中的缩略图用同一套尺寸和边距，松手前后不"胀"
+也不"缩"——人对位置靠的正是这个形状。
+
+连带把上一轮写下来的那个代价也消掉了：能点中的范围又和看到的范围
+一致了，不再有"点在设备上却没选中"的那一圈。
+
+PhotoScale / PhotoWidth / PhotoHeight 三个成员删掉，不留一个值为 1 的
+常量在那儿——那只会让下一个人以为这里有个可调的旋钮。
+
+设备在默认缩放下确实偏小（磁力搅拌器 48 × 81 px）。这件事记进
+ROADMAP 了：真要解决得从缩放下手，不是把图画得比占地大——
+那是拿"看得清"换"位置不可信"。
+---
+ .../Themes/Controls.axaml                     |  5 ++-
+ .../Layout/PlacedInstrumentViewModel.cs       | 35 +++++--------------
+ .../Views/Layout/LayoutView.axaml             | 31 ++++++++--------
+ .../Views/Layout/LayoutView.axaml.cs          | 13 +++----
+ src/next/ROADMAP.md                           | 17 ++++-----
+ 5 files changed, 41 insertions(+), 60 deletions(-)
+
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+index 9fb9589..32de8fd 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+@@ -487,9 +487,8 @@
+     人对位置靠的正是拖动时看到的那个形状，松手一瞬间东西变了样，
+     前面对的位置就白对了。
+ 
+-    这个 Border 现在只剩一个职责：给里面那张图定尺寸
+-    （占地 × PlacedInstrumentViewModel.PhotoScale，和台面上一致）。
+-    它自己不画任何东西。
++    这个 Border 现在只剩一个职责：给里面那张图定尺寸——
++    占地 × 当前缩放，和台面上落好之后一模一样。它自己不画任何东西。
+   -->
+   <Style Selector="Border.dragGhost">
+     <Setter Property="Background" Value="Transparent" />
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/PlacedInstrumentViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/PlacedInstrumentViewModel.cs
+index cade6fb..1713cc8 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/PlacedInstrumentViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/PlacedInstrumentViewModel.cs
+@@ -244,30 +244,15 @@ public sealed class PlacedInstrumentViewModel : ObservableObject
+ 
+     public double Height => Definition.DepthInMillimeters * _scale;
+ 
+-    /// <summary>
+-    /// 设备图相对占地矩形的放大倍数。
+-    /// </summary>
+-    /// <remarks>
+-    /// <b>照片画得比占地矩形大，是对的，不是画错了。</b>
+-    /// 占地是<b>俯视</b>的那块地方，而设备照片是三刻四分之三视角的产品图——
+-    /// 它把设备的高度也画进去了。一台台面高度和进深差不多的仪器，
+-    /// 在 30~45° 的视角下，图的竖向范围大约是进深的 1.4 倍。
+-    /// 等距地图画房子也是这个道理：房子比它的地块高。
+-    ///
+-    /// 严格塞进占地矩形的话，设备会小得看不清型号，而<b>认设备靠的就是那张图</b>——
+-    /// 台面上已经没有名字牌了。真正的占地仍然随时问得到：悬停或选中时
+-    /// 那圈线画的就是它。
+-    ///
+-    /// 代价说清楚：<b>能点中的范围仍然是占地矩形</b>，不是照片。
+-    /// 点在探出去的那一圈上不会选中这台设备。让命中范围跟着照片走的话，
+-    /// 相邻两台的透明外圈会互相盖住，"点哪台"就变成了 z 序的函数——
+-    /// 那比"点设备落脚的地方"难解释得多。
+-    /// </remarks>
+-    public const double PhotoScale = 1.4;
+-
+-    public double PhotoWidth => Width * PhotoScale;
+-
+-    public double PhotoHeight => Height * PhotoScale;
++    // 这里曾经有个 PhotoScale = 1.4：设备图画得比占地矩形大、允许探出去，
++    // 理由是四分之三视角的产品图本来就比俯视占地高（等距地图画房子也是这样）。
++    //
++    // <b>撤了。</b>探出去的部分会被各种边界切掉——台面边框、视口、
++    // 相邻设备——而"有的设备被裁了一刀"这件事，比"设备小一点"糟得多：
++    // 前者看起来是软件坏了，后者只是需要放大一档。
++    //
++    // 现在设备图严格按占地矩形自适应（Stretch=Uniform），长宽比对不上时
++    // 留白而不是拉伸或裁切。真要更大，先把缩放调上去；那是缩放该管的事。
+ 
+     public bool IsSelected
+     {
+@@ -299,8 +284,6 @@ public sealed class PlacedInstrumentViewModel : ObservableObject
+         RaisePropertyChanged(nameof(Top));
+         RaisePropertyChanged(nameof(Width));
+         RaisePropertyChanged(nameof(Height));
+-        RaisePropertyChanged(nameof(PhotoWidth));
+-        RaisePropertyChanged(nameof(PhotoHeight));
+         RaisePropertyChanged(nameof(LeftInMillimeters));
+         RaisePropertyChanged(nameof(TopInMillimeters));
+         RaisePropertyChanged(nameof(RotationInDegrees));
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
+index 0c3ef32..c194d54 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
+@@ -176,22 +176,18 @@
+                           <!--
+                             照片优先，缺图回落矢量。
+ 
+-                            <b>画得比占地矩形大（PhotoScale = 1.4），并且允许探出去。</b>
+-                            占地是俯视的那块地方，而设备照片是四分之三视角的产品图，
+-                            它把设备的高度也画进去了——等距地图画房子也是这样，
+-                            房子比它的地块高。严格塞进占地矩形的话，设备会小得
+-                            认不出型号，而台面上已经没有名字牌了，认设备就靠这张图。
+-
+-                            Uniform：长宽比对不上时宁可留白，也不能把设备拉变形——
+-                            台面的意义全在比例真实。居中对齐，让探出去的部分四周均匀。
++                            <b>严格按占地矩形自适应，不探出去。</b>这里曾经画到
++                            占地的 1.4 倍并允许溢出（四分之三视角的产品图本来就比
++                            俯视占地高），但探出去的部分会被各种边界切掉——
++                            台面边框、视口、相邻设备。"有的设备被裁了一刀"
++                            比"设备小一点"糟得多：前者看起来是软件坏了。
++
++                            Uniform：长宽比对不上时留白，不拉伸也不裁切——
++                            台面的意义全在比例真实。1px 的边距让开选中时那圈线。
+                           -->
+-                          <Image Stretch="Uniform" IsVisible="{Binding !HasPhoto}"
+-                                 Width="{Binding PhotoWidth}" Height="{Binding PhotoHeight}"
+-                                 HorizontalAlignment="Center" VerticalAlignment="Center"
++                          <Image Stretch="Uniform" Margin="1" IsVisible="{Binding !HasPhoto}"
+                                  Source="{Binding ShapeKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Shape.{0}'}" />
+-                          <Image Stretch="Uniform" IsVisible="{Binding HasPhoto}"
+-                                 Width="{Binding PhotoWidth}" Height="{Binding PhotoHeight}"
+-                                 HorizontalAlignment="Center" VerticalAlignment="Center"
++                          <Image Stretch="Uniform" Margin="1" IsVisible="{Binding HasPhoto}"
+                                  Source="{Binding Photo}" />
+ 
+                           <!--
+@@ -732,12 +728,13 @@
+   <!--
+     拖动浮层。盖在整页之上、不参与命中测试，只负责显示跟随指针的设备图。
+ 
+-    尺寸和台面上落好之后完全一致（占地 × 缩放 × PhotoScale）：
+-    拖着的时候看到多大，松手之后就是多大，中间不"胀"也不"缩"。
++    尺寸和台面上落好之后<b>完全一致</b>：占地 × 当前缩放，
++    Stretch 和 Margin 也照着台面上那一份写。拖着的时候看到多大，
++    松手之后就是多大，中间不"胀"也不"缩"——人对位置靠的正是这个形状。
+   -->
+   <Canvas x:Name="DragOverlay" IsHitTestVisible="False">
+     <Border x:Name="DragGhost" Classes="dragGhost" IsVisible="False">
+-      <Image x:Name="DragGhostImage" Stretch="Uniform" />
++      <Image x:Name="DragGhostImage" Stretch="Uniform" Margin="1" />
+     </Border>
+   </Canvas>
+ 
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml.cs b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml.cs
+index a940354..3f3e10d 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml.cs
++++ b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml.cs
+@@ -197,12 +197,13 @@ public partial class LayoutView : UserControl
+ 
+         _dragGhostImage.Source = (IImage?)item.Photo ?? FindShape(definition.ShapeKey);
+ 
+-        // 真实占地 × 当前缩放 × PhotoScale，和台面上那一台一模一样，
+-        // <b>不设下限</b>。原来有个 48 × 36 的下限，理由是"太小了看不清"，
+-        // 但那样拖着的比落下去的大，落点就对不准了。缩得太小的时候
+-        // 台面上已经放着的那些也一样小——看不清是缩放的事，该去解决的是缩放。
+-        _dragGhost.Width = definition.WidthInMillimeters * scale * PlacedInstrumentViewModel.PhotoScale;
+-        _dragGhost.Height = definition.DepthInMillimeters * scale * PlacedInstrumentViewModel.PhotoScale;
++        // 真实占地 × 当前缩放，和台面上那一台一模一样，<b>不设下限也不放大</b>。
++        //
++        // 原来有个 48 × 36 的下限，理由是"太小了看不清"，但那样拖着的比落下去的大，
++        // 落点就对不准了。后来又乘过一个 1.4 的放大系数，那个连同台面上那一份
++        // 一起撤了——探出占地矩形的部分会被各种边界切掉。
++        _dragGhost.Width = definition.WidthInMillimeters * scale;
++        _dragGhost.Height = definition.DepthInMillimeters * scale;
+         _dragGhost.IsVisible = true;
+     }
+ 
+diff --git a/src/next/ROADMAP.md b/src/next/ROADMAP.md
+index c2c99c5..c129231 100644
+--- a/src/next/ROADMAP.md
++++ b/src/next/ROADMAP.md
+@@ -6,7 +6,7 @@ README 说为什么这么设计，这里说做到哪儿了。
+ 
+ 状态：✅ 完成 · 🚧 进行中 · ⬜ 未开始 · ❓ 待你确认
+ 
+-最后更新：取消勾选的位子随方法存盘，那一行填过的取值不再在存盘时消失
++最后更新：撤掉设备图 1.4 倍的溢出——探出占地的部分会被边界切掉
+ 
+ ---
+ 
+@@ -71,13 +71,14 @@ README 说为什么这么设计，这里说做到哪儿了。
+   同样没有底色也没有框。拖动中途换一套视觉语言的话，松手那一瞬间
+   东西就变了样，而人本来是照着拖动时看到的形状在对位置。
+   尺寸<b>不设下限</b>——设了的话拖着的比落下去的大，落点就对不准
+-- ✅ **设备图画得比占地矩形大 1.4 倍，允许探出去**（`PhotoScale`）。
+-  占地是<b>俯视</b>的那块地方，而设备照片是四分之三视角的产品图，
+-  把设备的高度也画进去了；等距地图画房子也是这个道理，房子比它的地块高。
+-  严格塞进占地矩形的话，一台磁力搅拌器在默认缩放下只有 48×81 px，
+-  小得认不出型号——而台面上已经没有名字牌了，认设备就靠这张图。
+-  <b>代价</b>：能点中的仍然是占地矩形，不是照片。让命中范围跟着照片走的话，
+-  相邻两台的透明外圈会互相盖住，"点哪台"就成了 z 序的函数
++- ✅ **设备图严格按占地矩形自适应，不探出去**。曾经画到占地的 1.4 倍
++  并允许溢出（理由是四分之三视角的产品图本来就比俯视占地高），
++  <b>撤了</b>：探出去的部分会被台面边框、视口、相邻设备切掉，
++  而"有的设备被裁了一刀"比"设备小一点"糟得多——前者看起来是软件坏了。
++  连带好处：能点中的范围又和看到的范围一致了。
++  拖动中的缩略图用同一套尺寸和边距，松手前后不"胀"也不"缩"
++- ⬜ 设备在默认缩放下确实偏小（磁力搅拌器 48×81 px）。真要解决得从缩放下手，
++  不是把图画得比占地大——那是拿"看得清"换"位置不可信"
+ - ⬜ 设备库还是按功能分组（反应与温控 / 加料与转移 …）。按驱动来源看
+   （自研 8 / SiLA 3 / flowchem 4）是接驱动时才需要的另一个视角，
+   等真接驱动时再决定是换分组还是加一个筛选
+-- 
+2.43.0
+

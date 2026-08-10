@@ -1,0 +1,51 @@
+From 28a55ebdba79224bbafaf0f84315cab28d74bf90 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 9 Aug 2026 06:09:39 +0000
+Subject: [PATCH] =?UTF-8?q?=E5=AF=BC=E8=88=AA=E5=86=85=E5=AE=B9=E5=B7=A6?=
+ =?UTF-8?q?=E7=BC=A9=202px=EF=BC=8C=E9=81=BF=E5=85=8D=E9=80=89=E4=B8=AD?=
+ =?UTF-8?q?=E6=8C=87=E7=A4=BA=E6=9D=A1=E8=A2=AB=E7=AA=97=E5=8F=A3=E8=BE=B9?=
+ =?UTF-8?q?=E6=A1=86=E5=90=83=E6=8E=89?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+反馈：选中指示条太靠左，有一部分被挡住。
+
+原因是自绘窗口。ExtendClientAreaToDecorationsHint=True 让客户区延伸到
+窗口边缘，Windows 会在最外侧保留一条缩放边框并盖在内容上；
+指示条贴在 x=0，最左侧就被吃掉一截。
+
+设计稿在浏览器里没有窗口边框，贴边没问题，桌面窗口不行。
+给导航面板加 2px 左内边距——面板背景仍然铺满到窗口边缘，只把内容推进来。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../BioFoundry.Next.Desktop/Views/Start/StartView.axaml  | 9 ++++++++-
+ 1 file changed, 8 insertions(+), 1 deletion(-)
+
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Start/StartView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Start/StartView.axaml
+index 8aa1cdd..6b5bad8 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Start/StartView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Start/StartView.axaml
+@@ -16,9 +16,16 @@
+   <Grid ColumnDefinitions="Auto,*,Auto" Background="{StaticResource Page.Background}">
+ 
+     <!-- ============ 左栏：命令导航 ============ -->
++    <!--
++      内容左缩 2px。设计稿里指示条是贴着 x=0 的，浏览器里没问题；
++      但这是自绘窗口（ExtendClientAreaToDecorationsHint），
++      Windows 会在最外侧留一条缩放边框盖在内容上，贴边的指示条会被吃掉一截。
++      面板背景仍然铺满到窗口边缘，只把内容推进来。
++    -->
+     <Border Grid.Column="0" Width="{StaticResource Size.StartNavWidth}"
+             Background="{StaticResource Panel.BackgroundSubtle}"
+-            BorderBrush="{StaticResource Panel.Border}" BorderThickness="0,0,1,0">
++            BorderBrush="{StaticResource Panel.Border}" BorderThickness="0,0,1,0"
++            Padding="2,0,0,0">
+       <ScrollViewer>
+         <ItemsControl ItemsSource="{Binding FileCommands}" Margin="0,10,0,0">
+           <ItemsControl.DataTemplates>
+-- 
+2.43.0
+

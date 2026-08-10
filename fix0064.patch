@@ -1,0 +1,625 @@
+From 81751fadd8cab50ec25fe7083d11de7ab21c7b62 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 10 Aug 2026 05:16:11 +0000
+Subject: [PATCH] =?UTF-8?q?=E5=88=A4=E6=8D=AE=E7=9A=84=E7=BC=96=E8=BE=91?=
+ =?UTF-8?q?=E5=99=A8=EF=BC=9A=E9=87=8F=E4=BB=8E=E7=9B=AE=E5=BD=95=E9=87=8C?=
+ =?UTF-8?q?=E6=8C=91=EF=BC=8C=E6=AF=94=E8=BE=83=E6=96=B9=E5=BC=8F=E8=AF=B4?=
+ =?UTF-8?q?=E4=BA=BA=E8=AF=9D?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+模型那一半在上一份。这一份是让人好填的那一半。
+
+一行一项：[量 ▾] [比较方式 ▾] [值] [~ 上限] [单位] [×]
+下面一行「＋ 加一项」，两项以上才出现「全部满足 / 任一满足」——
+一项谈不上怎么连，摆出来只会让人以为漏填了什么。
+
+几处取舍：
+
+  量必须从目录里挑，不给自由输入。自由输入回来了，单位、
+  设备可用性、参数列结构化显示这三件事就又都没了——
+  那正是这次要解决的问题。
+
+  比较方式下拉里写「不小于 / 不大于 / 在区间内」，不写 ≥ ≤。
+  符号对天天用这个软件的人是常识，对一年改两次方法的工程师不是。
+
+  单位跟着量走，不让人填。填的和目录里的对不上，校验就成了摆设。
+
+  分析类的量在行下面提一句「要先跑过一步分析才有值」——
+  台面上有分析仪不等于这一刻有数，这是黑灯运行里很容易想漏的一环。
+
+  拆不开的判据退回纯文本框，原样留着，只说明"本机看不懂"。
+  方法可能来自装了别的驱动的机器，硬套结构会把人家的判据改坏，
+  而改坏一句看不懂的话，比看不懂本身糟得多。
+
+量的下拉绑的是每一项自己的 QuantityOptions，不去问祖先：
+$parent 跨不过模板边界，而跨不过去时绑定<b>静默失败</b>——
+下拉是空的，却没有任何报错。这一条在变量胶囊和 MenuFlyout 上
+已经各踩过一次，这里直接照抄结论。
+
+任何一处改动都重新拼成那句话、走参数原来的写入通道写回去，
+所以撤销、合并、审计一行都不用改——判据在模型那边仍然只是一个字符串。
+反过来，值被别的路径改了（撤销、换步骤）编辑器要整个重读：
+不重读的话，撤销之后屏幕上还是撤销前那几行，而下一次改动会以
+那几行为准，把刚撤销掉的判据写回去。
+
+顺手把参数说明的缩进从 76 对到 85——标签列早先加宽时漏了这一处。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../Recipe/ConditionEditorViewModel.cs        | 203 ++++++++++++++++++
+ .../Recipe/ConditionTermViewModel.cs          | 170 +++++++++++++++
+ .../ViewModels/Recipe/RecipeViewModel.cs      |   9 +
+ .../Recipe/StepParameterViewModel.cs          |  29 ++-
+ .../Views/Recipe/RecipeView.axaml             |  73 ++++++-
+ 5 files changed, 480 insertions(+), 4 deletions(-)
+ create mode 100644 src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/ConditionEditorViewModel.cs
+ create mode 100644 src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/ConditionTermViewModel.cs
+
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/ConditionEditorViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/ConditionEditorViewModel.cs
+new file mode 100644
+index 0000000..9f653be
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/ConditionEditorViewModel.cs
+@@ -0,0 +1,203 @@
++using System.Collections.ObjectModel;
++using BioFoundry.Next.Core.Conditions;
++using BioFoundry.Next.Desktop.Mvvm;
++
++namespace BioFoundry.Next.Desktop.ViewModels.Recipe;
++
++/// <summary>
++/// 判据编辑器：一行一项，量从目录里挑。
++/// </summary>
++/// <remarks>
++/// <b>这是把"条件"从自由文本框换成结构化输入的那一半。</b>
++/// 模型那一半（量目录、且/或、文字往返）在 Core 里，这里只负责让人好填。
++///
++/// 三条设计：
++///
++/// 1. <b>量必须从目录里挑，不给自由输入。</b>自由输入回来了，
++///    单位、设备可用性、参数列的结构化显示三件事就又都没了——
++///    那正是这次要解决的问题。目录里没有的量，要等驱动接进来。
++///
++/// 2. <b>拆不开的判据退回纯文本框，绝不改写。</b>方法可能来自装了别的驱动的
++///    机器，那边的条件我们未必认识。硬套结构会把人家的判据改坏，
++///    而改坏一句看不懂的话，比看不懂本身糟得多。
++///
++/// 3. 任何一处改动都立刻重新拼成那句话写回去，走的还是参数原来的写入通道——
++///    撤销、合并、审计因此一行都不用改。
++/// </remarks>
++public sealed class ConditionEditorViewModel : ObservableObject
++{
++    private readonly IQuantityCatalog _quantities;
++    private readonly Func<string> _read;
++    private readonly Action<string> _write;
++
++    private bool _loading;
++
++    public ConditionEditorViewModel(
++        IQuantityCatalog quantities,
++        IReadOnlyList<VariableTokenViewModel> variableOptions,
++        Func<string> read,
++        Action<string> write)
++    {
++        _quantities = quantities;
++        _read = read;
++        _write = write;
++
++        VariableOptions = variableOptions;
++        QuantityNames = quantities.All.Select(q => q.DisplayName).ToList();
++
++        AddTermCommand = new RelayCommand(AddTerm);
++        UseAllCommand = new RelayCommand(() => Join = ConditionJoin.All);
++        UseAnyCommand = new RelayCommand(() => Join = ConditionJoin.Any);
++
++        Load();
++    }
++
++    /// <summary>目录里全部量的显示名。挑量的下拉用它。</summary>
++    public IReadOnlyList<string> QuantityNames { get; }
++
++    /// <summary>可以插进值里的变量引用。</summary>
++    public IReadOnlyList<VariableTokenViewModel> VariableOptions { get; }
++
++    public ObservableCollection<ConditionTermViewModel> Terms { get; } = new();
++
++    public RelayCommand AddTermCommand { get; }
++
++    public RelayCommand UseAllCommand { get; }
++
++    public RelayCommand UseAnyCommand { get; }
++
++    private ConditionJoin _join = ConditionJoin.All;
++
++    public ConditionJoin Join
++    {
++        get => _join;
++        set
++        {
++            if (Set(ref _join, value))
++            {
++                RaisePropertyChanged(nameof(IsAll));
++                RaisePropertyChanged(nameof(IsAny));
++                Commit();
++            }
++        }
++    }
++
++    public bool IsAll => _join == ConditionJoin.All;
++
++    public bool IsAny => _join == ConditionJoin.Any;
++
++    /// <summary>只有一项时不用给「且 / 或」——一项谈不上怎么连。</summary>
++    public bool HasJoin => Terms.Count > 1;
++
++    /// <summary>这句话本机拆不开，退回纯文本。</summary>
++    public bool IsRaw { get; private set; }
++
++    public string RawText
++    {
++        get => _read();
++        set
++        {
++            _write(value ?? string.Empty);
++            RaisePropertyChanged();
++        }
++    }
++
++    /// <summary>模型那边被别的路径改了（撤销、换步骤），整个重读。</summary>
++    public void Reload() => Load();
++
++    private void Load()
++    {
++        _loading = true;
++
++        foreach (var term in Terms)
++        {
++            term.Changed -= OnTermChanged;
++            term.Removed -= OnTermRemoved;
++        }
++
++        Terms.Clear();
++
++        var text = _read();
++        IsRaw = !ConditionText.TryParse(text, out var condition);
++
++        if (!IsRaw)
++        {
++            _join = condition.Join;
++
++            foreach (var term in condition.Terms)
++            {
++                Terms.Add(Attach(new ConditionTermViewModel(
++                    term, _quantities, QuantityNames, VariableOptions)));
++            }
++        }
++
++        _loading = false;
++
++        RaisePropertyChanged(nameof(IsRaw));
++        RaisePropertyChanged(nameof(RawText));
++        RaisePropertyChanged(nameof(IsAll));
++        RaisePropertyChanged(nameof(IsAny));
++        RaisePropertyChanged(nameof(HasJoin));
++    }
++
++    private ConditionTermViewModel Attach(ConditionTermViewModel term)
++    {
++        term.Changed += OnTermChanged;
++        term.Removed += OnTermRemoved;
++        return term;
++    }
++
++    private void OnTermChanged(object? sender, EventArgs e) => Commit();
++
++    private void OnTermRemoved(object? sender, EventArgs e)
++    {
++        if (sender is not ConditionTermViewModel term)
++        {
++            return;
++        }
++
++        term.Changed -= OnTermChanged;
++        term.Removed -= OnTermRemoved;
++        Terms.Remove(term);
++
++        RaisePropertyChanged(nameof(HasJoin));
++        Commit();
++    }
++
++    private void AddTerm()
++    {
++        // 新一项默认挑目录里第一个量。留空的话，这一行既不显示单位、
++        // 也不知道该给什么控件，看起来像坏了。
++        var first = _quantities.All.FirstOrDefault();
++
++        Terms.Add(Attach(new ConditionTermViewModel(
++            new ConditionTerm(first?.DisplayName ?? string.Empty, ConditionComparison.AtLeast, string.Empty),
++            _quantities,
++            QuantityNames,
++            VariableOptions)));
++
++        IsRaw = false;
++
++        RaisePropertyChanged(nameof(IsRaw));
++        RaisePropertyChanged(nameof(HasJoin));
++        Commit();
++    }
++
++    /// <summary>
++    /// 重新拼成那句话，写回参数。
++    /// </summary>
++    /// <remarks>
++    /// 走参数原来的写入通道，撤销和审计因此不用另开一套。
++    /// 加载期间不写：Load 里往集合里塞元素会触发变更事件，
++    /// 那时候写回去等于用刚读出来的东西盖掉自己，还平白往撤销栈里压一条。
++    /// </remarks>
++    private void Commit()
++    {
++        if (_loading)
++        {
++            return;
++        }
++
++        _write(ConditionText.Format(new Condition(_join, Terms.Select(t => t.ToTerm()).ToList())));
++    }
++}
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/ConditionTermViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/ConditionTermViewModel.cs
+new file mode 100644
+index 0000000..2cabc51
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/ConditionTermViewModel.cs
+@@ -0,0 +1,170 @@
++using BioFoundry.Next.Core.Conditions;
++using BioFoundry.Next.Desktop.Mvvm;
++
++namespace BioFoundry.Next.Desktop.ViewModels.Recipe;
++
++/// <summary>判据里的一行：某个量 和 某个值 怎么比。</summary>
++public sealed class ConditionTermViewModel : ObservableObject
++{
++    /// <summary>
++    /// 比较方式的中文说法。<b>下拉里显示这些，不显示符号</b>——
++    /// 「≥」对天天用的人是常识，对一年改两次方法的工程师不是。
++    /// </summary>
++    /// <remarks>
++    /// 顺序必须和 <see cref="ConditionComparison"/> 的成员顺序一一对应，
++    /// 转换靠下标。数组而不是 IReadOnlyList：后者没有 IndexOf。
++    /// </remarks>
++    private static readonly string[] Names =
++        ["不小于", "不大于", "等于", "不等于", "在区间内", "在区间外"];
++
++    public static IReadOnlyList<string> ComparisonNames => Names;
++
++    private readonly IQuantityCatalog _quantities;
++
++    private string _quantityName;
++    private ConditionComparison _comparison;
++    private string _value;
++    private string _secondValue;
++
++    public ConditionTermViewModel(
++        ConditionTerm term,
++        IQuantityCatalog quantities,
++        IReadOnlyList<string> quantityOptions,
++        IReadOnlyList<VariableTokenViewModel> variableOptions)
++    {
++        _quantities = quantities;
++        QuantityOptions = quantityOptions;
++        _quantityName = term.QuantityName;
++        _comparison = term.Comparison;
++        _value = term.Value;
++        _secondValue = term.SecondValue ?? string.Empty;
++
++        // 每一项自带命令，不靠祖先查找——弹出层是独立视觉树，
++        // $parent 走不出去，而绑定失败在 Avalonia 里是静默的。
++        VariableOptions = variableOptions
++            .Select(v => new VariableTokenViewModel(v.Token, new RelayCommand(() => Value = v.Token)))
++            .ToList();
++
++        RemoveCommand = new RelayCommand(() => Removed?.Invoke(this, EventArgs.Empty));
++    }
++
++    public event EventHandler? Changed;
++
++    public event EventHandler? Removed;
++
++    public RelayCommand RemoveCommand { get; }
++
++    public IReadOnlyList<VariableTokenViewModel> VariableOptions { get; }
++
++    public bool HasVariableOptions => VariableOptions.Count > 0;
++
++    /// <summary>
++    /// 挑量的下拉。
++    /// </summary>
++    /// <remarks>
++    /// <b>放在每一项自己身上，不去问祖先。</b>这一行的模板嵌在
++    /// ItemsControl 里，而 <c>$parent[...]</c> 跨不过弹出层和模板边界——
++    /// 更要命的是跨不过去时绑定<b>静默失败</b>：下拉是空的，没有任何报错。
++    /// 这一条在变量胶囊和 MenuFlyout 上已经各踩过一次。
++    /// </remarks>
++    public IReadOnlyList<string> QuantityOptions { get; }
++
++    public IReadOnlyList<string> ComparisonOptions => ComparisonNames;
++
++    public string QuantityName
++    {
++        get => _quantityName;
++        set
++        {
++            if (Set(ref _quantityName, value ?? string.Empty))
++            {
++                RaiseDerived();
++                Changed?.Invoke(this, EventArgs.Empty);
++            }
++        }
++    }
++
++    public string Comparison
++    {
++        get => ComparisonNames[(int)_comparison];
++        set
++        {
++            var index = Array.IndexOf(Names, value ?? string.Empty);
++
++            // 认不出来就什么都不做。IndexOf 找不到返回 −1，
++            // 拿它去转枚举会落到第一个值——把「在区间内」悄悄变成「不小于」，
++            // 而绑定在中间态传一次空值就够触发这件事。
++            if (index < 0 || (ConditionComparison)index == _comparison)
++            {
++                return;
++            }
++
++            _comparison = (ConditionComparison)index;
++
++            RaisePropertyChanged();
++            RaiseDerived();
++            Changed?.Invoke(this, EventArgs.Empty);
++        }
++    }
++
++    public string Value
++    {
++        get => _value;
++        set
++        {
++            if (Set(ref _value, value ?? string.Empty))
++            {
++                Changed?.Invoke(this, EventArgs.Empty);
++            }
++        }
++    }
++
++    public string SecondValue
++    {
++        get => _secondValue;
++        set
++        {
++            if (Set(ref _secondValue, value ?? string.Empty))
++            {
++                Changed?.Invoke(this, EventArgs.Empty);
++            }
++        }
++    }
++
++    /// <summary>区间才有第二个值。</summary>
++    public bool HasSecondValue
++        => _comparison is ConditionComparison.Between or ConditionComparison.Outside;
++
++    /// <summary>单位跟着量走，不让人填——填的和目录里的对不上，校验就成了摆设。</summary>
++    public string? Unit => Quantity?.Unit;
++
++    public bool HasUnit => !string.IsNullOrWhiteSpace(Unit);
++
++    /// <summary>这个量什么时候才有值。分析类的要提醒一句。</summary>
++    public string? SourceHint => Quantity?.Source switch
++    {
++        QuantitySource.Analysis => "要先跑过一步分析才有值",
++        QuantitySource.Tally => "调度器自己记的账，不需要设备",
++        _ => null
++    };
++
++    public bool HasSourceHint => SourceHint is not null;
++
++    /// <summary>目录里没有这个量。多半是方法来自装了别的驱动的机器。</summary>
++    public bool IsUnknownQuantity => Quantity is null && !string.IsNullOrWhiteSpace(_quantityName);
++
++    private Quantity? Quantity => _quantities.FindByName(_quantityName);
++
++    public ConditionTerm ToTerm()
++        => new(_quantityName, _comparison, _value, HasSecondValue ? _secondValue : null);
++
++    private void RaiseDerived()
++    {
++        RaisePropertyChanged(nameof(HasSecondValue));
++        RaisePropertyChanged(nameof(Unit));
++        RaisePropertyChanged(nameof(HasUnit));
++        RaisePropertyChanged(nameof(SourceHint));
++        RaisePropertyChanged(nameof(HasSourceHint));
++        RaisePropertyChanged(nameof(IsUnknownQuantity));
++    }
++}
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeViewModel.cs
+index 203a1cf..4faf71b 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeViewModel.cs
+@@ -1,4 +1,5 @@
+ using System.Collections.ObjectModel;
++using BioFoundry.Next.Core.Conditions;
+ using BioFoundry.Next.Core.Processes;
+ using BioFoundry.Next.Core.Recipes;
+ using BioFoundry.Next.Core.Session;
+@@ -31,6 +32,7 @@ public sealed class RecipeViewModel : ObservableObject
+ {
+     private readonly IWorkcellSession _session;
+     private readonly IProcessOperationCatalog _operations;
++    private readonly IQuantityCatalog _quantities = new BuiltInQuantityCatalog();
+ 
+     private CoreRecipe? _recipe;
+     private RecipeStepViewModel? _selectedStep;
+@@ -692,6 +694,13 @@ public sealed class RecipeViewModel : ObservableObject
+                         RebuildParameters();
+                     }
+                 }));
++
++            // 判据类的参数换成行编辑器。挂在这里而不是构造函数里，
++            // 是因为编辑器要拿这一行的读写通道，那两个委托到这一步才凑齐。
++            if (parameter.Kind == ValueKind.Condition)
++            {
++                Parameters[^1].AttachCondition(_quantities);
++            }
+         }
+ 
+         Timings.Add(Duration("目标时长", () => step.Duration, v => step.Duration = v, options,
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/StepParameterViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/StepParameterViewModel.cs
+index 8f3ddd1..909e341 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/StepParameterViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/StepParameterViewModel.cs
+@@ -1,4 +1,5 @@
+ using System.Collections.ObjectModel;
++using BioFoundry.Next.Core.Conditions;
+ using BioFoundry.Next.Core.Values;
+ using BioFoundry.Next.Desktop.Mvvm;
+ 
+@@ -79,10 +80,27 @@ public sealed class StepParameterViewModel : ObservableObject
+ 
+     public bool HasVariableOptions => VariableOptions.Count > 0;
+ 
+-    /// <summary>用下拉选值（候选是死的），还是用输入框（可以写变量）。</summary>
+-    public bool IsChoice => Choices.Count > 0;
++    /// <summary>判据类的参数，用专门的行编辑器。</summary>
++    public ConditionEditorViewModel? Condition { get; private set; }
++
++    public bool IsCondition => Condition is not null;
+ 
+-    public bool IsFreeText => !IsChoice;
++    /// <summary>用下拉选值（候选是死的），还是用输入框（可以写变量）。</summary>
++    public bool IsChoice => !IsCondition && Choices.Count > 0;
++
++    public bool IsFreeText => !IsCondition && !IsChoice;
++
++    /// <summary>
++    /// 挂上判据编辑器。
++    /// </summary>
++    /// <remarks>
++    /// 构造之后再挂，是因为编辑器要拿这一行的读写通道，
++    /// 而那两个委托在构造函数里才凑齐。走同一个通道的好处是
++    /// 撤销、合并、审计一行都不用改——判据在模型那边仍然只是一个字符串。
++    /// </remarks>
++    public void AttachCondition(IQuantityCatalog quantities)
++        => Condition = new ConditionEditorViewModel(
++            quantities, VariableOptions.ToList(), _read, v => Value = v);
+ 
+     public string Value
+     {
+@@ -112,6 +130,11 @@ public sealed class StepParameterViewModel : ObservableObject
+         RaisePropertyChanged(nameof(Value));
+         RaisePropertyChanged(nameof(IsEmpty));
+         RaisePropertyChanged(nameof(IsMissingRequired));
++
++        // 判据编辑器拿的是拆开之后的结构，值被别的路径改了（撤销、换步骤）
++        // 就得整个重读——不重读的话，撤销之后屏幕上还是撤销前那几行，
++        // 而下一次改动会以那几行为准，把刚撤销掉的判据写回去。
++        Condition?.Reload();
+     }
+ }
+ 
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
+index 3414349..0f56ba0 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
+@@ -312,6 +312,9 @@
+                                          IsVisible="{Binding IsFreeText}"
+                                          Text="{Binding Value}"
+                                          Watermark="值，或 {变量}" />
++                                <TextBlock Grid.Column="1" Classes="note" VerticalAlignment="Center"
++                                           IsVisible="{Binding IsCondition}"
++                                           Text="在下面按量和比较方式填" />
+ 
+                                 <TextBlock Grid.Column="2" Text="{Binding Unit}" Classes="unit"
+                                            IsVisible="{Binding HasUnit}" />
+@@ -336,8 +339,76 @@
+                                 </Button>
+                               </Grid>
+ 
++                              <!--
++                                判据编辑器。<b>整块另起一行，不挤在参数行里</b>——
++                                一条判据可能有两三项、每项四五个格子，
++                                塞回那一行会把值挤成十几个像素宽。
++
++                                量的下拉绑的是每一项自己的 QuantityOptions，不去问祖先：
++                                $parent 跨不过模板边界，而跨不过去时绑定<b>静默失败</b>——
++                                下拉是空的，却没有任何报错。
++                                这一条在变量胶囊和 MenuFlyout 上已经各踩过一次。
++                              -->
++                              <StackPanel Margin="85,2,0,0" Spacing="4"
++                                          IsVisible="{Binding IsCondition}"
++                                          DataContext="{Binding Condition}">
++
++                                <StackPanel Spacing="3" IsVisible="{Binding IsRaw}">
++                                  <TextBox Classes="formInput" Width="330" Text="{Binding RawText}" />
++                                  <TextBlock Classes="note" TextWrapping="Wrap" MaxWidth="330"
++                                             Text="这条判据本机看不懂，原样留着交给驱动。想改成结构化的，点下面「加一项」" />
++                                </StackPanel>
++
++                                <ItemsControl ItemsSource="{Binding Terms}">
++                                  <ItemsControl.ItemTemplate>
++                                    <DataTemplate>
++                                      <StackPanel Spacing="2" Margin="0,0,0,3">
++                                        <StackPanel Orientation="Horizontal" Spacing="6">
++                                          <ComboBox Classes="pick" Width="118"
++                                                    ItemsSource="{Binding QuantityOptions}"
++                                                    SelectedItem="{Binding QuantityName}" />
++                                          <ComboBox Classes="pick" Width="88"
++                                                    ItemsSource="{Binding ComparisonOptions}"
++                                                    SelectedItem="{Binding Comparison}" />
++                                          <TextBox Classes="formInput" Width="82"
++                                                   Text="{Binding Value}" Watermark="值 / {变量}" />
++                                          <TextBlock Text="~" Classes="unit"
++                                                     IsVisible="{Binding HasSecondValue}" />
++                                          <TextBox Classes="formInput" Width="82"
++                                                   IsVisible="{Binding HasSecondValue}"
++                                                   Text="{Binding SecondValue}" Watermark="上限" />
++                                          <TextBlock Text="{Binding Unit}" Classes="unit"
++                                                     IsVisible="{Binding HasUnit}" />
++                                          <Button Classes="std small" Content="×"
++                                                  Command="{Binding RemoveCommand}"
++                                                  ToolTip.Tip="删掉这一项" />
++                                        </StackPanel>
++                                        <TextBlock Classes="note" Text="{Binding SourceHint}"
++                                                   IsVisible="{Binding HasSourceHint}" />
++                                        <TextBlock Classes="note error" IsVisible="{Binding IsUnknownQuantity}"
++                                                   Text="本机的量目录里没有这个量。要等对应驱动接进来才报得出" />
++                                      </StackPanel>
++                                    </DataTemplate>
++                                  </ItemsControl.ItemTemplate>
++                                </ItemsControl>
++
++                                <StackPanel Orientation="Horizontal" Spacing="7">
++                                  <Button Classes="std small" Content="＋ 加一项"
++                                          Command="{Binding AddTermCommand}" />
++                                  <Border Classes="vdiv" IsVisible="{Binding HasJoin}" />
++                                  <Button Classes="seg" Content="全部满足"
++                                          Classes.on="{Binding IsAll}"
++                                          IsVisible="{Binding HasJoin}"
++                                          Command="{Binding UseAllCommand}" />
++                                  <Button Classes="seg" Content="任一满足"
++                                          Classes.on="{Binding IsAny}"
++                                          IsVisible="{Binding HasJoin}"
++                                          Command="{Binding UseAnyCommand}" />
++                                </StackPanel>
++                              </StackPanel>
++
+                               <TextBlock Text="{Binding Note}" Classes="note" TextWrapping="Wrap"
+-                                         MaxWidth="290" Margin="76,0,0,0"
++                                         MaxWidth="290" Margin="85,0,0,0"
+                                          IsVisible="{Binding HasNote}" />
+                             </StackPanel>
+                           </DataTemplate>
+-- 
+2.43.0
+

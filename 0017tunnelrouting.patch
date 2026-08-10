@@ -1,0 +1,273 @@
+From fd408dadfdba239ed559890cf1e111016a8efd48 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 9 Aug 2026 07:07:04 +0000
+Subject: [PATCH] =?UTF-8?q?=E4=BF=AE=E6=8B=96=E6=8B=BD=E4=B8=8E=E6=97=8B?=
+ =?UTF-8?q?=E8=BD=AC=E5=AE=8C=E5=85=A8=E6=B2=A1=E5=8F=8D=E5=BA=94=EF=BC=9A?=
+ =?UTF-8?q?=E6=94=B9=E7=94=A8=E9=9A=A7=E9=81=93=E8=B7=AF=E7=94=B1?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+反馈：拖拽放置、台面内拖动、旋转手柄三个功能都没生效。
+
+三个是同一个根因。Avalonia 的 Button 会处理 PointerPressed 并把
+e.Handled 置为 true，而 XAML 里写 PointerPressed="..." 注册的处理器
+默认 handledEventsToo:false——事件被按钮吃掉后根本传不到处理器。
+
+仪器库项和台面上的仪器都是 Button：
+- OnLibraryPointerPressed 从未触发 → 拖拽候选没设 → 库拖放失效
+- OnDeckPointerPressed 从未触发 → 拖动和旋转都失效
+
+改成在 code-behind 用 AddHandler + RoutingStrategies.Tunnel 注册：
+隧道路由从根往下传，在按钮拿到事件之前先经过这里。
+XAML 里那些不生效的事件属性一并删掉，避免留下"看起来接了其实没接"的代码。
+
+两处刻意不置 Handled：
+- 仪器库按下时不置，点击放置要照常工作
+- 仪器按下时不置，按钮仍可获得焦点，键盘操作不受影响
+旋转手柄按下时置 Handled，否则底下的仪器会同时进入拖动。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../Views/Layout/LayoutView.axaml             |  12 +-
+ .../Views/Layout/LayoutView.axaml.cs          | 107 +++++++++++-------
+ 2 files changed, 68 insertions(+), 51 deletions(-)
+
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
+index 13d527a..df352d1 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
+@@ -16,15 +16,12 @@
+             Background="{StaticResource Library.Background}"
+             BorderBrush="{StaticResource Panel.Border}" BorderThickness="0,0,1,0">
+       <ScrollViewer>
+-        <ItemsControl ItemsSource="{Binding Library}" Margin="0,6,0,40">
++        <ItemsControl x:Name="LibraryList" ItemsSource="{Binding Library}" Margin="0,6,0,40">
+           <ItemsControl.ItemTemplate>
+             <DataTemplate>
+               <!-- 拖到台面上放到落点；直接点一下则放到台面中心。设计稿 .lib-item{cursor:grab} -->
+               <Button Classes="libItem" Command="{Binding PlaceCommand}"
+-                      ToolTip.Tip="{Binding ToolTipText}"
+-                      PointerPressed="OnLibraryPointerPressed"
+-                      PointerMoved="OnLibraryPointerMoved"
+-                      PointerReleased="OnLibraryPointerReleased">
++                      ToolTip.Tip="{Binding ToolTipText}">
+                 <StackPanel Width="88">
+                   <Border Classes="libThumb">
+                     <Image Width="76" Height="44"
+@@ -53,10 +50,7 @@
+           判断点中了仪器、旋转手柄还是空白。这样不用和仪器按钮自身的点击处理抢事件，
+           也不用把仪器换成 Border（换了就丢掉键盘焦点和无障碍支持）。
+         -->
+-        <Panel x:Name="DeckSurface" Background="Transparent"
+-               PointerPressed="OnDeckPointerPressed"
+-               PointerMoved="OnDeckPointerMoved"
+-               PointerReleased="OnDeckPointerReleased">
++        <Panel x:Name="DeckSurface" Background="Transparent">
+           <!-- 台面与外围同为白底，边界用极淡虚线。与设计稿一致：
+                那边 stage 是纯白且不画台面矩形，所以等比留白看不出来。 -->
+           <Border x:Name="DeckBounds" Classes="deck"
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml.cs b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml.cs
+index b25ad29..2ba5dc2 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml.cs
++++ b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml.cs
+@@ -32,21 +32,33 @@ public partial class LayoutView : UserControl
+     // 旋转手柄
+     private PlacedInstrumentViewModel? _rotatingInstrument;
+ 
+-    // 这些视图用的是手写 InitializeComponent，x:Name 不会生成字段，所以用 FindControl 取。
++    // 手写 InitializeComponent 时 x:Name 不会生成字段，统一用 FindControl 取。
+     private readonly Panel _deckSurface;
+     private readonly Border _deckBounds;
++    private readonly ItemsControl _libraryList;
+ 
+     public LayoutView()
+     {
+         InitializeComponent();
+ 
+-        _deckSurface = this.FindControl<Panel>("DeckSurface")
+-                       ?? throw new InvalidOperationException("LayoutView 缺少名为 DeckSurface 的元素");
+-        _deckBounds = this.FindControl<Border>("DeckBounds")
+-                      ?? throw new InvalidOperationException("LayoutView 缺少名为 DeckBounds 的元素");
++        _deckSurface = Require<Panel>("DeckSurface");
++        _deckBounds = Require<Border>("DeckBounds");
++        _libraryList = Require<ItemsControl>("LibraryList");
++
++        // ⚠ 全部用隧道路由，不能用 XAML 的 PointerPressed="..."。
++        //
++        // 仪器库项和台面上的仪器都是 Button，而 Avalonia 的 Button 会处理 PointerPressed
++        // 并把 e.Handled 置为 true。XAML 注册的处理器默认 handledEventsToo:false，
++        // 事件被按钮吃掉后根本传不到这里——拖拽和旋转会完全没反应。
++        // 隧道路由从根往下传，在按钮拿到事件之前就经过这里。
++        _libraryList.AddHandler(PointerPressedEvent, OnLibraryPointerPressed, RoutingStrategies.Tunnel);
++        _libraryList.AddHandler(PointerMovedEvent, OnLibraryPointerMoved, RoutingStrategies.Tunnel);
++        _libraryList.AddHandler(PointerReleasedEvent, OnLibraryPointerReleased, RoutingStrategies.Tunnel);
++
++        _deckSurface.AddHandler(PointerPressedEvent, OnDeckPointerPressed, RoutingStrategies.Tunnel);
++        _deckSurface.AddHandler(PointerMovedEvent, OnDeckPointerMoved, RoutingStrategies.Tunnel);
++        _deckSurface.AddHandler(PointerReleasedEvent, OnDeckPointerReleased, RoutingStrategies.Tunnel);
+ 
+-        // 拖放目标是台面。用 AddHandler 而不是 XAML 附加事件语法，
+-        // 避免不同版本 XAML 附加事件写法的差异。
+         DragDrop.SetAllowDrop(_deckSurface, true);
+         _deckSurface.AddHandler(DragDrop.DragOverEvent, OnDeckDragOver);
+         _deckSurface.AddHandler(DragDrop.DropEvent, OnDeckDrop);
+@@ -54,18 +66,25 @@ public partial class LayoutView : UserControl
+ 
+     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
+ 
++    private T Require<T>(string name) where T : Control
++        => this.FindControl<T>(name)
++           ?? throw new InvalidOperationException($"LayoutView 缺少名为 {name} 的 {typeof(T).Name}");
++
+     private LayoutViewModel? Model => DataContext as LayoutViewModel;
+ 
+     // ==================== 仪器库 → 台面 ====================
+ 
+     private void OnLibraryPointerPressed(object? sender, PointerPressedEventArgs e)
+     {
+-        if (sender is Control { DataContext: InstrumentLibraryItemViewModel item }
+-            && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
++        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+         {
+-            _libraryDragCandidate = item.Definition;
+-            _libraryPressPoint = e.GetPosition(this);
++            return;
+         }
++
++        _libraryDragCandidate = FindDataContext<InstrumentLibraryItemViewModel>(e.Source as Visual)?.Definition;
++        _libraryPressPoint = e.GetPosition(this);
++
++        // 不置 Handled：按钮的点击要照常工作（点一下直接放到台面中心）。
+     }
+ 
+     private async void OnLibraryPointerMoved(object? sender, PointerEventArgs e)
+@@ -124,7 +143,7 @@ public partial class LayoutView : UserControl
+             return;
+         }
+ 
+-        // 落点取相对台面本体的位置，再换算成毫米。
++        // 落点取相对台面本体的位置再换算成毫米。
+         // 以中心对齐：拖动时指针在仪器中间，用左上角对齐会让仪器落下时跳一下。
+         var point = e.GetPosition(_deckBounds);
+         model.PlaceAt(
+@@ -136,16 +155,8 @@ public partial class LayoutView : UserControl
+         e.Handled = true;
+     }
+ 
+-    // ==================== 台面内拖动 ====================
++    // ==================== 台面内拖动与旋转 ====================
+ 
+-    /// <summary>
+-    /// 台面上按下指针。
+-    /// </summary>
+-    /// <remarks>
+-    /// 统一在台面层处理，靠 e.Source 往上找 DataContext 判断点中了谁——
+-    /// 这样不用和仪器按钮自身的点击处理抢事件，也不用把仪器换成 Border
+-    /// （换了就丢掉键盘焦点和无障碍支持）。
+-    /// </remarks>
+     private void OnDeckPointerPressed(object? sender, PointerPressedEventArgs e)
+     {
+         if (Model is not { } model || !e.GetCurrentPoint(_deckBounds).Properties.IsLeftButtonPressed)
+@@ -153,17 +164,22 @@ public partial class LayoutView : UserControl
+             return;
+         }
+ 
+-        // 先看是不是按在旋转手柄上。手柄在仪器之上，要优先判断。
+-        if (FindDataContext<PlacedInstrumentViewModel>(e.Source as Visual, "RotateHandle") is { } rotateTarget)
++        var source = e.Source as Visual;
++
++        // 先判断旋转手柄。它画在仪器之上，必须优先于仪器本身。
++        if (IsWithinNamed(source, "RotateHandle")
++            && FindDataContext<PlacedInstrumentViewModel>(source) is { } rotateTarget)
+         {
+             _rotatingInstrument = rotateTarget;
+             model.Selected = rotateTarget;
+-            e.Pointer.Capture(_deckBounds);
++            e.Pointer.Capture(_deckSurface);
++
++            // 手柄要吃掉事件，否则底下的仪器按钮会同时进入拖动。
+             e.Handled = true;
+             return;
+         }
+ 
+-        if (FindDataContext<PlacedInstrumentViewModel>(e.Source as Visual) is not { } instrument)
++        if (FindDataContext<PlacedInstrumentViewModel>(source) is not { } instrument)
+         {
+             model.Selected = null;
+             return;
+@@ -177,7 +193,9 @@ public partial class LayoutView : UserControl
+         _dragOriginTopInMillimeters = instrument.TopInMillimeters;
+         _dragExceededThreshold = false;
+ 
+-        e.Pointer.Capture(_deckBounds);
++        e.Pointer.Capture(_deckSurface);
++
++        // 不置 Handled：仪器按钮仍可获得焦点，键盘操作不受影响。
+     }
+ 
+     private void OnDeckPointerMoved(object? sender, PointerEventArgs e)
+@@ -191,8 +209,9 @@ public partial class LayoutView : UserControl
+ 
+         if (_rotatingInstrument is { } rotating)
+         {
+-            // 手柄拖到哪，仪器就朝向哪：算指针相对仪器中心的角度。
+-            // 手柄画在正下方，所以 0° 对应指针在中心正下方，故用 atan2(x, y) 而不是 (y, x)。
++            // 手柄指向哪，仪器就朝向哪。
++            // 手柄画在正下方，所以指针在中心正下方时应为 0°；
++            // atan2(dx, -dy)+180 等价于 atan2(-dx, dy)，符合 Avalonia 顺时针为正的约定。
+             var centerX = (rotating.LeftInMillimeters + rotating.WidthInMillimeters / 2) * model.Scale;
+             var centerY = (rotating.TopInMillimeters + rotating.DepthInMillimeters / 2) * model.Scale;
+ 
+@@ -241,29 +260,33 @@ public partial class LayoutView : UserControl
+     private void OnStageSizeChanged(object? sender, SizeChangedEventArgs e)
+         => Model?.SetViewport(e.NewSize.Width, e.NewSize.Height);
+ 
+-    /// <summary>
+-    /// 从命中的元素往上找承载指定类型 DataContext 的祖先。
+-    /// </summary>
+-    /// <param name="requiredName">
+-    /// 传入时要求路径上存在该 Name 的元素，用来区分"点在仪器上"和"点在仪器的旋转手柄上"。
+-    /// </param>
+-    private static T? FindDataContext<T>(Visual? source, string? requiredName = null) where T : class
+-    {
+-        var nameMatched = requiredName is null;
++    // ==================== 视觉树辅助 ====================
+ 
++    /// <summary>从命中的元素往上找承载指定类型 DataContext 的祖先。</summary>
++    private static T? FindDataContext<T>(Visual? source) where T : class
++    {
+         for (var current = source; current is not null; current = current.GetVisualParent())
+         {
+-            if (!nameMatched && current is Control { Name: { } name } && name == requiredName)
++            if (current is Control { DataContext: T match })
+             {
+-                nameMatched = true;
++                return match;
+             }
++        }
++
++        return null;
++    }
+ 
+-            if (nameMatched && current is Control { DataContext: T match })
++    /// <summary>命中的元素是否位于某个指定名字的元素之内。</summary>
++    private static bool IsWithinNamed(Visual? source, string name)
++    {
++        for (var current = source; current is not null; current = current.GetVisualParent())
++        {
++            if (current is Control control && control.Name == name)
+             {
+-                return match;
++                return true;
+             }
+         }
+ 
+-        return null;
++        return false;
+     }
+ }
+-- 
+2.43.0
+

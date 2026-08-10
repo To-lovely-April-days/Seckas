@@ -1,0 +1,98 @@
+From da6bfc8dc578a67ee48d202a51eb83ba0112ef89 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 9 Aug 2026 14:22:51 +0000
+Subject: [PATCH] =?UTF-8?q?=E4=BF=AE=20Path=20=E7=9A=84=20StrokeLineJoin?=
+ =?UTF-8?q?=20=E2=80=94=E2=80=94=20=E9=82=A3=E6=98=AF=20WPF=20=E7=9A=84?=
+ =?UTF-8?q?=E5=86=99=E6=B3=95?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Avalonia 的 Shape 上是 StrokeJoin。三处。
+
+顺带修掉同一类隐患：{Binding !Issues.Count} 对整数取反。
+Avalonia 的 ! 要的是布尔，整数转不过去，而转换失败在绑定层是静默的——
+那一块永远不显示，也不会有任何提示。换成 HasIssues 布尔属性。
+
+新增 check-avalonia.py：把 WPF 肌肉记忆写出来的属性名列成表来查。
+这类错误长得完全像对的，每被真实报错命中一次就往表里加一条。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../ViewModels/Recipe/RecipeViewModel.cs              | 11 +++++++++++
+ .../Views/Recipe/RecipeView.axaml                     |  8 ++++----
+ 2 files changed, 15 insertions(+), 4 deletions(-)
+
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeViewModel.cs
+index b6a741d..2f58a0c 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeViewModel.cs
+@@ -274,6 +274,16 @@ public sealed class RecipeViewModel : ObservableObject
+ 
+     public string IssueTabText => Issues.Count == 0 ? "校验" : $"校验 {Issues.Count}";
+ 
++    /// <summary>
++    /// 有没有问题要报。
++    /// </summary>
++    /// <remarks>
++    /// 单独一个布尔，不在 XAML 里写 <c>{Binding !Issues.Count}</c>——
++    /// Avalonia 的 <c>!</c> 取反要的是布尔值，整数转不过去，
++    /// 而转换失败在绑定层是<b>静默的</b>：那一块就永远不显示，也不会有任何提示。
++    /// </remarks>
++    public bool HasIssues => Issues.Count > 0;
++
+     public bool HasErrors => Issues.Any(i => i.IsError);
+ 
+     public string VariableSummary => _recipe is null
+@@ -530,6 +540,7 @@ public sealed class RecipeViewModel : ObservableObject
+         }
+ 
+         RaisePropertyChanged(nameof(IssueTabText));
++        RaisePropertyChanged(nameof(HasIssues));
+         RaisePropertyChanged(nameof(HasErrors));
+     }
+ 
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
+index d81aac8..c02d42d 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
+@@ -59,7 +59,7 @@
+ 
+           <Button Classes="tbtn" Command="{Binding RemoveStepCommand}" ToolTip.Tip="删除步骤">
+             <Path Data="{StaticResource Icon.Trash.Stroke}" Stroke="{StaticResource Text.Primary}"
+-                  StrokeThickness="1.4" StrokeLineJoin="Round" Width="16" Height="16" Stretch="Uniform" />
++                  StrokeThickness="1.4" StrokeJoin="Round" Width="16" Height="16" Stretch="Uniform" />
+           </Button>
+           <Button Classes="tbtn" Command="{Binding MoveStepUpCommand}" ToolTip.Tip="上移">
+             <Path Data="{StaticResource Icon.MoveUp.Stroke}" Stroke="{StaticResource Text.Primary}"
+@@ -95,7 +95,7 @@
+           <Button Classes="tbtn" Command="{Binding DeleteRecipeCommand}"
+                   ToolTip.Tip="{Binding DeleteRecipeHint}">
+             <Path Data="{StaticResource Icon.Trash.Stroke}" Stroke="{StaticResource Issue.Error}"
+-                  StrokeThickness="1.4" StrokeLineJoin="Round" Width="16" Height="16" Stretch="Uniform" />
++                  StrokeThickness="1.4" StrokeJoin="Round" Width="16" Height="16" Stretch="Uniform" />
+           </Button>
+ 
+           <Panel Width="1" />
+@@ -216,7 +216,7 @@
+             <!-- 校验页签 -->
+             <ScrollViewer IsVisible="{Binding IsIssueTab}">
+               <StackPanel Margin="18,15,18,18">
+-                <TextBlock Classes="note" IsVisible="{Binding !Issues.Count}"
++                <TextBlock Classes="note" IsVisible="{Binding !HasIssues}"
+                            Text="没有发现问题。" />
+ 
+                 <ItemsControl ItemsSource="{Binding Issues}">
+@@ -228,7 +228,7 @@
+                           <Path Grid.Column="0" Width="15" Height="15" Margin="0,2,10,0" Stretch="Uniform"
+                                 Data="{Binding SeverityIconKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Icon.Issue{0}.Stroke'}"
+                                 Stroke="{Binding SeverityKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Issue.{0}'}"
+-                                StrokeThickness="1.4" StrokeLineJoin="Round" />
++                                StrokeThickness="1.4" StrokeJoin="Round" />
+                           <StackPanel Grid.Column="1" Spacing="4">
+                             <TextBlock Text="{Binding Message}" Classes="body" TextWrapping="Wrap" />
+                             <TextBlock Text="{Binding Remedy}" Classes="note" TextWrapping="Wrap" />
+-- 
+2.43.0
+

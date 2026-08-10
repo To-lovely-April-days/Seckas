@@ -1,0 +1,774 @@
+From ea474c196b9443a40fbfb5474b6e3d82d4bc7e09 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 9 Aug 2026 14:58:14 +0000
+Subject: [PATCH] =?UTF-8?q?=E9=85=8D=E6=96=B9=E9=A1=B5=E5=AF=B9=E9=BD=90?=
+ =?UTF-8?q?=E5=8E=9F=E5=9E=8B=E7=BB=86=E8=8A=82?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+一处真 bug + 三处还原不到位。
+
+【空状态没居中】DockPanel 只让最后一个子元素填满剩余空间，其余一律按 Dock
+停靠，而默认的 Dock 是 Left。我把空状态 Panel 放在了 ScrollViewer 前面，
+于是它被靠左停靠、只占自己那点宽度 —— 于是"居中"的提示出现在左边三分之一处。
+改成空状态与步骤表包在同一个 Panel 里，作为 DockPanel 的最后一个子元素。
+
+【宏任务库】补上。原型里那是一份写死的名单，落到我们的模型上，
+一段"可以被别人调用的成套操作"就是一份配方，没有第二种东西——
+所以宏任务库 = 本方法里其它的配方，点一下插一步「运行过程」去调用。
+当前正在编的那一份不列出来：配方调用自己是无限递归，
+而它要到展开时才炸，那时候批次已经建好了。
+
+【底部面板】改成原型 .fs 的形态：带图例的分区并排流式排布，图例压在边框上。
+分成三区——这一步（能力/超时后果/说明）、参数、时序。
+参数与时序分开不是排版偏好："加多少料"和"多久加完"是两类不同的约束，
+摆在一起填，人会把它们当成一回事。
+页签标题跟着动词走（「置换惰性气氛」而不是笼统的「参数」），同原型。
+
+【工具条】预览开关推到右侧；按钮按原型 .tb.sm 收到 27。
+分组栏计数右对齐；动词卡说明限两行定高，卡片不再被文字撑开。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../Themes/Controls.axaml                     |  38 +-
+ .../ViewModels/Recipe/RecipeViewModel.cs      | 112 ++++-
+ .../Views/Recipe/RecipeView.axaml             | 404 +++++++++++-------
+ 3 files changed, 386 insertions(+), 168 deletions(-)
+
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+index cf5a965..adfaed9 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+@@ -643,8 +643,8 @@
+ 
+   <!-- ============ 圆形工具钮 (.tbtn) ============ -->
+   <Style Selector="Button.tbtn">
+-    <Setter Property="Width" Value="28" />
+-    <Setter Property="Height" Value="28" />
++    <Setter Property="Width" Value="27" />
++    <Setter Property="Height" Value="27" />
+     <Setter Property="Padding" Value="0" />
+     <Setter Property="CornerRadius" Value="14" />
+     <Setter Property="BorderThickness" Value="1.6" />
+@@ -978,6 +978,7 @@
+     <Setter Property="FontSize" Value="{StaticResource Font.Size.Micro}" />
+     <Setter Property="Foreground" Value="{StaticResource Text.Tertiary}" />
+     <Setter Property="VerticalAlignment" Value="Center" />
++    <Setter Property="HorizontalAlignment" Value="Right" />
+   </Style>
+ 
+   <!-- 动词库卡片 .tk。三列排布靠固定宽度，不用 UniformGrid——
+@@ -1018,6 +1019,9 @@
+ 
+   <Style Selector="TextBlock.taskCaption">
+     <Setter Property="FontSize" Value="10" />
++    <Setter Property="LineHeight" Value="13" />
++    <Setter Property="MaxLines" Value="2" />
++    <Setter Property="Height" Value="26" />
+     <Setter Property="Foreground" Value="{StaticResource Text.Secondary}" />
+     <Setter Property="TextAlignment" Value="Center" />
+     <Setter Property="TextWrapping" Value="Wrap" />
+@@ -1097,13 +1101,39 @@
+     <Setter Property="Foreground" Value="{StaticResource Tab.ActiveForeground}" />
+   </Style>
+ 
+-  <!-- 分区框 .fs -->
++  <!--
++    分区框 .fs：图例压在边框上（原型 .fs > .lg 是 top:-8px 的绝对定位）。
++    外层 Grid 上留 8 的上边距给图例，边框本身从 8 开始画，
++    图例贴顶并用面板底色盖住边框那一段。
++  -->
++  <Style Selector="Grid.fsWrap">
++    <Setter Property="Margin" Value="0,0,13,13" />
++  </Style>
++
+   <Style Selector="Border.fieldset">
++    <Setter Property="Margin" Value="0,8,0,0" />
+     <Setter Property="BorderBrush" Value="{StaticResource Panel.BorderStrong}" />
+     <Setter Property="BorderThickness" Value="1" />
+     <Setter Property="CornerRadius" Value="3" />
+-    <Setter Property="Padding" Value="14,13" />
++    <Setter Property="Padding" Value="14,15,14,12" />
++  </Style>
++
++  <Style Selector="Border.legend">
+     <Setter Property="HorizontalAlignment" Value="Left" />
++    <Setter Property="VerticalAlignment" Value="Top" />
++    <Setter Property="Margin" Value="10,0,0,0" />
++    <Setter Property="Padding" Value="6,0" />
++    <Setter Property="Background" Value="{StaticResource Panel.Surface}" />
++  </Style>
++
++  <Style Selector="Border.legend TextBlock">
++    <Setter Property="FontSize" Value="11.5" />
++    <Setter Property="Foreground" Value="{StaticResource Text.Heading}" />
++  </Style>
++
++  <!-- 表单一行 .f2：标签 76 宽，控件跟在后面 -->
++  <Style Selector="Grid.formRow">
++    <Setter Property="VerticalAlignment" Value="Center" />
+   </Style>
+ 
+   <Style Selector="TextBlock.capability">
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeViewModel.cs
+index 2f58a0c..009c8c4 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeViewModel.cs
+@@ -97,15 +97,40 @@ public sealed class RecipeViewModel : ObservableObject
+     /// <summary>左栏动词库。</summary>
+     public ObservableCollection<TaskLibraryItemViewModel> Tasks { get; } = new();
+ 
++    /// <summary>
++    /// 宏任务库——<b>本方法里其它的配方</b>。点一下插一步「运行过程」去调用它。
++    /// </summary>
++    /// <remarks>
++    /// 原型里这是一份写死的名单（铃木偶联、还原胺化…）。落到我们的模型上，
++    /// 一段"可以被别人调用的成套操作"就是一份配方，没有第二种东西。
++    /// 另造一套宏定义等于让同一件事有两个来源，而两个来源迟早会不一致。
++    ///
++    /// 当前正在编的这一份不列出来：配方调用自己就是无限递归，
++    /// 而它要到展开的时候才炸——那时候批次已经建好了。
++    /// </remarks>
++    public ObservableCollection<MacroLibraryItemViewModel> Macros { get; } = new();
++
++    public bool HasMacros => Macros.Count > 0;
++
+     /// <summary>中间的步骤表。</summary>
+     public ObservableCollection<RecipeStepViewModel> Steps { get; } = new();
+ 
+     /// <summary>右栏变量表。</summary>
+     public ObservableCollection<RecipeVariableViewModel> Variables { get; } = new();
+ 
+-    /// <summary>底部「参数」页签的内容。</summary>
++    /// <summary>底部「参数」分区：动词声明的参数。</summary>
+     public ObservableCollection<StepParameterViewModel> Parameters { get; } = new();
+ 
++    /// <summary>
++    /// 底部「时序」分区：三个时长。
++    /// </summary>
++    /// <remarks>
++    /// 和参数分开成两个分区，照原型 <c>.fs</c> 的做法——
++    /// 「加多少料」和「多久加完」是两类不同的约束：前者是化学配比，
++    /// 后者决定调度器能不能把这一步排进去。摆在一起填，人会把它们当成一回事。
++    /// </remarks>
++    public ObservableCollection<StepParameterViewModel> Timings { get; } = new();
++
+     /// <summary>底部「校验」页签的内容。</summary>
+     public ObservableCollection<RecipeIssueViewModel> Issues { get; } = new();
+ 
+@@ -170,6 +195,7 @@ public sealed class RecipeViewModel : ObservableObject
+             }
+ 
+             RaisePropertyChanged(nameof(HasSelectedStep));
++            RaisePropertyChanged(nameof(ParameterTabText));
+             RaisePropertyChanged(nameof(SelectedStepTitle));
+             RaisePropertyChanged(nameof(SelectedStepNote));
+             RaisePropertyChanged(nameof(SelectedCapability));
+@@ -270,6 +296,15 @@ public sealed class RecipeViewModel : ObservableObject
+ 
+     public bool IsParameterTab => PanelTab == 0;
+ 
++    /// <summary>
++    /// 参数页签的标题。
++    /// </summary>
++    /// <remarks>
++    /// 原型上这里写的是动词名（「固体加料」），不是笼统的「参数」。
++    /// 页签写着当前在编哪一步，比写「参数」多给一条信息，而且不占额外的地方。
++    /// </remarks>
++    public string ParameterTabText => _selectedStep?.OperationName ?? "参数";
++
+     public bool IsIssueTab => PanelTab == 1;
+ 
+     public string IssueTabText => Issues.Count == 0 ? "校验" : $"校验 {Issues.Count}";
+@@ -394,6 +429,8 @@ public sealed class RecipeViewModel : ObservableObject
+         RefreshSteps();
+         SelectedStep = Steps.FirstOrDefault();
+ 
++        RebuildMacros();
++
+         RaisePropertyChanged(nameof(HasRecipe));
+         RaisePropertyChanged(nameof(IsEmpty));
+         RaisePropertyChanged(nameof(VariableSummary));
+@@ -401,6 +438,42 @@ public sealed class RecipeViewModel : ObservableObject
+         RaiseCommandStates();
+     }
+ 
++    /// <summary>宏任务库 = 本方法里除当前配方之外的全部配方。</summary>
++    private void RebuildMacros()
++    {
++        Macros.Clear();
++
++        if (_session.Program is { } program)
++        {
++            foreach (var other in program.Recipes.Where(r => r != _recipe))
++            {
++                var captured = other;
++                Macros.Add(new MacroLibraryItemViewModel(
++                    captured, new RelayCommand(() => AddMacro(captured))));
++            }
++        }
++
++        RaisePropertyChanged(nameof(HasMacros));
++    }
++
++    /// <summary>插一步「运行过程」，过程名填成被调用配方的名字。</summary>
++    private void AddMacro(CoreRecipe called)
++    {
++        if (_operations.Find(MacroOperationId) is not { } operation)
++        {
++            AppLog.Warn($"动词目录里没有 {MacroOperationId}，宏任务插不进去");
++            return;
++        }
++
++        AddStep(operation, step =>
++        {
++            step.SetArgument("过程名", called.Name);
++            step.Note = $"调用配方 {called.Name} v{called.Version}";
++        });
++    }
++
++    private const string MacroOperationId = "workflow.run-procedure";
++
+     /// <summary>重算每一步的参数列。变量改了、预览开关变了、值改了都要走这里。</summary>
+     private void RefreshSteps()
+     {
+@@ -435,9 +508,11 @@ public sealed class RecipeViewModel : ObservableObject
+     private void RebuildParameters()
+     {
+         Parameters.Clear();
++        Timings.Clear();
+ 
+         if (_selectedStep is not { } view || view.Operation is not { } operation)
+         {
++            RaisePropertyChanged(nameof(HasParameters));
+             return;
+         }
+ 
+@@ -465,14 +540,17 @@ public sealed class RecipeViewModel : ObservableObject
+                 }));
+         }
+ 
+-        // 三个时长不是参数声明的一部分，但它们决定这一步占多久，
+-        // 必须和参数摆在一起填。分开放会让人以为时长是可选的。
+-        Parameters.Add(Duration("目标时长", () => step.Duration, v => step.Duration = v, options,
++        Timings.Add(Duration("目标时长", () => step.Duration, v => step.Duration = v, options,
+             "整段可以是一个变量，例如 {滴加时间}"));
+-        Parameters.Add(Duration("时长下限", () => step.MinimumDuration, v => step.MinimumDuration = v, options, null));
+-        Parameters.Add(Duration("时长上限", () => step.MaximumDuration, v => step.MaximumDuration = v, options, null));
++        Timings.Add(Duration("时长下限", () => step.MinimumDuration, v => step.MinimumDuration = v, options, null));
++        Timings.Add(Duration("时长上限", () => step.MaximumDuration, v => step.MaximumDuration = v, options, null));
++
++        RaisePropertyChanged(nameof(HasParameters));
+     }
+ 
++    /// <summary>这个动词有要填的参数。没有的话那一块分区整个不显示，而不是留一个空框。</summary>
++    public bool HasParameters => Parameters.Count > 0;
++
+     private StepParameterViewModel Duration(
+         string label, Func<string> read, Action<string> write, IReadOnlyList<string> options, string? note)
+         => new(label, label, ValueKind.Duration, null, false, note,
+@@ -684,7 +762,7 @@ public sealed class RecipeViewModel : ObservableObject
+         }
+     }
+ 
+-    private void AddStep(ProcessOperation operation)
++    private void AddStep(ProcessOperation operation, Action<CoreRecipeStep>? customize = null)
+     {
+         if (_recipe is not { } recipe)
+         {
+@@ -704,6 +782,8 @@ public sealed class RecipeViewModel : ObservableObject
+             step.SetArgument(parameter.Key, parameter.DefaultValue!);
+         }
+ 
++        customize?.Invoke(step);
++
+         var at = _selectedStep is null ? recipe.Steps.Count : recipe.Steps.IndexOf(_selectedStep.Model) + 1;
+         recipe.Steps.Insert(at, step);
+ 
+@@ -911,3 +991,21 @@ public sealed class RecipeSummaryViewModel
+         _ => Model.Status.ToString()
+     };
+ }
++
++/// <summary>宏任务库里的一项：本方法里另一份配方。</summary>
++public sealed class MacroLibraryItemViewModel
++{
++    public MacroLibraryItemViewModel(CoreRecipe recipe, RelayCommand addCommand)
++    {
++        Recipe = recipe;
++        AddCommand = addCommand;
++    }
++
++    public CoreRecipe Recipe { get; }
++
++    public string DisplayName => Recipe.Name;
++
++    public string Tooltip => $"{Recipe.Name} v{Recipe.Version}\n插一步「运行过程」调用它";
++
++    public RelayCommand AddCommand { get; }
++}
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
+index a073292..4937a05 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
+@@ -18,11 +18,43 @@
+     <Border Grid.Column="0" Background="{StaticResource Library.Background}"
+             BorderBrush="{StaticResource Panel.Border}" BorderThickness="0,0,1,0">
+       <DockPanel>
++
++        <!-- 宏任务库停在底部，和原型一样：常用动词在上，成套操作在下 -->
++        <StackPanel DockPanel.Dock="Bottom" IsVisible="{Binding HasMacros}">
++          <Border Classes="groupBar">
++            <Grid ColumnDefinitions="*,Auto">
++              <TextBlock Grid.Column="0" Text="宏任务库" Classes="groupTitle" />
++              <TextBlock Grid.Column="1" Text="{Binding Macros.Count}" Classes="groupCount" />
++            </Grid>
++          </Border>
++          <ScrollViewer MaxHeight="220" HorizontalScrollBarVisibility="Disabled">
++            <ItemsControl ItemsSource="{Binding Macros}" Margin="6,6,6,10">
++              <ItemsControl.ItemsPanel>
++                <ItemsPanelTemplate>
++                  <UniformGrid Columns="3" />
++                </ItemsPanelTemplate>
++              </ItemsControl.ItemsPanel>
++              <ItemsControl.ItemTemplate>
++                <DataTemplate>
++                  <Button Classes="taskCard" Command="{Binding AddCommand}"
++                          ToolTip.Tip="{Binding Tooltip}">
++                    <StackPanel>
++                      <Image Width="27" Height="27" HorizontalAlignment="Center"
++                             Source="{StaticResource TaskIcon.Macro}" />
++                      <TextBlock Text="{Binding DisplayName}" Classes="taskCaption" />
++                    </StackPanel>
++                  </Button>
++                </DataTemplate>
++              </ItemsControl.ItemTemplate>
++            </ItemsControl>
++          </ScrollViewer>
++        </StackPanel>
++
+         <Border DockPanel.Dock="Top" Classes="groupBar">
+-          <StackPanel Orientation="Horizontal" Spacing="9">
+-            <TextBlock Text="SOP 动词库" Classes="groupTitle" />
+-            <TextBlock Text="{Binding Tasks.Count}" Classes="groupCount" />
+-          </StackPanel>
++          <Grid ColumnDefinitions="*,Auto">
++            <TextBlock Grid.Column="0" Text="SOP 动词库" Classes="groupTitle" />
++            <TextBlock Grid.Column="1" Text="{Binding Tasks.Count}" Classes="groupCount" />
++          </Grid>
+         </Border>
+ 
+         <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+@@ -56,7 +88,8 @@
+       <!-- 工具条 .pbar -->
+       <Border DockPanel.Dock="Top" Height="44" Background="{StaticResource Panel.Surface}"
+               BorderBrush="{StaticResource Panel.Border}" BorderThickness="0,0,0,1">
+-        <StackPanel Orientation="Horizontal" Spacing="7" Margin="12,0" VerticalAlignment="Center">
++        <Grid ColumnDefinitions="Auto,*,Auto" Margin="12,0">
++        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+ 
+           <Button Classes="tbtn" Command="{Binding RemoveStepCommand}" ToolTip.Tip="删除步骤">
+             <Path Data="{StaticResource Icon.Trash.Stroke}" Stroke="{StaticResource Text.Primary}"
+@@ -99,12 +132,12 @@
+                   StrokeThickness="1.4" StrokeJoin="Round" Width="16" Height="16" Stretch="Uniform" />
+           </Button>
+ 
+-          <Panel Width="1" />
+-
+-          <CheckBox IsChecked="{Binding PreviewValues}" Classes="std"
+-                    Content="代入默认值预览"
+-                    ToolTip.Tip="关着看的是模板里的引用，开着看的是实际会跑成什么样" />
+         </StackPanel>
++
++        <CheckBox Grid.Column="2" IsChecked="{Binding PreviewValues}" Classes="std"
++                  Content="代入默认值预览"
++                  ToolTip.Tip="关着看的是模板里的引用，开着看的是实际会跑成什么样" />
++        </Grid>
+       </Border>
+ 
+       <!-- 底部面板 .pp -->
+@@ -114,7 +147,8 @@
+           <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Panel.BorderStrong}"
+                   BorderThickness="0,0,0,1" Padding="14,8,14,0">
+             <StackPanel Orientation="Horizontal">
+-              <Button Classes="ptab" Classes.on="{Binding IsParameterTab}" Content="参数"
++              <Button Classes="ptab" Classes.on="{Binding IsParameterTab}"
++                      Content="{Binding ParameterTabText}"
+                       Command="{Binding SelectTabCommand}" CommandParameter="0" />
+               <Button Classes="ptab" Classes.on="{Binding IsIssueTab}"
+                       Content="{Binding IssueTabText}"
+@@ -123,95 +157,144 @@
+           </Border>
+ 
+           <Panel>
+-            <!-- 参数页签 -->
++            <!--
++              参数页签。照原型 .fs：几个带图例的分区并排流式排布，
++              图例压在边框上。这不是装饰——分区把"化学配比"和"时序约束"
++              分开，摆在一起填的话人会把它们当成一回事。
++            -->
+             <ScrollViewer IsVisible="{Binding IsParameterTab}">
+-              <StackPanel Margin="18,15,18,18" Spacing="13">
+-
+-                <Panel IsVisible="{Binding !HasSelectedStep}">
+-                  <TextBlock Text="选中一个步骤，这里显示它要填的参数。" Classes="note" />
+-                </Panel>
+-
+-                <StackPanel IsVisible="{Binding HasSelectedStep}" Spacing="13">
+-
+-                  <!-- 这一步是什么、需要什么能力 -->
+-                  <Border Classes="fieldset">
+-                    <StackPanel Spacing="8">
+-                      <TextBlock Text="{Binding SelectedStepTitle}" Classes="cardTitle" />
+-                      <Grid ColumnDefinitions="86,*">
+-                        <TextBlock Grid.Column="0" Text="所需能力" Classes="formLabel" />
+-                        <TextBlock Grid.Column="1" Text="{Binding SelectedCapability}" Classes="capability" />
+-                      </Grid>
+-                      <TextBlock Classes="note" TextWrapping="Wrap"
+-                                 Text="写能力不写设备型号。写死型号的话，换一台设备方法就得重写。" />
+-                      <Grid ColumnDefinitions="86,*" Margin="0,4,0,0">
+-                        <TextBlock Grid.Column="0" Text="超时后果" Classes="formLabel" />
+-                        <ComboBox Grid.Column="1" Width="230" HorizontalAlignment="Left" Classes="pick"
+-                                  ItemsSource="{Binding ToleranceOptions}"
+-                                  SelectedItem="{Binding SelectedTolerance}" />
+-                      </Grid>
+-                      <Grid ColumnDefinitions="86,*">
+-                        <TextBlock Grid.Column="0" Text="说明" Classes="formLabel" />
+-                        <TextBox Grid.Column="1" Classes="formInput" Width="330" HorizontalAlignment="Left"
+-                                 Text="{Binding SelectedStepNote}"
+-                                 Watermark="给操作和复核的人看的一句话" />
+-                      </Grid>
+-                    </StackPanel>
+-                  </Border>
+-
+-                  <!-- 参数逐项。内容来自动词的参数声明，不是手写表单 -->
+-                  <ItemsControl ItemsSource="{Binding Parameters}">
+-                    <ItemsControl.ItemTemplate>
+-                      <DataTemplate>
+-                        <Grid ColumnDefinitions="120,*" Margin="0,0,0,9">
+-                          <StackPanel Grid.Column="0" Margin="0,4,10,0">
+-                            <TextBlock Text="{Binding DisplayName}" Classes="formLabel"
+-                                       Classes.required="{Binding IsMissingRequired}" />
+-                            <TextBlock Text="必填" Classes="micro" IsVisible="{Binding IsRequired}" />
+-                          </StackPanel>
+-
+-                          <StackPanel Grid.Column="1" Spacing="4">
+-                            <StackPanel Orientation="Horizontal" Spacing="7">
+-                              <!-- 选项类用下拉，其余用输入框（输入框里才能写 {变量}） -->
+-                              <ComboBox Width="180" Classes="pick" IsVisible="{Binding IsChoice}"
+-                                        ItemsSource="{Binding Choices}"
+-                                        SelectedItem="{Binding Value}" />
+-                              <TextBox Width="230" Classes="formInput" IsVisible="{Binding IsFreeText}"
+-                                       Text="{Binding Value}"
+-                                       Watermark="值，或 {变量}" />
+-                              <TextBlock Text="{Binding Unit}" Classes="unit" IsVisible="{Binding HasUnit}" />
+-
+-                              <!-- 「插入变量」不是锦上添花：想让批次能安全地改这一项，
+-                                   唯一的办法就是把它提成变量再引用 -->
+-                              <Button Classes="std small" Content="变量 ▾"
+-                                      IsVisible="{Binding HasVariableOptions}"
+-                                      ToolTip.Tip="用一个配方变量代替固定值。想让批次能安全地改这一项，唯一的办法就是把它提成变量">
+-                                <Button.Flyout>
+-                                  <Flyout Placement="Bottom">
+-                                    <ItemsControl ItemsSource="{Binding VariableOptions}" MaxHeight="260">
+-                                      <ItemsControl.ItemTemplate>
+-                                        <DataTemplate>
+-                                          <Button Classes="std small" HorizontalAlignment="Stretch"
+-                                                  Margin="0,0,0,3"
+-                                                  Content="{Binding Token}"
+-                                                  Command="{Binding Command}" />
+-                                        </DataTemplate>
+-                                      </ItemsControl.ItemTemplate>
+-                                    </ItemsControl>
+-                                  </Flyout>
+-                                </Button.Flyout>
+-                              </Button>
+-                            </StackPanel>
+-
+-                            <TextBlock Text="{Binding Note}" Classes="note" TextWrapping="Wrap"
+-                                       MaxWidth="420" HorizontalAlignment="Left"
+-                                       IsVisible="{Binding HasNote}" />
+-                          </StackPanel>
++              <Panel>
++                <TextBlock IsVisible="{Binding !HasSelectedStep}" Margin="18,15"
++                           Classes="note" Text="选中一个步骤，这里显示它要填的参数。" />
++
++                <WrapPanel IsVisible="{Binding HasSelectedStep}" Margin="18,15,5,18">
++
++                  <!-- 分区：这一步 -->
++                  <Grid Classes="fsWrap">
++                    <Border Classes="fieldset">
++                      <StackPanel Spacing="9" MinWidth="250">
++                        <Grid Classes="formRow" ColumnDefinitions="76,*">
++                          <TextBlock Grid.Column="0" Text="所需能力" Classes="formLabel" />
++                          <TextBlock Grid.Column="1" Text="{Binding SelectedCapability}"
++                                     Classes="capability" />
+                         </Grid>
+-                      </DataTemplate>
+-                    </ItemsControl.ItemTemplate>
+-                  </ItemsControl>
+-                </StackPanel>
+-              </StackPanel>
++                        <TextBlock Classes="note" TextWrapping="Wrap" MaxWidth="250"
++                                   Text="写能力不写设备型号。写死型号的话，换一台设备方法就得重写。" />
++                        <Grid Classes="formRow" ColumnDefinitions="76,*">
++                          <TextBlock Grid.Column="0" Text="超时后果" Classes="formLabel" />
++                          <ComboBox Grid.Column="1" Classes="pick" HorizontalAlignment="Stretch"
++                                    ItemsSource="{Binding ToleranceOptions}"
++                                    SelectedItem="{Binding SelectedTolerance}" />
++                        </Grid>
++                        <Grid Classes="formRow" ColumnDefinitions="76,*">
++                          <TextBlock Grid.Column="0" Text="说明" Classes="formLabel" />
++                          <TextBox Grid.Column="1" Classes="formInput"
++                                   Text="{Binding SelectedStepNote}"
++                                   Watermark="给操作和复核的人看的一句话" />
++                        </Grid>
++                      </StackPanel>
++                    </Border>
++                    <Border Classes="legend"><TextBlock Text="{Binding SelectedStepTitle}" /></Border>
++                  </Grid>
++
++                  <!-- 分区：参数。内容来自动词的参数声明，不是手写表单 -->
++                  <Grid Classes="fsWrap" IsVisible="{Binding HasParameters}">
++                    <Border Classes="fieldset">
++                      <ItemsControl ItemsSource="{Binding Parameters}" MinWidth="290">
++                        <ItemsControl.ItemTemplate>
++                          <DataTemplate>
++                            <StackPanel Margin="0,0,0,9" Spacing="3">
++                              <Grid Classes="formRow" ColumnDefinitions="76,*,Auto,Auto">
++                                <TextBlock Grid.Column="0" Text="{Binding DisplayName}"
++                                           Classes="formLabel"
++                                           Classes.required="{Binding IsMissingRequired}" />
++
++                                <!-- 选项类用下拉，其余用输入框（输入框里才能写 {变量}） -->
++                                <ComboBox Grid.Column="1" Classes="pick" HorizontalAlignment="Stretch"
++                                          IsVisible="{Binding IsChoice}"
++                                          ItemsSource="{Binding Choices}"
++                                          SelectedItem="{Binding Value}" />
++                                <TextBox Grid.Column="1" Classes="formInput"
++                                         IsVisible="{Binding IsFreeText}"
++                                         Text="{Binding Value}"
++                                         Watermark="值，或 {变量}" />
++
++                                <TextBlock Grid.Column="2" Text="{Binding Unit}" Classes="unit"
++                                           Margin="7,0,0,0" IsVisible="{Binding HasUnit}" />
++
++                                <Button Grid.Column="3" Classes="std small" Content="变量 ▾"
++                                        Margin="7,0,0,0"
++                                        IsVisible="{Binding HasVariableOptions}"
++                                        ToolTip.Tip="用一个配方变量代替固定值。想让批次能安全地改这一项，唯一的办法就是把它提成变量">
++                                  <Button.Flyout>
++                                    <Flyout Placement="Bottom">
++                                      <ItemsControl ItemsSource="{Binding VariableOptions}" MaxHeight="260">
++                                        <ItemsControl.ItemTemplate>
++                                          <DataTemplate>
++                                            <Button Classes="std small" HorizontalAlignment="Stretch"
++                                                    Margin="0,0,0,3"
++                                                    Content="{Binding Token}"
++                                                    Command="{Binding Command}" />
++                                          </DataTemplate>
++                                        </ItemsControl.ItemTemplate>
++                                      </ItemsControl>
++                                    </Flyout>
++                                  </Button.Flyout>
++                                </Button>
++                              </Grid>
++
++                              <TextBlock Text="{Binding Note}" Classes="note" TextWrapping="Wrap"
++                                         MaxWidth="290" Margin="76,0,0,0"
++                                         IsVisible="{Binding HasNote}" />
++                            </StackPanel>
++                          </DataTemplate>
++                        </ItemsControl.ItemTemplate>
++                      </ItemsControl>
++                    </Border>
++                    <Border Classes="legend"><TextBlock Text="参数" /></Border>
++                  </Grid>
++
++                  <!-- 分区：时序 -->
++                  <Grid Classes="fsWrap">
++                    <Border Classes="fieldset">
++                      <StackPanel MinWidth="250">
++                        <ItemsControl ItemsSource="{Binding Timings}">
++                          <ItemsControl.ItemTemplate>
++                            <DataTemplate>
++                              <Grid Classes="formRow" ColumnDefinitions="76,*,Auto" Margin="0,0,0,9">
++                                <TextBlock Grid.Column="0" Text="{Binding DisplayName}" Classes="formLabel" />
++                                <TextBox Grid.Column="1" Classes="formInput" Text="{Binding Value}"
++                                         Watermark="30 min / 2 h / {变量}" />
++                                <Button Grid.Column="2" Classes="std small" Content="变量 ▾"
++                                        Margin="7,0,0,0"
++                                        IsVisible="{Binding HasVariableOptions}">
++                                  <Button.Flyout>
++                                    <Flyout Placement="Bottom">
++                                      <ItemsControl ItemsSource="{Binding VariableOptions}" MaxHeight="260">
++                                        <ItemsControl.ItemTemplate>
++                                          <DataTemplate>
++                                            <Button Classes="std small" HorizontalAlignment="Stretch"
++                                                    Margin="0,0,0,3"
++                                                    Content="{Binding Token}"
++                                                    Command="{Binding Command}" />
++                                          </DataTemplate>
++                                        </ItemsControl.ItemTemplate>
++                                      </ItemsControl>
++                                    </Flyout>
++                                  </Button.Flyout>
++                                </Button>
++                              </Grid>
++                            </DataTemplate>
++                          </ItemsControl.ItemTemplate>
++                        </ItemsControl>
++                        <TextBlock Classes="note" TextWrapping="Wrap" MaxWidth="250"
++                                   Text="硬约束的步骤必须填目标时长——不知道要多久，调度器就没法在开跑前预留资源。" />
++                      </StackPanel>
++                    </Border>
++                    <Border Classes="legend"><TextBlock Text="时序" /></Border>
++                  </Grid>
++                </WrapPanel>
++              </Panel>
+             </ScrollViewer>
+ 
+             <!-- 校验页签 -->
+@@ -258,71 +341,78 @@
+         </Grid>
+       </Border>
+ 
+-      <!-- 空状态 -->
+-      <Panel IsVisible="{Binding !HasRecipe}">
+-        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10" MaxWidth="420">
+-          <TextBlock Text="这个方法里还没有配方" Classes="section" HorizontalAlignment="Center" />
++      <!--
++        空状态与步骤表<b>必须包在同一个 Panel 里，并且是 DockPanel 的最后一个子元素</b>。
++        DockPanel 只让最后一个子元素填满剩余空间，其余一律按 Dock 停靠——
++        而默认的 Dock 是 Left。分成两个子元素的话，空状态会被靠左停靠、
++        只占自己那点宽度，于是"居中"的提示出现在左边三分之一处。
++      -->
++      <Panel>
++        <ScrollViewer IsVisible="{Binding HasRecipe}">
++          <ItemsControl ItemsSource="{Binding Steps}">
++            <ItemsControl.ItemTemplate>
++              <DataTemplate>
++                <Button Classes="stepRow" Classes.selected="{Binding IsSelected}"
++                        HorizontalAlignment="Stretch"
++                        Command="{Binding $parent[ItemsControl].DataContext.SelectStepCommand}"
++                        CommandParameter="{Binding}">
++                  <Grid ColumnDefinitions="150,168,*,140">
++
++                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" Margin="11,0">
++                      <Image Width="17" Height="17" VerticalAlignment="Center"
++                             Source="{Binding IconKey, Converter={StaticResource ResourceLookup}, ConverterParameter='TaskIcon.{0}'}" />
++                      <TextBlock Text="{Binding Number}" Classes="stepNo" VerticalAlignment="Center" />
++                      <Ellipse Width="6" Height="6" VerticalAlignment="Center"
++                               Fill="{StaticResource Issue.Error}"
++                               IsVisible="{Binding HasMissingRequired}"
++                               ToolTip.Tip="这一步还有必填参数没填" />
++                    </StackPanel>
++
++                    <TextBlock Grid.Column="1" Text="{Binding OperationName}" Classes="td"
++                               Classes.missing="{Binding IsUnknownOperation}" />
++
++                    <ItemsControl Grid.Column="2" ItemsSource="{Binding Segments}" Margin="11,4">
++                      <ItemsControl.ItemsPanel>
++                        <ItemsPanelTemplate>
++                          <WrapPanel />
++                        </ItemsPanelTemplate>
++                      </ItemsControl.ItemsPanel>
++                      <ItemsControl.ItemTemplate>
++                        <DataTemplate>
++                          <Panel>
++                            <TextBlock Text="{Binding Text}" Classes="segLiteral"
++                                       IsVisible="{Binding IsLiteral}" />
++                            <Border Classes="segChip" IsVisible="{Binding IsChip}"
++                                    Classes.reference="{Binding Kind, Converter={StaticResource IsEqual}, ConverterParameter=Reference}"
++                                    Classes.resolved="{Binding Kind, Converter={StaticResource IsEqual}, ConverterParameter=Resolved}"
++                                    Classes.missing="{Binding Kind, Converter={StaticResource IsEqual}, ConverterParameter=Missing}"
++                                    ToolTip.Tip="{Binding Tooltip}">
++                              <TextBlock Text="{Binding Text}" />
++                            </Border>
++                          </Panel>
++                        </DataTemplate>
++                      </ItemsControl.ItemTemplate>
++                    </ItemsControl>
++
++                    <TextBlock Grid.Column="3" Text="{Binding Note}" Classes="td dim" />
++                  </Grid>
++                </Button>
++              </DataTemplate>
++            </ItemsControl.ItemTemplate>
++          </ItemsControl>
++        </ScrollViewer>
++
++        <StackPanel IsVisible="{Binding !HasRecipe}"
++                    VerticalAlignment="Center" HorizontalAlignment="Center"
++                    Spacing="12" MaxWidth="440">
++          <TextBlock Text="这个方法里还没有配方" Classes="section"
++                     HorizontalAlignment="Center" TextAlignment="Center" />
+           <TextBlock Classes="note" TextWrapping="Wrap" TextAlignment="Center"
+                      Text="配方是带变量的工序模板。建好之后，批次只在你划出的安全区里填值，不会碰到步骤本身。" />
+           <Button Classes="std primary" Content="新建配方" HorizontalAlignment="Center"
+                   Command="{Binding NewRecipeCommand}" />
+         </StackPanel>
+       </Panel>
+-
+-      <!-- 步骤表 .tbody -->
+-      <ScrollViewer IsVisible="{Binding HasRecipe}">
+-        <ItemsControl ItemsSource="{Binding Steps}">
+-          <ItemsControl.ItemTemplate>
+-            <DataTemplate>
+-              <Button Classes="stepRow" Classes.selected="{Binding IsSelected}"
+-                      HorizontalAlignment="Stretch"
+-                      Command="{Binding $parent[ItemsControl].DataContext.SelectStepCommand}"
+-                      CommandParameter="{Binding}">
+-                <Grid ColumnDefinitions="150,168,*,140">
+-
+-                  <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" Margin="11,0">
+-                    <Image Width="17" Height="17" VerticalAlignment="Center"
+-                           Source="{Binding IconKey, Converter={StaticResource ResourceLookup}, ConverterParameter='TaskIcon.{0}'}" />
+-                    <TextBlock Text="{Binding Number}" Classes="stepNo" VerticalAlignment="Center" />
+-                    <Ellipse Width="6" Height="6" VerticalAlignment="Center"
+-                             Fill="{StaticResource Issue.Error}"
+-                             IsVisible="{Binding HasMissingRequired}"
+-                             ToolTip.Tip="这一步还有必填参数没填" />
+-                  </StackPanel>
+-
+-                  <TextBlock Grid.Column="1" Text="{Binding OperationName}" Classes="td"
+-                             Classes.missing="{Binding IsUnknownOperation}" />
+-
+-                  <ItemsControl Grid.Column="2" ItemsSource="{Binding Segments}" Margin="11,4">
+-                    <ItemsControl.ItemsPanel>
+-                      <ItemsPanelTemplate>
+-                        <WrapPanel />
+-                      </ItemsPanelTemplate>
+-                    </ItemsControl.ItemsPanel>
+-                    <ItemsControl.ItemTemplate>
+-                      <DataTemplate>
+-                        <Panel>
+-                          <TextBlock Text="{Binding Text}" Classes="segLiteral"
+-                                     IsVisible="{Binding IsLiteral}" />
+-                          <Border Classes="segChip" IsVisible="{Binding IsChip}"
+-                                  Classes.reference="{Binding Kind, Converter={StaticResource IsEqual}, ConverterParameter=Reference}"
+-                                  Classes.resolved="{Binding Kind, Converter={StaticResource IsEqual}, ConverterParameter=Resolved}"
+-                                  Classes.missing="{Binding Kind, Converter={StaticResource IsEqual}, ConverterParameter=Missing}"
+-                                  ToolTip.Tip="{Binding Tooltip}">
+-                            <TextBlock Text="{Binding Text}" />
+-                          </Border>
+-                        </Panel>
+-                      </DataTemplate>
+-                    </ItemsControl.ItemTemplate>
+-                  </ItemsControl>
+-
+-                  <TextBlock Grid.Column="3" Text="{Binding Note}" Classes="td dim" />
+-                </Grid>
+-              </Button>
+-            </DataTemplate>
+-          </ItemsControl.ItemTemplate>
+-        </ItemsControl>
+-      </ScrollViewer>
+     </DockPanel>
+ 
+     <!-- ═══════════ 右：变量 ═══════════ -->
+-- 
+2.43.0
+

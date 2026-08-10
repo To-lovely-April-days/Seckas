@@ -1,0 +1,291 @@
+From da5ccef917257bd4555d68d5d0af8442c03245f2 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 10 Aug 2026 01:12:01 +0000
+Subject: [PATCH] =?UTF-8?q?=E8=A1=A5=E4=B8=8A=200054=20=E6=BC=8F=E6=8E=89?=
+ =?UTF-8?q?=E7=9A=84=E4=B8=A4=E5=A4=84=EF=BC=9A=E5=AD=98=E7=9B=98=E4=B8=A2?=
+ =?UTF-8?q?=E5=AD=90=E6=AD=A5=E9=AA=A4=E3=80=81=E6=89=B9=E6=AC=A1=E8=B7=B3?=
+ =?UTF-8?q?=E8=BF=87=E6=95=B4=E6=AE=B5=E5=BE=AA=E7=8E=AF?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+自查 0054 时发现的，两处都会安静地丢东西。
+
+一、存盘丢数据。JsonProgramStore 的读写是平铺的，Children 根本没进文件。
+   建好一个重复块、存盘、再打开——块还在，里面的步骤全没了，
+   看起来只是"空块"，谁也不会想到是存盘丢的。这类错没有补救余地。
+   RecipeStepDocument 加 Children，读写都改成递归，成对改：
+   只改一边的后果是单向丢数据，要等用户重开一次文件才发现。
+   老文件没有这个字段，反序列化出来是空表，正好等于平铺的一步。
+
+二、批次跳过整段循环。BatchMaterializer 只遍历顶层，块被当成普通一步
+   加进序列，块里的内容一步都不生成——批次会安静地少做一整段工序，
+   而生成出来的流程看起来一切正常。黑灯运行里这要到第二天看结果才暴露，
+   那时料已经废了。
+
+   固定次数的循环在物化时就展开成 N 遍，和这一层的原则一致：
+   "要看情况"的东西越早消掉越好，排程和运行两层不该知道循环的存在。
+   按条件走的展不开（条件要到运行时才知道），所以报错、不放行——
+   绝不能只加块本身而丢掉块里的内容。
+   次数不是整数、超过 200 轮、空块，各自给一条明确的错。
+
+   代价说清楚：「先判断后做」「先做后判断」「逐个位号」现在编得出来
+   但发布不了批次，会拿到一条明确的错误而不是错误的结果。
+   运行层接进循环之前，这是唯一诚实的做法。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../Batches/BatchMaterializer.cs              | 94 ++++++++++++++++++-
+ .../Programs/JsonProgramStore.cs              | 74 ++++++++++-----
+ .../Programs/ProgramDocument.cs               | 12 +++
+ 3 files changed, 153 insertions(+), 27 deletions(-)
+
+diff --git a/src/next/BioFoundry.Next.Core/Batches/BatchMaterializer.cs b/src/next/BioFoundry.Next.Core/Batches/BatchMaterializer.cs
+index d47892d..9810943 100644
+--- a/src/next/BioFoundry.Next.Core/Batches/BatchMaterializer.cs
++++ b/src/next/BioFoundry.Next.Core/Batches/BatchMaterializer.cs
+@@ -1,3 +1,4 @@
++using System.Globalization;
+ using BioFoundry.Next.Core.Diagnostics;
+ using BioFoundry.Next.Core.Processes;
+ using BioFoundry.Next.Core.Recipes;
+@@ -27,6 +28,9 @@ public sealed record MaterializedBatch(
+ /// </remarks>
+ public static class BatchMaterializer
+ {
++    /// <summary>一个循环最多展开多少轮。理由同 BatchExpander.MaxRows：超了报错，不截断。</summary>
++    private const int MaximumRounds = 200;
++
+     public static MaterializedBatch Materialize(
+         Batch batch, Recipe recipe, IProcessOperationCatalog catalog, Guid processId)
+     {
+@@ -55,7 +59,7 @@ public static class BatchMaterializer
+ 
+             foreach (var template in recipe.Steps)
+             {
+-                sequence.Steps.Add(BuildStep(template, catalog, row, issues));
++                AddSteps(template, sequence, catalog, row, issues);
+             }
+ 
+             process.Sequences.Add(sequence);
+@@ -64,6 +68,94 @@ public static class BatchMaterializer
+         return new MaterializedBatch(process, plan, issues);
+     }
+ 
++    /// <summary>
++    /// 把一步（连同它是块的话，块里的内容）摊进序列。
++    /// </summary>
++    /// <remarks>
++    /// <b>固定次数的循环在这里就展开成 N 遍。</b>和整个物化层的原则一致：
++    /// "要看情况"的东西越早消掉越好，排程和运行两层不该知道循环的存在，
++    /// 它们拿到的就该是一串确定的活。
++    ///
++    /// 按条件走的循环展不开——条件要到运行时才知道——所以<b>报错，不放行</b>。
++    /// 绝不能只把块本身当一步加进去而丢掉块里的内容：那样批次会安静地
++    /// 少做一整段工序，而生成出来的流程看起来一切正常。这种错在黑灯运行里
++    /// 要到第二天看结果时才会暴露，而那时料已经废了。
++    /// </remarks>
++    private static void AddSteps(
++        RecipeStep template,
++        ProcessSequence sequence,
++        IProcessOperationCatalog catalog,
++        BatchRow row,
++        List<BatchIssue> issues)
++    {
++        var operation = catalog.Find(template.OperationId);
++
++        if (operation?.IsContainer != true)
++        {
++            sequence.Steps.Add(BuildStep(template, catalog, row, issues));
++            return;
++        }
++
++        var label = string.IsNullOrWhiteSpace(template.DisplayName)
++            ? operation.DisplayName
++            : template.DisplayName;
++
++        template.Arguments.TryGetValue(RepeatModes.Keys.Mode, out var mode);
++
++        if (!string.Equals(mode, RepeatModes.FixedCount, StringComparison.Ordinal))
++        {
++            issues.Add(new BatchIssue(
++                IssueSeverity.Error,
++                $"「{label}」是按「{(string.IsNullOrWhiteSpace(mode) ? "未选" : mode)}」走的循环，展不成批次",
++                "轮数要到运行时才知道，运行层还没接进来。"
++                    + "先改成「固定次数」，或者把这一段单独做成一份配方",
++                row.Index));
++            return;
++        }
++
++        template.Arguments.TryGetValue(RepeatModes.Keys.Count, out var raw);
++        var text = Resolve(raw ?? string.Empty, row, issues, $"「{label}」的次数");
++
++        if (!int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var rounds))
++        {
++            issues.Add(new BatchIssue(
++                IssueSeverity.Error,
++                $"「{label}」的次数「{text}」不是整数",
++                "填一个整数，或者引用一个批次可覆盖的数值变量",
++                row.Index));
++            return;
++        }
++
++        if (rounds < 1 || rounds > MaximumRounds)
++        {
++            issues.Add(new BatchIssue(
++                IssueSeverity.Error,
++                $"「{label}」要重复 {rounds} 轮",
++                $"轮数得在 1 到 {MaximumRounds} 之间。展开出来的步骤要一条条排进日程，"
++                    + "太多的话这条工序会长时间占住台面",
++                row.Index));
++            return;
++        }
++
++        if (template.Children.Count == 0)
++        {
++            issues.Add(new BatchIssue(
++                IssueSeverity.Warning,
++                $"「{label}」是个空块，重复 {rounds} 轮也什么都不做",
++                "把要重复的步骤放进去，或者删掉这个块",
++                row.Index));
++            return;
++        }
++
++        for (var round = 0; round < rounds; round++)
++        {
++            foreach (var child in template.Children)
++            {
++                AddSteps(child, sequence, catalog, row, issues);
++            }
++        }
++    }
++
+     private static ProcessStep BuildStep(
+         RecipeStep template,
+         IProcessOperationCatalog catalog,
+diff --git a/src/next/BioFoundry.Next.Core/Programs/JsonProgramStore.cs b/src/next/BioFoundry.Next.Core/Programs/JsonProgramStore.cs
+index ec2aa29..3a31acb 100644
+--- a/src/next/BioFoundry.Next.Core/Programs/JsonProgramStore.cs
++++ b/src/next/BioFoundry.Next.Core/Programs/JsonProgramStore.cs
+@@ -240,19 +240,7 @@ public sealed class JsonProgramStore : IProgramStore
+ 
+         foreach (var s in document.Steps)
+         {
+-            recipe.Steps.Add(new RecipeStep(
+-                s.Id == Guid.Empty ? Guid.NewGuid() : s.Id,
+-                s.OperationId)
+-            {
+-                DisplayName = s.DisplayName,
+-                Arguments = s.Arguments,
+-                Duration = s.Duration,
+-                MinimumDuration = s.MinimumDuration,
+-                MaximumDuration = s.MaximumDuration,
+-                Tolerance = DocumentText.ToTolerance(s.Tolerance),
+-                InstrumentId = s.InstrumentId,
+-                Note = s.Note
+-            });
++            recipe.Steps.Add(ReadStep(s));
+         }
+ 
+         // 状态与签名最后恢复，而且走的是专门的恢复入口，不是 Approve()。
+@@ -399,19 +387,7 @@ public sealed class JsonProgramStore : IProgramStore
+             IsRequired = v.IsRequired,
+             Note = v.Note
+         }).ToList(),
+-        Steps = recipe.Steps.Select(s => new RecipeStepDocument
+-        {
+-            Id = s.Id,
+-            OperationId = s.OperationId,
+-            DisplayName = s.DisplayName,
+-            Arguments = Map(s.Arguments),
+-            Duration = s.Duration,
+-            MinimumDuration = s.MinimumDuration,
+-            MaximumDuration = s.MaximumDuration,
+-            Tolerance = DocumentText.From(s.Tolerance),
+-            InstrumentId = s.InstrumentId,
+-            Note = s.Note
+-        }).ToList(),
++        Steps = recipe.Steps.Select(WriteStep).ToList(),
+         Signatures = recipe.Signatures.Select(s => new SignatureDocument
+         {
+             ActorId = s.ActorId,
+@@ -452,6 +428,52 @@ public sealed class JsonProgramStore : IProgramStore
+     };
+ 
+     /// <summary>只读表转成可序列化的字典。键的顺序按名字排——不排的话每次存盘 diff 都是乱的。</summary>
++    /// <summary>
++    /// 读一步，连同块里的子步骤。
++    /// </summary>
++    /// <remarks>
++    /// 读写两边都必须递归，而且必须成对改。只改一边的后果是单向丢数据——
++    /// 存得进读不出，或者读得出存不回，两种都要等到用户重开一次文件才发现。
++    /// </remarks>
++    private static RecipeStep ReadStep(RecipeStepDocument s)
++    {
++        var step = new RecipeStep(
++            s.Id == Guid.Empty ? Guid.NewGuid() : s.Id,
++            s.OperationId)
++        {
++            DisplayName = s.DisplayName,
++            Arguments = s.Arguments,
++            Duration = s.Duration,
++            MinimumDuration = s.MinimumDuration,
++            MaximumDuration = s.MaximumDuration,
++            Tolerance = DocumentText.ToTolerance(s.Tolerance),
++            InstrumentId = s.InstrumentId,
++            Note = s.Note
++        };
++
++        foreach (var child in s.Children)
++        {
++            step.Children.Add(ReadStep(child));
++        }
++
++        return step;
++    }
++
++    private static RecipeStepDocument WriteStep(RecipeStep s) => new()
++    {
++        Id = s.Id,
++        OperationId = s.OperationId,
++        DisplayName = s.DisplayName,
++        Arguments = Map(s.Arguments),
++        Duration = s.Duration,
++        MinimumDuration = s.MinimumDuration,
++        MaximumDuration = s.MaximumDuration,
++        Tolerance = DocumentText.From(s.Tolerance),
++        InstrumentId = s.InstrumentId,
++        Note = s.Note,
++        Children = s.Children.Select(WriteStep).ToList()
++    };
++
+     private static Dictionary<string, string> Map(IReadOnlyDictionary<string, string> map)
+         => map.OrderBy(p => p.Key, StringComparer.Ordinal)
+             .ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
+diff --git a/src/next/BioFoundry.Next.Core/Programs/ProgramDocument.cs b/src/next/BioFoundry.Next.Core/Programs/ProgramDocument.cs
+index 2d302c4..88419a5 100644
+--- a/src/next/BioFoundry.Next.Core/Programs/ProgramDocument.cs
++++ b/src/next/BioFoundry.Next.Core/Programs/ProgramDocument.cs
+@@ -255,6 +255,18 @@ public sealed class RecipeStepDocument
+     public Guid? InstrumentId { get; set; }
+ 
+     public string Note { get; set; } = string.Empty;
++
++    /// <summary>
++    /// 块里面的步骤。只有「重复」这类容器动词才会有。
++    /// </summary>
++    /// <remarks>
++    /// <b>存盘必须带上它。</b>漏掉的话，建好一个重复块、存盘、再打开，
++    /// 块里的步骤全没了——而界面上那个块还在，看起来只是"空块"，
++    /// 谁也不会想到是存盘丢的。这类丢数据的错没有任何补救余地。
++    ///
++    /// 老文件里没有这个字段，反序列化出来是空表，正好等于"平铺的一步"。
++    /// </remarks>
++    public List<RecipeStepDocument> Children { get; set; } = new();
+ }
+ 
+ public sealed class SignatureDocument
+-- 
+2.43.0
+

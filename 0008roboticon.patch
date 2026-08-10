@@ -1,0 +1,110 @@
+From d78c55fc9fc599a292a6fec4dbd52b5db23b6f58 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 9 Aug 2026 06:11:57 +0000
+Subject: [PATCH] =?UTF-8?q?=E6=9C=BA=E6=A2=B0=E8=87=82=E6=A0=87=E8=AF=86?=
+ =?UTF-8?q?=E6=8D=A2=E6=88=90=E6=8C=87=E5=AE=9A=E7=9A=84=E5=BD=A9=E8=89=B2?=
+ =?UTF-8?q?=E5=9B=BE=E6=A0=87?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+原来那个是照设计稿画的单色描边机械臂，现在换成指定的彩色版本。
+
+与其他图标的处理方式不同：这个是多色填充（#203864 底座 / #8BA2C6 臂身 /
+#003366 关节），不跟随 Foreground，所以拆成五层几何各自指定填充色，
+配色进 Tokens.axaml 作为 RobotMark.* 令牌，视图里不出现色值字面量。
+
+viewBox 是 1150×1024 的非正方比例，Viewbox 用 Stretch=Uniform 保持比例。
+五层的绘制顺序不能改：臂环 → 关节 → 夹爪连杆 → 夹爪 → 底座，
+后画的压在先画的之上。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../Themes/Icons.axaml                        | 21 +++++++++++++++++++
+ .../Themes/Tokens.axaml                       |  5 +++++
+ .../Views/Shell/MenuBarView.axaml             | 20 +++++++++++-------
+ 3 files changed, 38 insertions(+), 8 deletions(-)
+
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Icons.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Icons.axaml
+index ea7eb99..f8a39cf 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Icons.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Icons.axaml
+@@ -63,6 +63,27 @@
+   <!-- 运行与监控：柱状图（甘特/利用率） -->
+   <StreamGeometry x:Key="Icon.Quick.Run.Stroke">M2,22 H24 M4,14 H8 V20 H4 Z M11,9 H15 V20 H11 Z M18,4 H22 V20 H18 Z</StreamGeometry>
+ 
++  <!-- ============ 机械臂标识 (1150×1024)，多色填充，按图层分开 ============ -->
++  <!--
++    与其他图标不同：这个是彩色填充图标，不跟随 Foreground。
++    四层的绘制顺序不能改——底座压在臂身之上，关节压在臂环之上。
++  -->
++
++  <!-- 底座与横梁 -->
++  <StreamGeometry x:Key="Icon.Robot.Base">M788.632836 775.387065H616.437811c0-11.20796-3.056716-22.41592-8.151244-32.604975L350.503483 318.917413c-41.775124 60.115423-113.098507 95.777114-188.497513 95.777114-12.226866 0-24.453731-1.018905-37.699502-3.056716L346.427861 775.387065H191.554229c-36.680597 0-66.228856 28.529353-66.228856 63.172139v63.172139c0 34.642786 29.548259 63.172139 66.228856 63.17214h597.078607c36.680597 0 66.228856-28.529353 66.228856-63.17214v-63.172139c0-35.661692-29.548259-63.172139-66.228856-63.172139z m-66.228856-649.042786H618.475622c-24.453731 0-45.850746 14.264677-55.020896 36.680597H386.165174c8.151244 21.397015 13.245771 44.831841 13.245771 68.266666 0 24.453731-5.094527 47.888557-13.245771 70.304478h177.289552c9.170149 22.41592 30.567164 36.680597 56.039801 36.680597h105.96617</StreamGeometry>
++
++  <!-- 旋转臂环 -->
++  <StreamGeometry x:Key="Icon.Robot.Ring">M166.081592 81.512438C92.720398 81.512438 32.604975 138.571144 32.604975 208.875622S92.720398 336.238806 166.081592 336.238806s133.476617-57.058706 133.476617-127.363184S239.442786 81.512438 166.081592 81.512438z</StreamGeometry>
++
++  <!-- 关节 -->
++  <StreamGeometry x:Key="Icon.Robot.Joint">M166.081592 253.707463c-26.491542 0-46.869652-20.378109-46.869652-44.831841s21.397015-44.831841 46.869652-44.831841 46.869652 20.378109 46.869652 44.831841-20.378109 44.831841-46.869652 44.831841z</StreamGeometry>
++
++  <!-- 夹爪连杆 -->
++  <StreamGeometry x:Key="Icon.Robot.Arm">M797.802985 188.497512l130.419901-132.457711 2.037811 2.037811v-2.037811l167.100497 44.831841c13.245771 4.075622 20.378109 18.340299 16.302488 31.586069-4.075622 12.226866-16.302488 19.359204-29.548259 17.321393L943.506468 112.079602l-83.550249 128.38209c2.037811 4.075622 102.909453 100.871642 102.909453 100.871641l132.457711-63.172139c12.226866-6.113433 26.491542-1.018905 32.604975 11.20796 6.113433 12.226866 0 27.510448-12.226865 33.623881L959.808955 397.373134l-1.018905-2.037811-2.037811 2.037811L804.935323 289.369154</StreamGeometry>
++
++  <!-- 夹爪本体 -->
++  <StreamGeometry x:Key="Icon.Robot.Gripper">M748.895522 175.251741h89.663682V305.671642h-89.663682z</StreamGeometry>
++
+   <!-- ============ 标题栏链接 (16×16) ============ -->
+ 
+   <StreamGeometry x:Key="Icon.Help.Stroke">M1,8 A7,7 0 1 1 15,8 A7,7 0 1 1 1,8 Z</StreamGeometry>
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
+index 807d3e2..8bc7fb0 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
+@@ -128,6 +128,11 @@
+   <SolidColorBrush x:Key="Led.Error" Color="{StaticResource Palette.Red600}" />
+   <SolidColorBrush x:Key="Led.ErrorBorder" Color="{StaticResource Palette.Red600}" />
+ 
++  <!-- 机械臂标识。彩色图标，不跟随主题色，三层固定配色 -->
++  <SolidColorBrush x:Key="RobotMark.Base" Color="#203864" />
++  <SolidColorBrush x:Key="RobotMark.Arm" Color="#8BA2C6" />
++  <SolidColorBrush x:Key="RobotMark.Joint" Color="#003366" />
++
+   <!-- 置顶图钉 (.rpin)。键名对应 bool 的 ToString()，供 ResourceLookupConverter 用 -->
+   <SolidColorBrush x:Key="Pin.True" Color="{StaticResource Palette.Green600}" />
+   <SolidColorBrush x:Key="Pin.False" Color="{StaticResource Palette.Gray400}" />
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Shell/MenuBarView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Shell/MenuBarView.axaml
+index 65c07b9..75c6987 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Shell/MenuBarView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Shell/MenuBarView.axaml
+@@ -79,14 +79,18 @@
+       <!-- 用户区。设计稿 .userzone：机械臂图标 + 头像 + 用户名 -->
+       <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
+ 
+-        <!-- 机械臂标识，设计稿 .userzone .robot -->
+-        <Viewbox Width="40" Height="34" VerticalAlignment="Center">
+-          <Canvas Width="44" Height="36">
+-            <Path Data="M6,30 H36 M9,30 V17 L18,8 L24,14 M22,10 H34 V18 H22 Z"
+-                  Stroke="{StaticResource Text.Heading}" StrokeThickness="2.2"
+-                  StrokeLineCap="Round" StrokeJoin="Round" />
+-            <Path Data="M15,8 A3,3 0 1 1 21,8 A3,3 0 1 1 15,8 Z"
+-                  Fill="{StaticResource Text.Heading}" />
++        <!--
++          机械臂标识。彩色填充图标，viewBox 1150×1024（非正方），
++          Stretch=Uniform 保持比例。四层绘制顺序不能改：
++          臂环 → 关节 → 夹爪 → 底座，后画的压在先画的之上。
++        -->
++        <Viewbox Width="38" Height="34" Stretch="Uniform" VerticalAlignment="Center">
++          <Canvas Width="1150" Height="1024">
++            <Path Data="{StaticResource Icon.Robot.Ring}" Fill="{StaticResource RobotMark.Arm}" />
++            <Path Data="{StaticResource Icon.Robot.Joint}" Fill="{StaticResource RobotMark.Joint}" />
++            <Path Data="{StaticResource Icon.Robot.Arm}" Fill="{StaticResource RobotMark.Arm}" />
++            <Path Data="{StaticResource Icon.Robot.Gripper}" Fill="{StaticResource RobotMark.Arm}" />
++            <Path Data="{StaticResource Icon.Robot.Base}" Fill="{StaticResource RobotMark.Base}" />
+           </Canvas>
+         </Viewbox>
+ 
+-- 
+2.43.0
+

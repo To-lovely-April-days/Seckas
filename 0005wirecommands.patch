@@ -1,0 +1,375 @@
+From 49d6c6e095c5c3560c7d1ef59184ddb621607d26 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 9 Aug 2026 06:02:01 +0000
+Subject: [PATCH] =?UTF-8?q?=E6=8E=A5=E9=80=9A=E5=B7=A6=E4=BE=A7=E5=91=BD?=
+ =?UTF-8?q?=E4=BB=A4=E5=AF=BC=E8=88=AA=EF=BC=9A=E6=89=93=E5=BC=80=E6=96=B9?=
+ =?UTF-8?q?=E6=B3=95=20/=20=E9=80=80=E5=87=BA=EF=BC=8C=E5=85=B6=E4=BD=99?=
+ =?UTF-8?q?=E6=98=BE=E5=BC=8F=E7=A6=81=E7=94=A8?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+反馈：左侧菜单点不动、选中态不明显、运行控制条像禁用。
+
+根因是我建 StartCommandViewModel 时没传任何 ICommand。Avalonia 下
+Command=null 的 Button 仍是启用态，所以它们看起来能点、hover 也有反应，
+但点下去什么都不发生——正是要避免的空壳按钮。
+
+改动：
+
+1. 新增 IFileDialogService + 基于 Avalonia StorageProvider 的实现，
+   接通「打开方法」：选中 .pro 后写入会话，标题栏、工作站状态卡、
+   最近方法列表的当前标记会一起更新。注意还没有解析 .pro 内容，
+   流程数/仪器数仍为空——解析要等领域模型还原到那一步，
+   不在这里塞临时的 XML 读取。
+
+2. 接通「退出」。
+
+3. 其余 9 项 Command 仍为 null，改为显式 IsEnabled 绑定，
+   界面上明确禁用并提示"尚未实现"。接通一个就亮一个。
+
+4. 选中态加一档字重。设计稿只靠 3px 左边框 + 浅绿底 + 绿字，
+   那是按英文排的；中文下这三样叠加仍不够显眼。
+   另外补了 .active:pointerover，避免选中项悬停时跳成蓝色让人以为选中丢了。
+
+5. 运行控制条禁用透明度 0.55 → 0.62。它在深色底上，透明度会把颜色往黑里压。
+   但它禁用是**正确状态**——没打开方法、引擎也没接。设计稿里是亮的，
+   因为那边加载了 HTS_24m。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ src/next/BioFoundry.Next.Desktop/App.axaml.cs | 15 ++++-
+ .../Services/IFileDialogService.cs            | 10 ++++
+ .../StorageProviderFileDialogService.cs       | 55 +++++++++++++++++
+ .../Themes/Controls.axaml                     | 25 ++++++--
+ .../ViewModels/MainWindowViewModel.cs         |  9 ++-
+ .../ViewModels/StartViewModel.cs              | 60 +++++++++++++++++--
+ .../Views/Start/StartView.axaml               |  3 +
+ 7 files changed, 163 insertions(+), 14 deletions(-)
+ create mode 100644 src/next/BioFoundry.Next.Desktop/Services/IFileDialogService.cs
+ create mode 100644 src/next/BioFoundry.Next.Desktop/Services/StorageProviderFileDialogService.cs
+
+diff --git a/src/next/BioFoundry.Next.Desktop/App.axaml.cs b/src/next/BioFoundry.Next.Desktop/App.axaml.cs
+index 29db75b..93dc66c 100644
+--- a/src/next/BioFoundry.Next.Desktop/App.axaml.cs
++++ b/src/next/BioFoundry.Next.Desktop/App.axaml.cs
+@@ -5,6 +5,7 @@ using BioFoundry.Next.Core;
+ using BioFoundry.Next.Core.Programs;
+ using BioFoundry.Next.Core.Session;
+ using BioFoundry.Next.Desktop.Mvvm;
++using BioFoundry.Next.Desktop.Services;
+ using BioFoundry.Next.Desktop.ViewModels;
+ using BioFoundry.Next.Desktop.Views;
+ 
+@@ -30,9 +31,19 @@ public partial class App : Application
+             };
+ 
+             var library = new FileSystemProgramLibrary();
+-            var viewModel = new MainWindowViewModel(library, session);
+ 
+-            desktop.MainWindow = new MainWindow { DataContext = viewModel };
++            // 窗口还没建出来，所以文件对话框拿的是延迟求值的 TopLevel。
++            var window = new MainWindow();
++            var fileDialog = new StorageProviderFileDialogService(() => window);
++
++            var viewModel = new MainWindowViewModel(
++                library,
++                session,
++                fileDialog,
++                requestExit: () => desktop.Shutdown());
++
++            window.DataContext = viewModel;
++            desktop.MainWindow = window;
+ 
+             // 首屏数据加载。失败不阻塞窗口显示——Start 页会显示空状态。
+             _ = viewModel.Start.LoadAsync();
+diff --git a/src/next/BioFoundry.Next.Desktop/Services/IFileDialogService.cs b/src/next/BioFoundry.Next.Desktop/Services/IFileDialogService.cs
+new file mode 100644
+index 0000000..cf19bd8
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Desktop/Services/IFileDialogService.cs
+@@ -0,0 +1,10 @@
++namespace BioFoundry.Next.Desktop.Services;
++
++/// <summary>
++/// 文件对话框。抽成接口是为了让 ViewModel 不直接摸 TopLevel / StorageProvider。
++/// </summary>
++public interface IFileDialogService
++{
++    /// <summary>选一个方法文件。取消时返回 null。</summary>
++    Task<string?> PickProgramAsync();
++}
+diff --git a/src/next/BioFoundry.Next.Desktop/Services/StorageProviderFileDialogService.cs b/src/next/BioFoundry.Next.Desktop/Services/StorageProviderFileDialogService.cs
+new file mode 100644
+index 0000000..40c9fa7
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Desktop/Services/StorageProviderFileDialogService.cs
+@@ -0,0 +1,55 @@
++using Avalonia.Controls;
++using Avalonia.Platform.Storage;
++using BioFoundry.Next.Core;
++using BioFoundry.Next.Desktop.Mvvm;
++
++namespace BioFoundry.Next.Desktop.Services;
++
++/// <summary>基于 Avalonia StorageProvider 的实现，各平台通用。</summary>
++public sealed class StorageProviderFileDialogService : IFileDialogService
++{
++    private readonly Func<TopLevel?> _topLevelAccessor;
++
++    public StorageProviderFileDialogService(Func<TopLevel?> topLevelAccessor)
++        => _topLevelAccessor = topLevelAccessor;
++
++    public async Task<string?> PickProgramAsync()
++    {
++        var topLevel = _topLevelAccessor();
++        if (topLevel is null)
++        {
++            AppLog.Warn("没有可用的顶层窗口，无法打开文件对话框");
++            return null;
++        }
++
++        var storage = topLevel.StorageProvider;
++
++        // 默认定位到方法目录。失败不影响打开对话框，只是起始位置不同。
++        IStorageFolder? startIn = null;
++        try
++        {
++            startIn = await storage.TryGetFolderFromPathAsync(AppPaths.Programs).ConfigureAwait(true);
++        }
++        catch (Exception ex)
++        {
++            AppLog.Warn("无法定位方法目录，使用系统默认起始位置", ex);
++        }
++
++        var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
++        {
++            Title = "打开方法",
++            AllowMultiple = false,
++            SuggestedStartLocation = startIn,
++            FileTypeFilter =
++            [
++                new FilePickerFileType("BioFoundry 方法")
++                {
++                    Patterns = ["*" + AppPaths.ProgramExtension]
++                },
++                FilePickerFileTypes.All
++            ]
++        }).ConfigureAwait(true);
++
++        return files.Count > 0 ? files[0].Path.LocalPath : null;
++    }
++}
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+index 4eaa52d..9525d93 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+@@ -111,11 +111,17 @@
+     <Setter Property="Opacity" Value="0.82" />
+   </Style>
+ 
+-  <!-- 自定义 Template 不带 FluentTheme 的禁用态，所以要自己给一个可见的信号，
+-       否则禁用的按钮看起来能点却没反应——那正是要避免的空壳按钮。
+-       透明度取 0.55：足以看出"现在不可用"，又不至于让整块区域读起来像坏了。 -->
++  <!--
++    自定义 Template 不带 FluentTheme 的禁用态，要自己给一个可见的信号，
++    否则禁用的按钮看起来能点却没反应。
++
++    运行控制条在深色底上，透明度会把颜色往黑里压，所以取值比浅色底上高一些。
++    注意：运行控制条现在是禁用的，因为**没打开方法、引擎也没接**——
++    这是正确状态而不是样式问题。设计稿里它们是亮的，因为那边加载了 HTS_24m。
++    等方法加载和引擎接进来，它们会自然亮起来。
++  -->
+   <Style Selector="Button.round:disabled">
+-    <Setter Property="Opacity" Value="0.55" />
++    <Setter Property="Opacity" Value="0.62" />
+   </Style>
+ 
+   <Style Selector="Button.chrome:disabled">
+@@ -123,7 +129,7 @@
+   </Style>
+ 
+   <Style Selector="Button.snav:disabled">
+-    <Setter Property="Opacity" Value="0.55" />
++    <Setter Property="Opacity" Value="0.5" />
+   </Style>
+ 
+   <!-- ============ 左侧命令导航 (.snav) ============ -->
+@@ -160,10 +166,19 @@
+     <Setter Property="Foreground" Value="{StaticResource Nav.HoverForeground}" />
+   </Style>
+ 
++  <!-- 选中态。设计稿只靠 3px 左边框 + 浅绿底 + 绿字，
++       但那是英文；中文下这三样叠加仍然不够显眼，所以再加一档字重。 -->
+   <Style Selector="Button.snav.active">
+     <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
+     <Setter Property="Background" Value="{StaticResource Accent.Wash}" />
+     <Setter Property="Foreground" Value="{StaticResource Accent}" />
++    <Setter Property="FontWeight" Value="Medium" />
++  </Style>
++
++  <!-- 选中项被悬停时保持绿色，不要跳成蓝色——那会让人以为选中态丢了 -->
++  <Style Selector="Button.snav.active:pointerover">
++    <Setter Property="Background" Value="{StaticResource Accent.WashSoft}" />
++    <Setter Property="Foreground" Value="{StaticResource Accent}" />
+   </Style>
+ 
+   <!-- ============ 卡片按钮 (.rcard / .qcard) ============ -->
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/MainWindowViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/MainWindowViewModel.cs
+index 5a3ca4b..e9a69a0 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/MainWindowViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/MainWindowViewModel.cs
+@@ -2,6 +2,7 @@ using BioFoundry.Next.Core.Programs;
+ using BioFoundry.Next.Core.Session;
+ using BioFoundry.Next.Desktop.Mvvm;
+ using BioFoundry.Next.Desktop.Navigation;
++using BioFoundry.Next.Desktop.Services;
+ 
+ namespace BioFoundry.Next.Desktop.ViewModels;
+ 
+@@ -11,11 +12,15 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
+     private readonly IWorkcellSession _session;
+     private AppView _current = AppView.Start;
+ 
+-    public MainWindowViewModel(IProgramLibrary library, IWorkcellSession session)
++    public MainWindowViewModel(
++        IProgramLibrary library,
++        IWorkcellSession session,
++        IFileDialogService fileDialog,
++        Action requestExit)
+     {
+         _session = session;
+ 
+-        Start = new StartViewModel(library, session, this);
++        Start = new StartViewModel(library, session, this, fileDialog, requestExit);
+ 
+         NavigateCommand = new RelayCommand(
+             parameter =>
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/StartViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/StartViewModel.cs
+index a355523..86580ab 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/StartViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/StartViewModel.cs
+@@ -5,6 +5,7 @@ using BioFoundry.Next.Core.Session;
+ using BioFoundry.Next.Core.Workcell;
+ using BioFoundry.Next.Desktop.Mvvm;
+ using BioFoundry.Next.Desktop.Navigation;
++using BioFoundry.Next.Desktop.Services;
+ 
+ namespace BioFoundry.Next.Desktop.ViewModels;
+ 
+@@ -14,14 +15,23 @@ public sealed class StartViewModel : ObservableObject
+     private readonly IProgramLibrary _library;
+     private readonly IWorkcellSession _session;
+     private readonly INavigator _navigator;
++    private readonly IFileDialogService _fileDialog;
++    private readonly Action _requestExit;
+     private bool _isLoading;
+     private bool _hasLoaded;
+ 
+-    public StartViewModel(IProgramLibrary library, IWorkcellSession session, INavigator navigator)
++    public StartViewModel(
++        IProgramLibrary library,
++        IWorkcellSession session,
++        INavigator navigator,
++        IFileDialogService fileDialog,
++        Action requestExit)
+     {
+         _library = library;
+         _session = session;
+         _navigator = navigator;
++        _fileDialog = fileDialog;
++        _requestExit = requestExit;
+ 
+         RefreshCommand = new AsyncRelayCommand(LoadAsync);
+ 
+@@ -33,11 +43,18 @@ public sealed class StartViewModel : ObservableObject
+             Quick("运行与监控", "跟着甘特图和仪器状态看这一批跑到哪了。", "Run", AppView.Run)
+         };
+ 
+-        // 命令还没接通，先只给图标和文字占位。接通一个就传一个 ICommand 进去，
+-        // 未接通的会自动禁用并显示"尚未实现"，不做点了没反应的空壳。
++        // 已经能真正做到的先接上；做不到的保持 Command 为 null，
++        // 界面上会禁用并提示"尚未实现"，而不是点了没反应。
++        OpenProgramItem = new StartCommandViewModel(
++            "打开方法", "OpenProgram", new AsyncRelayCommand(OpenProgramAsync))
++        {
++            // 设计稿默认高亮第一项，作为视觉锚点
++            IsActive = true
++        };
++
+         FileCommands = new object[]
+         {
+-            new StartCommandViewModel("打开方法", "OpenProgram") { IsActive = true },
++            OpenProgramItem,
+             new StartCommandViewModel("新建方法", "NewProgram"),
+             new StartCommandViewModel("保存", "Save"),
+             new StartCommandViewModel("另存为", "SaveAs"),
+@@ -47,7 +64,7 @@ public sealed class StartViewModel : ObservableObject
+             new StartCommandViewModel("设置", "Settings"),
+             new StartCommandSeparator(),
+             new StartCommandViewModel("关于", "About"),
+-            new StartCommandViewModel("退出", "Exit")
++            new StartCommandViewModel("退出", "Exit", new RelayCommand(() => _requestExit()))
+         };
+ 
+         _session.Changed += OnSessionChanged;
+@@ -56,6 +73,39 @@ public sealed class StartViewModel : ObservableObject
+     /// <summary>左侧命令导航。混装 <see cref="StartCommandViewModel"/> 与分隔线。</summary>
+     public IReadOnlyList<object> FileCommands { get; }
+ 
++    /// <summary>「打开方法」项。单独留个引用是为了在打开成功后取消它的选中态。</summary>
++    private StartCommandViewModel OpenProgramItem { get; }
++
++    /// <summary>
++    /// 打开一个方法文件。
++    /// </summary>
++    /// <remarks>
++    /// 目前只做到"记住打开了哪个文件"——标题栏、工作站状态卡、最近方法列表的当前标记
++    /// 都会跟着更新。<b>还没有解析 .pro 的内容</b>，所以流程数、仪器数这些仍然是空的。
++    /// 解析要等领域模型还原到那一步，不要在这里塞一个临时的 XML 读取。
++    /// </remarks>
++    private async Task OpenProgramAsync()
++    {
++        var path = await _fileDialog.PickProgramAsync().ConfigureAwait(true);
++        if (path is null)
++        {
++            return;
++        }
++
++        if (_session is WorkcellSession session)
++        {
++            session.ProgramPath = path;
++        }
++
++        if (_library is FileSystemProgramLibrary library)
++        {
++            library.CurrentProgramPath = path;
++        }
++
++        AppLog.Info($"打开方法: {path}");
++        await LoadAsync().ConfigureAwait(true);
++    }
++
+     public ObservableCollection<RecentProgramViewModel> RecentPrograms { get; } = new();
+ 
+     public IReadOnlyList<QuickActionViewModel> QuickActions { get; }
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Start/StartView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Start/StartView.axaml
+index 2e7d4a6..8aa1cdd 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Start/StartView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Start/StartView.axaml
+@@ -25,8 +25,11 @@
+ 
+             <!-- 命令项：图标 + 14px 间距 + 文字，选中时左侧 3px 绿边 -->
+             <DataTemplate DataType="{x:Type vm:StartCommandViewModel}">
++              <!-- 命令为 null 的项禁用。Avalonia 下 Command=null 的 Button 仍是启用态，
++                   不显式禁用就会变成"点了没反应"的空壳。 -->
+               <Button Classes="snav" Classes.active="{Binding IsActive}"
+                       Command="{Binding Command}"
++                      IsEnabled="{Binding IsImplemented}"
+                       ToolTip.Tip="{Binding Hint}"
+                       HorizontalAlignment="Stretch">
+                 <StackPanel Orientation="Horizontal" Spacing="14">
+-- 
+2.43.0
+

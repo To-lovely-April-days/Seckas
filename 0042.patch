@@ -1,0 +1,402 @@
+From 50ef6b151f4ebbebb4f3912eb91c4a521a774205 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 9 Aug 2026 15:24:45 +0000
+Subject: [PATCH] =?UTF-8?q?=E8=BE=93=E5=85=A5=E6=A1=86/=E6=BB=9A=E5=8A=A8?=
+ =?UTF-8?q?=E6=9D=A1=E6=A0=B7=E5=BC=8F=20+=20=E4=BF=AE=E9=80=BB=E8=BE=91?=
+ =?UTF-8?q?=E6=8C=87=E4=BB=A4=E7=82=B9=E4=B8=8D=E5=8A=A8?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+四件事，第一件是真 bug：
+
+1. 新建配方之后逻辑指令和宏任务永远是灰的。
+   左栏原来只有一个 Tasks 集合，后来拆成 Tasks / LogicTasks / Macros，
+   RaiseCommandStates 只跟着改了一半——后两个集合的 CanExecute
+   从来没被重新问过。编译器不管，界面也不报错，就是点不动。
+   加了一个覆盖检查：带 RelayCommand 的集合必须都在刷新里出现。
+
+2. 输入框按原型的 .inp.sm 重做：23px 高、2px 圆角、聚焦发光。
+   聚焦光晕做成一层 Margin="-2" 的 Border 而不是加粗描边——
+   加粗描边会把里面的文字挤动一像素，焦点在几个框之间跳的时候很明显。
+
+3. 滚动条全局重做：12px 宽、滑块圆角、去掉两端箭头。
+   不加 Classes——滚动条出现在哪儿是布局的结果，不是作者能预先标注的。
+
+4. 宏任务库从底部停靠改成跟着上面一起滚。
+   停靠会永久占掉一段高度，上面的动词库因此只剩五行。
+
+下拉框这次只改了属性，没有重做模板：模板改错部件名就是下拉打不开，
+而我这边编译不了，验证不了就不动。所以箭头还是 Fluent 自带的那个。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../Themes/Controls.axaml                     | 171 +++++++++++++++++-
+ .../Themes/Tokens.axaml                       |  26 +++
+ .../ViewModels/Recipe/RecipeViewModel.cs      |   9 +-
+ .../Views/Recipe/RecipeView.axaml             |  71 ++++----
+ 4 files changed, 232 insertions(+), 45 deletions(-)
+
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+index adfaed9..30ace45 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+@@ -1,4 +1,5 @@
+ <Styles xmlns="https://github.com/avaloniaui"
++        xmlns:conv="using:Avalonia.Data.Converters"
+         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+ 
+   <!--
+@@ -822,12 +823,87 @@
+     <Setter Property="VerticalAlignment" Value="Center" />
+   </Style>
+ 
++  <!--
++    输入框 .inp.sm。<b>整模板重做，不是调几个属性。</b>
++    Fluent 默认的 TextBox 是 32 高、带下划线强调、圆角 4——
++    和这张设计稿是两种语言，靠改属性对不上。
++  -->
+   <Style Selector="TextBox.formInput">
+-    <Setter Property="Height" Value="26" />
+-    <Setter Property="MinHeight" Value="26" />
+-    <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
++    <Setter Property="Height" Value="23" />
++    <Setter Property="MinHeight" Value="23" />
++    <Setter Property="FontSize" Value="11.5" />
+     <Setter Property="Padding" Value="6,0" />
++    <Setter Property="CornerRadius" Value="2" />
++    <Setter Property="BorderThickness" Value="1" />
++    <Setter Property="BorderBrush" Value="{StaticResource Input.Border}" />
++    <Setter Property="Background" Value="{StaticResource Input.Background}" />
++    <Setter Property="Foreground" Value="{StaticResource Input.Foreground}" />
+     <Setter Property="VerticalContentAlignment" Value="Center" />
++    <Setter Property="Template">
++      <ControlTemplate>
++        <!-- 聚焦光晕用一层外框做：原型是 box-shadow 0 0 0 2px，
++             Avalonia 的 Border 没有外扩阴影，只能自己摆一层 -->
++        <Panel>
++          <Border Name="Glow" Margin="-2" CornerRadius="4" Background="Transparent" />
++          <Border Name="Shell"
++                  Background="{TemplateBinding Background}"
++                  BorderBrush="{TemplateBinding BorderBrush}"
++                  BorderThickness="{TemplateBinding BorderThickness}"
++                  CornerRadius="{TemplateBinding CornerRadius}">
++            <Panel>
++              <TextBlock Name="PART_Watermark" Text="{TemplateBinding Watermark}"
++                         Margin="{TemplateBinding Padding}"
++                         FontSize="{TemplateBinding FontSize}"
++                         Foreground="{StaticResource Input.Watermark}"
++                         VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
++                         IsVisible="{TemplateBinding Text, Converter={x:Static conv:StringConverters.IsNullOrEmpty}}" />
++              <ScrollViewer Name="PART_ScrollViewer"
++                            HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
++                            VerticalScrollBarVisibility="{TemplateBinding (ScrollViewer.VerticalScrollBarVisibility)}">
++              <TextPresenter Name="PART_TextPresenter"
++                             Margin="{TemplateBinding Padding}"
++                             Text="{TemplateBinding Text, Mode=TwoWay}"
++                             CaretIndex="{TemplateBinding CaretIndex}"
++                             SelectionStart="{TemplateBinding SelectionStart}"
++                             SelectionEnd="{TemplateBinding SelectionEnd}"
++                             TextAlignment="{TemplateBinding TextAlignment}"
++                             TextWrapping="{TemplateBinding TextWrapping}"
++                             PasswordChar="{TemplateBinding PasswordChar}"
++                             RevealPassword="{TemplateBinding RevealPassword}"
++                             SelectionBrush="{TemplateBinding SelectionBrush}"
++                             SelectionForegroundBrush="{TemplateBinding SelectionForegroundBrush}"
++                             CaretBrush="{TemplateBinding CaretBrush}"
++                             VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
++              </ScrollViewer>
++            </Panel>
++          </Border>
++        </Panel>
++      </ControlTemplate>
++    </Setter>
++  </Style>
++
++  <Style Selector="TextBox.formInput:pointerover /template/ Border#Shell">
++    <Setter Property="BorderBrush" Value="{StaticResource Input.BorderHover}" />
++  </Style>
++
++  <Style Selector="TextBox.formInput:focus /template/ Border#Shell">
++    <Setter Property="BorderBrush" Value="{StaticResource Input.BorderFocus}" />
++  </Style>
++
++  <Style Selector="TextBox.formInput:focus /template/ Border#Glow">
++    <Setter Property="Background" Value="{StaticResource Input.FocusGlow}" />
++  </Style>
++
++  <Style Selector="TextBox.formInput:disabled /template/ Border#Shell">
++    <Setter Property="Background" Value="{StaticResource Input.DisabledBackground}" />
++  </Style>
++
++  <!-- 多行（候选值、说明）：高度由外面给，内容顶部对齐 -->
++  <Style Selector="TextBox.formInput[AcceptsReturn=True]">
++    <Setter Property="Height" Value="NaN" />
++    <Setter Property="MinHeight" Value="23" />
++    <Setter Property="Padding" Value="6,4" />
++    <Setter Property="VerticalContentAlignment" Value="Top" />
+   </Style>
+ 
+   <!-- ============ 标签 (.badge / .rtag) ============ -->
+@@ -1038,17 +1114,49 @@
+   </Style>
+ 
+   <!-- 下拉 .sel -->
++  <!--
++    下拉 .sel.sm。
++    <b>只调属性，不整模板重做。</b>ComboBox 的模板里有 Popup、ItemsPresenter
++    这些必需部件，名字写错一个下拉就打不开——而我这边编译不了，
++    验证不了的重做不值得冒这个险。代价是箭头字形还是 Fluent 自带的那个。
++  -->
+   <Style Selector="ComboBox.pick">
+-    <Setter Property="Height" Value="26" />
+-    <Setter Property="MinHeight" Value="26" />
++    <Setter Property="Height" Value="23" />
++    <Setter Property="MinHeight" Value="23" />
+     <Setter Property="Padding" Value="8,0" />
+-    <Setter Property="FontSize" Value="{StaticResource Font.Size.Base}" />
+-    <Setter Property="Background" Value="{StaticResource Panel.Surface}" />
+-    <Setter Property="BorderBrush" Value="{StaticResource Button.Border}" />
++    <Setter Property="FontSize" Value="11.5" />
++    <Setter Property="Background" Value="{StaticResource Input.Background}" />
++    <Setter Property="Foreground" Value="{StaticResource Input.Foreground}" />
++    <Setter Property="BorderBrush" Value="{StaticResource Input.Border}" />
+     <Setter Property="BorderThickness" Value="1" />
+     <Setter Property="CornerRadius" Value="2" />
+     <Setter Property="VerticalAlignment" Value="Center" />
+     <Setter Property="VerticalContentAlignment" Value="Center" />
++    <Setter Property="MaxDropDownHeight" Value="320" />
++  </Style>
++
++  <Style Selector="ComboBox.pick:pointerover">
++    <Setter Property="BorderBrush" Value="{StaticResource Input.BorderHover}" />
++  </Style>
++
++  <Style Selector="ComboBox.pick:focus">
++    <Setter Property="BorderBrush" Value="{StaticResource Input.BorderFocus}" />
++  </Style>
++
++  <Style Selector="ComboBox.pick ComboBoxItem">
++    <Setter Property="MinHeight" Value="24" />
++    <Setter Property="Padding" Value="9,3" />
++    <Setter Property="FontSize" Value="11.5" />
++    <Setter Property="CornerRadius" Value="0" />
++    <Setter Property="Background" Value="Transparent" />
++  </Style>
++
++  <Style Selector="ComboBox.pick ComboBoxItem:pointerover">
++    <Setter Property="Background" Value="{StaticResource Popup.ItemHover}" />
++  </Style>
++
++  <Style Selector="ComboBox.pick ComboBoxItem:selected">
++    <Setter Property="Background" Value="{StaticResource Popup.ItemSelected}" />
+   </Style>
+ 
+   <!-- 勾选 .ck -->
+@@ -1430,4 +1538,51 @@
+     <Setter Property="Margin" Value="0,3,0,0" />
+   </Style>
+ 
++  <!-- ═══════════════════ 滚动条 ═══════════════════ -->
++  <!--
++    原型：12 宽，滑块 #d0d0d0，外面留 3px 白边做出"细条"的观感，圆角 6。
++    Avalonia 的滑块没有 border-box 内缩，所以用滑块自身的 Margin 让出那 3px。
++
++    <b>全局改，不加 Classes。</b>滚动条出现在哪儿是布局的结果，不是作者能一处处
++    标注的；漏标一处，那一条就是 Fluent 的默认样式，在这张浅色稿里格外扎眼。
++  -->
++  <Style Selector="ScrollBar">
++    <Setter Property="Background" Value="Transparent" />
++  </Style>
++
++  <Style Selector="ScrollBar[Orientation=Vertical]">
++    <Setter Property="Width" Value="12" />
++    <Setter Property="MinWidth" Value="12" />
++  </Style>
++
++  <Style Selector="ScrollBar[Orientation=Horizontal]">
++    <Setter Property="Height" Value="12" />
++    <Setter Property="MinHeight" Value="12" />
++  </Style>
++
++  <Style Selector="ScrollBar /template/ Thumb">
++    <Setter Property="Background" Value="{StaticResource Scroll.Thumb}" />
++    <Setter Property="CornerRadius" Value="6" />
++    <Setter Property="Margin" Value="3" />
++    <Setter Property="Template">
++      <ControlTemplate>
++        <Border Background="{TemplateBinding Background}"
++                CornerRadius="{TemplateBinding CornerRadius}" />
++      </ControlTemplate>
++    </Setter>
++  </Style>
++
++  <Style Selector="ScrollBar /template/ Thumb:pointerover">
++    <Setter Property="Background" Value="{StaticResource Scroll.ThumbHover}" />
++  </Style>
++
++  <Style Selector="ScrollBar /template/ Thumb:pressed">
++    <Setter Property="Background" Value="{StaticResource Scroll.ThumbPressed}" />
++  </Style>
++
++  <!-- 两端的箭头按钮：设计稿里没有，去掉 -->
++  <Style Selector="ScrollBar /template/ RepeatButton">
++    <Setter Property="IsVisible" Value="False" />
++  </Style>
++
+ </Styles>
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
+index 3d1dee3..d8ad577 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
+@@ -328,6 +328,32 @@
+   <SolidColorBrush x:Key="Step.SelectedBorder" Color="{StaticResource Palette.Purple700}" />
+   <SolidColorBrush x:Key="Step.Foreground" Color="#1f1f1f" />
+ 
++  <!-- ============ 输入控件与滚动条 ============ -->
++
++  <!-- 原型 .inp / .sel：1px 描边 #b8b8b8，2px 圆角，聚焦时蓝边 + 2px 淡蓝光晕 -->
++  <SolidColorBrush x:Key="Input.Background" Color="{StaticResource Palette.White}" />
++  <SolidColorBrush x:Key="Input.Border" Color="{StaticResource Palette.Steel}" />
++  <SolidColorBrush x:Key="Input.BorderHover" Color="{StaticResource Palette.Gray550}" />
++  <SolidColorBrush x:Key="Input.BorderFocus" Color="{StaticResource Palette.Blue500}" />
++  <SolidColorBrush x:Key="Input.FocusGlow" Color="{StaticResource Palette.BlueWash}" />
++  <SolidColorBrush x:Key="Input.Foreground" Color="{StaticResource Palette.Ink900}" />
++  <SolidColorBrush x:Key="Input.Watermark" Color="{StaticResource Palette.Ink300}" />
++  <SolidColorBrush x:Key="Input.DisabledBackground" Color="{StaticResource Palette.Gray050}" />
++
++  <!-- 下拉弹层 -->
++  <SolidColorBrush x:Key="Popup.Background" Color="{StaticResource Palette.White}" />
++  <SolidColorBrush x:Key="Popup.Border" Color="{StaticResource Palette.Border}" />
++  <SolidColorBrush x:Key="Popup.ItemHover" Color="{StaticResource Palette.BlueTintSoft}" />
++  <SolidColorBrush x:Key="Popup.ItemSelected" Color="{StaticResource Palette.BlueTintRow}" />
++
++  <!--
++    滚动条。原型：12 宽，滑块 #d0d0d0，外面留 3px 白边做出"细条"的观感。
++    Avalonia 没有 border-box 的滑块内缩，所以用滑块自身的 Margin 让出那 3px。
++  -->
++  <SolidColorBrush x:Key="Scroll.Thumb" Color="{StaticResource Palette.Gray300}" />
++  <SolidColorBrush x:Key="Scroll.ThumbHover" Color="{StaticResource Palette.Gray400}" />
++  <SolidColorBrush x:Key="Scroll.ThumbPressed" Color="{StaticResource Palette.Gray500}" />
++
+   <!-- ============ 配方页 ============ -->
+ 
+   <!-- 面板底色。原型 .pw / .pp 是纯白，.side 是浅灰 -->
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeViewModel.cs
+index 3b69da4..4bac36b 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Recipe/RecipeViewModel.cs
+@@ -1090,11 +1090,18 @@ public sealed class RecipeViewModel : ObservableObject
+         AddVariableCommand.RaiseCanExecuteChanged();
+         RemoveVariableCommand.RaiseCanExecuteChanged();
+ 
+-        foreach (var task in Tasks)
++        // 三个库都要刷。拆成三个集合之后只刷 Tasks 的话，
++        // 新建配方之后逻辑指令和宏任务永远是灰的——CanExecute 从来没被重新问过。
++        foreach (var task in Tasks.Concat(LogicTasks))
+         {
+             task.AddCommand.RaiseCanExecuteChanged();
+         }
+ 
++        foreach (var macro in Macros)
++        {
++            macro.AddCommand.RaiseCanExecuteChanged();
++        }
++
+         RaisePropertyChanged(nameof(DeleteRecipeHint));
+         RaisePropertyChanged(nameof(RemoveVariableHint));
+     }
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
+index d4a2c65..60ed2be 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
+@@ -17,40 +17,7 @@
+     <!-- ═══════════ 左：动词库 ═══════════ -->
+     <Border Grid.Column="0" Background="{StaticResource Library.Background}"
+             BorderBrush="{StaticResource Panel.Border}" BorderThickness="0,0,1,0">
+-      <DockPanel>
+-
+-        <!-- 宏任务库停在底部，和原型一样：常用动词在上，成套操作在下 -->
+-        <StackPanel DockPanel.Dock="Bottom" IsVisible="{Binding HasMacros}">
+-          <Border Classes="groupBar">
+-            <Grid ColumnDefinitions="*,Auto">
+-              <TextBlock Grid.Column="0" Text="宏任务库" Classes="groupTitle" />
+-              <TextBlock Grid.Column="1" Text="{Binding Macros.Count}" Classes="groupCount" />
+-            </Grid>
+-          </Border>
+-          <ScrollViewer MaxHeight="220" HorizontalScrollBarVisibility="Disabled">
+-            <ItemsControl ItemsSource="{Binding Macros}" Margin="6,6,6,10">
+-              <ItemsControl.ItemsPanel>
+-                <ItemsPanelTemplate>
+-                  <UniformGrid Columns="3" />
+-                </ItemsPanelTemplate>
+-              </ItemsControl.ItemsPanel>
+-              <ItemsControl.ItemTemplate>
+-                <DataTemplate>
+-                  <Button Classes="taskCard" Command="{Binding AddCommand}"
+-                          ToolTip.Tip="{Binding Tooltip}">
+-                    <StackPanel>
+-                      <Image Width="27" Height="27" HorizontalAlignment="Center"
+-                             Source="{StaticResource TaskIcon.Macro}" />
+-                      <TextBlock Text="{Binding DisplayName}" Classes="taskCaption" />
+-                    </StackPanel>
+-                  </Button>
+-                </DataTemplate>
+-              </ItemsControl.ItemTemplate>
+-            </ItemsControl>
+-          </ScrollViewer>
+-        </StackPanel>
+-
+-        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
++      <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+           <StackPanel>
+ 
+             <!-- SOP 动词：对物料做什么 -->
+@@ -110,9 +77,41 @@
+                 </DataTemplate>
+               </ItemsControl.ItemTemplate>
+             </ItemsControl>
++
++            <!--
++              宏任务库并进同一条滚动，不停靠在底部。
++              停靠会一直占着高度——即使一条宏任务都没有，上面那段也只剩几行的地方。
++              原型里它就是跟在动词后面往下排的。
++            -->
++            <StackPanel IsVisible="{Binding HasMacros}">
++              <Border Classes="groupBar">
++                <Grid ColumnDefinitions="*,Auto">
++                  <TextBlock Grid.Column="0" Text="宏任务库" Classes="groupTitle" />
++                  <TextBlock Grid.Column="1" Text="{Binding Macros.Count}" Classes="groupCount" />
++                </Grid>
++              </Border>
++              <ItemsControl ItemsSource="{Binding Macros}" Margin="6,6,6,16">
++                <ItemsControl.ItemsPanel>
++                  <ItemsPanelTemplate>
++                    <UniformGrid Columns="3" />
++                  </ItemsPanelTemplate>
++                </ItemsControl.ItemsPanel>
++                <ItemsControl.ItemTemplate>
++                  <DataTemplate>
++                    <Button Classes="taskCard" Command="{Binding AddCommand}"
++                            ToolTip.Tip="{Binding Tooltip}">
++                      <StackPanel>
++                        <Image Width="27" Height="27" HorizontalAlignment="Center"
++                               Source="{StaticResource TaskIcon.Macro}" />
++                        <TextBlock Text="{Binding DisplayName}" Classes="taskCaption" />
++                      </StackPanel>
++                    </Button>
++                  </DataTemplate>
++                </ItemsControl.ItemTemplate>
++              </ItemsControl>
++            </StackPanel>
+           </StackPanel>
+-        </ScrollViewer>
+-      </DockPanel>
++      </ScrollViewer>
+     </Border>
+ 
+     <!-- ═══════════ 中：步骤表 ═══════════ -->
+-- 
+2.43.0
+

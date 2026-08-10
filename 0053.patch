@@ -1,0 +1,241 @@
+From 7eaa3aca96a64edb61dcf3acff934444d1acd8f8 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 9 Aug 2026 16:32:43 +0000
+Subject: [PATCH] =?UTF-8?q?=E8=A1=A8=E5=8D=95=E6=A0=87=E7=AD=BE=E4=B8=8D?=
+ =?UTF-8?q?=E5=86=8D=E8=A2=AB=E5=88=87=EF=BC=9A=E5=88=97=E5=AE=BD=E6=94=B9?=
+ =?UTF-8?q?=E6=88=90=E4=B8=8B=E9=99=90=E8=80=8C=E4=B8=8D=E6=98=AF=E5=AE=9A?=
+ =?UTF-8?q?=E5=AE=BD?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+原型写的是 .f2 > label{min-width:76px}——是下限。我做成了定宽 76，
+于是「留滤液还是留滤饼」这种长标签直接被切掉半个字。
+
+1. 列定义从写死的 85/79 改成 Auto，标签本身给 MinWidth=76。
+   短标签仍然停在 76 上、彼此对齐；长的自己把列撑开，不切字。
+   <b>这一层必须做到"再长也不切"</b>：参数标签将来会由驱动插件带进来，
+   那些字我这边审不到，靠"标签都写短点"是守不住的。
+
+2. 顺手改掉九个把问句写进标签位的参数。
+   DisplayName 是标签，不是问句，而紧挨着的 Key 本来就是个好标签：
+     让人看什么、确认什么 -> 提示语
+     加到液面下还是液面上 -> 加料位置
+     从哪个标记开始重复   -> 起始标记
+     这一路是干什么的     -> 用途
+     留滤液还是留滤饼     -> 保留
+     调用哪一份配方       -> 过程名
+     等超时了怎么办       -> 超时处置
+     仪器上的方法名       -> 方法名
+     浓缩到什么程度       -> 终点
+   问句里还有信息的（提示语/起始标记/过程名）挪进 Note，
+   其余的候选值本身就说明了问题（滤饼/滤液/两者都留），删掉不可惜。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../BuiltInProcessOperationCatalog.cs         | 21 ++++++++++--------
+ .../Themes/Controls.axaml                     |  6 ++++-
+ .../Views/Recipe/RecipeView.axaml             | 22 +++++++++----------
+ 3 files changed, 28 insertions(+), 21 deletions(-)
+
+diff --git a/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs b/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs
+index f7ac65e..d101a86 100644
+--- a/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs
++++ b/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs
+@@ -169,7 +169,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+                     Note: "留空则按总量与时长算。填了速率就以速率为准"),
+                 new("控温上限", "内温不得超过", ValueKind.Number, Unit: "°C",
+                     Note: "超过它就自动减速或停加料。放热滴加务必填"),
+-                new("加料位置", "加到液面下还是液面上", ValueKind.Choice,
++                new("加料位置", "加料位置", ValueKind.Choice,
+                     DefaultValue: "液面上", Choices: ["液面上", "液面下"],
+                     Note: "液面下混合快、局部过热轻，但针头容易堵")
+             ]
+@@ -225,7 +225,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+                 new("洗涤溶剂", "洗涤溶剂", ValueKind.Material),
+                 new("洗涤次数", "洗几次", ValueKind.Number, Unit: "次", DefaultValue: "2"),
+                 new("每次用量", "每次用量", ValueKind.Number, Unit: "mL"),
+-                new("保留", "留滤液还是留滤饼", ValueKind.Choice,
++                new("保留", "保留", ValueKind.Choice,
+                     DefaultValue: "滤饼", Choices: ["滤饼", "滤液", "两者都留"],
+                     Note: "填错的话，要的东西会被当废液倒掉")
+             ]
+@@ -242,7 +242,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             [
+                 new("水浴温度", "水浴温度", ValueKind.Number, Unit: "°C", DefaultValue: "40"),
+                 new("真空度", "真空度", ValueKind.Number, Unit: "mbar"),
+-                new("终点", "浓缩到什么程度", ValueKind.Choice,
++                new("终点", "终点", ValueKind.Choice,
+                     DefaultValue: "至干", Choices: ["至干", "至恒重", "至设定体积"])
+             ]
+         },
+@@ -313,7 +313,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Parameters =
+             [
+                 new("通道", "切到哪个通道", ValueKind.Text, IsRequired: true),
+-                new("用途", "这一路是干什么的", ValueKind.Choice,
++                new("用途", "用途", ValueKind.Choice,
+                     Choices: ["放空", "收集", "回流", "清洗"],
+                     Note: "只是给人看的标注，不参与执行")
+             ]
+@@ -385,7 +385,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+                 new("分析方法", "分析方法", ValueKind.Choice, IsRequired: true,
+                     Choices: ["HPLC", "GC", "GC-MS", "LC-MS", "NMR", "IR", "UV"]),
+                 new("取样体积", "取样体积", ValueKind.Number, Unit: "µL"),
+-                new("方法名", "仪器上的方法名", ValueKind.Text,
++                new("方法名", "方法名", ValueKind.Text,
+                     Note: "分析仪自己那套方法的名字，由驱动转交")
+             ]
+         },
+@@ -414,7 +414,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+                     Note: "例如「转化率 ≥ 95%」「内温 ≤ 25 °C」。目前由驱动解释，没有表达式求值器"),
+                 new("超时", "最多等多久", ValueKind.Duration, Unit: "min",
+                     Note: "留空表示无限等待。黑灯运行里无限等待等于这条工序永远占着设备"),
+-                new("超时处置", "等超时了怎么办", ValueKind.Choice,
++                new("超时处置", "超时处置", ValueKind.Choice,
+                     DefaultValue: "进入安全态", Choices: ["进入安全态", "继续往下", "抛出异常"],
+                     Note: "黑灯运行没人在旁边，缺省选安全态。要改成「继续往下」得想清楚")
+             ]
+@@ -464,7 +464,8 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             DefaultTolerance = TimingTolerance.Flexible,
+             Parameters =
+             [
+-                new("起始标记", "从哪个标记开始重复", ValueKind.Text, IsRequired: true),
++                new("起始标记", "起始标记", ValueKind.Text, IsRequired: true,
++                    Note: "从这个标记开始重复。标记由「标记」指令放在流程里"),
+                 new("次数", "一共做几次", ValueKind.Number, Unit: "次", IsRequired: true,
+                     DefaultValue: "3")
+             ]
+@@ -535,7 +536,8 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Shape = OperationShape.Hold,
+             Parameters =
+             [
+-                new("提示语", "让人看什么、确认什么", ValueKind.Text, IsRequired: true),
++                new("提示语", "提示语", ValueKind.Text, IsRequired: true,
++                    Note: "写清楚让人看什么、确认什么。这句话是操作工唯一的依据"),
+                 new("超时", "最多等多久", ValueKind.Duration, Unit: "min",
+                     Note: "黑灯运行里必须填。没人在场时无限等待，这条工序会一直占着反应位"),
+                 new("超时处置", "没人来怎么办", ValueKind.Choice,
+@@ -569,7 +571,8 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Shape = OperationShape.Discrete,
+             Parameters =
+             [
+-                new("过程名", "调用哪一份配方", ValueKind.Text, IsRequired: true)
++                new("过程名", "过程名", ValueKind.Text, IsRequired: true,
++                    Note: "要调用的那一份配方的名字")
+             ]
+         },
+         new()
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+index c689aeb..310f8a1 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+@@ -848,7 +848,11 @@
+     <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
+     <Setter Property="Foreground" Value="{StaticResource Text.Heading}" />
+     <Setter Property="VerticalAlignment" Value="Center" />
+-    <!-- .f2 / .fr 的 gap:9。列宽已经多给了 9，所以文字可用宽度和原来一样 -->
++    <!-- .f2 > label{min-width:76px} + gap:9px。
++         <b>是下限，不是定宽。</b>写死列宽的话，标签长一点就被切掉半个字——
++         而参数标签将来会由驱动插件带进来，那些字我这边审不到，
++         所以这一层必须做到"再长也不切"。 -->
++    <Setter Property="MinWidth" Value="76" />
+     <Setter Property="Margin" Value="0,0,9,0" />
+   </Style>
+ 
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
+index a93d146..8a4b25d 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
+@@ -251,20 +251,20 @@
+                   <Grid Classes="fsWrap">
+                     <Border Classes="fieldset">
+                       <StackPanel Spacing="9" MinWidth="250">
+-                        <Grid Classes="formRow" ColumnDefinitions="85,*">
++                        <Grid Classes="formRow" ColumnDefinitions="Auto,*">
+                           <TextBlock Grid.Column="0" Text="所需能力" Classes="formLabel" />
+                           <TextBlock Grid.Column="1" Text="{Binding SelectedCapability}"
+                                      Classes="capability" />
+                         </Grid>
+                         <TextBlock Classes="note" TextWrapping="Wrap" MaxWidth="250"
+                                    Text="写能力不写设备型号。写死型号的话，换一台设备方法就得重写。" />
+-                        <Grid Classes="formRow" ColumnDefinitions="85,Auto">
++                        <Grid Classes="formRow" ColumnDefinitions="Auto,Auto">
+                           <TextBlock Grid.Column="0" Text="超时后果" Classes="formLabel" />
+                           <ComboBox Grid.Column="1" Classes="pick" Width="150"
+                                     ItemsSource="{Binding ToleranceOptions}"
+                                     SelectedItem="{Binding SelectedTolerance}" />
+                         </Grid>
+-                        <Grid Classes="formRow" ColumnDefinitions="85,Auto">
++                        <Grid Classes="formRow" ColumnDefinitions="Auto,Auto">
+                           <TextBlock Grid.Column="0" Text="说明" Classes="formLabel" />
+                           <TextBox Grid.Column="1" Classes="formInput" Width="220"
+                                    Text="{Binding SelectedStepNote}"
+@@ -282,7 +282,7 @@
+                         <ItemsControl.ItemTemplate>
+                           <DataTemplate>
+                             <StackPanel Margin="0,0,0,9" Spacing="3">
+-                              <Grid Classes="formRow" ColumnDefinitions="85,Auto,Auto,Auto">
++                              <Grid Classes="formRow" ColumnDefinitions="Auto,Auto,Auto,Auto">
+                                 <TextBlock Grid.Column="0" Text="{Binding DisplayName}"
+                                            Classes="formLabel"
+                                            Classes.required="{Binding IsMissingRequired}" />
+@@ -338,7 +338,7 @@
+                         <ItemsControl ItemsSource="{Binding Timings}">
+                           <ItemsControl.ItemTemplate>
+                             <DataTemplate>
+-                              <Grid Classes="formRow" ColumnDefinitions="85,Auto,Auto">
++                              <Grid Classes="formRow" ColumnDefinitions="Auto,Auto,Auto">
+                                 <TextBlock Grid.Column="0" Text="{Binding DisplayName}" Classes="formLabel" />
+                                 <TextBox Grid.Column="1" Classes="formInput" Width="150" Text="{Binding Value}"
+                                          Watermark="30 min / 2 h / {变量}" />
+@@ -536,7 +536,7 @@
+           <ScrollViewer>
+             <StackPanel DataContext="{Binding VariableEditor}" Margin="13,11" Spacing="7">
+ 
+-              <Grid ColumnDefinitions="79,*,Auto">
++              <Grid ColumnDefinitions="Auto,*,Auto">
+                 <TextBlock Grid.Column="0" Text="变量名" Classes="formLabel" VerticalAlignment="Center" />
+                 <TextBox Grid.Column="1" Classes="formInput" Text="{Binding Key}" />
+                 <Button Grid.Column="2" Classes="std small" Content="改名" Margin="6,0,0,0"
+@@ -546,12 +546,12 @@
+               <TextBlock Text="{Binding KeyError}" Classes="note error" TextWrapping="Wrap"
+                          IsVisible="{Binding HasKeyError}" />
+ 
+-              <Grid ColumnDefinitions="79,*">
++              <Grid ColumnDefinitions="Auto,*">
+                 <TextBlock Grid.Column="0" Text="显示名" Classes="formLabel" VerticalAlignment="Center" />
+                 <TextBox Grid.Column="1" Classes="formInput" Text="{Binding DisplayName}" />
+               </Grid>
+ 
+-              <Grid ColumnDefinitions="79,*">
++              <Grid ColumnDefinitions="Auto,*">
+                 <TextBlock Grid.Column="0" Text="类型" Classes="formLabel" VerticalAlignment="Center" />
+                 <ComboBox Grid.Column="1" Classes="pick" HorizontalAlignment="Stretch"
+                           ItemsSource="{Binding KindOptions}" SelectedItem="{Binding Kind}" />
+@@ -560,18 +560,18 @@
+               <TextBlock Text="{Binding KindHint}" Classes="note" TextWrapping="Wrap"
+                          IsVisible="{Binding HasKindHint}" />
+ 
+-              <Grid ColumnDefinitions="79,*">
++              <Grid ColumnDefinitions="Auto,*">
+                 <TextBlock Grid.Column="0" Text="单位" Classes="formLabel" VerticalAlignment="Center" />
+                 <TextBox Grid.Column="1" Classes="formInput" Text="{Binding Unit}"
+                          Watermark="如 mL / °C / rpm" />
+               </Grid>
+ 
+-              <Grid ColumnDefinitions="79,*">
++              <Grid ColumnDefinitions="Auto,*">
+                 <TextBlock Grid.Column="0" Text="默认值" Classes="formLabel" VerticalAlignment="Center" />
+                 <TextBox Grid.Column="1" Classes="formInput" Text="{Binding DefaultValue}" />
+               </Grid>
+ 
+-              <Grid ColumnDefinitions="79,*,20,*" IsVisible="{Binding IsNumeric}">
++              <Grid ColumnDefinitions="Auto,*,20,*" IsVisible="{Binding IsNumeric}">
+                 <TextBlock Grid.Column="0" Text="范围" Classes="formLabel" VerticalAlignment="Center" />
+                 <TextBox Grid.Column="1" Classes="formInput" Text="{Binding Minimum}" Watermark="下限" />
+                 <TextBlock Grid.Column="2" Text="~" HorizontalAlignment="Center" VerticalAlignment="Center"
+-- 
+2.43.0
+

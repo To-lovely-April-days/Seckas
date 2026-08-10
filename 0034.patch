@@ -1,0 +1,992 @@
+From bab76273fb55af64749b7588b60bddab478afd2e Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 9 Aug 2026 13:38:08 +0000
+Subject: [PATCH] =?UTF-8?q?=E7=AC=AC=E5=9B=9B=E5=88=80=EF=BC=9A=E5=8F=AF?=
+ =?UTF-8?q?=E5=AF=BB=E5=9D=80=E4=BD=8D?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+一个位子的完整地址是三段：设备 GUID + 组 Id + 位号。少任何一段都不够——
+两台反应块上都有 01 号位，一台过滤单元上的上样位和收集位也都有 01。
+只比位号的检查会"碰对"，而碰对了和确实是那个位子是两回事。
+
+新增
+  Workcell/Zone.cs   Zone + ZoneGroup，Linear / Grid 两种工厂
+                     位号补零到两位，网格用行字母加两位列号（A01~D06），
+                     那是实验室通行的写法；自创编号会让人对着软件和
+                     对着实物两套说法
+
+改动
+  InstrumentDefinition  增加 ZoneGroups；ConcurrencyOf 以位子的实际数量为准，
+                        不看手写的 Concurrency —— 两个数迟早不一致，
+                        而不一致的后果是排出一份跑不了的计划
+  CapabilityGrant       增加 ZoneGroupId，声明"这项能力按位提供"
+  内置仪器目录          8 台设备声明位组：反应块 8 位、料架 4x6、
+                        过滤单元上样位与收集位两组、切换阀 6 通道等
+  BatchTarget           Address 从自由文本变成三段地址的一段
+  ProcessSequence       增加 TargetZoneGroupId，展开时一起带过去
+  BatchExpander         同一个位子不能被两行同时占 —— 排程发现不了这件事，
+                        在它眼里那只是同一台设备上的两份活
+  ReadinessValidator    位号存在性检查；位号类参数必须指向真实存在的位
+  RecipeValidator       位号与物料的提示分开说：前者是这一层查不了
+                        （真伪在运行前检查那一关），后者是整条链路都还没有人查
+  DeckCapabilityIndex   位组查找、全台面位号枚举
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../BioFoundry.Next.Core/Batches/Batch.cs     |  19 ++-
+ .../Batches/BatchExpander.cs                  |  35 ++++-
+ .../Batches/BatchMaterializer.cs              |   3 +-
+ .../Capabilities/CapabilityGrant.cs           |  14 +-
+ .../Capabilities/DeckCapabilityIndex.cs       |  33 +++++
+ .../Capabilities/ReadinessValidator.cs        | 135 ++++++++++++++++++
+ .../Processes/ProcessSequence.cs              |  15 ++
+ .../Programs/JsonProgramStore.cs              |   4 +
+ .../Programs/ProgramDocument.cs               |   8 +-
+ .../Recipes/RecipeValidator.cs                |  16 ++-
+ .../BioFoundry.Next.Core/Values/ValueKind.cs  |  19 ++-
+ .../Workcell/BuiltInInstrumentCatalog.cs      |  49 +++++--
+ .../Workcell/InstrumentDefinition.cs          |  25 ++++
+ .../BioFoundry.Next.Core/Workcell/Zone.cs     | 130 +++++++++++++++++
+ src/next/README.md                            |  39 ++++-
+ 15 files changed, 508 insertions(+), 36 deletions(-)
+ create mode 100644 src/next/BioFoundry.Next.Core/Workcell/Zone.cs
+
+diff --git a/src/next/BioFoundry.Next.Core/Batches/Batch.cs b/src/next/BioFoundry.Next.Core/Batches/Batch.cs
+index 02ae6ee..41823a0 100644
+--- a/src/next/BioFoundry.Next.Core/Batches/Batch.cs
++++ b/src/next/BioFoundry.Next.Core/Batches/Batch.cs
+@@ -7,6 +7,7 @@ using BioFoundry.Next.Core.Identity;
+ using BioFoundry.Next.Core.Processes;
+ using BioFoundry.Next.Core.Recipes;
+ using BioFoundry.Next.Core.Values;
++using BioFoundry.Next.Core.Workcell;
+ 
+ namespace BioFoundry.Next.Core.Batches;
+ 
+@@ -47,19 +48,25 @@ public enum BatchStatus
+ }
+ 
+ /// <summary>
+-/// 一个目标位。
++/// 一个目标位——「哪台设备的哪一组的哪个位子」。
+ /// </summary>
+ /// <remarks>
+-/// 做成不可变记录：改目标位这件事在审计里应该显示成"移除 A-01、加入 A-02"，
++/// 做成不可变记录：改目标位这件事在审计里应该显示成"移除 01 号位、加入 02 号位"，
+ /// 而不是"某个目标位的地址属性变了"。前者读得懂，后者读不懂。
+ ///
+-/// <see cref="Address"/> 现在是自由文本。位号体系（反应块上的 01–08）在第四刀里做，
+-/// 到时候这里换成指向 Zone 的引用，其余部分不用动。
++/// <b>三段合起来才是一个完整的地址。</b>两台反应块上都有 01 号位，
++/// 只说 01 号位是不够的；一台设备上也可能有两组位（过滤单元的上样位与收集位），
++/// 只说 01 号位同样不够。少任何一段，指到别处去的时候不会报错。
+ /// </remarks>
+-public sealed record BatchTarget(Guid Id, Guid? InstrumentId, string Address, string Label)
++/// <param name="InstrumentId">台面上那台设备。</param>
++/// <param name="GroupId">设备上的哪一组位，对应 <see cref="ZoneGroup.Id"/>。</param>
++/// <param name="Address">组里的位号，对应 <see cref="Zone.Address"/>。</param>
++/// <param name="Label">给人看的说法，通常是设备实例名。存下来是为了设备改名后旧批次仍然读得懂。</param>
++public sealed record BatchTarget(
++    Guid Id, Guid? InstrumentId, string GroupId, string Address, string Label)
+ {
+     public string Describe()
+-        => string.IsNullOrWhiteSpace(Label) ? Address : $"{Label}（{Address}）";
++        => string.IsNullOrWhiteSpace(Label) ? Address : $"{Label} {Address}";
+ }
+ 
+ /// <summary>全因子里的一个因子。</summary>
+diff --git a/src/next/BioFoundry.Next.Core/Batches/BatchExpander.cs b/src/next/BioFoundry.Next.Core/Batches/BatchExpander.cs
+index 85c4002..20217db 100644
+--- a/src/next/BioFoundry.Next.Core/Batches/BatchExpander.cs
++++ b/src/next/BioFoundry.Next.Core/Batches/BatchExpander.cs
+@@ -8,12 +8,14 @@ namespace BioFoundry.Next.Core.Batches;
+ /// <param name="Index">行号，从 1 开始。给人看的，也是排程里的稳定序。</param>
+ /// <param name="Label">这一行的说法，例如「艾司唑仑合成 #3 · 反应块A-03」。</param>
+ /// <param name="TargetInstrumentId">在哪台设备上。</param>
+-/// <param name="TargetAddress">设备内的位号。</param>
++/// <param name="TargetGroupId">设备上的哪一组位。</param>
++/// <param name="TargetAddress">组里的位号。三段合起来才是完整地址。</param>
+ /// <param name="Values">全部变量的最终取值。<b>已经没有 <c>{}</c> 了。</b></param>
+ public sealed record BatchRow(
+     int Index,
+     string Label,
+     Guid? TargetInstrumentId,
++    string TargetGroupId,
+     string TargetAddress,
+     IReadOnlyDictionary<string, string> Values);
+ 
+@@ -90,6 +92,7 @@ public static class BatchExpander
+         }
+ 
+         CheckTargetCount(batch, perRow.Count, issues);
++        CheckTargetsDistinct(batch, issues);
+ 
+         var rows = new List<BatchRow>(perRow.Count);
+ 
+@@ -113,6 +116,7 @@ public static class BatchExpander
+                     ? $"{recipe.Name} #{index}"
+                     : $"{recipe.Name} #{index} · {target.Describe()}",
+                 target?.InstrumentId,
++                target?.GroupId ?? string.Empty,
+                 target?.Address ?? string.Empty,
+                 values));
+         }
+@@ -374,6 +378,35 @@ public static class BatchExpander
+         }
+     }
+ 
++    /// <summary>
++    /// 同一个位子不能被选两次。
++    /// </summary>
++    /// <remarks>
++    /// <b>这是这一层最要紧的一条检查。</b>两行落在同一个反应位上，
++    /// 意味着第二个批次会倒进第一个批次正在反应的容器里。
++    /// 排程发现不了——在它眼里那是同一台设备上的两份活，排开就是了；
++    /// 而"排开"恰恰不能解决问题，因为第一份活跑完之前容器里还有东西。
++    ///
++    /// 比的是三段完整地址。只比位号的话，两台反应块上的 01 号位会被误判成重复。
++    /// </remarks>
++    private static void CheckTargetsDistinct(Batch batch, List<BatchIssue> issues)
++    {
++        var seen = new HashSet<string>(StringComparer.Ordinal);
++
++        foreach (var target in batch.Targets)
++        {
++            var key = $"{target.InstrumentId}{target.GroupId}{target.Address}";
++
++            if (!seen.Add(key))
++            {
++                issues.Add(new BatchIssue(
++                    IssueSeverity.Error,
++                    $"目标位「{target.Describe()}」被选了不止一次",
++                    "换一个位子。同一个位子上同时跑两份，第二份会倒进第一份的容器里"));
++            }
++        }
++    }
++
+     /// <summary>逐行核对取值。走的是配方校验缺省值时的同一段代码。</summary>
+     private static void CheckRow(
+         Recipe recipe, IReadOnlyDictionary<string, string> values, int index, List<BatchIssue> issues)
+diff --git a/src/next/BioFoundry.Next.Core/Batches/BatchMaterializer.cs b/src/next/BioFoundry.Next.Core/Batches/BatchMaterializer.cs
+index d6c77ce..d47892d 100644
+--- a/src/next/BioFoundry.Next.Core/Batches/BatchMaterializer.cs
++++ b/src/next/BioFoundry.Next.Core/Batches/BatchMaterializer.cs
+@@ -49,7 +49,8 @@ public static class BatchMaterializer
+             {
+                 Subject = recipe.Subject,
+                 VesselSpec = row.TargetAddress,
+-                TargetInstrumentId = row.TargetInstrumentId
++                TargetInstrumentId = row.TargetInstrumentId,
++                TargetZoneGroupId = row.TargetGroupId
+             };
+ 
+             foreach (var template in recipe.Steps)
+diff --git a/src/next/BioFoundry.Next.Core/Capabilities/CapabilityGrant.cs b/src/next/BioFoundry.Next.Core/Capabilities/CapabilityGrant.cs
+index f72481b..4815bc0 100644
+--- a/src/next/BioFoundry.Next.Core/Capabilities/CapabilityGrant.cs
++++ b/src/next/BioFoundry.Next.Core/Capabilities/CapabilityGrant.cs
+@@ -63,11 +63,15 @@ public sealed record CapabilityLimit(
+ /// 同时能承担几份活。
+ /// </param>
+ /// <param name="Note">给人看的补充说明，例如"低于 −20 °C 需要外接冷阱"。</param>
++/// <param name="ZoneGroupId">
++/// 这项能力按<b>位</b>提供时，是哪一组位。
++/// </param>
+ public sealed record CapabilityGrant(
+     string CapabilityId,
+     IReadOnlyList<CapabilityLimit>? Limits = null,
+     int Concurrency = 1,
+-    string? Note = null)
++    string? Note = null,
++    string? ZoneGroupId = null)
+ {
+     /// <summary>各参数的限值。构造时给 null 也能安全遍历。</summary>
+     public IReadOnlyList<CapabilityLimit> Bounds => Limits ?? Array.Empty<CapabilityLimit>();
+@@ -79,9 +83,13 @@ public sealed record CapabilityGrant(
+     /// 能并行承担多份活。
+     /// </summary>
+     /// <remarks>
+-    /// 八位平行反应块的 <c>Concurrency</c> 是 8，一台旋蒸是 1。
++    /// 八位平行反应块能同时跑 8 份，一台旋蒸只能 1 份。
+     /// 这个数直接决定排程能压多紧：把 8 当成 1，八个批次会被排成串行，
+     /// 一天的活跑成一周。反过来把 1 当成 8 更糟——排出来的计划根本跑不了。
++    ///
++    /// <b>声明了 <see cref="ZoneGroupId"/> 的，真正的并发数以位组里的位子数为准</b>
++    /// （见 <c>InstrumentDefinition.ConcurrencyOf</c>）。<see cref="Concurrency"/>
++    /// 这个字段只在没有位组时才是唯一真相。
+     /// </remarks>
+-    public bool IsParallel => Concurrency > 1;
++    public bool IsParallel => Concurrency > 1 || ZoneGroupId is not null;
+ }
+diff --git a/src/next/BioFoundry.Next.Core/Capabilities/DeckCapabilityIndex.cs b/src/next/BioFoundry.Next.Core/Capabilities/DeckCapabilityIndex.cs
+index 1d30186..db15c79 100644
+--- a/src/next/BioFoundry.Next.Core/Capabilities/DeckCapabilityIndex.cs
++++ b/src/next/BioFoundry.Next.Core/Capabilities/DeckCapabilityIndex.cs
+@@ -66,6 +66,39 @@ public sealed class DeckCapabilityIndex
+ 
+     private Placed? Find(Guid instrumentId) => _placed.FirstOrDefault(p => p.Id == instrumentId);
+ 
++    /// <summary>台面上全部设备。批次页选目标位时要遍历它们的位组。</summary>
++    public IEnumerable<(Guid Id, string Name, InstrumentDefinition Definition)> Instruments
++        => _placed.Select(p => (p.Id, p.Name, p.Definition));
++
++    /// <summary>这台设备上的某一组位。找不到返回 null。</summary>
++    public ZoneGroup? FindZoneGroup(Guid instrumentId, string groupId)
++        => Find(instrumentId)?.Definition.FindZoneGroup(groupId);
++
++    /// <summary>
++    /// 「这台设备的这一组的这个位号」存在。
++    /// </summary>
++    /// <remarks>
++    /// 三段缺一不可。少任何一段的检查都会放过"指到别的设备上去了"这种错，
++    /// 而这种错在运行前看不出来——两台反应块上都有 01 号位。
++    /// </remarks>
++    public bool HasZone(Guid instrumentId, string groupId, string address)
++        => FindZoneGroup(instrumentId, groupId)?.Contains(address) == true;
++
++    /// <summary>台面上所有可寻址位，按设备与组展开。批次页的目标位选择器用它。</summary>
++    public IEnumerable<(Guid InstrumentId, string InstrumentName, ZoneGroup Group, Zone Zone)> AllZones()
++    {
++        foreach (var placed in _placed)
++        {
++            foreach (var group in placed.Definition.ZoneGroups)
++            {
++                foreach (var zone in group.Zones)
++                {
++                    yield return (placed.Id, placed.Name, group, zone);
++                }
++            }
++        }
++    }
++
+     /// <summary>
+     /// 台面上每一台设备对这一步的评估结果，<b>包括做不了的</b>。
+     /// </summary>
+diff --git a/src/next/BioFoundry.Next.Core/Capabilities/ReadinessValidator.cs b/src/next/BioFoundry.Next.Core/Capabilities/ReadinessValidator.cs
+index cd23943..b185e68 100644
+--- a/src/next/BioFoundry.Next.Core/Capabilities/ReadinessValidator.cs
++++ b/src/next/BioFoundry.Next.Core/Capabilities/ReadinessValidator.cs
+@@ -1,5 +1,7 @@
+ using BioFoundry.Next.Core.Diagnostics;
+ using BioFoundry.Next.Core.Processes;
++using BioFoundry.Next.Core.Values;
++using BioFoundry.Next.Core.Workcell;
+ 
+ namespace BioFoundry.Next.Core.Capabilities;
+ 
+@@ -59,6 +61,8 @@ public static class ReadinessValidator
+ 
+         foreach (var sequence in Sequences(process))
+         {
++            CheckSequenceTarget(sequence, index, issues);
++
+             foreach (var step in sequence.Steps)
+             {
+                 CheckStep(sequence, step, index, catalog, issues);
+@@ -68,6 +72,59 @@ public static class ReadinessValidator
+         return issues;
+     }
+ 
++    /// <summary>
++    /// 这条工序落在的那个位子还在不在。
++    /// </summary>
++    /// <remarks>
++    /// 批次展开的时候位子是存在的，但台面可以在那之后改：
++    /// 有人把八位反应块换成了四位的，5~8 号位就凭空消失了，
++    /// 而批次文件里还写着它们。<b>这种失效不会有任何症状</b>——
++    /// 直到运行时机械臂去一个不存在的位置。
++    /// </remarks>
++    private static void CheckSequenceTarget(
++        ProcessSequence sequence, DeckCapabilityIndex index, List<ReadinessIssue> issues)
++    {
++        if (sequence.TargetInstrumentId is not { } instrumentId)
++        {
++            return;
++        }
++
++        if (index.DefinitionOf(instrumentId) is null)
++        {
++            issues.Add(new ReadinessIssue(
++                IssueSeverity.Error,
++                $"「{sequence.Name}」指定的设备已经不在台面上了",
++                "把那台设备摆回台面，或者重新展开这个批次",
++                sequence.Id));
++
++            return;
++        }
++
++        if (string.IsNullOrWhiteSpace(sequence.VesselSpec)
++            || string.IsNullOrWhiteSpace(sequence.TargetZoneGroupId))
++        {
++            return;
++        }
++
++        // 三段齐全才查得准。一台设备上有两组位（上样位 01、收集位 01）时，
++        // 只拿位号去逐组碰运气会碰对——而"碰对了"和"确实是那个位子"是两回事。
++        if (index.HasZone(instrumentId, sequence.TargetZoneGroupId, sequence.VesselSpec))
++        {
++            return;
++        }
++
++        var group = index.FindZoneGroup(instrumentId, sequence.TargetZoneGroupId);
++        var name = index.NameOf(instrumentId);
++
++        issues.Add(new ReadinessIssue(
++            IssueSeverity.Error,
++            group is null
++                ? $"「{sequence.Name}」要用的位组 {sequence.TargetZoneGroupId} 在「{name}」上不存在"
++                : $"「{sequence.Name}」要用的{group.DisplayName} {sequence.VesselSpec} 在「{name}」上不存在",
++            "台面上那台设备的位子多半改过了。回批次页重新选目标位并重新展开",
++            sequence.Id));
++    }
++
+     /// <summary>启动、主工序、收尾都要查。启动流程派不出去，后面全都白搭。</summary>
+     private static IEnumerable<ProcessSequence> Sequences(WorkcellProcess process)
+     {
+@@ -110,12 +167,27 @@ public static class ReadinessValidator
+         if (step.InstrumentId is { } fixedId)
+         {
+             CheckFixedAssignment(sequence, step, operation, fixedId, index, issues);
++
++            if (index.DefinitionOf(fixedId) is { } fixedDefinition)
++            {
++                CheckZoneArguments(sequence, step, operation, [fixedDefinition], issues);
++            }
++
+             return;
+         }
+ 
+         var candidates = index.Evaluate(operation, step.Arguments);
+         var usable = candidates.Where(c => c.IsUsable).ToList();
+ 
++        if (usable.Count > 0)
++        {
++            // 还没定派给谁，所以只要有一台能做这一步的设备上有这个位号就算过。
++            // 真正定下来是排程的事，那时候要再查一遍——这一层只负责
++            // 把"整个台面上都找不到这个位号"这种确定的错提前挡住。
++            CheckZoneArguments(
++                sequence, step, operation, usable.Select(c => c.Definition).ToList(), issues);
++        }
++
+         if (usable.Count == 0)
+         {
+             issues.Add(new ReadinessIssue(
+@@ -175,6 +247,69 @@ public static class ReadinessValidator
+         }
+     }
+ 
++    /// <summary>
++    /// 位号类的参数，值必须是某台候选设备上真实存在的位号。
++    /// </summary>
++    /// <remarks>
++    /// 「把样品放到 A-99 位」这种错，在第四刀之前是发现不了的——
++    /// 位号是自由文本，写什么都通过，直到机械臂去一个不存在的坐标。
++    ///
++    /// 只查<b>非空</b>的位号参数。留空表示"由调度器自己挑一个空位"，
++    /// 那是合法的用法，不是漏填。
++    /// </remarks>
++    private static void CheckZoneArguments(
++        ProcessSequence sequence,
++        ProcessStep step,
++        ProcessOperation operation,
++        IReadOnlyList<InstrumentDefinition> devices,
++        List<ReadinessIssue> issues)
++    {
++        foreach (var parameter in operation.Parameters.Where(p => p.Kind == ValueKind.Zone))
++        {
++            if (!step.Arguments.TryGetValue(parameter.Key, out var address)
++                || string.IsNullOrWhiteSpace(address))
++            {
++                continue;
++            }
++
++            var declared = devices.Where(d => d.ZoneGroups.Count > 0).ToList();
++            if (declared.Count == 0)
++            {
++                // 候选设备一个位组都没声明。这不是"位号写错了"，
++                // 是驱动还没把位子报上来——两件事的处置办法不同，要分开说。
++                issues.Add(new ReadinessIssue(
++                    IssueSeverity.Warning,
++                    $"「{sequence.Name}」的「{step.DisplayName}」指定了{parameter.DisplayName} {address}，"
++                    + "但能做这一步的设备都没有声明任何位子",
++                    "驱动还没报出这台设备的位号。位号校验暂时做不了，先人工确认",
++                    sequence.Id, step.Id));
++
++                continue;
++            }
++
++            if (declared.Any(d => d.ZoneGroups.Any(g => g.Contains(address))))
++            {
++                continue;
++            }
++
++            issues.Add(new ReadinessIssue(
++                IssueSeverity.Error,
++                $"「{sequence.Name}」的「{step.DisplayName}」要用的{parameter.DisplayName} {address} 不存在",
++                $"能做这一步的设备上有这些位：{DescribeZones(declared)}",
++                sequence.Id, step.Id));
++        }
++    }
++
++    /// <summary>把可用的位号列出来。列全了没人看，所以只列前几个再说共有多少。</summary>
++    private static string DescribeZones(IReadOnlyList<InstrumentDefinition> devices)
++    {
++        var all = devices.SelectMany(d => d.ZoneGroups).SelectMany(g => g.Zones)
++            .Select(z => z.Address).Distinct(StringComparer.Ordinal).ToList();
++
++        var head = string.Join("、", all.Take(8));
++        return all.Count > 8 ? $"{head} 等 {all.Count} 个" : head;
++    }
++
+     /// <summary>
+     /// 一台都不行的时候，说清楚是"没有这类设备"还是"有但够不着"。
+     /// </summary>
+diff --git a/src/next/BioFoundry.Next.Core/Processes/ProcessSequence.cs b/src/next/BioFoundry.Next.Core/Processes/ProcessSequence.cs
+index f02cddc..b6d1135 100644
+--- a/src/next/BioFoundry.Next.Core/Processes/ProcessSequence.cs
++++ b/src/next/BioFoundry.Next.Core/Processes/ProcessSequence.cs
+@@ -60,6 +60,7 @@ public sealed class ProcessSequence
+     private string _vesselSpec = string.Empty;
+     private ProcessSubjectKind _subject = ProcessSubjectKind.Vessel;
+     private Guid? _targetInstrumentId;
++    private string _targetZoneGroupId = string.Empty;
+ 
+     public ProcessSequence(Guid id, string name, ProcessSequenceKind kind = ProcessSequenceKind.Main)
+     {
+@@ -116,6 +117,20 @@ public sealed class ProcessSequence
+         set => Set(ref _targetInstrumentId, value);
+     }
+ 
++    /// <summary>
++    /// 落在设备上的哪一组位，对应 <c>ZoneGroup.Id</c>。位号本身在 <see cref="VesselSpec"/>。
++    /// </summary>
++    /// <remarks>
++    /// 不带这一段的话，运行前检查只能拿位号去逐组碰运气。
++    /// 一台设备上有两组位（上样位 01、收集位 01）时，碰运气会碰对——
++    /// 而"碰对了"和"确实是那个位子"是两回事。
++    /// </remarks>
++    public string TargetZoneGroupId
++    {
++        get => _targetZoneGroupId;
++        set => Set(ref _targetZoneGroupId, value);
++    }
++
+     public ObservableCollection<ProcessStep> Steps { get; } = new();
+ 
+     /// <summary>这条序列里任何东西变了都会触发。往上一路冒到方法的标脏。</summary>
+diff --git a/src/next/BioFoundry.Next.Core/Programs/JsonProgramStore.cs b/src/next/BioFoundry.Next.Core/Programs/JsonProgramStore.cs
+index c8e9bd0..ec2aa29 100644
+--- a/src/next/BioFoundry.Next.Core/Programs/JsonProgramStore.cs
++++ b/src/next/BioFoundry.Next.Core/Programs/JsonProgramStore.cs
+@@ -184,6 +184,7 @@ public sealed class JsonProgramStore : IProgramStore
+         target.VesselSpec = source.VesselSpec;
+         target.Subject = DocumentText.ToSubject(source.Subject);
+         target.TargetInstrumentId = source.TargetInstrumentId;
++        target.TargetZoneGroupId = source.TargetZoneGroupId;
+ 
+         foreach (var step in source.Steps)
+         {
+@@ -291,6 +292,7 @@ public sealed class JsonProgramStore : IProgramStore
+             batch.Targets.Add(new BatchTarget(
+                 t.Id == Guid.Empty ? Guid.NewGuid() : t.Id,
+                 t.InstrumentId,
++                t.GroupId,
+                 t.Address,
+                 t.Label));
+         }
+@@ -358,6 +360,7 @@ public sealed class JsonProgramStore : IProgramStore
+         VesselSpec = process.VesselSpec,
+         Subject = DocumentText.From(process.Subject),
+         TargetInstrumentId = process.TargetInstrumentId,
++        TargetZoneGroupId = process.TargetZoneGroupId,
+         Steps = process.Steps.Select(s => new ProcessStepDocument
+         {
+             Id = s.Id,
+@@ -435,6 +438,7 @@ public sealed class JsonProgramStore : IProgramStore
+         {
+             Id = t.Id,
+             InstrumentId = t.InstrumentId,
++            GroupId = t.GroupId,
+             Address = t.Address,
+             Label = t.Label
+         }).ToList(),
+diff --git a/src/next/BioFoundry.Next.Core/Programs/ProgramDocument.cs b/src/next/BioFoundry.Next.Core/Programs/ProgramDocument.cs
+index f4315b4..2d302c4 100644
+--- a/src/next/BioFoundry.Next.Core/Programs/ProgramDocument.cs
++++ b/src/next/BioFoundry.Next.Core/Programs/ProgramDocument.cs
+@@ -125,6 +125,9 @@ public sealed class ProcessSequenceDocument
+     /// <summary>展开时落在哪台设备上。手写的工序为空。</summary>
+     public Guid? TargetInstrumentId { get; set; }
+ 
++    /// <summary>落在设备上的哪一组位。位号本身在 VesselSpec。</summary>
++    public string TargetZoneGroupId { get; set; } = string.Empty;
++
+     public List<ProcessStepDocument> Steps { get; set; } = new();
+ }
+ 
+@@ -313,7 +316,10 @@ public sealed class BatchTargetDocument
+     /// <summary>哪台设备。</summary>
+     public Guid? InstrumentId { get; set; }
+ 
+-    /// <summary>设备内的位号。位号体系做出来之后，这里换成对 Zone 的引用。</summary>
++    /// <summary>设备上的哪一组位，对应 ZoneGroup.Id。</summary>
++    public string GroupId { get; set; } = string.Empty;
++
++    /// <summary>组里的位号，对应 Zone.Address。三段合起来才是一个完整地址。</summary>
+     public string Address { get; set; } = string.Empty;
+ 
+     public string Label { get; set; } = string.Empty;
+diff --git a/src/next/BioFoundry.Next.Core/Recipes/RecipeValidator.cs b/src/next/BioFoundry.Next.Core/Recipes/RecipeValidator.cs
+index eb9a585..ef63e56 100644
+--- a/src/next/BioFoundry.Next.Core/Recipes/RecipeValidator.cs
++++ b/src/next/BioFoundry.Next.Core/Recipes/RecipeValidator.cs
+@@ -150,12 +150,22 @@ public static class RecipeValidator
+                 v.Key));
+         }
+ 
+-        if (v.Kind.IsUncheckedPlaceholder())
++        // 位号和物料在这一层都只查非空，但原因不同，处置办法也不同，所以分开说。
++        if (v.Kind == ValueKind.Zone)
+         {
+             issues.Add(new RecipeIssue(
+                 IssueSeverity.Warning,
+-                $"「{v.DisplayName}」是{v.Kind.ToDisplayName()}类型，目前只校验非空",
+-                "物料库和位号体系还没接进来，这一项填错了软件发现不了。先在说明里写清楚要求",
++                $"「{v.DisplayName}」是位号，配方这一层查不了它的真伪",
++                "配方不知道要跑在哪个台面上，所以位号在这里只查非空。"
++                + "真伪在展开成流程之后、对着具体台面查（运行前检查那一关）",
++                v.Key));
++        }
++        else if (v.Kind == ValueKind.Material)
++        {
++            issues.Add(new RecipeIssue(
++                IssueSeverity.Warning,
++                $"「{v.DisplayName}」是物料，目前整条链路上都没有校验",
++                "物料库还没接进来，这一项填错了软件发现不了。先在说明里写清楚要求",
+                 v.Key));
+         }
+     }
+diff --git a/src/next/BioFoundry.Next.Core/Values/ValueKind.cs b/src/next/BioFoundry.Next.Core/Values/ValueKind.cs
+index 9899e13..ed44c81 100644
+--- a/src/next/BioFoundry.Next.Core/Values/ValueKind.cs
++++ b/src/next/BioFoundry.Next.Core/Values/ValueKind.cs
+@@ -44,10 +44,15 @@ public enum ValueKind
+     Material,
+ 
+     /// <summary>
+-    /// 可寻址位。反应块上的 A-01、料架上的 3 号位。
++    /// 可寻址位。反应块上的 01 号位、料架上的 A03 瓶位。
+     /// </summary>
+     /// <remarks>
+-    /// 位号体系在第四刀里做。现在同样只做非空校验，理由同 <see cref="Material"/>。
++    /// 值是 <c>Zone.Address</c>。
++    ///
++    /// <b>这一层校验不了它，因为配方不知道台面。</b>一份配方要能拷到另一个
++    /// 工作站去跑，它不该知道任何一台具体设备的存在，自然也不知道那台设备上
++    /// 有哪些位子。位号真伪由 <c>ReadinessValidator</c> 在展开成流程之后、
++    /// 对着具体台面查——那才是唯一知道答案的地方。
+     /// </remarks>
+     Zone
+ }
+@@ -63,11 +68,17 @@ public static class ValueKindExtensions
+         => kind is ValueKind.Choice;
+ 
+     /// <summary>
+-    /// 这个类型现在只能做非空校验。
++    /// 在<b>配方这一层</b>只能做非空校验。
+     /// </summary>
+     /// <remarks>
+-    /// 界面据此显示"暂无校验"的说明。<b>把"还没做"明说出来</b>，
++    /// 界面据此显示"这一层不校验"的说明。<b>把"这里不查"明说出来</b>，
+     /// 比让用户以为有校验然后在真机上发现没有要好。
++    ///
++    /// 两者的原因不同，不要混为一谈：
++    /// <see cref="ValueKind.Zone"/> 是<b>查不了</b>——配方不知道台面，
++    /// 真伪由 <c>ReadinessValidator</c> 对着具体台面查，那一关是有的；
++    /// <see cref="ValueKind.Material"/> 是<b>还没做</b>——物料库还没接进来，
++    /// 目前整条链路上都没有人查它。
+     /// </remarks>
+     public static bool IsUncheckedPlaceholder(this ValueKind kind)
+         => kind is ValueKind.Material or ValueKind.Zone;
+diff --git a/src/next/BioFoundry.Next.Core/Workcell/BuiltInInstrumentCatalog.cs b/src/next/BioFoundry.Next.Core/Workcell/BuiltInInstrumentCatalog.cs
+index ee7fb87..3ea7565 100644
+--- a/src/next/BioFoundry.Next.Core/Workcell/BuiltInInstrumentCatalog.cs
++++ b/src/next/BioFoundry.Next.Core/Workcell/BuiltInInstrumentCatalog.cs
+@@ -29,14 +29,18 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
+             ShapeKey = "Reactor",
+             // 八位平行反应块。Concurrency = 8 直接决定排程能压多紧：
+             // 当成 1 的话，八个批次会被排成串行，一天的活跑成一周。
++            // 并发数不写死，由位组的位子数决定。写死的话，
++            // 哪天把这块换成十二位的，两处只改一处就会排出跑不了的计划。
++            ZoneGroups = [ZoneGroup.Linear("positions", "反应位", 8)],
+             Capabilities =
+             [
+-                new(CapabilityIds.Stir, [new("转速", 100, 1200, "rpm", 10)], Concurrency: 8),
++                new(CapabilityIds.Stir, [new("转速", 100, 1200, "rpm", 10)],
++                    ZoneGroupId: "positions"),
+                 new(CapabilityIds.ThermalControl,
+                     [new("目标温度", -20, 180, "°C", 0.5), new("温度", -20, 180, "°C", 0.5)],
+-                    Concurrency: 8,
++                    ZoneGroupId: "positions",
+                     Note: "整块共用一路温控，八个位子只能同温"),
+-                new(CapabilityIds.InertAtmosphere, Concurrency: 8)
++                new(CapabilityIds.InertAtmosphere, ZoneGroupId: "positions")
+             ]
+         },
+         new()
+@@ -48,13 +52,16 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
+             WidthInMillimeters = 360,
+             DepthInMillimeters = 360,
+             ShapeKey = "Reactor",
++            ZoneGroups = [ZoneGroup.Linear("positions", "反应位", 1)],
+             Capabilities =
+             [
+-                new(CapabilityIds.Stir, [new("转速", 30, 800, "rpm", 5)]),
++                new(CapabilityIds.Stir, [new("转速", 30, 800, "rpm", 5)], ZoneGroupId: "positions"),
+                 new(CapabilityIds.ThermalControl,
+-                    [new("目标温度", -40, 200, "°C", 0.1), new("温度", -40, 200, "°C", 0.1)]),
+-                new(CapabilityIds.InertAtmosphere),
+-                new(CapabilityIds.Reflux, [new("冷凝温度", -20, 20, "°C", 1)])
++                    [new("目标温度", -40, 200, "°C", 0.1), new("温度", -40, 200, "°C", 0.1)],
++                    ZoneGroupId: "positions"),
++                new(CapabilityIds.InertAtmosphere, ZoneGroupId: "positions"),
++                new(CapabilityIds.Reflux, [new("冷凝温度", -20, 20, "°C", 1)],
++                    ZoneGroupId: "positions")
+             ]
+         },
+         new()
+@@ -115,9 +122,11 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
+             WidthInMillimeters = 240,
+             DepthInMillimeters = 340,
+             ShapeKey = "Balance",
++            ZoneGroups = [ZoneGroup.Linear("pan", "称量位", 1)],
+             Capabilities =
+             [
+-                new(CapabilityIds.Weigh, [new("目标重量", 0.0001, 220, "g", 0.0001)])
++                new(CapabilityIds.Weigh, [new("目标重量", 0.0001, 220, "g", 0.0001)],
++                    ZoneGroupId: "pan")
+             ]
+         },
+         new()
+@@ -129,9 +138,17 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
+             WidthInMillimeters = 300,
+             DepthInMillimeters = 280,
+             ShapeKey = "Filter",
++            // 两组位：料从上样位进，滤液进收集位。
++            // 这就是位组做成列表而不是单组的理由——真实设备常常不止一组。
++            ZoneGroups =
++            [
++                ZoneGroup.Linear("feed", "上样位", 4),
++                ZoneGroup.Linear("collect", "收集位", 4)
++            ],
+             Capabilities =
+             [
+-                new(CapabilityIds.Filter, [new("每次用量", 1, 500, "mL")])
++                new(CapabilityIds.Filter, [new("每次用量", 1, 500, "mL")],
++                    ZoneGroupId: "feed")
+             ]
+         },
+         new()
+@@ -143,10 +160,12 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
+             WidthInMillimeters = 420,
+             DepthInMillimeters = 380,
+             ShapeKey = "Evaporator",
++            ZoneGroups = [ZoneGroup.Linear("flasks", "蒸馏瓶位", 4)],
+             Capabilities =
+             [
+                 new(CapabilityIds.Evaporate,
+-                    [new("水浴温度", 20, 95, "°C", 1), new("真空度", 1, 1013, "mbar", 1)])
++                    [new("水浴温度", 20, 95, "°C", 1), new("真空度", 1, 1013, "mbar", 1)],
++                    ZoneGroupId: "flasks")
+             ]
+         },
+ 
+@@ -205,9 +224,10 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
+             WidthInMillimeters = 160,
+             DepthInMillimeters = 160,
+             ShapeKey = "Valve",
++            ZoneGroups = [ZoneGroup.Linear("channels", "通道", 6, prefix: "CH")],
+             Capabilities =
+             [
+-                new(CapabilityIds.FlowSwitch)
++                new(CapabilityIds.FlowSwitch, ZoneGroupId: "channels")
+             ]
+         },
+ 
+@@ -221,9 +241,10 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
+             WidthInMillimeters = 480,
+             DepthInMillimeters = 300,
+             ShapeKey = "Rack",
++            ZoneGroups = [ZoneGroup.Grid("vials", "瓶位", 4, 6)],
+             Capabilities =
+             [
+-                new(CapabilityIds.Store, Concurrency: 24, Note: "24 个瓶位")
++                new(CapabilityIds.Store, ZoneGroupId: "vials")
+             ]
+         },
+         new()
+@@ -266,10 +287,12 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
+             WidthInMillimeters = 380,
+             DepthInMillimeters = 300,
+             ShapeKey = "Transfer",
++            ZoneGroups = [ZoneGroup.Grid("targets", "目标位", 2, 6)],
+             Capabilities =
+             [
+                 new(CapabilityIds.TransferLiquid,
+-                    [new("体积", 0.005, 25, "mL", 0.001), new("稀释倍数", 1, 1000)])
++                    [new("体积", 0.005, 25, "mL", 0.001), new("稀释倍数", 1, 1000)],
++                    ZoneGroupId: "targets")
+             ]
+         }
+     ];
+diff --git a/src/next/BioFoundry.Next.Core/Workcell/InstrumentDefinition.cs b/src/next/BioFoundry.Next.Core/Workcell/InstrumentDefinition.cs
+index 7503416..369dc15 100644
+--- a/src/next/BioFoundry.Next.Core/Workcell/InstrumentDefinition.cs
++++ b/src/next/BioFoundry.Next.Core/Workcell/InstrumentDefinition.cs
+@@ -35,6 +35,31 @@ public sealed record InstrumentDefinition
+     /// </remarks>
+     public IReadOnlyList<CapabilityGrant> Capabilities { get; init; } = Array.Empty<CapabilityGrant>();
+ 
++    /// <summary>
++    /// 这台设备上的可寻址位。
++    /// </summary>
++    /// <remarks>
++    /// 空表示这台设备没有可分别寻址的位子（循环浴、背压阀这类整体一个的）。
++    /// 那不是缺陷，是事实——不要为了"看起来完整"给它编一个 1 号位。
++    /// </remarks>
++    public IReadOnlyList<ZoneGroup> ZoneGroups { get; init; } = Array.Empty<ZoneGroup>();
++
++    public ZoneGroup? FindZoneGroup(string groupId)
++        => ZoneGroups.FirstOrDefault(g => string.Equals(g.Id, groupId, StringComparison.Ordinal));
++
++    /// <summary>
++    /// 这项能力实际能同时承担几份活。
++    /// </summary>
++    /// <remarks>
++    /// 声明了位组的，以<b>位子的实际数量</b>为准，不看手写的 <c>Concurrency</c>——
++    /// 两个数迟早会不一致（加了两个位子却忘了改数字），
++    /// 而不一致的后果是排出一份跑不了的计划。有唯一真相就不要留第二处。
++    /// </remarks>
++    public int ConcurrencyOf(CapabilityGrant grant)
++        => grant.ZoneGroupId is { } id && FindZoneGroup(id) is { } group
++            ? group.Count
++            : grant.Concurrency;
++
+     /// <summary>占地宽度（毫米，左右方向）。</summary>
+     public required double WidthInMillimeters { get; init; }
+ 
+diff --git a/src/next/BioFoundry.Next.Core/Workcell/Zone.cs b/src/next/BioFoundry.Next.Core/Workcell/Zone.cs
+new file mode 100644
+index 0000000..87f3563
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Core/Workcell/Zone.cs
+@@ -0,0 +1,130 @@
++using System.Globalization;
++
++namespace BioFoundry.Next.Core.Workcell;
++
++/// <summary>
++/// 设备上的一个可寻址位。
++/// </summary>
++/// <remarks>
++/// 反应块上的 1~8 号位、料架上的 A1~D6 瓶位、料仓里的一层。
++///
++/// <b>位号是设备内部的坐标，不是全局标识。</b>全局标识是「设备 GUID + 组 Id + 位号」
++/// 三者合起来——两台反应块上都有 1 号位，只说 1 号位是不够的。
++/// </remarks>
++/// <param name="Address">
++/// 位号。<b>在同一个 <see cref="ZoneGroup"/> 内唯一，写进方法文件，不要改。</b>
++/// 改了之后所有指向它的批次目标位和示教点都会断链。
++/// </param>
++/// <param name="Row">行号，从 1 开始。界面按它排版。</param>
++/// <param name="Column">列号，从 1 开始。</param>
++/// <param name="DisplayName">给人看的名字。留空时就用位号。</param>
++/// <param name="Note">这个位子的特殊之处，例如"只有这两个位带温度探头"。</param>
++public sealed record Zone(
++    string Address,
++    int Row = 1,
++    int Column = 1,
++    string? DisplayName = null,
++    string? Note = null)
++{
++    public string Label => string.IsNullOrWhiteSpace(DisplayName) ? Address : DisplayName;
++}
++
++/// <summary>
++/// 一组同类的可寻址位。
++/// </summary>
++/// <remarks>
++/// 一台设备可以有<b>不止一组</b>：过滤单元有"上样位"也有"收集位"，
++/// 两组的数量、编号方式、用途都不一样。做成列表而不是单组，
++/// 是因为第一次遇到双组设备时，单组的设计要连着持久化格式一起改。
++/// </remarks>
++/// <param name="Id">组标识，形如 <c>positions</c> <c>vials</c>。写进方法文件，不要改。</param>
++/// <param name="DisplayName">界面上的说法，例如「反应位」「瓶位」。</param>
++/// <param name="Zones">这一组里的全部位子，按界面排版顺序。</param>
++/// <param name="Rows">排版行数。</param>
++/// <param name="Columns">排版列数。</param>
++public sealed record ZoneGroup(
++    string Id,
++    string DisplayName,
++    IReadOnlyList<Zone> Zones,
++    int Rows = 1,
++    int Columns = 0,
++    string? Note = null)
++{
++    public int Count => Zones.Count;
++
++    public Zone? Find(string address)
++        => Zones.FirstOrDefault(z => string.Equals(z.Address, address, StringComparison.Ordinal));
++
++    public bool Contains(string address) => Find(address) is not null;
++
++    /// <summary>
++    /// 一排位子，编号 <c>01</c> <c>02</c>…
++    /// </summary>
++    /// <remarks>
++    /// 八位平行反应块、料仓的层，都是这种。补零到两位，
++    /// 这样 <c>02</c> 和 <c>10</c> 按字符串排序也是对的——
++    /// 界面上"10 排在 2 前面"这种事看着不起眼，找位子的时候很烦人。
++    /// </remarks>
++    public static ZoneGroup Linear(
++        string id, string displayName, int count, string? prefix = null, string? note = null)
++    {
++        Require(count is > 0 and <= 999, $"位数要在 1~999 之间，给的是 {count}");
++
++        var zones = new List<Zone>(count);
++        for (var i = 1; i <= count; i++)
++        {
++            zones.Add(new Zone(
++                (prefix ?? string.Empty) + i.ToString("00", CultureInfo.InvariantCulture),
++                Row: 1,
++                Column: i));
++        }
++
++        return new ZoneGroup(id, displayName, zones, Rows: 1, Columns: count, Note: note);
++    }
++
++    /// <summary>
++    /// 网格状的位子，编号 <c>A01</c> <c>A02</c>… <c>D06</c>。
++    /// </summary>
++    /// <remarks>
++    /// 试剂架、样品盘是这种。行用字母、列用两位数字，是实验室通行的写法，
++    /// 换成自创的编号只会让人对着软件和对着实物两套说法。
++    /// </remarks>
++    public static ZoneGroup Grid(
++        string id, string displayName, int rows, int columns, string? note = null)
++    {
++        Require(rows is > 0 and <= 26, $"行数要在 1~26 之间（用 A~Z 编号），给的是 {rows}");
++        Require(columns is > 0 and <= 99, $"列数要在 1~99 之间，给的是 {columns}");
++
++        var zones = new List<Zone>(rows * columns);
++        for (var r = 1; r <= rows; r++)
++        {
++            for (var c = 1; c <= columns; c++)
++            {
++                zones.Add(new Zone(
++                    $"{(char)('A' + r - 1)}{c.ToString("00", CultureInfo.InvariantCulture)}",
++                    Row: r,
++                    Column: c));
++            }
++        }
++
++        return new ZoneGroup(id, displayName, zones, rows, columns, note);
++    }
++
++    /// <summary>
++    /// 目录写错了就当场炸。
++    /// </summary>
++    /// <remarks>
++    /// 这两个工厂只在编写设备目录时调用，参数是写死在代码里的常量。
++    /// 越界只可能是我们自己写错，而且必须立刻发现——
++    /// 悄悄截断成 26 行，会让一份 30 行的料架少掉 4 行位子，
++    /// 而那 4 行的样品会在运行时"找不到位置"。
++    /// 用户数据走的是 JSON 反序列化，不经过这里，所以炸不到用户。
++    /// </remarks>
++    private static void Require(bool condition, string message)
++    {
++        if (!condition)
++        {
++            throw new ArgumentOutOfRangeException(nameof(condition), message);
++        }
++    }
++}
+diff --git a/src/next/README.md b/src/next/README.md
+index 989b4fe..bd8e49c 100644
+--- a/src/next/README.md
++++ b/src/next/README.md
+@@ -113,7 +113,9 @@ BIOFOUNDRY_ROOT=/tmp/bf dotnet run --project BioFoundry.Next.Desktop
+       "expansion": "FullFactorial",  // Positional / FullFactorial / Worklist
+       "status": "Released",
+       "targets": [
+-        { "id": "...", "instrumentId": "8f1c...", "address": "A-01", "label": "反应块A" }
++        // 三段合起来才是完整地址：设备 + 位组 + 位号
++        { "id": "...", "instrumentId": "8f1c...", "groupId": "positions",
++          "address": "03", "label": "反应块A" }
+       ],
+       "factors": [
+         { "variableKey": "滴加温度", "levels": ["-15", "-10", "-5"] }
+@@ -132,10 +134,11 @@ BIOFOUNDRY_ROOT=/tmp/bf dotnet run --project BioFoundry.Next.Desktop
+       "sequences": [
+         {
+           "id": "...",
+-          "name": "格氏加成通法 #1 · 反应块A（A-01）",
++          "name": "格氏加成通法 #1 · 反应块A 03",
+           "subject": "Vessel",
+-          "vesselSpec": "A-01",
++          "vesselSpec": "03",              // 位号
+           "targetInstrumentId": "8f1c...",
++          "targetZoneGroupId": "positions",
+           "steps": [
+             {
+               "id": "...",
+@@ -363,6 +366,34 @@ stack），在仪器配置窗口里设，也不是台面上的东西。
+ `RecipeValidator`——一份配方要能拷到另一个工作站去跑，
+ 它不该知道任何一台具体设备的存在。
+ 
++### 可寻址位
++
++**一个位子的完整地址是三段：设备 GUID + 组 Id + 位号。** 少任何一段都不够。
++两台反应块上都有 01 号位；一台过滤单元上，上样位和收集位也都有 01。
++只比位号的检查会"碰对"，而碰对了和确实是那个位子是两回事。
++
++**位组是列表，不是单组。** 过滤单元有上样位也有收集位。
++做成单组的话，第一次遇到双组设备要连着持久化格式一起改。
++
++**并发数以位子的实际数量为准，不看手写的 `Concurrency`。**
++两个数迟早不一致（加了两个位子却忘了改数字），而不一致的后果是
++排出一份跑不了的计划。有唯一真相就不要留第二处——
++`CapabilityGrant.Concurrency` 只在没有位组时才是真相。
++
++**位号补零到两位。** `02` 和 `10` 按字符串排序也要是对的。
++界面上"10 排在 2 前面"看着不起眼，找位子的时候很烦人。
++网格用行字母 + 两位列号（`A01`~`D06`），那是实验室通行的写法——
++换成自创的编号只会让人对着软件和对着实物两套说法。
++
++**同一个位子不能被两行同时占。** 这是批次层最要紧的一条检查：
++排程发现不了它——在排程眼里那只是同一台设备上的两份活，排开就是了，
++而"排开"恰恰解决不了问题，因为第一份跑完之前容器里还有东西。
++
++**位号真伪在运行前检查那一关查，不在配方层查。** 配方不知道要跑在哪个台面上，
++所以 `ValueKind.Zone` 在配方层只查非空。这和 `ValueKind.Material` 的
++"还没做"不是一回事：位号是**查不了**（那一关在别处，而且是有的），
++物料是**整条链路上都还没有人查**。两者的处置办法不同，提示要分开说。
++
+ ## 界面推进顺序
+ 
+ | # | 视图 | 状态 |
+@@ -389,7 +420,7 @@ stack），在仪器配置窗口里设，也不是台面上的东西。
+ | 1 | 审计 / 身份 / 权限 / 时间源 | ✅ `IClock`、`LabRole` + 权限矩阵、`ChangeJournal`、`ApprovalSignature`（绑内容哈希、职责分离由代码拒绝） |
+ | 2 | 配方 / 批次 两层 | ✅ `Recipe`（变量 + 步骤模板 + 版本 + 签名）、`Batch`（逐位映射 / 全因子 / 工作单）、`BatchExpander`、`BatchMaterializer`、操作参数声明 |
+ | 3 | 能力绑定 | ✅ `CapabilityGrant` + `CapabilityLimit`（范围、单位、分度、并发）、`CapabilityMatcher`（带原因分类）、`DeckCapabilityIndex`、`ReadinessValidator`；22 个动词各自声明所需能力，16 台内置设备各自声明限值；`InstrumentCategory` 降为纯显示 |
+-| 4 | Zone / 可寻址位 | 待做：反应块的 01–08，`ValueKind.Zone` 与 `BatchTarget.Address` 指向它 |
++| 4 | Zone / 可寻址位 | ✅ `Zone` + `ZoneGroup`（`Linear` / `Grid` 两种工厂）；`BatchTarget` 与 `ProcessSequence` 都带三段地址；并发数由位数决定；位号存在性、目标位重复、位号类参数三项校验 |
+ | 5 | 报警状态机 | 待做：提示 / 警告 / 故障 / 安全停车 / 急停；`RequiresSafeStateOnFault` 从一个 bool 变成一组预先备好的安全动作 |
+ 
+ 第 5 条的要点先记在这里：黑灯场景下**安全动作必须在危险步骤开始<i>之前</i>就备好**。
+-- 
+2.43.0
+

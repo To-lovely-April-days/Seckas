@@ -1,0 +1,857 @@
+From 65b626e52c98e4598c99bd3c92c603e237735789 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 10 Aug 2026 05:09:03 +0000
+Subject: [PATCH] =?UTF-8?q?=E5=88=A4=E6=8D=AE=E4=B8=8D=E5=86=8D=E6=98=AF?=
+ =?UTF-8?q?=E8=87=AA=E7=94=B1=E6=96=87=E6=9C=AC=EF=BC=9A=E9=87=8F=E7=9B=AE?=
+ =?UTF-8?q?=E5=BD=95=20+=20=E7=BB=93=E6=9E=84=E5=8C=96=E6=9D=A1=E4=BB=B6?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+条件当自由文本存的时候，「内温 ≤ 25」「内温<=25℃」「T_in < 25」
+是三个不同的字符串，软件一个都看不懂——查不了单位、查不了台面上
+有没有设备能报这个量、参数列里也只能原样把那句话印出来。
+而这三件事恰恰是让客户的工程师敢自己改条件的前提。
+
+一、量目录（Conditions/）
+   和「能力」同一套思路：条件里写的是"内温"这个跨厂商稳定的量，
+   不是某台温控器的某个寄存器名。哪台设备能报它，去问能力表。
+   十六个量分三种来源，因为它们在调度上性质完全不同：
+     传感器  随时可读       内温 / 压力 / 转速 / 扭矩 / pH / 液位 / 浊度 / 重量
+     分析    要先跑一步分析  转化率 / 纯度 / 含水量 / 含量
+     累计    调度器自己记账  已用时长 / 已重复轮数 / 已加入量（不需要任何设备）
+
+二、判据结构：且 / 或，不做嵌套括号
+   化学里的判据基本到两三项为止。上括号就要做表达式树、优先级、
+   括号编辑器，而门槛会跟着重新升上去，方向正好相反。
+   更复杂的判据用嵌套的条件分支表达，反而看得更清楚。
+
+三、存的就是给人读的那句话：「内温 ≤ 25 且 压力 ≤ 1.2」
+   没有另造一层编码。理由三条：审计记录 / 配方规范串 / 方法文件里
+   出现的必须是人能读的东西（出了事那是唯一能翻的证据）；
+   条件最终仍要交给驱动解释；<b>认不出来也不能丢</b>——
+   拆不开就原样留着当自由文本，只提示"本机看不懂"，绝不改写、绝不清空。
+
+四、两条只有结构化之后才做得到的检查
+   配方层：量在不在目录里、值是不是数、区间有没有写反
+          （区间写反在界面上一点看不出来，而它永远不成立，
+            那一段会静悄悄地从不执行）。
+   运行前：<b>台面上有没有设备报得出这个量</b>。
+          「等到内温 ≤ 25」在没有温控的台面上是永远等不到的，
+          而黑灯运行里"永远等不到"就是那台设备被占到第二天早上。
+          这条要放在"不绑定硬件就早退"之前——带条件的恰恰是
+          等待条件 / 条件分支 / 重复这些不用设备的指令。
+
+五、顺手修一个我自己的工具漏洞
+   加 ValueKind.Condition 那一处 replace 没匹配上，而脚本没写断言，
+   照样打印了"已加"——枚举里没加成，DocumentText 却已经在引用它，
+   一个纯粹的编译错误，而我全套检查一条都没拦住。
+   补上 check-enums：枚举成员必须在下游的 switch 里都有分支。
+   C# 的 switch 带 `_ =>` 兜底时不报缺分支，所以这类漏掉是静默的——
+   存盘时新类型落成 "Text"，读回来就变了个类型，而文件看起来一切正常。
+
+界面部分（挑量的下拉、比较符、值、且/或、参数列里的结构化显示）
+下一份补上。这一份先把模型和两条检查落定。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../Capabilities/DeckCapabilityIndex.cs       |   9 +
+ .../Capabilities/ReadinessValidator.cs        |  59 ++++++
+ .../Conditions/BuiltInQuantityCatalog.cs      | 107 ++++++++++
+ .../Conditions/Condition.cs                   |  74 +++++++
+ .../Conditions/ConditionText.cs               | 186 ++++++++++++++++++
+ .../Conditions/Quantity.cs                    |  54 +++++
+ .../BuiltInProcessOperationCatalog.cs         |  19 +-
+ .../Programs/DocumentText.cs                  |   2 +
+ .../Recipes/RecipeValidator.cs                | 104 ++++++++++
+ .../BioFoundry.Next.Core/Values/ValueKind.cs  |  16 +-
+ 10 files changed, 619 insertions(+), 11 deletions(-)
+ create mode 100644 src/next/BioFoundry.Next.Core/Conditions/BuiltInQuantityCatalog.cs
+ create mode 100644 src/next/BioFoundry.Next.Core/Conditions/Condition.cs
+ create mode 100644 src/next/BioFoundry.Next.Core/Conditions/ConditionText.cs
+ create mode 100644 src/next/BioFoundry.Next.Core/Conditions/Quantity.cs
+
+diff --git a/src/next/BioFoundry.Next.Core/Capabilities/DeckCapabilityIndex.cs b/src/next/BioFoundry.Next.Core/Capabilities/DeckCapabilityIndex.cs
+index db15c79..e18a124 100644
+--- a/src/next/BioFoundry.Next.Core/Capabilities/DeckCapabilityIndex.cs
++++ b/src/next/BioFoundry.Next.Core/Capabilities/DeckCapabilityIndex.cs
+@@ -114,6 +114,15 @@ public sealed class DeckCapabilityIndex
+                 CapabilityMatcher.Evaluate(operation, arguments, p.Definition)))
+             .ToList();
+ 
++    /// <summary>台面上有没有任何一台设备声明了这个能力。</summary>
++    /// <remarks>
++    /// 只问有没有，不问限值。判据里的量只需要"有人报得出"，
++    /// 而限值是针对某一步的具体取值的——两件事不能混。
++    /// </remarks>
++    public bool Supports(string capabilityId)
++        => _placed.Any(p => p.Definition.Capabilities.Any(
++            c => string.Equals(c.CapabilityId, capabilityId, StringComparison.Ordinal)));
++
+     /// <summary>能承担这一步的设备。</summary>
+     public IReadOnlyList<InstrumentCandidate> Usable(
+         ProcessOperation operation, IReadOnlyDictionary<string, string> arguments)
+diff --git a/src/next/BioFoundry.Next.Core/Capabilities/ReadinessValidator.cs b/src/next/BioFoundry.Next.Core/Capabilities/ReadinessValidator.cs
+index b185e68..7056e9b 100644
+--- a/src/next/BioFoundry.Next.Core/Capabilities/ReadinessValidator.cs
++++ b/src/next/BioFoundry.Next.Core/Capabilities/ReadinessValidator.cs
+@@ -1,3 +1,4 @@
++using BioFoundry.Next.Core.Conditions;
+ using BioFoundry.Next.Core.Diagnostics;
+ using BioFoundry.Next.Core.Processes;
+ using BioFoundry.Next.Core.Values;
+@@ -158,6 +159,11 @@ public static class ReadinessValidator
+             return;
+         }
+ 
++        // <b>判据要在这条早退之前查。</b>带条件的恰恰是「等待条件」「条件分支」
++        // 「重复」这些不绑定硬件的指令——它们自己不用设备，但它们判的那个量要用。
++        // 放到下面去，这条检查永远不会执行。
++        CheckConditionArguments(sequence, step, operation, index, issues);
++
+         if (operation.RequiredCapability is null)
+         {
+             // 不绑定硬件的流程控制步骤，没有可派的设备，也就无所谓派不派得出去。
+@@ -247,6 +253,59 @@ public static class ReadinessValidator
+         }
+     }
+ 
++    private static readonly IQuantityCatalog Quantities = new BuiltInQuantityCatalog();
++
++    /// <summary>
++    /// 判据里用到的量，台面上得有设备报得出来。
++    /// </summary>
++    /// <remarks>
++    /// <b>这一条是把条件从自由文本换成结构化之后才做得到的。</b>
++    /// 「等到内温 ≤ 25」在一个没有温控的台面上是永远等不到的——
++    /// 而黑灯运行里"永远等不到"的表现，就是那台设备被占到第二天早上。
++    /// 条件当文本存的时候，软件根本不知道这句话里提到了温度。
++    ///
++    /// 累计量（已用时长、已重复轮数）不需要任何设备，跳过。
++    /// 分析量额外提醒一句：光台面上有分析仪不够，判它之前还得真跑过一步分析。
++    /// </remarks>
++    private static void CheckConditionArguments(
++        ProcessSequence sequence,
++        ProcessStep step,
++        ProcessOperation operation,
++        DeckCapabilityIndex index,
++        List<ReadinessIssue> issues)
++    {
++        foreach (var parameter in operation.Parameters.Where(p => p.Kind == ValueKind.Condition))
++        {
++            if (!step.Arguments.TryGetValue(parameter.Key, out var text)
++                || string.IsNullOrWhiteSpace(text)
++                || !ConditionText.TryParse(text, out var condition))
++            {
++                continue;
++            }
++
++            foreach (var term in condition.Terms)
++            {
++                if (Quantities.FindByName(term.QuantityName) is not { } quantity
++                    || quantity.RequiredCapability is not { } capability
++                    || index.Supports(capability))
++                {
++                    continue;
++                }
++
++                issues.Add(new ReadinessIssue(
++                    IssueSeverity.Error,
++                    $"「{sequence.Name}」的「{step.DisplayName}」要判「{quantity.DisplayName}」，"
++                        + "但台面上没有设备报得出这个量",
++                    quantity.Source == QuantitySource.Analysis
++                        ? $"这个量靠分析得到（能力 {capability}）。台面上加一台，"
++                            + "并且在判它之前先跑一步分析"
++                        : $"台面上加一台带「{capability}」能力的设备，或者换一个判据。"
++                            + "在这个台面上，这条判据永远等不到",
++                    sequence.Id, step.Id));
++            }
++        }
++    }
++
+     /// <summary>
+     /// 位号类的参数，值必须是某台候选设备上真实存在的位号。
+     /// </summary>
+diff --git a/src/next/BioFoundry.Next.Core/Conditions/BuiltInQuantityCatalog.cs b/src/next/BioFoundry.Next.Core/Conditions/BuiltInQuantityCatalog.cs
+new file mode 100644
+index 0000000..b5381de
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Core/Conditions/BuiltInQuantityCatalog.cs
+@@ -0,0 +1,107 @@
++using BioFoundry.Next.Core.Capabilities;
++using BioFoundry.Next.Core.Values;
++
++namespace BioFoundry.Next.Core.Conditions;
++
++/// <summary>可以拿来做判据的量。</summary>
++public interface IQuantityCatalog
++{
++    IReadOnlyList<Quantity> All { get; }
++
++    Quantity? Find(string id);
++
++    /// <summary>按显示名找。条件的存储形式是给人读的那句话，读回来时要靠名字认。</summary>
++    Quantity? FindByName(string displayName);
++}
++
++/// <summary>
++/// 内置的量目录。
++/// </summary>
++/// <remarks>
++/// 收录标准和动词目录一致：<b>能对应到化学人嘴里一句话的量</b>。
++/// 「内温到了没」「压力有没有超」「洗到中性没有」——这些是真判据。
++/// 凑数的、听起来专业但说不清什么时候用的，一律不收：
++/// 编出来的量会让人以为设备能报，跑起来才发现没有。
++///
++/// 三种来源分开列，是因为它们在调度上的性质完全不同——
++/// 累计量任何时候都知道且不占设备，传感器量要台面上有对应能力，
++/// 分析量还得先跑过一步分析。运行前检查按这一位给出不同的说法。
++/// </remarks>
++public sealed class BuiltInQuantityCatalog : IQuantityCatalog
++{
++    private static readonly Quantity[] Everything =
++    [
++        // ==================== 传感器：随时可读 ====================
++        new("reactor.temperature", "内温", "°C", ValueKind.Number,
++            QuantitySource.Sensor, CapabilityIds.ThermalControl,
++            "反应液本身的温度。和夹套温度差得可能很远，放热反应尤其"),
++
++        new("reactor.jacket-temperature", "夹套温度", "°C", ValueKind.Number,
++            QuantitySource.Sensor, CapabilityIds.ThermalControl),
++
++        new("reactor.pressure", "压力", "bar", ValueKind.Number,
++            QuantitySource.Sensor, CapabilityIds.BackPressure,
++            "带压体系的安全判据。常压反应用不上"),
++
++        new("reactor.stir-speed", "搅拌转速", "rpm", ValueKind.Number,
++            QuantitySource.Sensor, CapabilityIds.Stir),
++
++        new("reactor.torque", "搅拌扭矩", "N·cm", ValueKind.Number,
++            QuantitySource.Sensor, CapabilityIds.Stir,
++            "黏度的间接指示。析晶、结块会让它先涨起来"),
++
++        new("reactor.ph", "pH", null, ValueKind.Number,
++            QuantitySource.Sensor, CapabilityIds.Analyze,
++            "洗到中性、调 pH 这类判据用它"),
++
++        new("reactor.level", "液位", "mm", ValueKind.Number,
++            QuantitySource.Sensor, CapabilityIds.DoseLiquid),
++
++        new("reactor.turbidity", "浊度", "NTU", ValueKind.Number,
++            QuantitySource.Sensor, CapabilityIds.Analyze,
++            "看有没有析出、有没有溶清"),
++
++        new("balance.weight", "重量", "g", ValueKind.Number,
++            QuantitySource.Sensor, CapabilityIds.Weigh),
++
++        // ==================== 分析：要先跑一步分析 ====================
++        new("analysis.conversion", "转化率", "%", ValueKind.Number,
++            QuantitySource.Analysis, CapabilityIds.Analyze,
++            "要先有一步「在线分析」或「分液取样」。没跑过分析，这个量没有值"),
++
++        new("analysis.purity", "纯度", "%", ValueKind.Number,
++            QuantitySource.Analysis, CapabilityIds.Analyze),
++
++        new("analysis.water", "含水量", "ppm", ValueKind.Number,
++            QuantitySource.Analysis, CapabilityIds.Analyze,
++            "无水操作的放行判据。卡氏水分仪一类"),
++
++        new("analysis.assay", "含量", "%", ValueKind.Number,
++            QuantitySource.Analysis, CapabilityIds.Analyze),
++
++        // ==================== 累计：调度器自己知道，不占设备 ====================
++        new("tally.elapsed", "已用时长", "min", ValueKind.Duration,
++            QuantitySource.Tally, null,
++            "这一步已经跑了多久。任何台面上都能判，不需要设备"),
++
++        new("tally.rounds", "已重复轮数", "轮", ValueKind.Number,
++            QuantitySource.Tally, null,
++            "在「重复」块里才有意义"),
++
++        new("tally.dosed", "已加入量", "mL", ValueKind.Number,
++            QuantitySource.Tally, null,
++            "本条工序累计加进去的体积")
++    ];
++
++    private static readonly Dictionary<string, Quantity> ById =
++        Everything.ToDictionary(q => q.Id, StringComparer.Ordinal);
++
++    private static readonly Dictionary<string, Quantity> ByName =
++        Everything.ToDictionary(q => q.DisplayName, StringComparer.Ordinal);
++
++    public IReadOnlyList<Quantity> All => Everything;
++
++    public Quantity? Find(string id) => ById.GetValueOrDefault(id);
++
++    public Quantity? FindByName(string displayName) => ByName.GetValueOrDefault(displayName);
++}
+diff --git a/src/next/BioFoundry.Next.Core/Conditions/Condition.cs b/src/next/BioFoundry.Next.Core/Conditions/Condition.cs
+new file mode 100644
+index 0000000..85b9016
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Core/Conditions/Condition.cs
+@@ -0,0 +1,74 @@
++namespace BioFoundry.Next.Core.Conditions;
++
++/// <summary>几项判据之间怎么连。</summary>
++/// <remarks>
++/// <b>只有「且」和「或」，没有括号。</b>化学里的判据基本到两三项为止——
++/// 「内温 ≤ 25 且 压力 ≤ 1.2」「转化率 ≥ 95 或 已用时长 ≥ 6 h」。
++/// 上括号就要做表达式树、优先级、括号编辑器，而门槛会跟着重新升上去，
++/// 那和这个产品要解决的问题方向正好相反。
++/// 真需要更复杂的判据，用嵌套的条件分支表达——那反而看得更清楚。
++/// </remarks>
++public enum ConditionJoin
++{
++    /// <summary>每一项都要满足。</summary>
++    All,
++
++    /// <summary>任意一项满足即可。</summary>
++    Any
++}
++
++/// <summary>一项判据怎么比。</summary>
++public enum ConditionComparison
++{
++    /// <summary>≥</summary>
++    AtLeast,
++
++    /// <summary>≤</summary>
++    AtMost,
++
++    /// <summary>=</summary>
++    EqualTo,
++
++    /// <summary>≠</summary>
++    NotEqualTo,
++
++    /// <summary>在 a ~ b 之间（含端点）。</summary>
++    Between,
++
++    /// <summary>在 a ~ b 之外。</summary>
++    Outside
++}
++
++/// <summary>
++/// 一项判据：某个量 和 某个值 怎么比。
++/// </summary>
++/// <param name="QuantityName">量的<b>显示名</b>，不是 Id。存的就是给人读的那句话。</param>
++/// <param name="Comparison">比较方式。</param>
++/// <param name="Value">比较的值。可以是数，也可以是 <c>{变量}</c>。</param>
++/// <param name="SecondValue">区间的另一端。只有 Between / Outside 用得上。</param>
++public sealed record ConditionTerm(
++    string QuantityName,
++    ConditionComparison Comparison,
++    string Value,
++    string? SecondValue = null)
++{
++    public bool NeedsSecondValue
++        => Comparison is ConditionComparison.Between or ConditionComparison.Outside;
++}
++
++/// <summary>
++/// 一条判据表达式。
++/// </summary>
++/// <remarks>
++/// <b>这不是给求值器用的，是给编辑器和校验器用的。</b>
++/// 真正的判断发生在运行层——那一层还没接进来，条件最终仍要交给驱动去解释。
++/// 但"能不能在编辑期就把这句话拆开看懂"决定了三件事能不能做：
++/// 单位对不对、台面上有没有设备能报这个量、参数列里能不能结构化地显示出来。
++/// 这三件事正是让客户的工程师敢自己改条件的前提。
++/// </remarks>
++public sealed record Condition(ConditionJoin Join, IReadOnlyList<ConditionTerm> Terms)
++{
++    public static readonly Condition Empty = new(ConditionJoin.All, Array.Empty<ConditionTerm>());
++
++    public bool IsEmpty => Terms.Count == 0;
++}
+diff --git a/src/next/BioFoundry.Next.Core/Conditions/ConditionText.cs b/src/next/BioFoundry.Next.Core/Conditions/ConditionText.cs
+new file mode 100644
+index 0000000..ecb508a
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Core/Conditions/ConditionText.cs
+@@ -0,0 +1,186 @@
++using System.Text;
++
++namespace BioFoundry.Next.Core.Conditions;
++
++/// <summary>
++/// 判据和它的文字形式之间的来回。
++/// </summary>
++/// <remarks>
++/// <b>存的就是给人读的那句话</b>：<c>内温 ≤ 25 且 压力 ≤ 1.2</c>。
++/// 没有另造一层编码，理由有三条：
++///
++/// 1. 步骤参数是 string→string 的字典，条件必须落成一个字符串。
++///    另造编码的话，审计记录、配方规范串、方法文件里出现的都是一串谁也看不懂的东西，
++///    而这三处恰恰是出了事之后唯一能翻的证据。
++///
++/// 2. 条件最终仍要交给驱动去解释——运行层还没接进来。
++///    存成人话，驱动那边接什么样的解释器都不亏。
++///
++/// 3. <b>认不出来也不能丢。</b>方法可能来自装了别的驱动的机器，
++///    里面的条件我们未必拆得开。拆不开就原样留着当自由文本，
++///    编辑器退回纯文本框，校验器提示"这条判据本机看不懂"——
++///    但绝不改写、绝不清空。改写用户看不懂的东西，比看不懂本身糟得多。
++///
++/// 代价是量的显示名里不能出现比较符和「且」「或」，
++/// 那是目录作者要守的规矩，写在 <see cref="Quantity.DisplayName"/> 上。
++/// </remarks>
++public static class ConditionText
++{
++    private const string AllJoin = " 且 ";
++    private const string AnyJoin = " 或 ";
++    private const string RangeSeparator = " ~ ";
++    private const string BetweenWord = " 在 ";
++    private const string OutsideWord = " 不在 ";
++
++    /// <summary>比较符。<b>长的排在前面</b>，否则 ≥ 会先被 = 匹配掉半个。</summary>
++    private static readonly (string Text, ConditionComparison Comparison)[] Comparisons =
++    [
++        (" ≥ ", ConditionComparison.AtLeast),
++        (" ≤ ", ConditionComparison.AtMost),
++        (" ≠ ", ConditionComparison.NotEqualTo),
++        (" = ", ConditionComparison.EqualTo)
++    ];
++
++    public static string Symbol(ConditionComparison comparison) => comparison switch
++    {
++        ConditionComparison.AtLeast => "≥",
++        ConditionComparison.AtMost => "≤",
++        ConditionComparison.EqualTo => "=",
++        ConditionComparison.NotEqualTo => "≠",
++        ConditionComparison.Between => "在…之间",
++        ConditionComparison.Outside => "不在…之间",
++        _ => "="
++    };
++
++    /// <summary>把判据写成那句话。</summary>
++    public static string Format(Condition condition)
++    {
++        if (condition.IsEmpty)
++        {
++            return string.Empty;
++        }
++
++        var builder = new StringBuilder();
++        var join = condition.Join == ConditionJoin.All ? AllJoin : AnyJoin;
++
++        for (var i = 0; i < condition.Terms.Count; i++)
++        {
++            if (i > 0)
++            {
++                builder.Append(join);
++            }
++
++            builder.Append(Format(condition.Terms[i]));
++        }
++
++        return builder.ToString();
++    }
++
++    public static string Format(ConditionTerm term)
++    {
++        if (term.NeedsSecondValue)
++        {
++            var word = term.Comparison == ConditionComparison.Between ? BetweenWord : OutsideWord;
++            return term.QuantityName + word + term.Value + RangeSeparator + (term.SecondValue ?? string.Empty);
++        }
++
++        foreach (var (text, comparison) in Comparisons)
++        {
++            if (comparison == term.Comparison)
++            {
++                return term.QuantityName + text + term.Value;
++            }
++        }
++
++        return term.QuantityName + " = " + term.Value;
++    }
++
++    /// <summary>
++    /// 把那句话读回判据。读不出来返回 false，调用方应当把原文当自由文本留着。
++    /// </summary>
++    public static bool TryParse(string? text, out Condition condition)
++    {
++        condition = Condition.Empty;
++
++        if (string.IsNullOrWhiteSpace(text))
++        {
++            return true;
++        }
++
++        // 「且」和「或」不能混用——没有括号就没有优先级，
++        // 混用的那句话本身就是有歧义的，不能替用户猜一个意思出来。
++        var hasAll = text.Contains(AllJoin, StringComparison.Ordinal);
++        var hasAny = text.Contains(AnyJoin, StringComparison.Ordinal);
++
++        if (hasAll && hasAny)
++        {
++            return false;
++        }
++
++        var join = hasAny ? ConditionJoin.Any : ConditionJoin.All;
++        var parts = text.Split(hasAny ? AnyJoin : AllJoin, StringSplitOptions.None);
++        var terms = new List<ConditionTerm>(parts.Length);
++
++        foreach (var part in parts)
++        {
++            if (!TryParseTerm(part.Trim(), out var term))
++            {
++                return false;
++            }
++
++            terms.Add(term);
++        }
++
++        condition = new Condition(join, terms);
++        return true;
++    }
++
++    private static bool TryParseTerm(string text, out ConditionTerm term)
++    {
++        term = new ConditionTerm(string.Empty, ConditionComparison.AtLeast, string.Empty);
++
++        foreach (var (word, comparison) in
++                 new[] { (OutsideWord, ConditionComparison.Outside), (BetweenWord, ConditionComparison.Between) })
++        {
++            var at = text.IndexOf(word, StringComparison.Ordinal);
++            if (at < 0)
++            {
++                continue;
++            }
++
++            var rest = text[(at + word.Length)..];
++            var split = rest.IndexOf(RangeSeparator, StringComparison.Ordinal);
++
++            if (at == 0 || split <= 0)
++            {
++                return false;
++            }
++
++            term = new ConditionTerm(
++                text[..at].Trim(),
++                comparison,
++                rest[..split].Trim(),
++                rest[(split + RangeSeparator.Length)..].Trim());
++
++            return term.QuantityName.Length > 0 && term.Value.Length > 0 && term.SecondValue?.Length > 0;
++        }
++
++        foreach (var (symbol, comparison) in Comparisons)
++        {
++            var at = text.IndexOf(symbol, StringComparison.Ordinal);
++            if (at <= 0)
++            {
++                continue;
++            }
++
++            term = new ConditionTerm(
++                text[..at].Trim(),
++                comparison,
++                text[(at + symbol.Length)..].Trim());
++
++            return term.QuantityName.Length > 0 && term.Value.Length > 0;
++        }
++
++        return false;
++    }
++}
+diff --git a/src/next/BioFoundry.Next.Core/Conditions/Quantity.cs b/src/next/BioFoundry.Next.Core/Conditions/Quantity.cs
+new file mode 100644
+index 0000000..2bb92ac
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Core/Conditions/Quantity.cs
+@@ -0,0 +1,54 @@
++using BioFoundry.Next.Core.Values;
++
++namespace BioFoundry.Next.Core.Conditions;
++
++/// <summary>这个量是从哪儿来的。决定它<b>什么时候才有值</b>。</summary>
++/// <remarks>
++/// 三种来源在调度上完全不同，混在一起会让"这个条件现在能不能判"没有答案：
++/// 传感器随时可读；分析结果要先跑一步分析动作，没跑过就没有值；
++/// 累计量是调度器自己记的账，任何时候都知道，也不需要任何设备。
++/// </remarks>
++public enum QuantitySource
++{
++    /// <summary>传感器实时读数。内温、压力、转速。</summary>
++    Sensor,
++
++    /// <summary>分析得到的结果。转化率、纯度、含水量。要先有一步「在线分析」或「分液取样」。</summary>
++    Analysis,
++
++    /// <summary>调度器自己记的账。已用时长、已重复轮数、已加入量。不需要任何设备。</summary>
++    Tally
++}
++
++/// <summary>
++/// 一个可以拿来做判据的量。
++/// </summary>
++/// <remarks>
++/// <b>和「能力」是同一套思路</b>：条件里写的是"内温"这个跨厂商稳定的量，
++/// 不是某台温控器的某个寄存器名。哪台设备能报这个量，由
++/// <see cref="RequiredCapability"/> 去问能力表——和动词找设备走的是同一条路。
++///
++/// <b>为什么不让条件继续当自由文本。</b>自由文本里，
++/// 「内温 ≤ 25」和「内温&lt;=25℃」和「T_in &lt; 25」是三个不同的字符串，
++/// 软件一个都看不懂：查不了单位、查不了台面上有没有设备能报这个量、
++/// 参数列里也只能原样把那句话印出来。而这三件事恰恰是
++/// "让客户的工程师自己敢改"最需要的三件事。
++///
++/// 目录现在是写死的。真实来源应当是驱动声明"我能报这些量"，
++/// 那时换掉 <see cref="IQuantityCatalog"/> 的实现即可，这个类型不用变。
++/// </remarks>
++/// <param name="Id">稳定标识，形如 <c>reactor.temperature</c>。写进方法文件，不要改。</param>
++/// <param name="DisplayName">条件里显示的名字。<b>不能含有比较符和「且」「或」</b>——条件的存储形式就是给人读的那句话，含了就切不开。</param>
++/// <param name="Unit">单位。空表示无量纲（pH、转化率用 % 的除外）。</param>
++/// <param name="Kind">值类型，决定右边填什么控件。</param>
++/// <param name="Source">什么时候才有值。</param>
++/// <param name="RequiredCapability">哪台设备能报它。<c>null</c> 表示不需要设备（累计量）。</param>
++/// <param name="Note">给编方法的人的一句提醒。</param>
++public sealed record Quantity(
++    string Id,
++    string DisplayName,
++    string? Unit,
++    ValueKind Kind,
++    QuantitySource Source,
++    string? RequiredCapability,
++    string? Note = null);
+diff --git a/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs b/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs
+index 2da7c38..4674a54 100644
+--- a/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs
++++ b/src/next/BioFoundry.Next.Core/Processes/BuiltInProcessOperationCatalog.cs
+@@ -410,8 +410,8 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             Shape = OperationShape.Hold,
+             Parameters =
+             [
+-                new("条件", "等什么", ValueKind.Text, IsRequired: true,
+-                    Note: "例如「转化率 ≥ 95%」「内温 ≤ 25 °C」。目前由驱动解释，没有表达式求值器"),
++                new("条件", "等什么", ValueKind.Condition, IsRequired: true,
++                    Note: "从量目录里挑量，比如「转化率 ≥ 95」「内温 ≤ 25」。可以用「且」「或」连几项"),
+                 new("超时", "最多等多久", ValueKind.Duration, Unit: "min",
+                     Note: "留空表示无限等待。黑灯运行里无限等待等于这条工序永远占着设备"),
+                 new("超时处置", "超时处置", ValueKind.Choice,
+@@ -446,8 +446,8 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             DefaultTolerance = TimingTolerance.Flexible,
+             Parameters =
+             [
+-                new("条件", "什么条件", ValueKind.Text, IsRequired: true,
+-                    Note: "例如「转化率 < 95%」。写不出条件的分支，多半是还没想清楚判据"),
++                new("条件", "什么条件", ValueKind.Condition, IsRequired: true,
++                    Note: "写不出条件的分支，多半是还没想清楚判据"),
+                 // 只能跳同一层的标记。跨块跳转在步骤树上没有定义——
+                 // 跳进一个循环体的中间，那一轮算第几轮？跳出去之后循环还算不算在跑？
+                 // 这两个问题没有答案，所以不允许，由校验器拦住。
+@@ -490,11 +490,10 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+                     DefaultValue: "3",
+                     OnlyWhenKey: "方式", OnlyWhenValues: [RepeatModes.FixedCount]),
+ 
+-                new("条件", "继续的条件", ValueKind.Text, IsRequired: true,
++                new("条件", "继续的条件", ValueKind.Condition, IsRequired: true,
+                     OnlyWhenKey: "方式",
+                     OnlyWhenValues: [RepeatModes.CheckFirst, RepeatModes.CheckAfter],
+-                    Note: "成立就再来一轮。例如「滤液 pH < 8」「内温 > 30 °C」。"
+-                        + "目前由驱动解释，没有表达式求值器"),
++                    Note: "成立就再来一轮。例如「pH ≤ 8」「内温 ≥ 30」"),
+ 
+                 new("位号组", "位号组", ValueKind.Zone, IsRequired: true,
+                     OnlyWhenKey: "方式", OnlyWhenValues: [RepeatModes.EachZone],
+@@ -534,9 +533,9 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
+             IsContainer = true,
+             Parameters =
+             [
+-                new("条件", "条件", ValueKind.Text, IsRequired: true,
+-                    Note: "例如「转化率 ≥ 95%」「滤液 pH ≥ 7」。"
+-                        + "目前由驱动解释，没有表达式求值器"),
++                new("条件", "条件", ValueKind.Condition, IsRequired: true,
++                    Note: "从量目录里挑量。可以用「且」「或」连几项，不支持括号——"
++                        + "更复杂的判据用嵌套的条件分支表达，反而看得更清楚"),
+                 new("否则", "否则", ValueKind.Choice, IsRequired: true,
+                     DefaultValue: BranchModes.Skip,
+                     Choices: [BranchModes.Skip, BranchModes.OtherArm],
+diff --git a/src/next/BioFoundry.Next.Core/Programs/DocumentText.cs b/src/next/BioFoundry.Next.Core/Programs/DocumentText.cs
+index 2be9d20..9875d43 100644
+--- a/src/next/BioFoundry.Next.Core/Programs/DocumentText.cs
++++ b/src/next/BioFoundry.Next.Core/Programs/DocumentText.cs
+@@ -74,6 +74,7 @@ internal static class DocumentText
+         ValueKind.Boolean => "Boolean",
+         ValueKind.Material => "Material",
+         ValueKind.Zone => "Zone",
++        ValueKind.Condition => "Condition",
+         _ => "Text"
+     };
+ 
+@@ -85,6 +86,7 @@ internal static class DocumentText
+         "Boolean" => ValueKind.Boolean,
+         "Material" => ValueKind.Material,
+         "Zone" => ValueKind.Zone,
++        "Condition" => ValueKind.Condition,
+         _ => ValueKind.Text
+     };
+ 
+diff --git a/src/next/BioFoundry.Next.Core/Recipes/RecipeValidator.cs b/src/next/BioFoundry.Next.Core/Recipes/RecipeValidator.cs
+index 33eb915..eeba74d 100644
+--- a/src/next/BioFoundry.Next.Core/Recipes/RecipeValidator.cs
++++ b/src/next/BioFoundry.Next.Core/Recipes/RecipeValidator.cs
+@@ -1,4 +1,5 @@
+ using System.Globalization;
++using BioFoundry.Next.Core.Conditions;
+ using BioFoundry.Next.Core.Diagnostics;
+ using BioFoundry.Next.Core.Processes;
+ using BioFoundry.Next.Core.Values;
+@@ -229,6 +230,7 @@ public static class RecipeValidator
+             CheckDurations(step, operation, issues);
+             CheckMalformed(step, issues);
+             CheckChoices(step, operation, issues);
++            CheckConditions(step, operation, issues);
+             CheckBlock(recipe, step, operation, issues);
+             CheckExpandable(step, operation, issues);
+         }
+@@ -353,6 +355,108 @@ public static class RecipeValidator
+         }
+     }
+ 
++    private static readonly IQuantityCatalog Quantities = new BuiltInQuantityCatalog();
++
++    /// <summary>
++    /// 判据。
++    /// </summary>
++    /// <remarks>
++    /// <b>拆不开不算错。</b>方法可能来自装了别的驱动的机器，
++    /// 那边的条件我们未必认识——只提示"本机看不懂"，不拦、更不改写。
++    /// 改写用户看不懂的东西，比看不懂本身糟得多。
++    ///
++    /// 拆得开的，就把自由文本框做不到的那几件事做掉：
++    /// 量在不在目录里、值是不是数、区间的两头有没有写反。
++    /// "台面上有没有设备能报这个量"不在这一层——配方不知道台面，
++    /// 那是运行前检查的事，和位号真伪同一个道理。
++    /// </remarks>
++    private static void CheckConditions(
++        RecipeStep step, ProcessOperation operation, List<RecipeIssue> issues)
++    {
++        foreach (var parameter in operation.Parameters)
++        {
++            if (parameter.Kind != ValueKind.Condition
++                || !parameter.AppliesTo(step.Arguments)
++                || !step.Arguments.TryGetValue(parameter.Key, out var text)
++                || string.IsNullOrWhiteSpace(text))
++            {
++                continue;
++            }
++
++            if (!ConditionText.TryParse(text, out var condition))
++            {
++                issues.Add(new RecipeIssue(
++                    IssueSeverity.Warning,
++                    $"步骤「{Label(step, operation)}」的判据「{text}」本机看不懂",
++                    "在条件编辑器里重新挑一遍量和比较方式。"
++                        + "这份方法如果来自装了别的驱动的机器，原样留着交给驱动也行",
++                    null, step.Id));
++                continue;
++            }
++
++            foreach (var term in condition.Terms)
++            {
++                CheckTerm(step, operation, term, issues);
++            }
++        }
++    }
++
++    private static void CheckTerm(
++        RecipeStep step, ProcessOperation operation, ConditionTerm term, List<RecipeIssue> issues)
++    {
++        var quantity = Quantities.FindByName(term.QuantityName);
++
++        if (quantity is null)
++        {
++            issues.Add(new RecipeIssue(
++                IssueSeverity.Error,
++                $"判据里的「{term.QuantityName}」不是本机认识的量",
++                "从量目录里挑一个。目录里没有的量，要等对应驱动接进来才报得出",
++                null, step.Id));
++            return;
++        }
++
++        // 值可以是变量——那要到展开批次时才知道取什么，这一层不追。
++        foreach (var value in new[] { term.Value, term.SecondValue })
++        {
++            if (string.IsNullOrWhiteSpace(value)
++                || new ValueTemplate(value).References.Count > 0
++                || quantity.Kind != ValueKind.Number)
++            {
++                continue;
++            }
++
++            if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out _))
++            {
++                issues.Add(new RecipeIssue(
++                    IssueSeverity.Error,
++                    $"判据里「{quantity.DisplayName}」比的是「{value}」，那不是一个数",
++                    quantity.Unit is { } unit
++                        ? $"填一个数（单位 {unit}），或者引用一个数值变量"
++                        : "填一个数，或者引用一个数值变量",
++                    null, step.Id));
++            }
++        }
++
++        if (!term.NeedsSecondValue)
++        {
++            return;
++        }
++
++        // 区间写反了在界面上一点也看不出来，而它永远不成立——
++        // 一条永远不成立的判据会让整段流程静悄悄地从不执行。
++        if (double.TryParse(term.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var low)
++            && double.TryParse(term.SecondValue, NumberStyles.Float, CultureInfo.InvariantCulture, out var high)
++            && low > high)
++        {
++            issues.Add(new RecipeIssue(
++                IssueSeverity.Error,
++                $"判据里「{quantity.DisplayName}」的区间写反了：{term.Value} ~ {term.SecondValue}",
++                "小的写前面。这样写的区间永远不成立，那一段会静悄悄地从不执行",
++                null, step.Id));
++        }
++    }
++
+     /// <summary>
+     /// 块本身的毛病。
+     /// </summary>
+diff --git a/src/next/BioFoundry.Next.Core/Values/ValueKind.cs b/src/next/BioFoundry.Next.Core/Values/ValueKind.cs
+index ed44c81..d4764e6 100644
+--- a/src/next/BioFoundry.Next.Core/Values/ValueKind.cs
++++ b/src/next/BioFoundry.Next.Core/Values/ValueKind.cs
+@@ -54,7 +54,20 @@ public enum ValueKind
+     /// 有哪些位子。位号真伪由 <c>ReadinessValidator</c> 在展开成流程之后、
+     /// 对着具体台面查——那才是唯一知道答案的地方。
+     /// </remarks>
+-    Zone
++    Zone,
++
++    /// <summary>
++    /// 判据。「内温 ≤ 25 且 压力 ≤ 1.2」这种。
++    /// </summary>
++    /// <remarks>
++    /// 存的文字形式就是给人读的那句话，结构由
++    /// <c>Conditions.ConditionText</c> 来回翻译。
++    ///
++    /// <b>单列一个类型，是为了把自由文本框换掉。</b>条件当文本存的时候，
++    /// 软件查不了单位、查不了台面上有没有设备能报这个量、参数列里也只能
++    /// 原样把那句话印出来——而这三件事正是让客户的工程师敢自己改条件的前提。
++    /// </remarks>
++    Condition
+ }
+ 
+ public static class ValueKindExtensions
+@@ -92,6 +105,7 @@ public static class ValueKindExtensions
+         ValueKind.Boolean => "是否",
+         ValueKind.Material => "物料",
+         ValueKind.Zone => "位号",
++        ValueKind.Condition => "判据",
+         _ => kind.ToString()
+     };
+ }
+-- 
+2.43.0
+

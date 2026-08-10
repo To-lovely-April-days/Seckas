@@ -1,0 +1,101 @@
+From abd250e7a222749c35fdc65a654d70c5ce647827 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 9 Aug 2026 06:48:59 +0000
+Subject: [PATCH] =?UTF-8?q?=E5=8F=B0=E9=9D=A2=E4=B8=8E=E5=A4=96=E5=9B=B4?=
+ =?UTF-8?q?=E5=90=8C=E4=B8=BA=E7=99=BD=E5=BA=95=EF=BC=8C=E6=92=A4=E5=9B=9E?=
+ =?UTF-8?q?=E4=B8=8A=E4=B8=80=E7=89=88=E5=8A=A0=E7=9A=84=E7=81=B0=E8=89=B2?=
+ =?UTF-8?q?=E5=A4=96=E5=9B=B4?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+反馈：上下还是留了很大空间。
+
+回看设计稿才发现我上一版的方向是错的。设计稿的 stage：
+
+  .stage { background:#fff; }
+  <svg viewBox="0 0 900 620" preserveAspectRatio="xMidYMid meet">
+
+xMidYMid meet 就是等比适应，**设计稿同样会留白**，行为和这里一致。
+但设计稿整个 stage 是纯白、而且根本没有画台面矩形，所以那点留白看不出来。
+
+我自作主张加了台面边框 + 灰色外围，把本来不可见的留白变成了显眼的空白带——
+上一版说"灰色能让人看出这里不是台面"，实际效果是让人觉得没铺满。撤回。
+
+现在台面与外围同为白底，边界保留一条极淡实线，
+需要判断"摆不摆得下"时还能看到范围，平时不打断视觉。
+
+（没用虚线：Avalonia 的 Border 没有 BorderDashArray，
+要虚线得叠 Rectangle + StrokeDashArray，为这点效果不值得。）
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../Themes/Controls.axaml                      |  3 +++
+ .../Themes/Tokens.axaml                        | 18 +++++++++++-------
+ .../Views/Layout/LayoutView.axaml              |  4 ++--
+ 3 files changed, 16 insertions(+), 9 deletions(-)
+
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+index f1716ef..aa04d8a 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+@@ -382,6 +382,9 @@
+     <Setter Property="Background" Value="{StaticResource Deck.Background}" />
+     <Setter Property="BorderBrush" Value="{StaticResource Deck.Border}" />
+     <Setter Property="BorderThickness" Value="1" />
++    <!-- 极淡实线边界：需要判断"摆不摆得下"时能看到台面范围，平时不打断视觉。
++         不用虚线是因为 Avalonia 的 Border 没有 BorderDashArray，
++         要虚线得叠一个 Rectangle + StrokeDashArray，为这点效果不值得。 -->
+     <!-- 居中：缩小时台面在视口正中，放大超出视口时靠 ScrollViewer 滚动 -->
+     <Setter Property="HorizontalAlignment" Value="Center" />
+     <Setter Property="VerticalAlignment" Value="Center" />
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
+index eb466eb..db6bb69 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Tokens.axaml
+@@ -179,15 +179,19 @@
+   <SolidColorBrush x:Key="Library.ThumbBorderHover" Color="{StaticResource Palette.Green400}" />
+ 
+   <!--
+-    台面之外的区域。要和台面本体明显区分开——
+-    等比缩放下宽高比不同必然剩下富余空间，那部分不属于台面，
+-    颜色一样的话用户会以为"台面就这么大"或者"没铺满"。
+-  -->
+-  <SolidColorBrush x:Key="Stage.Background" Color="#dfe3e6" />
++    台面区域与台面本体同为白底。
++
++    等比缩放下宽高比不同必然留白（设计稿的 SVG 用 preserveAspectRatio="xMidYMid meet"，
++    行为完全一样），但设计稿整个 stage 是纯白、且**没有画台面边框**，
++    所以那点留白根本看不出来。
++    之前把外围做成灰色是我加戏，反而把不可见的留白变成了显眼的空白带。
+ 
+-  <!-- 台面本体。近白底 + 边框，与外围灰色形成明确边界 -->
++    台面边界改用极淡的虚线：需要判断"摆不摆得下"时能看到范围，
++    平时不打断视觉。
++  -->
++  <SolidColorBrush x:Key="Stage.Background" Color="{StaticResource Palette.White}" />
+   <SolidColorBrush x:Key="Deck.Background" Color="{StaticResource Palette.White}" />
+-  <SolidColorBrush x:Key="Deck.Border" Color="#9aa4ab" />
++  <SolidColorBrush x:Key="Deck.Border" Color="#e0e4e6" />
+   <SolidColorBrush x:Key="DeckItem.Background" Color="{StaticResource Palette.White}" />
+   <SolidColorBrush x:Key="DeckItem.Border" Color="#b5b5b5" />
+ 
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
+index f1d0bb5..5889140 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Layout/LayoutView.axaml
+@@ -47,8 +47,8 @@
+                     SizeChanged="OnStageSizeChanged">
+         <!-- 点空白处取消选中 -->
+         <Panel Background="Transparent" PointerPressed="OnStagePressed">
+-          <!-- 不留外边距：台面要贴住视口边缘。剩下的富余空间来自宽高比差异，
+-               靠 Stage.Background 的灰色标明"这里不是台面"。 -->
++          <!-- 台面与外围同为白底，边界用极淡虚线。与设计稿一致：
++               那边 stage 是纯白且不画台面矩形，所以等比留白看不出来。 -->
+           <Border Classes="deck"
+                   Width="{Binding DeckWidth}" Height="{Binding DeckHeight}">
+ 
+-- 
+2.43.0
+

@@ -1,0 +1,140 @@
+From 214fae4760029aa40287c33e68f0607fc1b2a551 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 9 Aug 2026 15:41:30 +0000
+Subject: [PATCH] =?UTF-8?q?=E7=A6=81=E7=94=A8=E6=80=81=E8=A6=81=E7=9C=8B?=
+ =?UTF-8?q?=E5=BE=97=E8=A7=81=EF=BC=9B=E7=A9=BA=E7=8A=B6=E6=80=81=E4=B8=8D?=
+ =?UTF-8?q?=E8=A6=81=E8=AF=B4=E8=87=AA=E5=B7=B1=E5=81=9A=E4=B8=8D=E5=88=B0?=
+ =?UTF-8?q?=E7=9A=84=E4=BA=8B?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+上一版修「新建配方之后逻辑指令点不动」只修了一半。RaiseCommandStates
+漏刷集合是真的，但还有更前面的一环：**没打开方案的时候，「新建配方」
+本来就是禁用的，而工具条上八个圆钮没有任何禁用样式。**
+按钮看上去能点，按下去没反应，配方从来没被建出来，
+于是整个左栏一直是灰的——症状和"逻辑指令点不动"一模一样。
+
+1. 加一条全局 Button:disabled（透明度 + 光标）。
+   不改描边颜色：图标的 Stroke 是写在元素上的局部值，
+   在 Avalonia 里局部值压过样式设值，写选择器也压不动。
+   Opacity 没人在元素上写过，所以一定生效，对以后新加的按钮同样有效。
+   放在文件最前，各个类自己的 :disabled 仍然覆盖得掉。
+
+2. issueItem 显式把透明度顶回 1。它的禁用意思是"没有定位目标"，
+   不是"这条信息不重要"。全局规则的例外写在例外处。
+
+3. 空状态拆成两种。原来不管有没有打开方案都说"这个方法里还没有配方"，
+   还给一个按了不会有任何反应的「新建配方」。
+   界面说了一句能做的事而实际做不了，比什么都不说更糟。
+
+4. 顺手改掉动词库卡片那条已经和代码对不上的注释（早就改用 UniformGrid 了）。
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../Themes/Controls.axaml                     | 38 +++++++++++++++++--
+ .../Views/Recipe/RecipeView.axaml             | 17 ++++++++-
+ 2 files changed, 51 insertions(+), 4 deletions(-)
+
+diff --git a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+index 30ace45..7fe8c3b 100644
+--- a/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Themes/Controls.axaml
+@@ -20,6 +20,33 @@
+          改字重前先确认那段文字是中文还是英文。
+   -->
+ 
++  <!--
++    ============ 禁用态：全局兜底 ============
++
++    <b>一个点不动的按钮必须看得出来它点不动。</b>
++    之前工具条上的八个圆钮全都没有禁用样式：没打开方案时「新建配方」是灰的
++    （CanExecute 为假），但看上去和能点的一模一样——点下去毫无反应，
++    人只会以为是软件坏了，而不会去想"是不是还没打开方案"。
++
++    <b>为什么用 Opacity 而不是把描边改成灰色。</b>
++    图标是 <c>&lt;Path Stroke="{StaticResource Text.Primary}" /&gt;</c>，
++    这个 Stroke 是写在元素上的**局部值**，在 Avalonia 里局部值的优先级高于样式设值——
++    再写一条 <c>Button:disabled Path { Stroke=灰 }</c> 也压不过它。
++    Opacity 没有人在元素上写过，所以这条一定生效，而且对以后新加的按钮同样有效。
++
++    放在文件最前面：后面各个类自己的 :disabled（.taskCard 0.4、.libCard 0.45）
++    仍然覆盖得掉这条——同优先级下文档里靠后的赢。
++  -->
++  <Style Selector="Button:disabled">
++    <Setter Property="Opacity" Value="0.4" />
++    <Setter Property="Cursor" Value="Arrow" />
++  </Style>
++
++  <!-- 同理：禁用的下拉/输入框不该还显示成可以点 -->
++  <Style Selector="ComboBox:disabled">
++    <Setter Property="Opacity" Value="0.45" />
++  </Style>
++
+   <!-- ============ 通用无边框按钮 (.tb-btn / .tb-link) ============ -->
+   <Style Selector="Button.chrome">
+     <Setter Property="Background" Value="Transparent" />
+@@ -799,7 +826,11 @@
+   </Style>
+ 
+   <Style Selector="Button.issueItem:disabled">
+-    <!-- 台面级问题不可点，但文字必须照常可读——它和其他条一样重要 -->
++    <!-- 台面级问题不可点，但文字必须照常可读——它和其他条一样重要。
++         这里要把全局 Button:disabled 的 0.4 显式顶回 1：
++         那条兜底规则是给"点不动的控件"用的，而这一条是"没有定位目标的条目"，
++         信息本身照常有效。全局规则的例外要写在例外处，不要去改全局。 -->
++    <Setter Property="Opacity" Value="1" />
+     <Setter Property="Cursor" Value="Arrow" />
+   </Style>
+ 
+@@ -1057,8 +1088,9 @@
+     <Setter Property="HorizontalAlignment" Value="Right" />
+   </Style>
+ 
+-  <!-- 动词库卡片 .tk。三列排布靠固定宽度，不用 UniformGrid——
+-       WrapPanel 在窄侧栏里会自己折行，比写死列数更耐得住宽度变化 -->
++  <!-- 动词库卡片 .tk。排布用 UniformGrid Columns=3，卡片自己不设宽度。
++       原来靠固定宽度 + WrapPanel 折行，结果可用宽度差一个像素就掉成两列——
++       需求是"一行三个"，那就直接把三列写出来，别让它从宽度里算。 -->
+   <Style Selector="Button.taskCard">
+     <Setter Property="HorizontalAlignment" Value="Stretch" />
+     <Setter Property="Height" Value="80" />
+diff --git a/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml b/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
+index 60ed2be..d134b0c 100644
+--- a/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
++++ b/src/next/BioFoundry.Next.Desktop/Views/Recipe/RecipeView.axaml
+@@ -445,7 +445,13 @@
+           </ItemsControl>
+         </ScrollViewer>
+ 
+-        <StackPanel IsVisible="{Binding !HasRecipe}"
++        <!--
++          空状态分两种，不能合成一句话。
++          原来两种都说「这个方法里还没有配方」，并给一个「新建配方」按钮——
++          可没打开方案的时候这个按钮的 CanExecute 是假的，按了什么也不会发生。
++          界面说了一句能做的事，实际做不了，那是最糟的一种引导。
++        -->
++        <StackPanel IsVisible="{Binding IsEmpty}"
+                     VerticalAlignment="Center" HorizontalAlignment="Center"
+                     Spacing="12" MaxWidth="440">
+           <TextBlock Text="这个方法里还没有配方" Classes="section"
+@@ -455,6 +461,15 @@
+           <Button Classes="std primary" Content="新建配方" HorizontalAlignment="Center"
+                   Command="{Binding NewRecipeCommand}" />
+         </StackPanel>
++
++        <StackPanel IsVisible="{Binding !HasProgram}"
++                    VerticalAlignment="Center" HorizontalAlignment="Center"
++                    Spacing="12" MaxWidth="440">
++          <TextBlock Text="还没有打开方案" Classes="section"
++                     HorizontalAlignment="Center" TextAlignment="Center" />
++          <TextBlock Classes="note" TextWrapping="Wrap" TextAlignment="Center"
++                     Text="配方要挂在一个方案下面。先回到「起始」页新建或打开一个方案，这一页的动词库和工具条才会亮起来。" />
++        </StackPanel>
+       </Panel>
+     </DockPanel>
+ 
+-- 
+2.43.0
+

@@ -1,0 +1,1580 @@
+From 143900d936f9d88bce86fea9e0acc5e7faaf587f Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 9 Aug 2026 12:36:26 +0000
+Subject: [PATCH] =?UTF-8?q?=E7=AC=AC=E4=B8=80=E5=88=80=EF=BC=9A=E5=AE=A1?=
+ =?UTF-8?q?=E8=AE=A1=E3=80=81=E8=BA=AB=E4=BB=BD=E3=80=81=E6=9D=83=E9=99=90?=
+ =?UTF-8?q?=E3=80=81=E6=97=B6=E9=97=B4=E6=BA=90?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+黑灯实验室没有目击者。没人在现场看着，事后能回答"这段时间发生了什么"
+的只有变更记录——所以这一层必须先立，而且要在只有两处发事件的时候立，
+等配方、批次、Zone 都建起来就是十几处。
+
+时间
+- IClock：全系统唯一的时间来源。ControlledClock 可冻结可快进——
+  黑灯运行十几小时，仿真验证一次方法不能真等一天
+- 老代码的 Clock.Get().Now 方向对，但它是静态服务定位器：
+  谁都能改全局时间，改了不知道影响到谁。改成注入的接口
+- 用 DateTimeOffset 不用 DateTime：审计记录会跨时区被读
+
+身份与权限
+- 四个角色：操作员 / 方法工程师 / 系统工程师 / 主管
+  划分依据是能力与风险的分界，不是职级。写化学和配硬件是两种能力、
+  两种风险——改配方错了毁一批，改台面标定错了毁设备
+- 主管只批准不编写。这是整个合规的支点
+- 未登录一律无权限，不是"默认放行"。黑灯场景下默认放行等于没有权限系统
+- 越过联锁必须带理由并签名，不提供"静默忽略"这个选项
+
+审计
+- ModelChange：对象 / 属性 / 旧值 / 新值。模型只描述改了什么，
+  不知道谁改的、什么时候——那两样由 IChangeJournal 落账时补
+- 模型事件从无载荷改成带 ModelChange。为此 PlacedInstrument 和
+  ProcessStep 不再用 INotifyPropertyChanged：那个接口不带旧值，
+  审计补不出"从 900 改成 1200"。两套通知机制并存迟早不一致
+- 账本挂在方法上而不是全局：审计要跟着被审计的东西走，
+  方法拷到另一台机器历史也要跟过去
+- 读盘顺序：先建模型、标干净，再恢复历史并接账本。
+  反过来的话加载本身会被记成几百条"用户新增了设备"
+- 恢复的记录不重新署名、不重新打时间戳，流水号沿用原值
+
+电子签名
+- ApprovalSignature 绑内容哈希。只记"某人批准了 v4"没有用：
+  之后有人改了 v4，签名仍显示已批准而它批准的东西已经不存在了
+- Signing.Sign 直接拒绝"批准自己编写的内容"。职责分离靠代码拒绝，
+  不靠流程约束——靠流程的意思是总有人会为赶工绕过它
+- 规范化字符串必须稳定，不能含时间戳或随机数，否则签名会莫名失效，
+  然后所有人学会无视失效提示
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EzfBZG3TNhHSAsAg5APRZy
+---
+ .../Audit/ChangeJournal.cs                    | 106 ++++++++++++++
+ .../BioFoundry.Next.Core/Audit/ModelChange.cs |  65 +++++++++
+ .../Identity/ApprovalSignature.cs             | 129 ++++++++++++++++++
+ .../Identity/IIdentityContext.cs              |  56 ++++++++
+ .../BioFoundry.Next.Core/Identity/LabRole.cs  | 120 ++++++++++++++++
+ .../Processes/ProcessSequence.cs              |  51 ++++---
+ .../Processes/ProcessStep.cs                  |  18 ++-
+ .../Processes/WorkcellProcess.cs              |  45 +++---
+ .../Programs/JsonProgramStore.cs              |  47 ++++++-
+ .../Programs/ProgramDocument.cs               |  41 ++++++
+ .../Programs/WorkcellProgram.cs               |  64 +++++++--
+ src/next/BioFoundry.Next.Core/Time/IClock.cs  |  54 ++++++++
+ .../BioFoundry.Next.Core/Workcell/Deck.cs     |  57 +++++---
+ .../Workcell/PlacedInstrument.cs              |  29 +++-
+ src/next/BioFoundry.Next.Desktop/App.axaml.cs |  15 +-
+ .../ViewModels/Layout/LayoutViewModel.cs      |   3 +-
+ .../Layout/PlacedInstrumentViewModel.cs       |  10 +-
+ .../ViewModels/MainWindowViewModel.cs         |  25 +++-
+ .../ViewModels/StartViewModel.cs              |  14 ++
+ src/next/README.md                            |  25 ++++
+ 20 files changed, 881 insertions(+), 93 deletions(-)
+ create mode 100644 src/next/BioFoundry.Next.Core/Audit/ChangeJournal.cs
+ create mode 100644 src/next/BioFoundry.Next.Core/Audit/ModelChange.cs
+ create mode 100644 src/next/BioFoundry.Next.Core/Identity/ApprovalSignature.cs
+ create mode 100644 src/next/BioFoundry.Next.Core/Identity/IIdentityContext.cs
+ create mode 100644 src/next/BioFoundry.Next.Core/Identity/LabRole.cs
+ create mode 100644 src/next/BioFoundry.Next.Core/Time/IClock.cs
+
+diff --git a/src/next/BioFoundry.Next.Core/Audit/ChangeJournal.cs b/src/next/BioFoundry.Next.Core/Audit/ChangeJournal.cs
+new file mode 100644
+index 0000000..cd37297
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Core/Audit/ChangeJournal.cs
+@@ -0,0 +1,106 @@
++using System.Collections.ObjectModel;
++using BioFoundry.Next.Core.Identity;
++using BioFoundry.Next.Core.Time;
++
++namespace BioFoundry.Next.Core.Audit;
++
++/// <summary>审计流水里的一条。</summary>
++/// <param name="Sequence">流水号。<b>连续且单调</b>——断号本身就是证据。</param>
++/// <param name="At">发生时刻，来自 <see cref="IClock"/>。</param>
++/// <param name="ActorId">谁。存 Id 不存名字，名字改了记录不断链。</param>
++/// <param name="ActorName">当时的显示名，便于事后阅读而不用回查用户表。</param>
++/// <param name="ActorRole">当时的角色。角色会调整，所以也要当场记下。</param>
++/// <param name="Change">改了什么。</param>
++/// <param name="Reason">理由。只有需要签名或越权的操作才要求填。</param>
++public sealed record ChangeEntry(
++    long Sequence,
++    DateTimeOffset At,
++    string ActorId,
++    string ActorName,
++    LabRole ActorRole,
++    ModelChange Change,
++    string? Reason);
++
++/// <summary>变更流水。</summary>
++public interface IChangeJournal
++{
++    IReadOnlyList<ChangeEntry> Entries { get; }
++
++    /// <summary>记一条。谁和何时由实现补齐。</summary>
++    void Record(ModelChange change, string? reason = null);
++
++    /// <summary>
++    /// 从文件恢复历史。只在读盘时调一次。
++    /// </summary>
++    /// <remarks>
++    /// 恢复的记录**不重新署名、不重新打时间戳**——那是历史，不是现在发生的事。
++    /// 流水号也沿用原值，并把后续新记录接在最大号之后，保证全程单调。
++    /// </remarks>
++    void Restore(IEnumerable<ChangeEntry> entries);
++
++    event EventHandler? Appended;
++}
++
++/// <summary>
++/// 会话内的变更流水。
++/// </summary>
++/// <remarks>
++/// 目前只在内存里，随方法文件一起存盘。真正的合规审计还需要
++/// <b>只追加的持久存储 + 防篡改</b>（链式哈希或外部日志服务），
++/// 那是接入真实部署时的事——但记录的**结构**现在就要定对，
++/// 否则将来补不出当时的旧值。
++///
++/// 未登录时仍然记录，署名为「未登录」。丢掉这些记录比记下一个
++/// 不完整的署名更糟：审计要能回答"这段时间发生了什么"，
++/// 而不只是"已知谁做了什么"。
++/// </remarks>
++public sealed class ChangeJournal : IChangeJournal
++{
++    private const string UnknownActorId = "(anonymous)";
++    private const string UnknownActorName = "未登录";
++
++    private readonly IClock _clock;
++    private readonly IIdentityContext _identity;
++    private readonly ObservableCollection<ChangeEntry> _entries = new();
++
++    private long _sequence;
++
++    public ChangeJournal(IClock clock, IIdentityContext identity)
++    {
++        _clock = clock;
++        _identity = identity;
++    }
++
++    public IReadOnlyList<ChangeEntry> Entries => _entries;
++
++    public void Restore(IEnumerable<ChangeEntry> entries)
++    {
++        _entries.Clear();
++
++        foreach (var entry in entries.OrderBy(e => e.Sequence))
++        {
++            _entries.Add(entry);
++            _sequence = Math.Max(_sequence, entry.Sequence);
++        }
++
++        Appended?.Invoke(this, EventArgs.Empty);
++    }
++
++    public void Record(ModelChange change, string? reason = null)
++    {
++        var user = _identity.Current;
++
++        _entries.Add(new ChangeEntry(
++            ++_sequence,
++            _clock.Now,
++            user?.Id ?? UnknownActorId,
++            user?.DisplayName ?? UnknownActorName,
++            user?.Role ?? LabRole.Operator,
++            change,
++            reason));
++
++        Appended?.Invoke(this, EventArgs.Empty);
++    }
++
++    public event EventHandler? Appended;
++}
+diff --git a/src/next/BioFoundry.Next.Core/Audit/ModelChange.cs b/src/next/BioFoundry.Next.Core/Audit/ModelChange.cs
+new file mode 100644
+index 0000000..5404001
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Core/Audit/ModelChange.cs
+@@ -0,0 +1,65 @@
++using System.Globalization;
++
++namespace BioFoundry.Next.Core.Audit;
++
++/// <summary>
++/// 一次模型变更的描述。
++/// </summary>
++/// <remarks>
++/// <b>模型只描述"改了什么"，不知道"谁改的""什么时候"。</b>
++/// 后两者由 <see cref="IChangeJournal"/> 在落账时补上。
++///
++/// 这样分工有两个好处：领域模型不用背身份和时钟两个依赖，
++/// 单元测试里构造一次变更也不需要先造一个登录用户。
++/// </remarks>
++/// <param name="TargetKind">改的是哪一类东西，例如 <c>台面</c> / <c>仪器</c> / <c>配方</c>。</param>
++/// <param name="TargetId">对象的稳定标识。台面这类单例用 <see cref="Guid.Empty"/>。</param>
++/// <param name="TargetName">给人看的名字，用于审计表格。名字会变，所以要在**变更当时**记下来。</param>
++/// <param name="Property">改了哪个属性。增删用 <see cref="Added"/> / <see cref="Removed"/>。</param>
++/// <param name="OldValue">旧值。新增时为 null。</param>
++/// <param name="NewValue">新值。删除时为 null。</param>
++public readonly record struct ModelChange(
++    string TargetKind,
++    Guid TargetId,
++    string TargetName,
++    string Property,
++    string? OldValue,
++    string? NewValue)
++{
++    /// <summary>表示"这个对象被加进来了"的属性名。</summary>
++    public const string Added = "+";
++
++    /// <summary>表示"这个对象被移除了"的属性名。</summary>
++    public const string Removed = "-";
++
++    public static ModelChange Add(string kind, Guid id, string name)
++        => new(kind, id, name, Added, null, name);
++
++    public static ModelChange Remove(string kind, Guid id, string name)
++        => new(kind, id, name, Removed, name, null);
++
++    /// <summary>
++    /// 把值统一格式化成字符串。
++    /// </summary>
++    /// <remarks>
++    /// 一律用不变文化：审计记录会跨语言环境被读，
++    /// 小数点在一台机器上是「.」在另一台是「,」会让数值记录变得不可比。
++    /// </remarks>
++    public static string? Format(object? value) => value switch
++    {
++        null => null,
++        string s => s,
++        double d => d.ToString("0.###", CultureInfo.InvariantCulture),
++        TimeSpan t => t.ToString("c", CultureInfo.InvariantCulture),
++        IFormattable f => f.ToString(null, CultureInfo.InvariantCulture),
++        _ => value.ToString()
++    };
++}
++
++/// <summary>带变更描述的事件参数。</summary>
++public sealed class ModelChangedEventArgs : EventArgs
++{
++    public ModelChangedEventArgs(ModelChange change) => Change = change;
++
++    public ModelChange Change { get; }
++}
+diff --git a/src/next/BioFoundry.Next.Core/Identity/ApprovalSignature.cs b/src/next/BioFoundry.Next.Core/Identity/ApprovalSignature.cs
+new file mode 100644
+index 0000000..0a6a9f3
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Core/Identity/ApprovalSignature.cs
+@@ -0,0 +1,129 @@
++using System.Security.Cryptography;
++using System.Text;
++
++namespace BioFoundry.Next.Core.Identity;
++
++/// <summary>签名的含义。</summary>
++/// <remarks>
++/// 签名必须说明"签的是什么意思"。只记"某人签了"没有价值——
++/// 作者签名和批准放行是完全不同的责任。
++/// </remarks>
++public enum SignatureMeaning
++{
++    /// <summary>我写的。</summary>
++    Authored,
++
++    /// <summary>我看过。</summary>
++    Reviewed,
++
++    /// <summary>我批准放行。</summary>
++    Approved
++}
++
++/// <summary>
++/// 一次电子签名。
++/// </summary>
++/// <param name="ContentHash">
++/// 被签内容的哈希。
++/// </param>
++/// <remarks>
++/// <b><see cref="ContentHash"/> 是这个类型存在的理由。</b>
++/// 只记"张三批准了配方 v4"是没用的：如果之后有人改了 v4 的步骤，
++/// 那条签名仍然显示已批准，而它批准的东西已经不存在了。
++/// 绑上内容哈希之后，内容一变签名立刻失效，这才叫签名。
++/// </remarks>
++public sealed record ApprovalSignature(
++    string ActorId,
++    string ActorName,
++    LabRole ActorRole,
++    DateTimeOffset At,
++    SignatureMeaning Meaning,
++    string ContentHash,
++    string? Reason)
++{
++    /// <summary>这个签名是否仍然对得上当前内容。</summary>
++    public bool Matches(string currentContentHash)
++        => string.Equals(ContentHash, currentContentHash, StringComparison.Ordinal);
++}
++
++/// <summary>被签对象要能给出自己的规范化内容。</summary>
++/// <remarks>
++/// 规范化必须**稳定**：同样的内容在任何机器、任何时候都要得到同一串字符。
++/// 不能包含时间戳、随机数、字典遍历顺序这类会漂的东西，
++/// 否则签名会莫名其妙失效，然后所有人学会无视失效提示。
++/// </remarks>
++public interface ISignableContent
++{
++    string ToCanonicalString();
++}
++
++/// <summary>签名的开具与校验。</summary>
++public static class Signing
++{
++    public static string ComputeHash(ISignableContent content)
++    {
++        var bytes = Encoding.UTF8.GetBytes(content.ToCanonicalString());
++        return Convert.ToHexString(SHA256.HashData(bytes));
++    }
++
++    /// <summary>
++    /// 开具一次签名。
++    /// </summary>
++    /// <exception cref="SigningRefusedException">
++    /// 没有权限，或者违反职责分离。
++    /// </exception>
++    /// <remarks>
++    /// <b>职责分离在这里落地。</b>批准人不能是作者——
++    /// 这一条不靠流程约束，靠这个方法直接拒绝。
++    /// 靠流程约束的意思是"总有一天会有人为了赶工绕过它"。
++    /// </remarks>
++    public static ApprovalSignature Sign(
++        IIdentityContext identity,
++        DateTimeOffset at,
++        SignatureMeaning meaning,
++        ISignableContent content,
++        IReadOnlyList<ApprovalSignature> existing,
++        string? reason = null)
++    {
++        if (identity.Current is not { } user)
++        {
++            throw new SigningRefusedException("没有登录，不能签名。");
++        }
++
++        if (meaning == SignatureMeaning.Approved)
++        {
++            if (!identity.Can(LabPermission.ApproveRecipe))
++            {
++                throw new SigningRefusedException($"{user.DisplayName} 的角色没有批准放行的权限。");
++            }
++
++            var hash = ComputeHash(content);
++            var authoredBySelf = existing.Any(s =>
++                s.Meaning == SignatureMeaning.Authored &&
++                s.ActorId == user.Id &&
++                s.Matches(hash));
++
++            if (authoredBySelf)
++            {
++                throw new SigningRefusedException(
++                    "不能批准自己编写的内容。批准人与作者必须是两个人。");
++            }
++        }
++
++        return new ApprovalSignature(
++            user.Id, user.DisplayName, user.Role, at, meaning, ComputeHash(content), reason);
++    }
++}
++
++/// <summary>签名被拒绝。</summary>
++/// <remarks>
++/// 单独一个异常类型，让界面能给出人话原因。
++/// 签名失败必须说清楚为什么——含糊的拒绝会让人以为是软件坏了，
++/// 然后去找绕过的办法。
++/// </remarks>
++public sealed class SigningRefusedException : Exception
++{
++    public SigningRefusedException(string message) : base(message)
++    {
++    }
++}
+diff --git a/src/next/BioFoundry.Next.Core/Identity/IIdentityContext.cs b/src/next/BioFoundry.Next.Core/Identity/IIdentityContext.cs
+new file mode 100644
+index 0000000..194db47
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Core/Identity/IIdentityContext.cs
+@@ -0,0 +1,56 @@
++namespace BioFoundry.Next.Core.Identity;
++
++/// <summary>登录的人。</summary>
++/// <param name="Id">稳定标识。<b>审计记录引用它，不引用显示名</b>——名字会改，记录不能因此断链。</param>
++/// <param name="DisplayName">界面上显示的名字。</param>
++/// <param name="Role">角色。</param>
++public sealed record LabUser(string Id, string DisplayName, LabRole Role);
++
++/// <summary>
++/// 当前是谁。
++/// </summary>
++/// <remarks>
++/// 审计、权限、签名三件事共用这一个来源。分开做等于把"当前是谁"写三遍，
++/// 迟早出现三处不一致——而不一致的审计记录比没有审计记录更糟，
++/// 因为它看起来可信。
++/// </remarks>
++public interface IIdentityContext
++{
++    /// <summary>当前登录的人。未登录为 null。</summary>
++    LabUser? Current { get; }
++
++    /// <summary>当前的人是否有这项权限。未登录一律为 false。</summary>
++    bool Can(LabPermission permission);
++
++    event EventHandler? Changed;
++}
++
++/// <summary>会话内的身份。</summary>
++public sealed class IdentityContext : IIdentityContext
++{
++    private LabUser? _current;
++
++    public LabUser? Current
++    {
++        get => _current;
++        set
++        {
++            if (_current == value)
++            {
++                return;
++            }
++
++            _current = value;
++            Changed?.Invoke(this, EventArgs.Empty);
++        }
++    }
++
++    /// <remarks>
++    /// 未登录时一律 false，而不是"默认放行"。
++    /// 黑灯实验室里没人盯着，默认放行等于没有权限系统。
++    /// </remarks>
++    public bool Can(LabPermission permission)
++        => _current is { } user && RolePermissions.Has(user.Role, permission);
++
++    public event EventHandler? Changed;
++}
+diff --git a/src/next/BioFoundry.Next.Core/Identity/LabRole.cs b/src/next/BioFoundry.Next.Core/Identity/LabRole.cs
+new file mode 100644
+index 0000000..5c1fe6f
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Core/Identity/LabRole.cs
+@@ -0,0 +1,120 @@
++namespace BioFoundry.Next.Core.Identity;
++
++/// <summary>
++/// 角色。
++/// </summary>
++/// <remarks>
++/// 四个角色的划分依据是**能力与风险的分界**，不是职级：
++///
++/// 写化学和配硬件是两种能力、两种风险——改配方错了毁一批，
++/// 改台面标定错了毁设备甚至伤人，所以方法工程师与系统工程师分开。
++///
++/// 主管只批准不编写。这一条是整个合规的支点：
++/// 系统必须**拒绝**同一个人既当作者又当批准人，靠代码拒绝，不靠流程约束。
++/// </remarks>
++public enum LabRole
++{
++    /// <summary>操作员。跑批次、填批次变量、响应报警。</summary>
++    Operator,
++
++    /// <summary>方法工程师。写配方、定义变量、决定哪些变量允许批次覆盖。</summary>
++    MethodEngineer,
++
++    /// <summary>系统工程师。台面布局、可寻址位、驱动装配、标定、用户管理。</summary>
++    SystemEngineer,
++
++    /// <summary>主管。批准配方放行、批准无人值守运行、越过联锁。不编写。</summary>
++    Supervisor
++}
++
++/// <summary>可授予的权限。</summary>
++public enum LabPermission
++{
++    /// <summary>启动、暂停、停止批次，响应报警。</summary>
++    RunBatch,
++
++    /// <summary>
++    /// 修改批次网格里的值。
++    /// </summary>
++    /// <remarks>
++    /// 范围恰好是配方里标了「批次可覆盖」的那些变量。
++    /// <b>权限边界与数据结构边界完全重合</b>——检查退化成一次属性查询，
++    /// 不需要另建一张权限表，也就没有"表和数据漂移"的问题。
++    /// </remarks>
++    EditBatchValues,
++
++    /// <summary>修改配方步骤，以及不允许批次覆盖的变量。</summary>
++    EditRecipe,
++
++    /// <summary>电子签名批准配方放行。</summary>
++    ApproveRecipe,
++
++    /// <summary>台面布局、可寻址位、驱动装配、标定。</summary>
++    ConfigureHardware,
++
++    /// <summary>
++    /// 批准无人值守运行。
++    /// </summary>
++    /// <remarks>
++    /// 有人守着跑和没人守着跑是两个风险等级，不能共用一个「开始」按钮。
++    /// 黑灯实验室里这是最需要单独把关的一道。
++    /// </remarks>
++    ApproveUnattendedRun,
++
++    /// <summary>
++    /// 越过安全联锁。
++    /// </summary>
++    /// <remarks>
++    /// 必须带理由并签名。<b>不提供"静默忽略"这个选项</b>——
++    /// 那是老代码 136 处空 catch 的同一种病，只是在化学场景下后果更严重。
++    /// </remarks>
++    OverrideInterlock,
++
++    /// <summary>用户与角色管理、审计导出。</summary>
++    ManageUsers
++}
++
++/// <summary>角色到权限的映射。</summary>
++/// <remarks>
++/// 写成静态矩阵而不是可配置的表：四个角色的边界是安全设计的一部分，
++/// 现场随手改角色权限等于绕过设计。要调整就改这里、走版本发布。
++/// </remarks>
++public static class RolePermissions
++{
++    private static readonly Dictionary<LabRole, LabPermission[]> Matrix = new()
++    {
++        [LabRole.Operator] =
++        [
++            LabPermission.RunBatch,
++            LabPermission.EditBatchValues
++        ],
++
++        [LabRole.MethodEngineer] =
++        [
++            LabPermission.RunBatch,
++            LabPermission.EditBatchValues,
++            LabPermission.EditRecipe
++        ],
++
++        [LabRole.SystemEngineer] =
++        [
++            LabPermission.ConfigureHardware,
++            LabPermission.ManageUsers
++        ],
++
++        [LabRole.Supervisor] =
++        [
++            LabPermission.RunBatch,
++            LabPermission.EditBatchValues,
++            LabPermission.ApproveRecipe,
++            LabPermission.ApproveUnattendedRun,
++            LabPermission.OverrideInterlock
++        ]
++    };
++
++    public static bool Has(LabRole role, LabPermission permission)
++        => Matrix.TryGetValue(role, out var granted) && granted.Contains(permission);
++
++    public static IReadOnlyList<LabPermission> Of(LabRole role)
++        => Matrix.TryGetValue(role, out var granted) ? granted : [];
++}
+diff --git a/src/next/BioFoundry.Next.Core/Processes/ProcessSequence.cs b/src/next/BioFoundry.Next.Core/Processes/ProcessSequence.cs
+index d24ed72..fd06f56 100644
+--- a/src/next/BioFoundry.Next.Core/Processes/ProcessSequence.cs
++++ b/src/next/BioFoundry.Next.Core/Processes/ProcessSequence.cs
+@@ -1,6 +1,7 @@
+ using System.Collections.ObjectModel;
+ using System.Collections.Specialized;
+-using System.ComponentModel;
++using System.Runtime.CompilerServices;
++using BioFoundry.Next.Core.Audit;
+ 
+ namespace BioFoundry.Next.Core.Processes;
+ 
+@@ -52,6 +53,9 @@ public enum ProcessSubjectKind
+ /// </remarks>
+ public sealed class ProcessSequence
+ {
++    /// <summary>审计记录里这类对象的名称。</summary>
++    public const string AuditKind = "工序序列";
++
+     private string _name;
+     private string _vesselSpec = string.Empty;
+     private ProcessSubjectKind _subject = ProcessSubjectKind.Vessel;
+@@ -100,7 +104,7 @@ public sealed class ProcessSequence
+     public ObservableCollection<ProcessStep> Steps { get; } = new();
+ 
+     /// <summary>这条序列里任何东西变了都会触发。往上一路冒到方法的标脏。</summary>
+-    public event EventHandler? Changed;
++    public event EventHandler<ModelChangedEventArgs>? Changed;
+ 
+     /// <summary>启动/收尾序列不能删，也不该显示删除入口。</summary>
+     public bool IsRemovable => Kind == ProcessSequenceKind.Main;
+@@ -115,17 +119,24 @@ public sealed class ProcessSequence
+     /// </remarks>
+     public bool RequiresReservation => Steps.Any(s => s.Timing.RequiresReservation);
+ 
+-    private void Set<T>(ref T field, T value)
++    private void Set<T>(ref T field, T value, [CallerMemberName] string? property = null)
+     {
+         if (EqualityComparer<T>.Default.Equals(field, value))
+         {
+             return;
+         }
+ 
++        var old = field;
+         field = value;
+-        Changed?.Invoke(this, EventArgs.Empty);
++
++        Raise(new ModelChange(
++            AuditKind, Id, _name, property ?? string.Empty,
++            ModelChange.Format(old), ModelChange.Format(value)));
+     }
+ 
++    private void Raise(ModelChange change)
++        => Changed?.Invoke(this, new ModelChangedEventArgs(change));
++
+     private void OnStepsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+     {
+         // Reset 拿不到被移走的项，只能整表重挂。重复 -= 是安全的，不会累积订阅。
+@@ -133,26 +144,28 @@ public sealed class ProcessSequence
+         {
+             foreach (var step in Steps)
+             {
+-                step.PropertyChanged -= OnStepChanged;
+-                step.PropertyChanged += OnStepChanged;
++                step.Changed -= OnStepChanged;
++                step.Changed += OnStepChanged;
+             }
++
++            Raise(new ModelChange(AuditKind, Id, _name, "步骤列表", null, "整体替换"));
++            return;
+         }
+-        else
+-        {
+-            foreach (ProcessStep step in e.OldItems ?? Array.Empty<object>())
+-            {
+-                step.PropertyChanged -= OnStepChanged;
+-            }
+ 
+-            foreach (ProcessStep step in e.NewItems ?? Array.Empty<object>())
+-            {
+-                step.PropertyChanged += OnStepChanged;
+-            }
++        foreach (ProcessStep step in e.OldItems ?? Array.Empty<object>())
++        {
++            step.Changed -= OnStepChanged;
++            Raise(ModelChange.Remove(ProcessStep.AuditKind, step.Id, step.DisplayName));
+         }
+ 
+-        Changed?.Invoke(this, EventArgs.Empty);
++        foreach (ProcessStep step in e.NewItems ?? Array.Empty<object>())
++        {
++            step.Changed += OnStepChanged;
++            Raise(ModelChange.Add(ProcessStep.AuditKind, step.Id, step.DisplayName));
++        }
+     }
+ 
+-    private void OnStepChanged(object? sender, PropertyChangedEventArgs e)
+-        => Changed?.Invoke(this, EventArgs.Empty);
++    // 步骤自己的变更原样往上冒，不重新包装。
++    private void OnStepChanged(object? sender, ModelChangedEventArgs e)
++        => Changed?.Invoke(this, e);
+ }
+diff --git a/src/next/BioFoundry.Next.Core/Processes/ProcessStep.cs b/src/next/BioFoundry.Next.Core/Processes/ProcessStep.cs
+index d58f6b2..7a65455 100644
+--- a/src/next/BioFoundry.Next.Core/Processes/ProcessStep.cs
++++ b/src/next/BioFoundry.Next.Core/Processes/ProcessStep.cs
+@@ -1,5 +1,5 @@
+-using System.ComponentModel;
+ using System.Runtime.CompilerServices;
++using BioFoundry.Next.Core.Audit;
+ 
+ namespace BioFoundry.Next.Core.Processes;
+ 
+@@ -15,8 +15,11 @@ namespace BioFoundry.Next.Core.Processes;
+ /// 和台面上的 PlacedInstrument 是同一条规矩：老代码把示教点、库存表全部按实例名索引，
+ /// 改个名字就断链，在机械臂场景下等于撞机。
+ /// </remarks>
+-public sealed class ProcessStep : INotifyPropertyChanged
++public sealed class ProcessStep
+ {
++    /// <summary>审计记录里这类对象的名称。</summary>
++    public const string AuditKind = "步骤";
++
+     private Guid? _instrumentId;
+     private string _displayName = string.Empty;
+     private StepTiming _timing = StepTiming.Unspecified;
+@@ -62,7 +65,8 @@ public sealed class ProcessStep : INotifyPropertyChanged
+         set => Set(ref _timing, value);
+     }
+ 
+-    public event PropertyChangedEventHandler? PropertyChanged;
++    /// <summary>变了。载荷里带着改了哪个属性、旧值和新值。见 PlacedInstrument 上的同一条说明。</summary>
++    public event EventHandler<ModelChangedEventArgs>? Changed;
+ 
+     private void Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
+     {
+@@ -71,7 +75,13 @@ public sealed class ProcessStep : INotifyPropertyChanged
+             return;
+         }
+ 
++        var old = field;
+         field = value;
+-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
++
++        Changed?.Invoke(this, new ModelChangedEventArgs(new ModelChange(
++            AuditKind, Id, _displayName,
++            name ?? string.Empty,
++            ModelChange.Format(old),
++            ModelChange.Format(value))));
+     }
+ }
+diff --git a/src/next/BioFoundry.Next.Core/Processes/WorkcellProcess.cs b/src/next/BioFoundry.Next.Core/Processes/WorkcellProcess.cs
+index 49ce770..3c242d6 100644
+--- a/src/next/BioFoundry.Next.Core/Processes/WorkcellProcess.cs
++++ b/src/next/BioFoundry.Next.Core/Processes/WorkcellProcess.cs
+@@ -1,5 +1,6 @@
+ using System.Collections.ObjectModel;
+ using System.Collections.Specialized;
++using BioFoundry.Next.Core.Audit;
+ 
+ namespace BioFoundry.Next.Core.Processes;
+ 
+@@ -14,6 +15,9 @@ namespace BioFoundry.Next.Core.Processes;
+ /// </remarks>
+ public sealed class WorkcellProcess
+ {
++    /// <summary>审计记录里这类对象的名称。</summary>
++    public const string AuditKind = "工作站流程";
++
+     private string _name;
+ 
+     public WorkcellProcess(Guid id, string name)
+@@ -42,8 +46,10 @@ public sealed class WorkcellProcess
+                 return;
+             }
+ 
++            var old = _name;
+             _name = value;
+-            Changed?.Invoke(this, EventArgs.Empty);
++
++            Raise(new ModelChange(AuditKind, Id, value, nameof(Name), old, value));
+         }
+     }
+ 
+@@ -56,7 +62,7 @@ public sealed class WorkcellProcess
+     /// <summary>主工序序列。流程页中间那些列。</summary>
+     public ObservableCollection<ProcessSequence> Sequences { get; } = new();
+ 
+-    public event EventHandler? Changed;
++    public event EventHandler<ModelChangedEventArgs>? Changed;
+ 
+     /// <summary>按 Id 找一条工序序列。启动/收尾也能找到。</summary>
+     public ProcessSequence? Find(Guid id)
+@@ -102,27 +108,32 @@ public sealed class WorkcellProcess
+     {
+         if (e.Action == NotifyCollectionChangedAction.Reset)
+         {
+-            foreach (var process in Sequences)
++            foreach (var sequence in Sequences)
+             {
+-                process.Changed -= OnChildChanged;
+-                process.Changed += OnChildChanged;
++                sequence.Changed -= OnChildChanged;
++                sequence.Changed += OnChildChanged;
+             }
++
++            Raise(new ModelChange(AuditKind, Id, _name, "序列列表", null, "整体替换"));
++            return;
+         }
+-        else
+-        {
+-            foreach (ProcessSequence process in e.OldItems ?? Array.Empty<object>())
+-            {
+-                process.Changed -= OnChildChanged;
+-            }
+ 
+-            foreach (ProcessSequence process in e.NewItems ?? Array.Empty<object>())
+-            {
+-                process.Changed += OnChildChanged;
+-            }
++        foreach (ProcessSequence sequence in e.OldItems ?? Array.Empty<object>())
++        {
++            sequence.Changed -= OnChildChanged;
++            Raise(ModelChange.Remove(ProcessSequence.AuditKind, sequence.Id, sequence.Name));
+         }
+ 
+-        Changed?.Invoke(this, EventArgs.Empty);
++        foreach (ProcessSequence sequence in e.NewItems ?? Array.Empty<object>())
++        {
++            sequence.Changed += OnChildChanged;
++            Raise(ModelChange.Add(ProcessSequence.AuditKind, sequence.Id, sequence.Name));
++        }
+     }
+ 
+-    private void OnChildChanged(object? sender, EventArgs e) => Changed?.Invoke(this, EventArgs.Empty);
++    private void OnChildChanged(object? sender, ModelChangedEventArgs e)
++        => Changed?.Invoke(this, e);
++
++    private void Raise(ModelChange change)
++        => Changed?.Invoke(this, new ModelChangedEventArgs(change));
+ }
+diff --git a/src/next/BioFoundry.Next.Core/Programs/JsonProgramStore.cs b/src/next/BioFoundry.Next.Core/Programs/JsonProgramStore.cs
+index 662d6d5..7005ace 100644
+--- a/src/next/BioFoundry.Next.Core/Programs/JsonProgramStore.cs
++++ b/src/next/BioFoundry.Next.Core/Programs/JsonProgramStore.cs
+@@ -1,4 +1,6 @@
+ using System.Text.Json;
++using BioFoundry.Next.Core.Audit;
++using BioFoundry.Next.Core.Identity;
+ using BioFoundry.Next.Core.Processes;
+ using BioFoundry.Next.Core.Workcell;
+ 
+@@ -21,6 +23,19 @@ public sealed class JsonProgramStore : IProgramStore
+         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+     };
+ 
++    private readonly Func<IChangeJournal> _journalFactory;
++
++    /// <param name="journalFactory">
++    /// 造一本新账本。每个方法一本，所以是工厂不是实例。
++    /// </param>
++    /// <remarks>
++    /// 由 store 负责"读盘之后把账本接上"，而不是让每个调用点自己记得接——
++    /// 忘了接的后果是这个方法从此不再留痕，而且不会报错，只会安静地什么都不记。
++    /// 这类静默失效正是审计最不能有的。
++    /// </remarks>
++    public JsonProgramStore(Func<IChangeJournal> journalFactory)
++        => _journalFactory = journalFactory;
++
+     public async Task<WorkcellProgram> LoadAsync(string path, CancellationToken ct = default)
+     {
+         string json;
+@@ -59,7 +74,7 @@ public sealed class JsonProgramStore : IProgramStore
+                 $"当前版本最高支持 {ProgramDocument.CurrentSchemaVersion}。");
+         }
+ 
+-        return ToRuntime(document, path);
++        return ToRuntime(document, path, _journalFactory());
+     }
+ 
+     public async Task SaveAsync(WorkcellProgram program, string path, CancellationToken ct = default)
+@@ -81,7 +96,7 @@ public sealed class JsonProgramStore : IProgramStore
+         program.MarkClean();
+     }
+ 
+-    private static WorkcellProgram ToRuntime(ProgramDocument document, string path)
++    private static WorkcellProgram ToRuntime(ProgramDocument document, string path, IChangeJournal journal)
+     {
+         var program = new WorkcellProgram
+         {
+@@ -133,7 +148,20 @@ public sealed class JsonProgramStore : IProgramStore
+             program.Processes.Add(process);
+         }
+ 
++        // 顺序要紧：先把模型建完、标干净，**再**恢复历史并接账本。
++        // 反过来的话，加载过程本身会被记成几百条"用户新增了设备"。
+         program.MarkClean();
++
++        journal.Restore(document.Journal.Select(e => new ChangeEntry(
++            e.Sequence,
++            e.At,
++            e.ActorId,
++            e.ActorName,
++            Enum.TryParse<LabRole>(e.ActorRole, out var role) ? role : LabRole.Operator,
++            new ModelChange(e.TargetKind, e.TargetId, e.TargetName, e.Property, e.OldValue, e.NewValue),
++            e.Reason)));
++
++        program.AttachJournal(journal);
+         return program;
+     }
+ 
+@@ -173,6 +201,21 @@ public sealed class JsonProgramStore : IProgramStore
+                 RotationInDegrees = i.RotationInDegrees
+             }).ToList()
+         },
++        Journal = (program.Journal?.Entries ?? []).Select(e => new ChangeEntryDocument
++        {
++            Sequence = e.Sequence,
++            At = e.At,
++            ActorId = e.ActorId,
++            ActorName = e.ActorName,
++            ActorRole = e.ActorRole.ToString(),
++            TargetKind = e.Change.TargetKind,
++            TargetId = e.Change.TargetId,
++            TargetName = e.Change.TargetName,
++            Property = e.Change.Property,
++            OldValue = e.Change.OldValue,
++            NewValue = e.Change.NewValue,
++            Reason = e.Reason
++        }).ToList(),
+         Processes = program.Processes.Select(p => new WorkcellProcessDocument
+         {
+             Id = p.Id,
+diff --git a/src/next/BioFoundry.Next.Core/Programs/ProgramDocument.cs b/src/next/BioFoundry.Next.Core/Programs/ProgramDocument.cs
+index 28b7406..8db2fa1 100644
+--- a/src/next/BioFoundry.Next.Core/Programs/ProgramDocument.cs
++++ b/src/next/BioFoundry.Next.Core/Programs/ProgramDocument.cs
+@@ -36,6 +36,15 @@ public sealed class ProgramDocument
+     /// </remarks>
+     public List<WorkcellProcessDocument> Processes { get; set; } = new();
+ 
++    /// <summary>
++    /// 变更流水。
++    /// </summary>
++    /// <remarks>
++    /// 跟着方法走：方法拷到另一台机器，它的历史也要跟过去。
++    /// 黑灯运行没有目击者，这份记录就是唯一的目击者。
++    /// </remarks>
++    public List<ChangeEntryDocument> Journal { get; set; } = new();
++
+     public const int CurrentSchemaVersion = 1;
+ 
+     public const string DocumentKind = "biofoundry.program";
+@@ -106,3 +115,35 @@ public sealed class ProcessStepDocument
+ 
+     public string DisplayName { get; set; } = string.Empty;
+ }
++
++/// <summary>审计流水里的一条。</summary>
++/// <remarks>
++/// 刻意写成扁平结构而不是嵌套 ModelChange：审计记录要能直接映射成一张表，
++/// 也要能在不认识本程序模型的工具里读懂（合规审计常常用 Excel 看）。
++/// </remarks>
++public sealed class ChangeEntryDocument
++{
++    public long Sequence { get; set; }
++
++    public DateTimeOffset At { get; set; }
++
++    public string ActorId { get; set; } = string.Empty;
++
++    public string ActorName { get; set; } = string.Empty;
++
++    public string ActorRole { get; set; } = string.Empty;
++
++    public string TargetKind { get; set; } = string.Empty;
++
++    public Guid TargetId { get; set; }
++
++    public string TargetName { get; set; } = string.Empty;
++
++    public string Property { get; set; } = string.Empty;
++
++    public string? OldValue { get; set; }
++
++    public string? NewValue { get; set; }
++
++    public string? Reason { get; set; }
++}
+diff --git a/src/next/BioFoundry.Next.Core/Programs/WorkcellProgram.cs b/src/next/BioFoundry.Next.Core/Programs/WorkcellProgram.cs
+index 297850b..4c0878d 100644
+--- a/src/next/BioFoundry.Next.Core/Programs/WorkcellProgram.cs
++++ b/src/next/BioFoundry.Next.Core/Programs/WorkcellProgram.cs
+@@ -1,5 +1,6 @@
+ using System.Collections.ObjectModel;
+ using System.Collections.Specialized;
++using BioFoundry.Next.Core.Audit;
+ using BioFoundry.Next.Core.Processes;
+ using BioFoundry.Next.Core.Workcell;
+ 
+@@ -18,11 +19,38 @@ public sealed class WorkcellProgram
+ 
+     public WorkcellProgram()
+     {
+-        // 标脏由模型自己冒出来，不靠调用点记得调。
+-        Deck.Changed += (_, _) => MarkDirty();
++        // 标脏与记账都由模型自己冒出来，不靠调用点记得调。
++        Deck.Changed += OnModelChanged;
+         Processes.CollectionChanged += OnProcessesChanged;
+     }
+ 
++    /// <summary>
++    /// 这个方法的变更流水。
++    /// </summary>
++    /// <remarks>
++    /// 随方法一起存盘。<b>没有它，黑灯运行就没有目击者</b>——
++    /// 没人在现场看着，事后能回答"这段时间发生了什么"的只有这份记录。
++    ///
++    /// 挂在方法上而不是全局：审计要跟着被审计的东西走。
++    /// 方法拷到另一台机器，它的历史应该跟着过去。
++    /// </remarks>
++    public IChangeJournal? Journal { get; private set; }
++
++    /// <summary>
++    /// 接上流水账。
++    /// </summary>
++    /// <remarks>
++    /// 分开一步而不是构造时传入：读盘时是先把模型建好再接账本，
++    /// 否则加载过程本身会被记成几百条"用户新增了设备"。
++    /// </remarks>
++    public void AttachJournal(IChangeJournal journal) => Journal = journal;
++
++    private void OnModelChanged(object? sender, ModelChangedEventArgs e)
++    {
++        Journal?.Record(e.Change);
++        MarkDirty();
++    }
++
+     /// <summary>方法名。默认取文件名，可以单独改。</summary>
+     public string Name
+     {
+@@ -34,7 +62,10 @@ public sealed class WorkcellProgram
+                 return;
+             }
+ 
++            var old = _name;
+             _name = value;
++
++            Journal?.Record(new ModelChange("方法", Guid.Empty, value, nameof(Name), old, value));
+             MarkDirty();
+         }
+     }
+@@ -55,28 +86,31 @@ public sealed class WorkcellProgram
+         {
+             foreach (var process in Processes)
+             {
+-                process.Changed -= OnProcessChanged;
+-                process.Changed += OnProcessChanged;
++                process.Changed -= OnModelChanged;
++                process.Changed += OnModelChanged;
+             }
++
++            Journal?.Record(new ModelChange(
++                "方法", Guid.Empty, Name, "流程列表", null, "整体替换"));
++            MarkDirty();
++            return;
+         }
+-        else
++
++        foreach (WorkcellProcess process in e.OldItems ?? Array.Empty<object>())
+         {
+-            foreach (WorkcellProcess process in e.OldItems ?? Array.Empty<object>())
+-            {
+-                process.Changed -= OnProcessChanged;
+-            }
++            process.Changed -= OnModelChanged;
++            Journal?.Record(ModelChange.Remove(WorkcellProcess.AuditKind, process.Id, process.Name));
++        }
+ 
+-            foreach (WorkcellProcess process in e.NewItems ?? Array.Empty<object>())
+-            {
+-                process.Changed += OnProcessChanged;
+-            }
++        foreach (WorkcellProcess process in e.NewItems ?? Array.Empty<object>())
++        {
++            process.Changed += OnModelChanged;
++            Journal?.Record(ModelChange.Add(WorkcellProcess.AuditKind, process.Id, process.Name));
+         }
+ 
+         MarkDirty();
+     }
+ 
+-    private void OnProcessChanged(object? sender, EventArgs e) => MarkDirty();
+-
+     /// <summary>有未保存的修改。</summary>
+     public bool IsDirty { get; private set; }
+ 
+diff --git a/src/next/BioFoundry.Next.Core/Time/IClock.cs b/src/next/BioFoundry.Next.Core/Time/IClock.cs
+new file mode 100644
+index 0000000..f206250
+--- /dev/null
++++ b/src/next/BioFoundry.Next.Core/Time/IClock.cs
+@@ -0,0 +1,54 @@
++namespace BioFoundry.Next.Core.Time;
++
++/// <summary>
++/// 时间源。
++/// </summary>
++/// <remarks>
++/// 全系统<b>只有这里能取当前时间</b>。散落的 <c>DateTime.Now</c> 会带来三个问题：
++/// 仿真跑不了（时间不能加速也不能冻结）、审计时间戳来源不唯一、
++/// 测试没法构造"跨过午夜""恰好超时"这类场景。
++///
++/// 老代码有 <c>Clock.Get().Now</c> 和 <c>Clock.FreezeClock</c>，方向是对的，
++/// 但它是静态服务定位器：谁都能改全局时间，改了之后不知道影响到谁。
++/// 这里改成注入的接口。
++///
++/// 用 <see cref="DateTimeOffset"/> 而不是 <see cref="DateTime"/>：
++/// 审计记录会跨时区被读（远程值班、异地审计），不带偏移量的时间戳解释不唯一。
++/// </remarks>
++public interface IClock
++{
++    DateTimeOffset Now { get; }
++}
++
++/// <summary>真实时间。</summary>
++public sealed class SystemClock : IClock
++{
++    public DateTimeOffset Now => DateTimeOffset.Now;
++}
++
++/// <summary>
++/// 可控时间。仿真与测试用。
++/// </summary>
++/// <remarks>
++/// 黑灯运行动辄十几个小时，仿真必须能把时间快进，否则验证一次方法要等一整天。
++/// </remarks>
++public sealed class ControlledClock : IClock
++{
++    private DateTimeOffset _now;
++
++    public ControlledClock(DateTimeOffset start) => _now = start;
++
++    public DateTimeOffset Now => _now;
++
++    /// <summary>把时间往前推。不允许倒退——审计序列必须单调。</summary>
++    public void Advance(TimeSpan span)
++    {
++        if (span < TimeSpan.Zero)
++        {
++            throw new ArgumentOutOfRangeException(
++                nameof(span), "时间不能倒退：审计记录依赖时间戳单调递增。");
++        }
++
++        _now += span;
++    }
++}
+diff --git a/src/next/BioFoundry.Next.Core/Workcell/Deck.cs b/src/next/BioFoundry.Next.Core/Workcell/Deck.cs
+index 6a933be..a306bb8 100644
+--- a/src/next/BioFoundry.Next.Core/Workcell/Deck.cs
++++ b/src/next/BioFoundry.Next.Core/Workcell/Deck.cs
+@@ -1,6 +1,6 @@
+ using System.Collections.ObjectModel;
+ using System.Collections.Specialized;
+-using System.ComponentModel;
++using BioFoundry.Next.Core.Audit;
+ 
+ namespace BioFoundry.Next.Core.Workcell;
+ 
+@@ -14,6 +14,9 @@ namespace BioFoundry.Next.Core.Workcell;
+ /// </remarks>
+ public sealed class Deck
+ {
++    /// <summary>审计记录里这类对象的名称。</summary>
++    public const string AuditKind = "台面";
++
+     private double _widthInMillimeters = 3000;
+     private double _depthInMillimeters = 1800;
+ 
+@@ -26,14 +29,14 @@ public sealed class Deck
+     public double WidthInMillimeters
+     {
+         get => _widthInMillimeters;
+-        set => Set(ref _widthInMillimeters, value);
++        set => Set(ref _widthInMillimeters, value, nameof(WidthInMillimeters));
+     }
+ 
+     /// <summary>台面进深（毫米）。</summary>
+     public double DepthInMillimeters
+     {
+         get => _depthInMillimeters;
+-        set => Set(ref _depthInMillimeters, value);
++        set => Set(ref _depthInMillimeters, value, nameof(DepthInMillimeters));
+     }
+ 
+     public ObservableCollection<PlacedInstrument> Instruments { get; } = new();
+@@ -46,7 +49,7 @@ public sealed class Deck
+     /// 属性面板里改个名字、拖动改坐标、键盘微调——只要有一条路忘了标脏，
+     /// 用户就会在关窗口时被无声地吞掉改动。这类静默丢失是最不能接受的。
+     /// </remarks>
+-    public event EventHandler? Changed;
++    public event EventHandler<ModelChangedEventArgs>? Changed;
+ 
+     /// <summary>按 ID 找一台仪器。找不到返回 null。</summary>
+     public PlacedInstrument? Find(Guid id) => Instruments.FirstOrDefault(i => i.Id == id);
+@@ -101,37 +104,49 @@ public sealed class Deck
+         {
+             foreach (var instrument in Instruments)
+             {
+-                instrument.PropertyChanged -= OnInstrumentPropertyChanged;
+-                instrument.PropertyChanged += OnInstrumentPropertyChanged;
++                instrument.Changed -= OnInstrumentChanged;
++                instrument.Changed += OnInstrumentChanged;
+             }
++
++            // Reset 拿不到被移走的项，也就无从逐台记账。整表重挂之后
++            // 只能记一条"台面被整体替换"——这比记一堆猜出来的删除要诚实。
++            Raise(new ModelChange(AuditKind, Guid.Empty, AuditKind, "仪器列表", null, "整体替换"));
++            return;
+         }
+-        else
+-        {
+-            foreach (PlacedInstrument instrument in e.OldItems ?? Array.Empty<object>())
+-            {
+-                instrument.PropertyChanged -= OnInstrumentPropertyChanged;
+-            }
+ 
+-            foreach (PlacedInstrument instrument in e.NewItems ?? Array.Empty<object>())
+-            {
+-                instrument.PropertyChanged += OnInstrumentPropertyChanged;
+-            }
++        foreach (PlacedInstrument instrument in e.OldItems ?? Array.Empty<object>())
++        {
++            instrument.Changed -= OnInstrumentChanged;
++            Raise(ModelChange.Remove(PlacedInstrument.AuditKind, instrument.Id, instrument.InstanceName));
+         }
+ 
+-        Changed?.Invoke(this, EventArgs.Empty);
++        foreach (PlacedInstrument instrument in e.NewItems ?? Array.Empty<object>())
++        {
++            instrument.Changed += OnInstrumentChanged;
++            Raise(ModelChange.Add(PlacedInstrument.AuditKind, instrument.Id, instrument.InstanceName));
++        }
+     }
+ 
+-    private void OnInstrumentPropertyChanged(object? sender, PropertyChangedEventArgs e)
+-        => Changed?.Invoke(this, EventArgs.Empty);
++    // 设备自己的变更原样往上冒：载荷里已经有目标、属性、旧值新值了，
++    // 中间层不要重新包装，包装一次就多一次信息损失的机会。
++    private void OnInstrumentChanged(object? sender, ModelChangedEventArgs e)
++        => Changed?.Invoke(this, e);
++
++    private void Raise(ModelChange change)
++        => Changed?.Invoke(this, new ModelChangedEventArgs(change));
+ 
+-    private void Set(ref double field, double value)
++    private void Set(ref double field, double value, string property)
+     {
+         if (Math.Abs(field - value) < 1e-9)
+         {
+             return;
+         }
+ 
++        var old = field;
+         field = value;
+-        Changed?.Invoke(this, EventArgs.Empty);
++
++        Raise(new ModelChange(
++            AuditKind, Guid.Empty, AuditKind, property,
++            ModelChange.Format(old), ModelChange.Format(value)));
+     }
+ }
+diff --git a/src/next/BioFoundry.Next.Core/Workcell/PlacedInstrument.cs b/src/next/BioFoundry.Next.Core/Workcell/PlacedInstrument.cs
+index ae787e6..ed8dee3 100644
+--- a/src/next/BioFoundry.Next.Core/Workcell/PlacedInstrument.cs
++++ b/src/next/BioFoundry.Next.Core/Workcell/PlacedInstrument.cs
+@@ -1,11 +1,14 @@
+-using System.ComponentModel;
+ using System.Runtime.CompilerServices;
++using BioFoundry.Next.Core.Audit;
+ 
+ namespace BioFoundry.Next.Core.Workcell;
+ 
+-/// <summary>台面上已放置的一台仪器。</summary>
+-public sealed class PlacedInstrument : INotifyPropertyChanged
++/// <summary>台面上已放置的一台设备。</summary>
++public sealed class PlacedInstrument
+ {
++    /// <summary>审计记录里这类对象的名称。</summary>
++    public const string AuditKind = "设备";
++
+     private string _instanceName = string.Empty;
+     private double _leftInMillimeters;
+     private double _topInMillimeters;
+@@ -21,7 +24,7 @@ public sealed class PlacedInstrument : INotifyPropertyChanged
+     /// 实例的稳定标识。
+     /// </summary>
+     /// <remarks>
+-    /// <b>所有引用这台仪器的东西都必须用这个 ID，不许用 InstanceName。</b>
++    /// <b>所有引用这台设备的东西都必须用这个 ID，不许用 InstanceName。</b>
+     /// 老代码把示教点存成 <c>&lt;实例名&gt; Locations.xml</c>、
+     /// 库存表命名为 <c>&lt;实例名&gt;_&lt;配置名&gt;_Stacks</c>、
+     /// 变量叫 <c>Plate On &lt;实例名&gt;</c>，而布局里重命名设备没有配套改名逻辑——
+@@ -60,7 +63,15 @@ public sealed class PlacedInstrument : INotifyPropertyChanged
+         set => Set(ref _rotationInDegrees, value);
+     }
+ 
+-    public event PropertyChangedEventHandler? PropertyChanged;
++    /// <summary>
++    /// 变了。载荷里带着改了哪个属性、旧值和新值。
++    /// </summary>
++    /// <remarks>
++    /// 刻意不用 <c>INotifyPropertyChanged</c>：那个接口只说"某个属性变了"，
++    /// 不带旧值，审计就补不出"从 900 改成了 1200"。
++    /// 两套通知机制并存迟早会不一致，所以只留这一套，界面层自己适配。
++    /// </remarks>
++    public event EventHandler<ModelChangedEventArgs>? Changed;
+ 
+     private void Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
+     {
+@@ -69,7 +80,13 @@ public sealed class PlacedInstrument : INotifyPropertyChanged
+             return;
+         }
+ 
++        var old = field;
+         field = value;
+-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
++
++        Changed?.Invoke(this, new ModelChangedEventArgs(new ModelChange(
++            AuditKind, Id, _instanceName,
++            name ?? string.Empty,
++            ModelChange.Format(old),
++            ModelChange.Format(value))));
+     }
+ }
+diff --git a/src/next/BioFoundry.Next.Desktop/App.axaml.cs b/src/next/BioFoundry.Next.Desktop/App.axaml.cs
+index bd888ee..dde3f90 100644
+--- a/src/next/BioFoundry.Next.Desktop/App.axaml.cs
++++ b/src/next/BioFoundry.Next.Desktop/App.axaml.cs
+@@ -2,6 +2,9 @@ using Avalonia;
+ using Avalonia.Controls.ApplicationLifetimes;
+ using Avalonia.Markup.Xaml;
+ using BioFoundry.Next.Core;
++using BioFoundry.Next.Core.Audit;
++using BioFoundry.Next.Core.Identity;
++using BioFoundry.Next.Core.Time;
+ using BioFoundry.Next.Core.Programs;
+ using BioFoundry.Next.Core.Processes;
+ using BioFoundry.Next.Core.Session;
+@@ -34,8 +37,16 @@ public partial class App : Application
+ 
+             var library = new FileSystemProgramLibrary();
+ 
++            // 时间源只有这一处。仿真要能冻结和快进——黑灯运行动辄十几小时，
++            // 验证一次方法不能真等一天。
++            IClock clock = new SystemClock();
++
++            // 当前是谁。审计、权限、签名三件事共用这一个来源。
++            var identity = new IdentityContext();
++
+             // 方法文件读写。JSON 格式，沿用 .pro 扩展名。
+-            var store = new JsonProgramStore();
++            // 账本由 store 在读盘时接上，调用点不用记得。
++            var store = new JsonProgramStore(() => new ChangeJournal(clock, identity));
+ 
+             // 窗口还没建出来，所以文件对话框拿的是延迟求值的 TopLevel。
+             var window = new MainWindow();
+@@ -53,6 +64,8 @@ public partial class App : Application
+                 library,
+                 session,
+                 store,
++                clock,
++                identity,
+                 catalog,
+                 operations,
+                 fileDialog,
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs
+index 409cde4..eb38465 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/LayoutViewModel.cs
+@@ -1,4 +1,5 @@
+ using System.Collections.ObjectModel;
++using BioFoundry.Next.Core.Audit;
+ using BioFoundry.Next.Core.Session;
+ using BioFoundry.Next.Core.Workcell;
+ using BioFoundry.Next.Desktop.Mvvm;
+@@ -489,7 +490,7 @@ public sealed class LayoutViewModel : ObservableObject
+         Validate();
+     }
+ 
+-    private void OnDeckChanged(object? sender, EventArgs e) => Validate();
++    private void OnDeckChanged(object? sender, ModelChangedEventArgs e) => Validate();
+ 
+     /// <summary>重算布局问题。</summary>
+     /// <remarks>
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/PlacedInstrumentViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/PlacedInstrumentViewModel.cs
+index c666e03..7774c15 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/PlacedInstrumentViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/Layout/PlacedInstrumentViewModel.cs
+@@ -1,4 +1,4 @@
+-using System.ComponentModel;
++using BioFoundry.Next.Core.Audit;
+ using BioFoundry.Next.Core.Workcell;
+ using BioFoundry.Next.Desktop.Mvvm;
+ 
+@@ -22,7 +22,7 @@ public sealed class PlacedInstrumentViewModel : ObservableObject
+         Definition = definition;
+         _scale = scale;
+ 
+-        _model.PropertyChanged += OnModelPropertyChanged;
++        _model.Changed += OnModelChanged;
+     }
+ 
+     /// <summary>
+@@ -33,12 +33,12 @@ public sealed class PlacedInstrumentViewModel : ObservableObject
+     /// 不断开的话，每来回切一次页面就在每台仪器上多挂一个处理器，
+     /// 旧视图模型也被事件列表拽着不放——回调次数和内存都会随切换次数线性涨。
+     /// </remarks>
+-    public void Detach() => _model.PropertyChanged -= OnModelPropertyChanged;
++    public void Detach() => _model.Changed -= OnModelChanged;
+ 
+-    private void OnModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
++    private void OnModelChanged(object? sender, ModelChangedEventArgs e)
+     {
+         // 名字不参与几何计算，单独转发，免得每改一个字就把四个像素值全刷一遍。
+-        if (e.PropertyName == nameof(PlacedInstrument.InstanceName))
++        if (e.Change.Property == nameof(PlacedInstrument.InstanceName))
+         {
+             RaisePropertyChanged(nameof(InstanceName));
+             return;
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/MainWindowViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/MainWindowViewModel.cs
+index b383f8b..7ca99b3 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/MainWindowViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/MainWindowViewModel.cs
+@@ -1,6 +1,9 @@
++using BioFoundry.Next.Core.Audit;
++using BioFoundry.Next.Core.Identity;
+ using BioFoundry.Next.Core.Processes;
+ using BioFoundry.Next.Core.Programs;
+ using BioFoundry.Next.Core.Session;
++using BioFoundry.Next.Core.Time;
+ using BioFoundry.Next.Core.Workcell;
+ using BioFoundry.Next.Desktop.Mvvm;
+ using BioFoundry.Next.Desktop.Navigation;
+@@ -14,20 +17,24 @@ namespace BioFoundry.Next.Desktop.ViewModels;
+ public sealed class MainWindowViewModel : ObservableObject, INavigator
+ {
+     private readonly IWorkcellSession _session;
++    private readonly IIdentityContext _identity;
+     private AppView _current = AppView.Start;
+ 
+     public MainWindowViewModel(
+         IProgramLibrary library,
+         WorkcellSession session,
+         IProgramStore store,
++        IClock clock,
++        IIdentityContext identity,
+         IInstrumentCatalog catalog,
+         IProcessOperationCatalog operations,
+         IFileDialogService fileDialog,
+         Action requestExit)
+     {
+         _session = session;
++        _identity = identity;
+ 
+-        Start = new StartViewModel(library, session, store, this, fileDialog, requestExit);
++        Start = new StartViewModel(library, session, store, clock, identity, this, fileDialog, requestExit);
+         Layout = new LayoutViewModel(catalog, session);
+         Process = new ProcessViewModel(session, operations, catalog);
+ 
+@@ -57,6 +64,7 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
+             RaisePropertyChanged(nameof(LayoutMenuHint));
+             RaisePropertyChanged(nameof(ProcessMenuHint));
+             RaisePropertyChanged(nameof(UserDisplayName));
++            RaisePropertyChanged(nameof(RoleText));
+             RaisePropertyChanged(nameof(IsSimulation));
+             RaisePropertyChanged(nameof(ModeLabel));
+         };
+@@ -145,7 +153,20 @@ public sealed class MainWindowViewModel : ObservableObject, INavigator
+     /// <summary>Process 菜单不可用时的说明。和 Layout 同一个道理：流程属于方法。</summary>
+     public string? ProcessMenuHint => LayoutMenuHint;
+ 
+-    public string UserDisplayName => _session.UserDisplayName ?? "未登录";
++    /// <summary>标题栏右侧显示的人。身份来自 IIdentityContext，不再由会话兼职。</summary>
++    public string UserDisplayName => _identity.Current?.DisplayName ?? "未登录";
++
++    /// <summary>当前角色。界面上要显示出来——不同角色能改的东西差别很大。</summary>
++    public string RoleText => _identity.Current is { } user ? RoleName(user.Role) : "未登录";
++
++    private static string RoleName(LabRole role) => role switch
++    {
++        LabRole.Operator => "操作员",
++        LabRole.MethodEngineer => "方法工程师",
++        LabRole.SystemEngineer => "系统工程师",
++        LabRole.Supervisor => "主管",
++        _ => "—"
++    };
+ 
+     public bool IsSimulation => _session.IsSimulation;
+ 
+diff --git a/src/next/BioFoundry.Next.Desktop/ViewModels/StartViewModel.cs b/src/next/BioFoundry.Next.Desktop/ViewModels/StartViewModel.cs
+index ae410c7..62b7485 100644
+--- a/src/next/BioFoundry.Next.Desktop/ViewModels/StartViewModel.cs
++++ b/src/next/BioFoundry.Next.Desktop/ViewModels/StartViewModel.cs
+@@ -1,7 +1,10 @@
+ using System.Collections.ObjectModel;
+ using BioFoundry.Next.Core;
++using BioFoundry.Next.Core.Audit;
++using BioFoundry.Next.Core.Identity;
+ using BioFoundry.Next.Core.Programs;
+ using BioFoundry.Next.Core.Session;
++using BioFoundry.Next.Core.Time;
+ using BioFoundry.Next.Core.Workcell;
+ using BioFoundry.Next.Desktop.Mvvm;
+ using BioFoundry.Next.Desktop.Navigation;
+@@ -15,6 +18,8 @@ public sealed class StartViewModel : ObservableObject
+     private readonly IProgramLibrary _library;
+     private readonly WorkcellSession _session;
+     private readonly IProgramStore _store;
++    private readonly IClock _clock;
++    private readonly IIdentityContext _identity;
+     private readonly INavigator _navigator;
+     private readonly IFileDialogService _fileDialog;
+     private readonly Action _requestExit;
+@@ -25,6 +30,8 @@ public sealed class StartViewModel : ObservableObject
+         IProgramLibrary library,
+         WorkcellSession session,
+         IProgramStore store,
++        IClock clock,
++        IIdentityContext identity,
+         INavigator navigator,
+         IFileDialogService fileDialog,
+         Action requestExit)
+@@ -32,6 +39,8 @@ public sealed class StartViewModel : ObservableObject
+         _library = library;
+         _session = session;
+         _store = store;
++        _clock = clock;
++        _identity = identity;
+         _navigator = navigator;
+         _fileDialog = fileDialog;
+         _requestExit = requestExit;
+@@ -161,6 +170,11 @@ public sealed class StartViewModel : ObservableObject
+         }
+ 
+         var program = new WorkcellProgram();
++
++        // 新方法也要立刻接上账本。只在读盘那条路上接的话，
++        // 新建的方法从此不留痕，而且不会报错——正是审计最不能有的静默失效。
++        program.AttachJournal(new ChangeJournal(_clock, _identity));
++
+         _session.SetProgram(program, path: null);
+ 
+         if (_library is FileSystemProgramLibrary library)
+diff --git a/src/next/README.md b/src/next/README.md
+index dd96de6..0aa6c0e 100644
+--- a/src/next/README.md
++++ b/src/next/README.md
+@@ -126,6 +126,31 @@ BIOFOUNDRY_ROOT=/tmp/bf dotnet run --project BioFoundry.Next.Desktop
+ 我们的目标用户是客户的工程师，不是天天用这个软件的人。
+ 想不出处置办法的检查，本身就该重新考虑要不要做。
+ 
++**时间只有一个来源。** 全系统只能通过 `IClock` 取当前时间。散落的 `DateTime.Now`
++会让仿真跑不了（时间不能冻结也不能快进，而黑灯运行动辄十几小时）、
++审计时间戳来源不唯一、测试没法构造"恰好超时"这类场景。
++
++**模型只描述"改了什么"，不知道"谁改的""什么时候"。** 模型事件带
++`ModelChange`（对象 / 属性 / 旧值 / 新值），身份和时间由 `IChangeJournal`
++落账时补上。这样领域类不用背身份和时钟两个依赖，测试里造一次变更
++也不需要先造一个登录用户。
++
++**模型事件必须带旧值。** 不用 `INotifyPropertyChanged`——它只说"某个属性变了"，
++补不出"从 900 改成了 1200"，审计就是空的。两套通知机制并存迟早不一致，
++所以模型层只保留带载荷的 `Changed`，界面层自己适配。
++
++**电子签名必须绑内容哈希。** 只记"某人批准了配方 v4"是没用的：
++之后有人改了 v4，那条签名仍显示已批准，而它批准的东西已经不存在了。
++`ApprovalSignature.ContentHash` 一变签名立刻失效，这才叫签名。
++
++**职责分离靠代码拒绝，不靠流程约束。** 批准人不能是作者——
++`Signing.Sign` 直接抛 `SigningRefusedException`。靠流程约束的意思是
++"总有一天会有人为了赶工绕过它"。
++
++**权限边界与数据结构边界重合。** 操作员能改的范围恰好是配方里标了
++「批次可覆盖」的那些变量。权限检查退化成一次属性查询，不需要另建
++一张权限表，也就没有"表和数据漂移"的问题。
++
+ **异常不许静默吞掉。** 至少走一次 `AppLog`。老代码全仓 136 处空 `catch`，
+ 最集中的是驱动层——硬件通讯失败被静默丢弃，在机械臂场景下会让故障静默传播。
+ 
+-- 
+2.43.0
+
