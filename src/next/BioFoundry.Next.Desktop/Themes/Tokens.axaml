@@ -212,9 +212,11 @@
 
   <!-- ============ Layout 页 ============ -->
   <SolidColorBrush x:Key="Library.Background" Color="#f4f4f4" />
-  <SolidColorBrush x:Key="Library.ThumbBackground" Color="{StaticResource Palette.White}" />
-  <SolidColorBrush x:Key="Library.ThumbBorder" Color="#cfcfcf" />
-  <SolidColorBrush x:Key="Library.ThumbBorderHover" Color="{StaticResource Palette.Green400}" />
+  <!--
+    Library.Thumb{Background,Border,BorderHover} 三个已经删掉：库里的设备图
+    不再套白底描边的相框（原型 .li .tm 就是一个居中的图，没有框）。
+    设备照片多半是去了背景的 PNG，配一个白框只会多出两条轮廓线。
+  -->
 
   <!--
     台面区域与台面本体同为白底。

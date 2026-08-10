@@ -363,47 +363,15 @@
     <Setter Property="Padding" Value="12,9" />
   </Style>
 
-  <!-- ============ Layout · 仪器库 (.lib-item) ============ -->
-  <Style Selector="Button.libItem">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Padding" Value="0" />
-    <Setter Property="Margin" Value="0,0,0,10" />
-    <Setter Property="Cursor" Value="Hand" />
-    <Setter Property="HorizontalAlignment" Value="Center" />
-    <Setter Property="Template">
-      <ControlTemplate>
-        <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
-          <ContentPresenter Content="{TemplateBinding Content}"
-                            ContentTemplate="{TemplateBinding ContentTemplate}" />
-        </Border>
-      </ControlTemplate>
-    </Setter>
-  </Style>
+  <!--
+    仪器库那一版 88×52 白底描边的卡片（.libItem / .libThumb / .libCaption）
+    已经删掉。库现在走的是下面的 .libCard + .libThumbBox 那一套（三列网格、
+    照片居中、不加相框）。
 
-  <Style Selector="Border.libThumb">
-    <Setter Property="Width" Value="88" />
-    <Setter Property="Height" Value="52" />
-    <Setter Property="Background" Value="{StaticResource Library.ThumbBackground}" />
-    <Setter Property="BorderBrush" Value="{StaticResource Library.ThumbBorder}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="3" />
-    <Setter Property="ClipToBounds" Value="True" />
-  </Style>
-
-  <Style Selector="Button.libItem:pointerover Border.libThumb">
-    <Setter Property="BorderBrush" Value="{StaticResource Library.ThumbBorderHover}" />
-    <Setter Property="Background" Value="{StaticResource Accent.Wash}" />
-  </Style>
-
-  <Style Selector="TextBlock.libCaption">
-    <Setter Property="FontSize" Value="10" />
-    <Setter Property="Foreground" Value="{StaticResource Text.Heading}" />
-    <Setter Property="TextAlignment" Value="Center" />
-    <Setter Property="TextWrapping" Value="Wrap" />
-    <Setter Property="LineHeight" Value="13" />
-    <Setter Property="Margin" Value="0,3,0,0" />
-  </Style>
+    留着旧的不删有一个具体的害处：它们把 Library.Thumb* 那三个色值一起养着，
+    看上去像"库的配色就是白底灰边"。下一次改库的人会照着它改，
+    然后发现改了没反应——因为真正生效的是另一套。
+  -->
 
   <!-- ============ Layout · 台面 ============ -->
   <Style Selector="Border.deck">
@@ -2130,21 +2098,26 @@
     <Setter Property="Background" Value="{StaticResource TaskCard.HoverBackground}" />
   </Style>
 
-  <Style Selector="Button.libCard:pointerover Border.libThumbBox">
-    <Setter Property="BorderBrush" Value="{StaticResource TaskCard.HoverBorder}" />
-  </Style>
-
   <Style Selector="Button.libCard:disabled">
     <Setter Property="Opacity" Value="0.45" />
   </Style>
 
+  <!--
+    设备图的位置。<b>不给底色也不给边框</b>——对应原型 .li .tm，
+    那里只有一个居中的图。
+
+    套个白底描边的框，等于给每张设备照片配一个相框：
+    照片本身多半是去了背景的 PNG，白底会在深色主题下变成一块亮斑，
+    而边框会和照片自己的轮廓叠成双线。悬停反馈由整张卡片给
+    （Button.libCard:pointerover 的底色），不需要这个框再说一遍。
+
+    46 高照原型。<b>ClipToBounds 去掉</b>：留着的话，比 46 高的照片
+    会被齐刷刷切一刀，而不是按比例缩下来。
+  -->
   <Style Selector="Border.libThumbBox">
-    <Setter Property="Height" Value="36" />
-    <Setter Property="Background" Value="{StaticResource Library.ThumbBackground}" />
-    <Setter Property="BorderBrush" Value="{StaticResource Library.ThumbBorder}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="3" />
-    <Setter Property="ClipToBounds" Value="True" />
+    <Setter Property="Height" Value="46" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
   </Style>
 
   <!--

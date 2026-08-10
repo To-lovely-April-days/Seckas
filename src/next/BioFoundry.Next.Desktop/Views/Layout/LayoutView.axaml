@@ -64,13 +64,18 @@
                               <!--
                                 照片优先，缺图回落到矢量图标。两个叠着而不是二选一地绑：
                                 矢量那张按 !HasPhoto 隐藏，否则透明 PNG 会透出下面的线条。
-                                文件放在 AppData/assets/devices，文件名就是驱动 id。
+                                文件放在运行目录的 assets\devices，文件名就是驱动 id。
+
+                                照片给的是<b>上限</b>（60 × 46，照原型 .li .tm .ph），
+                                不是固定高度：设备照片长宽比各不相同，写死高度会让
+                                扁的那些横着撑出格子。矢量图标给固定 30，那十三个形状
+                                本来就是按同一个画布画的。
                               -->
                               <Panel>
-                                <Image Height="28" Stretch="Uniform"
+                                <Image Height="30" Stretch="Uniform"
                                        IsVisible="{Binding !HasPhoto}"
                                        Source="{Binding ShapeKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Shape.{0}'}" />
-                                <Image Height="28" Stretch="Uniform"
+                                <Image MaxWidth="60" MaxHeight="46" Stretch="Uniform"
                                        IsVisible="{Binding HasPhoto}"
                                        Source="{Binding Photo}" />
                               </Panel>
