@@ -487,9 +487,8 @@
     人对位置靠的正是拖动时看到的那个形状，松手一瞬间东西变了样，
     前面对的位置就白对了。
 
-    这个 Border 现在只剩一个职责：给里面那张图定尺寸
-    （占地 × PlacedInstrumentViewModel.PhotoScale，和台面上一致）。
-    它自己不画任何东西。
+    这个 Border 现在只剩一个职责：给里面那张图定尺寸——
+    占地 × 当前缩放，和台面上落好之后一模一样。它自己不画任何东西。
   -->
   <Style Selector="Border.dragGhost">
     <Setter Property="Background" Value="Transparent" />

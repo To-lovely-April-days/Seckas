@@ -176,22 +176,18 @@
                           <!--
                             照片优先，缺图回落矢量。
 
-                            <b>画得比占地矩形大（PhotoScale = 1.4），并且允许探出去。</b>
-                            占地是俯视的那块地方，而设备照片是四分之三视角的产品图，
-                            它把设备的高度也画进去了——等距地图画房子也是这样，
-                            房子比它的地块高。严格塞进占地矩形的话，设备会小得
-                            认不出型号，而台面上已经没有名字牌了，认设备就靠这张图。
+                            <b>严格按占地矩形自适应，不探出去。</b>这里曾经画到
+                            占地的 1.4 倍并允许溢出（四分之三视角的产品图本来就比
+                            俯视占地高），但探出去的部分会被各种边界切掉——
+                            台面边框、视口、相邻设备。"有的设备被裁了一刀"
+                            比"设备小一点"糟得多：前者看起来是软件坏了。
 
-                            Uniform：长宽比对不上时宁可留白，也不能把设备拉变形——
-                            台面的意义全在比例真实。居中对齐，让探出去的部分四周均匀。
+                            Uniform：长宽比对不上时留白，不拉伸也不裁切——
+                            台面的意义全在比例真实。1px 的边距让开选中时那圈线。
                           -->
-                          <Image Stretch="Uniform" IsVisible="{Binding !HasPhoto}"
-                                 Width="{Binding PhotoWidth}" Height="{Binding PhotoHeight}"
-                                 HorizontalAlignment="Center" VerticalAlignment="Center"
+                          <Image Stretch="Uniform" Margin="1" IsVisible="{Binding !HasPhoto}"
                                  Source="{Binding ShapeKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Shape.{0}'}" />
-                          <Image Stretch="Uniform" IsVisible="{Binding HasPhoto}"
-                                 Width="{Binding PhotoWidth}" Height="{Binding PhotoHeight}"
-                                 HorizontalAlignment="Center" VerticalAlignment="Center"
+                          <Image Stretch="Uniform" Margin="1" IsVisible="{Binding HasPhoto}"
                                  Source="{Binding Photo}" />
 
                           <!--
@@ -732,12 +728,13 @@
   <!--
     拖动浮层。盖在整页之上、不参与命中测试，只负责显示跟随指针的设备图。
 
-    尺寸和台面上落好之后完全一致（占地 × 缩放 × PhotoScale）：
-    拖着的时候看到多大，松手之后就是多大，中间不"胀"也不"缩"。
+    尺寸和台面上落好之后<b>完全一致</b>：占地 × 当前缩放，
+    Stretch 和 Margin 也照着台面上那一份写。拖着的时候看到多大，
+    松手之后就是多大，中间不"胀"也不"缩"——人对位置靠的正是这个形状。
   -->
   <Canvas x:Name="DragOverlay" IsHitTestVisible="False">
     <Border x:Name="DragGhost" Classes="dragGhost" IsVisible="False">
-      <Image x:Name="DragGhostImage" Stretch="Uniform" />
+      <Image x:Name="DragGhostImage" Stretch="Uniform" Margin="1" />
     </Border>
   </Canvas>
 

@@ -244,30 +244,15 @@ public sealed class PlacedInstrumentViewModel : ObservableObject
 
     public double Height => Definition.DepthInMillimeters * _scale;
 
-    /// <summary>
-    /// 设备图相对占地矩形的放大倍数。
-    /// </summary>
-    /// <remarks>
-    /// <b>照片画得比占地矩形大，是对的，不是画错了。</b>
-    /// 占地是<b>俯视</b>的那块地方，而设备照片是三刻四分之三视角的产品图——
-    /// 它把设备的高度也画进去了。一台台面高度和进深差不多的仪器，
-    /// 在 30~45° 的视角下，图的竖向范围大约是进深的 1.4 倍。
-    /// 等距地图画房子也是这个道理：房子比它的地块高。
-    ///
-    /// 严格塞进占地矩形的话，设备会小得看不清型号，而<b>认设备靠的就是那张图</b>——
-    /// 台面上已经没有名字牌了。真正的占地仍然随时问得到：悬停或选中时
-    /// 那圈线画的就是它。
-    ///
-    /// 代价说清楚：<b>能点中的范围仍然是占地矩形</b>，不是照片。
-    /// 点在探出去的那一圈上不会选中这台设备。让命中范围跟着照片走的话，
-    /// 相邻两台的透明外圈会互相盖住，"点哪台"就变成了 z 序的函数——
-    /// 那比"点设备落脚的地方"难解释得多。
-    /// </remarks>
-    public const double PhotoScale = 1.4;
-
-    public double PhotoWidth => Width * PhotoScale;
-
-    public double PhotoHeight => Height * PhotoScale;
+    // 这里曾经有个 PhotoScale = 1.4：设备图画得比占地矩形大、允许探出去，
+    // 理由是四分之三视角的产品图本来就比俯视占地高（等距地图画房子也是这样）。
+    //
+    // <b>撤了。</b>探出去的部分会被各种边界切掉——台面边框、视口、
+    // 相邻设备——而"有的设备被裁了一刀"这件事，比"设备小一点"糟得多：
+    // 前者看起来是软件坏了，后者只是需要放大一档。
+    //
+    // 现在设备图严格按占地矩形自适应（Stretch=Uniform），长宽比对不上时
+    // 留白而不是拉伸或裁切。真要更大，先把缩放调上去；那是缩放该管的事。
 
     public bool IsSelected
     {
@@ -299,8 +284,6 @@ public sealed class PlacedInstrumentViewModel : ObservableObject
         RaisePropertyChanged(nameof(Top));
         RaisePropertyChanged(nameof(Width));
         RaisePropertyChanged(nameof(Height));
-        RaisePropertyChanged(nameof(PhotoWidth));
-        RaisePropertyChanged(nameof(PhotoHeight));
         RaisePropertyChanged(nameof(LeftInMillimeters));
         RaisePropertyChanged(nameof(TopInMillimeters));
         RaisePropertyChanged(nameof(RotationInDegrees));

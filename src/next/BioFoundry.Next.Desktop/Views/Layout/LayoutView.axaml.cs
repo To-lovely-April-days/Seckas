@@ -197,12 +197,13 @@ public partial class LayoutView : UserControl
 
         _dragGhostImage.Source = (IImage?)item.Photo ?? FindShape(definition.ShapeKey);
 
-        // 真实占地 × 当前缩放 × PhotoScale，和台面上那一台一模一样，
-        // <b>不设下限</b>。原来有个 48 × 36 的下限，理由是"太小了看不清"，
-        // 但那样拖着的比落下去的大，落点就对不准了。缩得太小的时候
-        // 台面上已经放着的那些也一样小——看不清是缩放的事，该去解决的是缩放。
-        _dragGhost.Width = definition.WidthInMillimeters * scale * PlacedInstrumentViewModel.PhotoScale;
-        _dragGhost.Height = definition.DepthInMillimeters * scale * PlacedInstrumentViewModel.PhotoScale;
+        // 真实占地 × 当前缩放，和台面上那一台一模一样，<b>不设下限也不放大</b>。
+        //
+        // 原来有个 48 × 36 的下限，理由是"太小了看不清"，但那样拖着的比落下去的大，
+        // 落点就对不准了。后来又乘过一个 1.4 的放大系数，那个连同台面上那一份
+        // 一起撤了——探出占地矩形的部分会被各种边界切掉。
+        _dragGhost.Width = definition.WidthInMillimeters * scale;
+        _dragGhost.Height = definition.DepthInMillimeters * scale;
         _dragGhost.IsVisible = true;
     }
 
