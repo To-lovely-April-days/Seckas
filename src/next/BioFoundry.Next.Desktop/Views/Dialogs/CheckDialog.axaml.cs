@@ -85,27 +85,46 @@ public partial class CheckDialog : Window
                 : "没有查出问题";
     }
 
+    /// <summary>列表最多这么高，再多就滚。</summary>
+    private const double MaxListHeight = 420;
+
+    /// <summary>
+    /// 扩展客户区那一条被系统留走、但任何属性都报不出来的高度。
+    /// </summary>
+    /// <remarks>
+    /// <b>这是实测值，不是估的。</b>日志里量到：窗高 240 时 ClientSize 也报 240
+    /// （开了 ExtendClientAreaToDecorationsHint，两者相等），而屏幕上实际能看见的
+    /// 比这少一条——正好是 ExtendClientAreaTitleBarHeightHint="-1" 让系统留的
+    /// 标题栏高度。没有任何属性能读到这个差：ClientSize 报的是布局用的尺寸，
+    /// 不是可见区；Extent / Viewport 报的是 ScrollViewer 自己的账，
+    /// 那本账上"没有溢出"，可屏幕上切着。
+    ///
+    /// 所以这一项只能是常数。放在这里、给个名字、写清来历，
+    /// 比藏在某个 +30 里强——换了系统主题要调的就是它。
+    /// 万一调小了也不至于出事：列表在星号行里，差额会落成"列表滚一点"，
+    /// 页脚不会被切，窗口还能拉大。
+    /// </remarks>
+    private const double ReservedChrome = 30;
+
     private bool _settled;
 
     private void OnLayoutUpdated(object? sender, EventArgs e) => FitHeight();
 
     /// <summary>
-    /// 按 ScrollViewer 实际藏起来的量把窗口调到刚好。
+    /// 一次算好高度。
     /// </summary>
     /// <remarks>
-    /// 结构上列表占星号行，客户区少给多少由它吸收——吸收的结果是列表滚一点，
-    /// <b>页脚永远不会被切</b>。数值上 <c>Extent − Viewport</c> 就是
-    /// "有多少没显示出来"，照它调高度，正数长高负数收回。
+    /// <b>不做反馈环了。</b>上一版按 <c>Extent − Viewport</c> 反复调，
+    /// 而日志显示这两个数根本描述不了实际可见区：窗口一缩，Extent 跟着
+    /// 从 134 掉到 107（说明它不是无约束的内容高度），ClientSize 又比
+    /// 窗高还大（说明两者不同步）。环建在这种数上，只会一路缩到下限——
+    /// 实际就是从 240 缩到了 150，而它自己的账上"已经没有溢出"。
     ///
-    /// <b>按"稳定"收敛，不按次数。</b>上一版给了四次预算，而 LayoutUpdated
-    /// 在开窗时要触发很多回——条目还没实例化的那几次量出来的是空的，
-    /// 四次预算就此烧光，等内容真出来时循环已经停了，于是又回到被切的样子。
-    /// 现在只要还差得动就继续调，调不动了（碰到上下限，或者已经刚好）才收手。
-    /// 设了 <see cref="_settled"/> 之后再不插手：那之后的尺寸变化是用户拉的。
-    ///
-    /// 每次真调整都记一条日志。这一处我改了六刀，前五刀全是在给
-    /// "客户区为什么矮一截"编说法然后照说法改；再有下一刀，
-    /// 应该看着数走，不是看着猜走。
+    /// 现在只用三个靠得住的量，量到就定，定完不再动：
+    ///   列表要多高   <c>IssueList.DesiredSize.Height</c>（在 ScrollViewer 里
+    ///                按无限高量的，与窗口大小无关）
+    ///   标题栏、页脚 各自的 <c>Bounds.Height</c>
+    ///   系统留走的   <see cref="ReservedChrome"/>，实测常数
     /// </remarks>
     private void FitHeight()
     {
@@ -114,31 +133,34 @@ public partial class CheckDialog : Window
             return;
         }
 
+        var list = Require<ItemsControl>("IssueList");
         var scroll = Require<ScrollViewer>("IssueScroll");
+        var footer = Require<Border>("Footer");
+        var titleBar = Require<Border>("TitleBar");
 
-        var viewport = scroll.Viewport.Height;
-        var extent = scroll.Extent.Height;
+        var content = list.DesiredSize.Height;
 
-        // 还没量出来就等下一轮。开窗时布局要跑很多遍，头几遍是空的。
-        if (viewport <= 0 || extent <= 0)
+        // 还没量出来就等下一轮。开窗时布局要跑很多遍，头几遍条目还没实例化。
+        if (content <= 0 || footer.Bounds.Height <= 0)
         {
             return;
         }
 
-        var next = Math.Clamp(Height + (extent - viewport), MinHeight, MaxHeight);
+        _settled = true;
 
-        if (Math.Abs(next - Height) <= 0.5)
-        {
-            // 已经刚好，或者顶到了上下限——再调也没有意义。
-            _settled = true;
-            return;
-        }
+        var body = Math.Min(MaxListHeight, content + scroll.Padding.Top + scroll.Padding.Bottom);
+
+        var height = Math.Clamp(
+            titleBar.Bounds.Height + body + footer.Bounds.Height + ReservedChrome,
+            MinHeight,
+            MaxHeight);
 
         AppLog.Info(
-            $"CheckDialog 调高：视口 {viewport:F0}，内容 {extent:F0}，"
-            + $"客户区 {ClientSize.Height:F0}，窗高 {Height:F0} → {next:F0}");
+            $"CheckDialog 定高：列表 {content:F0} + 内边距 {scroll.Padding.Top + scroll.Padding.Bottom:F0}"
+            + $" + 标题栏 {titleBar.Bounds.Height:F0} + 页脚 {footer.Bounds.Height:F0}"
+            + $" + 留白 {ReservedChrome:F0} → {height:F0}（原 {Height:F0}）");
 
-        Height = next;
+        Height = height;
     }
 
     private void OnTitleBarPressed(object? sender, PointerPressedEventArgs e)
