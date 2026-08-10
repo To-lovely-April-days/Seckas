@@ -181,15 +181,15 @@ public partial class LayoutView : UserControl
     // ==================== 拖动缩略图 ====================
 
     /// <summary>
-    /// 显示跟随指针的缩略图。
+    /// 显示跟随指针的设备图。
     /// </summary>
     /// <remarks>
-    /// <b>用设备照片，缺图才回落到矢量图形。</b>库里那一格显示的是照片，
-    /// 拖出来变成一个通用矢量轮廓的话，中途会有一瞬间让人以为拖错了东西——
-    /// 尤其是同一类里好几台设备共用一个矢量形状的时候。
+    /// <b>拖着的和落好的必须长得一样</b>——同一张照片、同样的尺寸、
+    /// 同样没有框。人对位置靠的正是拖动时看到的那个形状，
+    /// 松手一瞬间东西变了样，前面对的位置就白对了。
     ///
-    /// 外面那个淡绿底的框保留：它是"还没落下"的标记。台面上的仪器
-    /// 现在是没有底色的，两者要能一眼分开，否则松手前后看不出区别。
+    /// 用设备照片，缺图才回落到矢量图形：同一类里好几台设备共用一个
+    /// 矢量形状，拖出来变成通用轮廓会让人以为拖错了东西。
     /// </remarks>
     private void ShowGhost(InstrumentLibraryItemViewModel item, double scale)
     {
@@ -197,14 +197,12 @@ public partial class LayoutView : UserControl
 
         _dragGhostImage.Source = (IImage?)item.Photo ?? FindShape(definition.ShapeKey);
 
-        // 就是真实占地乘当前缩放，<b>不设下限</b>。
-        //
-        // 原来有个 48 × 36 的下限，理由是"太小了看不清是什么"。但那圈线画的是
-        // 这台设备占多大地方，撑到下限之后它就在说谎——而"放不放得下"正是
-        // 拖动过程中唯一要回答的问题。缩得太小的时候台面上已经放着的那些
-        // 也一样小，看不清是缩放的事，该去解决的是缩放。
-        _dragGhost.Width = definition.WidthInMillimeters * scale;
-        _dragGhost.Height = definition.DepthInMillimeters * scale;
+        // 真实占地 × 当前缩放 × PhotoScale，和台面上那一台一模一样，
+        // <b>不设下限</b>。原来有个 48 × 36 的下限，理由是"太小了看不清"，
+        // 但那样拖着的比落下去的大，落点就对不准了。缩得太小的时候
+        // 台面上已经放着的那些也一样小——看不清是缩放的事，该去解决的是缩放。
+        _dragGhost.Width = definition.WidthInMillimeters * scale * PlacedInstrumentViewModel.PhotoScale;
+        _dragGhost.Height = definition.DepthInMillimeters * scale * PlacedInstrumentViewModel.PhotoScale;
         _dragGhost.IsVisible = true;
     }
 

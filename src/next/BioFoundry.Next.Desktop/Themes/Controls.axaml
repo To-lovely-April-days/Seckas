@@ -483,19 +483,17 @@
   <!--
     拖动时跟随指针的设备缩略图。
 
-    <b>和落到台面上之后长得一样：设备图本身，没有底色。</b>
-    原来是一块淡绿底 + 2px 绿框的"预览块"，那是在拖动过程中临时换一套
-    视觉语言——松手的一瞬间东西就变了样，而人本来是照着拖动时看到的
-    那个形状在对位置的。
+    <b>就是设备图本身：没有底色，没有框。</b>拖着的和落好的必须长得一样——
+    人对位置靠的正是拖动时看到的那个形状，松手一瞬间东西变了样，
+    前面对的位置就白对了。
 
-    只留一圈线，用的是台面上悬停时那一圈同样的颜色（Accent.Bright）：
-    它画的是这台设备的实际占地，松手前就能看出放不放得下。
-    厚度也和那一圈一样是 1——2px 的框在小设备上会把图挤掉一圈。
+    这个 Border 现在只剩一个职责：给里面那张图定尺寸
+    （占地 × PlacedInstrumentViewModel.PhotoScale，和台面上一致）。
+    它自己不画任何东西。
   -->
   <Style Selector="Border.dragGhost">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderBrush" Value="{StaticResource Accent.Bright}" />
-    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderThickness" Value="0" />
     <Setter Property="IsHitTestVisible" Value="False" />
   </Style>
 

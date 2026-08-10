@@ -173,11 +173,25 @@
                         </Button.RenderTransform>
 
                         <Panel>
-                          <!-- 照片优先，缺图回落矢量。Uniform：占地矩形和照片长宽比对不上时
-                               宁可留白，也不能把设备拉变形——台面的意义全在比例真实 -->
-                          <Image Stretch="Uniform" Margin="1" IsVisible="{Binding !HasPhoto}"
+                          <!--
+                            照片优先，缺图回落矢量。
+
+                            <b>画得比占地矩形大（PhotoScale = 1.4），并且允许探出去。</b>
+                            占地是俯视的那块地方，而设备照片是四分之三视角的产品图，
+                            它把设备的高度也画进去了——等距地图画房子也是这样，
+                            房子比它的地块高。严格塞进占地矩形的话，设备会小得
+                            认不出型号，而台面上已经没有名字牌了，认设备就靠这张图。
+
+                            Uniform：长宽比对不上时宁可留白，也不能把设备拉变形——
+                            台面的意义全在比例真实。居中对齐，让探出去的部分四周均匀。
+                          -->
+                          <Image Stretch="Uniform" IsVisible="{Binding !HasPhoto}"
+                                 Width="{Binding PhotoWidth}" Height="{Binding PhotoHeight}"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center"
                                  Source="{Binding ShapeKey, Converter={StaticResource ResourceLookup}, ConverterParameter='Shape.{0}'}" />
-                          <Image Stretch="Uniform" Margin="1" IsVisible="{Binding HasPhoto}"
+                          <Image Stretch="Uniform" IsVisible="{Binding HasPhoto}"
+                                 Width="{Binding PhotoWidth}" Height="{Binding PhotoHeight}"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center"
                                  Source="{Binding Photo}" />
 
                           <!--
@@ -716,15 +730,14 @@
   </Grid>
 
   <!--
-    拖动浮层。盖在整页之上、不参与命中测试，只负责显示跟随指针的设备缩略图。
-    按台面当前缩放显示真实占地大小——松手之前就能看出它有多大、放不放得下。
+    拖动浮层。盖在整页之上、不参与命中测试，只负责显示跟随指针的设备图。
 
-    Margin 取 1，和台面上落好之后那一台一致：拖着的时候看到多大，
-    松手之后就是多大。原来是 6，松手的一瞬间图会"胀"一下。
+    尺寸和台面上落好之后完全一致（占地 × 缩放 × PhotoScale）：
+    拖着的时候看到多大，松手之后就是多大，中间不"胀"也不"缩"。
   -->
   <Canvas x:Name="DragOverlay" IsHitTestVisible="False">
     <Border x:Name="DragGhost" Classes="dragGhost" IsVisible="False">
-      <Image x:Name="DragGhostImage" Stretch="Uniform" Margin="1" />
+      <Image x:Name="DragGhostImage" Stretch="Uniform" />
     </Border>
   </Canvas>
 
