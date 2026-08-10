@@ -310,8 +310,11 @@
   <SolidColorBrush x:Key="Issue.BadgeForeground" Color="{StaticResource Palette.White}" />
 
   <!-- 拖动时跟随指针的仪器缩略图 -->
-  <SolidColorBrush x:Key="DragGhost.Background" Color="#f2fbf4" />
-  <SolidColorBrush x:Key="DragGhost.Border" Color="{StaticResource Palette.Green400}" />
+  <!--
+    DragGhost.Background / DragGhost.Border 都删了：拖动中的缩略图
+    不再是一块带底色的预览块，而就是设备图本身 + 一圈占地线，
+    那圈线用台面悬停时同一个 Accent.Bright，不另开颜色。
+  -->
 
   <!-- 警示。用于"尺寸未核实"这类必须说出来但不阻断操作的提示 -->
   <SolidColorBrush x:Key="Warning.Wash" Color="#fdf6e3" />

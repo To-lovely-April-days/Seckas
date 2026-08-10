@@ -197,9 +197,14 @@ public partial class LayoutView : UserControl
 
         _dragGhostImage.Source = (IImage?)item.Photo ?? FindShape(definition.ShapeKey);
 
-        // 按台面当前缩放给出真实占地大小。太小时给个下限，否则看不清是什么。
-        _dragGhost.Width = Math.Max(48, definition.WidthInMillimeters * scale);
-        _dragGhost.Height = Math.Max(36, definition.DepthInMillimeters * scale);
+        // 就是真实占地乘当前缩放，<b>不设下限</b>。
+        //
+        // 原来有个 48 × 36 的下限，理由是"太小了看不清是什么"。但那圈线画的是
+        // 这台设备占多大地方，撑到下限之后它就在说谎——而"放不放得下"正是
+        // 拖动过程中唯一要回答的问题。缩得太小的时候台面上已经放着的那些
+        // 也一样小，看不清是缩放的事，该去解决的是缩放。
+        _dragGhost.Width = definition.WidthInMillimeters * scale;
+        _dragGhost.Height = definition.DepthInMillimeters * scale;
         _dragGhost.IsVisible = true;
     }
 

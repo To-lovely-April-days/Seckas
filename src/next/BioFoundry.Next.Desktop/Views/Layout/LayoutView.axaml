@@ -716,12 +716,15 @@
   </Grid>
 
   <!--
-    拖动浮层。盖在整页之上、不参与命中测试，只负责显示跟随指针的仪器缩略图。
-    缩略图按台面当前缩放显示真实占地大小——松手之前就能看出它有多大、放不放得下。
+    拖动浮层。盖在整页之上、不参与命中测试，只负责显示跟随指针的设备缩略图。
+    按台面当前缩放显示真实占地大小——松手之前就能看出它有多大、放不放得下。
+
+    Margin 取 1，和台面上落好之后那一台一致：拖着的时候看到多大，
+    松手之后就是多大。原来是 6，松手的一瞬间图会"胀"一下。
   -->
   <Canvas x:Name="DragOverlay" IsHitTestVisible="False">
     <Border x:Name="DragGhost" Classes="dragGhost" IsVisible="False">
-      <Image x:Name="DragGhostImage" Stretch="Uniform" Margin="6" />
+      <Image x:Name="DragGhostImage" Stretch="Uniform" Margin="1" />
     </Border>
   </Canvas>
 
