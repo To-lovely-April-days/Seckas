@@ -228,6 +228,7 @@ public static class RecipeValidator
 
             CheckDurations(step, operation, issues);
             CheckMalformed(step, issues);
+            CheckChoices(step, operation, issues);
             CheckBlock(step, operation, issues);
         }
 
@@ -315,6 +316,42 @@ public static class RecipeValidator
     }
 
     /// <summary>
+    /// 选项类参数填的值得是声明过的候选之一。
+    /// </summary>
+    /// <remarks>
+    /// 不查的话，一个认不出来的「方式」会让整个块的校验静默失效——
+    /// CheckBlock 里那几条判断全是按走法分支的，走法对不上就一条都不触发。
+    /// RepeatModes 的注释写着"字符串对不上就是对不上，不会退化成别的语义"，
+    /// 那句话要成立，就得有人真的去查这件事。
+    ///
+    /// 变量引用放行：<c>{走法}</c> 要到展开时才知道取什么值。
+    /// </remarks>
+    private static void CheckChoices(
+        RecipeStep step, ProcessOperation operation, List<RecipeIssue> issues)
+    {
+        foreach (var parameter in operation.Parameters)
+        {
+            if (parameter.Choices is not { Count: > 0 } choices
+                || !parameter.AppliesTo(step.Arguments)
+                || !step.Arguments.TryGetValue(parameter.Key, out var value)
+                || string.IsNullOrWhiteSpace(value)
+                || new ValueTemplate(value).References.Count > 0)
+            {
+                continue;
+            }
+
+            if (!choices.Contains(value, StringComparer.Ordinal))
+            {
+                issues.Add(new RecipeIssue(
+                    IssueSeverity.Error,
+                    $"步骤「{Label(step, operation)}」的「{parameter.DisplayName}」填了「{value}」，不是可选值",
+                    $"改成：{string.Join(" / ", choices)}",
+                    null, step.Id));
+            }
+        }
+    }
+
+    /// <summary>
     /// 块本身的毛病。
     /// </summary>
     /// <remarks>
@@ -366,6 +403,20 @@ public static class RecipeValidator
                 IssueSeverity.Error,
                 $"「{Label(step, operation)}」按条件循环，但没给轮数上限",
                 "填「最多几轮」。条件一直不满足时，没有上限就是死循环",
+                null, step.Id));
+        }
+
+        // 展不开的走法要在<b>编辑器里</b>就说出来。
+        // 只有物化那一层拒绝的话，编方法的人这里看到的是全绿，
+        // 等他建好批次、点了发布才撞上——那时候他已经按这个走法编完了整段工序。
+        if (!string.Equals(mode, RepeatModes.FixedCount, StringComparison.Ordinal)
+            && !string.IsNullOrWhiteSpace(mode))
+        {
+            issues.Add(new RecipeIssue(
+                IssueSeverity.Warning,
+                $"「{Label(step, operation)}」按「{mode}」走，现在还展不成批次",
+                "轮数要到运行时才知道，运行层还没接进来。这份配方可以编、可以存，"
+                    + "但发布批次时会被拒绝。要现在就能跑，改成「固定次数」",
                 null, step.Id));
         }
     }
@@ -435,9 +486,19 @@ public static class RecipeValidator
 
         step.Arguments.TryGetValue(RepeatModes.Keys.Mode, out var mode);
 
-        var key = RepeatModes.IsConditional(mode)
-            ? RepeatModes.Keys.MaximumRounds
-            : RepeatModes.Keys.Count;
+        // 每种走法只读它自己那个字段。切换走法时旧字段的值会留在 Arguments 里，
+        // 拿它去算最坏轮数，等于从一个界面上根本看不见的数字编出一条提示。
+        var key = mode switch
+        {
+            RepeatModes.FixedCount => RepeatModes.Keys.Count,
+            RepeatModes.CheckFirst or RepeatModes.CheckAfter => RepeatModes.Keys.MaximumRounds,
+            _ => null            // 逐个位号：位号有几个要看台面，这一层不知道
+        };
+
+        if (key is null)
+        {
+            return 1;
+        }
 
         return step.Arguments.TryGetValue(key, out var text)
             && long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var rounds)

@@ -409,7 +409,7 @@
       <!-- 表头 .thead -->
       <Border DockPanel.Dock="Top" Background="{StaticResource Table.HeaderBackground}"
               BorderBrush="{StaticResource Panel.BorderStrong}" BorderThickness="0,0,0,1">
-        <Grid ColumnDefinitions="150,168,*,140">
+        <Grid ColumnDefinitions="200,168,*,140">
           <TextBlock Grid.Column="0" Text="步骤" Classes="th" />
           <TextBlock Grid.Column="1" Text="动作" Classes="th" />
           <TextBlock Grid.Column="2" Text="参数（{} 为配方变量）" Classes="th" />
@@ -432,17 +432,47 @@
                         HorizontalAlignment="Stretch"
                         Command="{Binding $parent[ItemsControl].DataContext.SelectStepCommand}"
                         CommandParameter="{Binding}">
-                  <Grid ColumnDefinitions="150,168,*,140">
+                  <!--
+                    第一列 200 而不是 150：这一列要装下
+                    缩进(11+14×层) + 导引线2 + 折叠位14 + 图标17 + 编号26 + 红点6 + 四道间距32。
+                    150 只够到第二层，第三层起编号和红点会压到「动作」列的字上。
+                    校验器允许到五层，那就得按五层留：11+70+97 = 189。
+                    多出来的 50 从参数列（星号列）里出，「动作」列不动。
+                  -->
+                  <Grid ColumnDefinitions="200,168,*,140">
 
                     <!--
                       缩进 + 一条竖导引线表示"这一步在块里面"。
-                      不做可折叠的树：步骤表要能一眼从头读到尾，
-                      而树控件的默认姿势是折起来——把循环体折起来，
-                      正好把方法里最容易读错的那一半藏了起来。
+                      是平表不是 TreeView：步骤表要能一眼从头读到尾。
+                      折叠给了，但默认展开——树控件的默认姿势是折起来，
+                      那等于把方法里最容易读错的那一半先藏了。
+
+                      折叠钮外面套一个定宽 14 的 Panel：让它占位而不是
+                      参与 Spacing 链。不占位的话，没有钮的行会整体左移，
+                      深一层的行反而比浅一层的更靠左，缩进就读反了。
                     -->
                     <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8"
                                 Margin="{Binding Indent}">
                       <Border Classes="stepGuide" IsVisible="{Binding IsNested}" />
+                      <!--
+                        折叠钮。只有装着东西的块才给——空块折起来没有意义，
+                        还会让人以为里面有东西。
+                        它是行里的一个独立按钮，选中的<b>步骤</b>不变——
+                        但行对象会随整表重建，所以底部参数面板会重新摆一遍。
+                        只有折起来的块里正好装着当前选中项时，选中才会挪到块本身：
+                        否则选中项从表里消失了，而参数面板还挂着它，
+                        在那儿改值会改到一步看不见的步骤上。
+                      -->
+                      <Panel Width="14" VerticalAlignment="Center">
+                        <Button Classes="fold" IsVisible="{Binding CanCollapse}"
+                                Command="{Binding ToggleCollapseCommand}"
+                                ToolTip.Tip="折起 / 展开这个块">
+                          <Path Width="8" Height="8" Stretch="Uniform"
+                                Fill="{StaticResource Text.Tertiary}"
+                                Classes.folded="{Binding IsCollapsed}"
+                                Data="M2,1 L6,4.5 L2,8 Z" />
+                        </Button>
+                      </Panel>
                       <Image Width="17" Height="17" VerticalAlignment="Center"
                              Source="{Binding IconKey, Converter={StaticResource ResourceLookup}, ConverterParameter='TaskIcon.{0}'}" />
                       <TextBlock Text="{Binding Number}" Classes="stepNo" VerticalAlignment="Center" />

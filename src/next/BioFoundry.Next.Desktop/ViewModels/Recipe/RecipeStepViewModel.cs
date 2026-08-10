@@ -22,12 +22,15 @@ public sealed class RecipeStepViewModel : ObservableObject
     private bool _isSelected;
 
     public RecipeStepViewModel(
-        RecipeStep model, ProcessOperation? operation, string number, int depth)
+        RecipeStep model, ProcessOperation? operation, string number, int depth,
+        bool isCollapsed, RelayCommand toggleCollapse)
     {
         _model = model;
         _operation = operation;
         Number = number;
         Depth = depth;
+        IsCollapsed = isCollapsed;
+        ToggleCollapseCommand = toggleCollapse;
 
         _model.Changed += OnModelChanged;
     }
@@ -47,14 +50,32 @@ public sealed class RecipeStepViewModel : ObservableObject
     /// <summary>嵌了几层。0 是顶层。</summary>
     public int Depth { get; }
 
-    /// <summary>按层级缩进。每层 18，和左边那条竖导引线对齐。</summary>
-    public Thickness Indent => new(Depth * 18, 0, 0, 0);
+    /// <summary>
+    /// 行首缩进。
+    /// </summary>
+    /// <remarks>
+    /// <b>11 是这一列本来就有的左右内边距，不能被缩进吃掉。</b>
+    /// 上一版直接写成 <c>Depth * 18</c>，顶层 Depth=0 于是 Margin 变成全 0，
+    /// 整列图标贴着表格左边框——所有行都受影响，而问题是嵌套引入的。
+    ///
+    /// 每层 14 而不是 18：第一列宽 150 是固定的，18 一层到第四层就把
+    /// 编号和红点挤进「动作」列里叠字。14 配上校验器五层的上限刚好放得下。
+    /// </remarks>
+    public Thickness Indent => new(11 + (Depth * 14), 0, 11, 0);
 
     /// <summary>在块里面。界面据此画左边那条竖线。</summary>
     public bool IsNested => Depth > 0;
 
     /// <summary>这一步能装子步骤。</summary>
     public bool IsContainer => _operation?.IsContainer == true;
+
+    /// <summary>装着东西的块才给折叠钮。空块折起来没有意义，还会让人以为里面有东西。</summary>
+    public bool CanCollapse => IsContainer && _model.Children.Count > 0;
+
+    /// <summary>折起来了。</summary>
+    public bool IsCollapsed { get; }
+
+    public RelayCommand ToggleCollapseCommand { get; }
 
     /// <summary>
     /// 块头上那句话：这个循环怎么走、走几轮。
@@ -88,7 +109,13 @@ public sealed class RecipeStepViewModel : ObservableObject
                 _ => "走法未选"
             };
 
-            var body = _model.Children.Count == 0 ? "空块" : $"{_model.Children.Count} 步";
+            // 折起来时必须写明藏了几步。只画一个箭头的话，
+            // 折着的块和空块长得一模一样，而这两件事差得很远。
+            var body = _model.Children.Count == 0
+                ? "空块"
+                : IsCollapsed
+                    ? $"{_model.Children.Count} 步（已折叠）"
+                    : $"{_model.Children.Count} 步";
 
             return string.IsNullOrEmpty(mode)
                 ? $"{rounds} · {body}"
@@ -146,7 +173,11 @@ public sealed class RecipeStepViewModel : ObservableObject
 
         var first = true;
 
-        foreach (var parameter in _operation.Parameters)
+        // 只看当前走法下用得上的参数。不过滤的话，「重复」按固定次数走时
+        // 会把「条件」当成漏填的必填项——而那个格子在界面上根本不存在，
+        // 用户看着一个红点却找不到要填哪里。
+        // 校验器已经改用 RequiredParameterKeysFor，这里不跟上就是两处判据打架。
+        foreach (var parameter in _operation.Parameters.Where(p => p.AppliesTo(_model.Arguments)))
         {
             _model.Arguments.TryGetValue(parameter.Key, out var raw);
 

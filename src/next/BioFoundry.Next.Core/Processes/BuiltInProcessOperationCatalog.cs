@@ -494,7 +494,13 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
 
                 new("位号组", "位号组", ValueKind.Zone, IsRequired: true,
                     OnlyWhenKey: "方式", OnlyWhenValues: [RepeatModes.EachZone],
-                    Note: "对这一组里的每个位号各做一遍，块里用 {当前位号} 引用轮到的那个"),
+                    // 别在这里教人写 {当前位号}：那个名字没有任何地方声明，
+                    // 照做会直接撞上校验器的"引用了不存在的变量"；
+                    // 而按提示去补一个同名变量，会得到一个每轮都相同的值——
+                    // 比报错更糟，因为它跑得通但结果是错的。
+                    // 逐轮取值要等运行层接进循环，那时再一起给写法。
+                    Note: "对这一组里的每个位号各做一遍。"
+                        + "逐轮位号怎么在块里引用，要等运行层接进循环之后才定"),
 
                 new("最多几轮", "最多几轮", ValueKind.Number, Unit: "轮", IsRequired: true,
                     DefaultValue: "10",

@@ -65,6 +65,15 @@ public static class BatchMaterializer
             process.Sequences.Add(sequence);
         }
 
+        // <b>展开过程中报的错也要挡住流程。</b>MaterializedBatch 自己写着
+        // "Issues 里有错误时 Process 为 null"，而上面这一段（认不出的动词、
+        // 展不开的循环、次数不是整数）加的错原本一条都不参与这个判断——
+        // 于是会交出一个安静地少了一整段工序的流程，而它看起来完全正常。
+        if (issues.Any(i => i.Severity == IssueSeverity.Error))
+        {
+            return new MaterializedBatch(null, plan, issues);
+        }
+
         return new MaterializedBatch(process, plan, issues);
     }
 
@@ -89,6 +98,20 @@ public static class BatchMaterializer
         List<BatchIssue> issues)
     {
         var operation = catalog.Find(template.OperationId);
+
+        // 动词认不出来（配方来自装了别的驱动的机器）时，如果它还带着子步骤，
+        // 那就是一个我们不认识的块——直接当普通一步加进去会把块里的内容
+        // 全部丢掉，而这正是本方法注释里说"绝不能"发生的事。
+        if (operation is null && template.Children.Count > 0)
+        {
+            issues.Add(new BatchIssue(
+                IssueSeverity.Error,
+                $"步骤「{template.DisplayName}」的动词 {template.OperationId} 在本机找不到，"
+                    + $"而它里面还装着 {template.Children.Count} 步",
+                "装上对应驱动再展开。现在展开的话，块里那几步会被丢掉",
+                row.Index));
+            return;
+        }
 
         if (operation?.IsContainer != true)
         {

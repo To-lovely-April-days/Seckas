@@ -41,6 +41,19 @@ public sealed class RecipeViewModel : ObservableObject
 
     private readonly EditStack _edits = new();
 
+    /// <summary>
+    /// 折起来的块。
+    /// </summary>
+    /// <remarks>
+    /// <b>只存在于界面，不进配方文件。</b>折叠是"我现在想看什么"，
+    /// 不是方法本身的属性——存进文件的话，另一个人打开会看到一份
+    /// 按我的阅读习惯折好的方法，而他要找的东西恰好被折起来了。
+    ///
+    /// 默认展开。折叠是用户主动要求的动作，不是默认姿势——
+    /// 一份打开就折着的方法，等于把最容易读错的那一半藏起来。
+    /// </remarks>
+    private readonly HashSet<Guid> _collapsed = new();
+
     public RecipeViewModel(IWorkcellSession session, IProcessOperationCatalog operations)
     {
         _session = session;
@@ -216,6 +229,7 @@ public sealed class RecipeViewModel : ObservableObject
 
             // 换了配方就清栈：跨配方撤销退回去的是另一份配方的状态，那是错的。
             _edits.Clear();
+            _collapsed.Clear();
             RebuildRecipe();
         }
     }
@@ -384,9 +398,21 @@ public sealed class RecipeViewModel : ObservableObject
         {
             if (_selectedStep is { } step && !string.Equals(step.Model.Note, value, StringComparison.Ordinal))
             {
-                step.Model.Note = value ?? string.Empty;
+                // 走撤销栈。<b>部分可撤比不能撤更糟</b>——用户改完说明按 Ctrl+Z，
+                // 退回去的是上一次的参数编辑，而说明纹丝不动。
+                // 连续打字合并成一条，键同参数编辑。
+                var before = step.Model.Note;
+                var after = value ?? string.Empty;
+                var model = step.Model;
+
+                model.Note = after;
                 RaisePropertyChanged();
                 Revalidate();
+
+                _edits.Push("改步骤说明",
+                    () => { model.Note = before; ReloadAfterUndo(); },
+                    () => { model.Note = after; ReloadAfterUndo(); },
+                    $"note:{model.Id}");
             }
         }
     }
@@ -412,9 +438,17 @@ public sealed class RecipeViewModel : ObservableObject
                 return;
             }
 
-            step.Model.Tolerance = tolerance;
+            var before = step.Model.Tolerance;
+            var model = step.Model;
+
+            model.Tolerance = tolerance;
             RaisePropertyChanged();
             Revalidate();
+
+            // 不合并：换时序等级是一次结构性的决定，不是连续输入。
+            _edits.Push("改超时后果",
+                () => { model.Tolerance = before; ReloadAfterUndo(); },
+                () => { model.Tolerance = tolerance; ReloadAfterUndo(); });
         }
     }
 
@@ -595,11 +629,22 @@ public sealed class RecipeViewModel : ObservableObject
                     OnStepEdited();
 
                     // 有别的参数依赖这一项的取值（「重复」的方式决定摆哪几个格子），
-                    // 就把面板重新摆一遍。不重摆的话，切到「先判断后做」之后
-                    // 条件那一格不会出现，人只会以为这个走法没法填条件。
+                    // 就把不再适用的那些值清掉，再把面板重新摆一遍。
+                    //
+                    // <b>清值是必须的，不只是好看。</b>留着的话，上一个走法填的
+                    // 「条件」在界面上彻底看不见，却照样进 References（于是那个变量
+                    // 删不掉）、进 ToCanonicalString（于是签名对不上，而没人看得出
+                    // 哪里变了）。看不见又有效的状态，是最难查的一类问题。
                     if (operation.Parameters.Any(o =>
                             string.Equals(o.OnlyWhenKey, key, StringComparison.Ordinal)))
                     {
+                        foreach (var stale in operation.Parameters.Where(o =>
+                                     string.Equals(o.OnlyWhenKey, key, StringComparison.Ordinal)
+                                     && !o.AppliesTo(step.Arguments)))
+                        {
+                            step.SetArgument(stale.Key, null);
+                        }
+
                         RebuildParameters();
                     }
                 }));
@@ -709,8 +754,10 @@ public sealed class RecipeViewModel : ObservableObject
         }
 
         // 重建之后原来那个选中项已经不在列表里了，按 Id 找回来。
+        // 同样走属性清空：变量被删掉时找不回来，写字段会让下面这句被
+        // "值没变"挡掉，右栏编辑器继续读写一个已经从配方里移除的变量。
         var selectedId = _selectedVariable?.Model.Id;
-        _selectedVariable = null;
+        SelectedVariable = null;
         SelectedVariable = Variables.FirstOrDefault(v => v.Model.Id == selectedId);
 
         OnVariableEdited();
@@ -736,6 +783,24 @@ public sealed class RecipeViewModel : ObservableObject
         RaisePropertyChanged(nameof(HasErrors));
     }
 
+    /// <summary>把某一步外面折着的块全部展开。展开过就返回 true。</summary>
+    private bool RevealAncestorsOf(Guid stepId)
+    {
+        if (_recipe is not { } recipe || _collapsed.Count == 0)
+        {
+            return false;
+        }
+
+        var opened = false;
+
+        for (var node = recipe.FindStep(stepId); node is not null; node = recipe.FindParent(node))
+        {
+            opened |= _collapsed.Remove(node.Id);
+        }
+
+        return opened;
+    }
+
     /// <summary>点一条问题就跳到出问题的地方。跳不过去的返回 null，界面上不显示"定位"。</summary>
     private RelayCommand? RevealCommandFor(RecipeIssue issue)
     {
@@ -743,6 +808,15 @@ public sealed class RecipeViewModel : ObservableObject
         {
             return new RelayCommand(() =>
             {
+                // 先把它外面折着的块一层层展开。
+                // 只在可见行里找的话，问题出在折起来的块里时，
+                // 「定位」按钮是亮的、点下去什么也不发生——
+                // 比不给这个按钮更糟：用户会以为软件卡了。
+                if (RevealAncestorsOf(stepId))
+                {
+                    RenumberSteps();
+                }
+
                 if (Steps.FirstOrDefault(s => s.Model.Id == stepId) is { } step)
                 {
                     SelectedStep = step;
@@ -919,6 +993,14 @@ public sealed class RecipeViewModel : ObservableObject
         //   选中块里的一步 -> 插到它后面，仍然在块里
         //   没选中     -> 顶层末尾
         var (list, at) = InsertTarget(recipe);
+
+        // 插进一个折着的块就把它展开。不展开的话新步骤没有行对象，
+        // 既看不见也选不上，用户只会觉得"点了没反应"。
+        if (_selectedStep is { } target && ReferenceEquals(list, target.Model.Children))
+        {
+            _collapsed.Remove(target.Model.Id);
+        }
+
         list.Insert(at, step);
 
         _edits.Push($"插入「{operation.DisplayName}」",
@@ -1006,9 +1088,9 @@ public sealed class RecipeViewModel : ObservableObject
     /// 把步骤树摊平成一串行，带上层级编号和缩进深度。
     /// </summary>
     /// <remarks>
-    /// <b>界面上仍然是一张平表，不是 TreeView。</b>步骤表要能一眼从头读到尾，
-    /// 而树控件的默认姿势是"折起来"——把循环体折起来，正是把方法读不懂的那一半藏起来。
-    /// 层级靠编号和缩进表达，展开与否不给选择。
+    /// <b>界面上仍然是一张平表，不是 TreeView。</b>层级靠编号和缩进表达，
+    /// 折叠是可选的，且默认展开——树控件的默认姿势是折起来，
+    /// 那等于把方法里最容易读错的那一半先藏了。
     /// </remarks>
     private void AddStepRows(IEnumerable<CoreRecipeStep> steps, string prefix, int depth)
     {
@@ -1019,17 +1101,74 @@ public sealed class RecipeViewModel : ObservableObject
             var label = prefix.Length == 0 ? number.ToString() : $"{prefix}.{number}";
             number++;
 
-            Steps.Add(new RecipeStepViewModel(
-                step, _operations.Find(step.OperationId), label, depth));
+            // 空块不给折叠钮（CanCollapse 要求 Children 非空），所以一个
+            // 在折叠状态下被清空的块会永远展不开，往里插的步骤连行都不生成。
+            // 在这里顺手摘掉，是唯一一处必然会走到的地方。
+            if (step.Children.Count == 0)
+            {
+                _collapsed.Remove(step.Id);
+            }
 
-            if (step.Children.Count > 0)
+            var collapsed = _collapsed.Contains(step.Id);
+
+            Steps.Add(new RecipeStepViewModel(
+                step, _operations.Find(step.OperationId), label, depth,
+                collapsed, new RelayCommand(() => ToggleCollapse(step))));
+
+            if (step.Children.Count > 0 && !collapsed)
             {
                 AddStepRows(step.Children, label, depth + 1);
             }
         }
     }
 
-    /// <summary>新步骤插到哪一层的哪个位置。</summary>
+    /// <summary>
+    /// 折起 / 展开一个块。
+    /// </summary>
+    /// <remarks>
+    /// <b>不进撤销栈。</b>撤销退回的应该是"我改了方法"，
+    /// 折叠没有改任何会被跑出来的东西。混进去的话，用户按 Ctrl+Z
+    /// 想退回上一次编辑，得先按掉好几次展开折叠。
+    ///
+    /// 折起来时，如果当前选中的步骤正好在这个块里面，把选中挪到块本身——
+    /// 否则选中项从表里消失了，而底部的参数面板还显示着它，
+    /// 在那儿改值会改到一步看不见的步骤上。
+    /// </remarks>
+    private void ToggleCollapse(CoreRecipeStep step)
+    {
+        var nowCollapsed = _collapsed.Add(step.Id);
+        if (!nowCollapsed)
+        {
+            _collapsed.Remove(step.Id);
+        }
+
+        var keep = _selectedStep?.Model;
+
+        if (nowCollapsed
+            && keep is not null
+            && step.Children.SelectMany(c => c.SelfAndDescendants()).Contains(keep))
+        {
+            keep = step;
+        }
+
+        RenumberSteps();
+        SelectedStep = keep is null ? null : Steps.FirstOrDefault(s => s.Model == keep);
+    }
+
+    /// <summary>
+    /// 新步骤插到哪一层的哪个位置。
+    /// </summary>
+    /// <remarks>
+    /// 规矩只有一条：<b>插到选中那一步的后面，和它同一层</b>。
+    ///
+    /// 上一版多了一条"选中的是块就插到块里面"，结果是加完一个「重复」之后，
+    /// 后面选什么都掉进那个块里，而且出不来——因为块里的步骤被选中之后，
+    /// 它的同层就是块内，于是一直往里加。<b>一条会传染的特例，比没有特例更糟。</b>
+    ///
+    /// 只留一个例外：<b>空块</b>。空块后面插一步是没有意义的动作——
+    /// 建它就是为了往里面放东西，而这时"里面"是唯一说得通的去处。
+    /// 块里一旦有了步骤，就回到那条唯一的规矩：选中块内某一步，往它后面加。
+    /// </remarks>
     private (IList<CoreRecipeStep> List, int At) InsertTarget(CoreRecipe recipe)
     {
         if (_selectedStep is not { } selected)
@@ -1037,10 +1176,9 @@ public sealed class RecipeViewModel : ObservableObject
             return (recipe.Steps, recipe.Steps.Count);
         }
 
-        // 选中的是块：插到块里面的末尾。这一条就是"在重复里面放一个过滤"。
-        if (selected.IsContainer)
+        if (selected.IsContainer && selected.Model.Children.Count == 0)
         {
-            return (selected.Model.Children, selected.Model.Children.Count);
+            return (selected.Model.Children, 0);
         }
 
         var siblings = recipe.SiblingsOf(selected.Model);
@@ -1054,13 +1192,26 @@ public sealed class RecipeViewModel : ObservableObject
             step.Detach();
         }
 
+        var keep = _selectedStep?.Model;
+
         Steps.Clear();
-        _selectedStep = null;
+
+        // <b>走属性，不写字段。</b>直接写字段的话，重建之后如果选不回任何一行
+        // （删掉了最后一步、或者那一步被折进了块里），下面这句
+        // SelectedStep = null 会被"值没变"挡掉直接返回——
+        // 于是 RebuildParameters 不跑、HasSelectedStep 不发通知，
+        // 底部参数面板继续挂在一个已经不在配方里的步骤上。
+        // 在那儿改一个值，会写进一个孤儿对象，存盘时静默丢失；
+        // 而那次改动还会顺手清掉重做分支，连撤都撤不回来。
+        SelectedStep = null;
 
         if (_recipe is { } recipe)
         {
             AddStepRows(recipe.Steps, string.Empty, 0);
         }
+
+        // 原来选中的那一步还在树上就选回去。调用方想选别的，随后覆盖即可。
+        SelectedStep = keep is null ? null : Steps.FirstOrDefault(s => s.Model == keep);
 
         RefreshSteps();
         Revalidate();
@@ -1156,8 +1307,16 @@ public sealed class RecipeViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// 有几步引用了这个变量。删除保护的唯一判据。
+    /// </summary>
+    /// <remarks>
+    /// <b>必须走 AllSteps。</b>只数顶层的话，只在循环块里用到的变量会被算成
+    /// "没人用"，于是从引用它的步骤脚下被删掉——那些步骤的参数从此指向一个
+    /// 不存在的变量，而症状要到展开批次时才出现。
+    /// </remarks>
     private static int UsageCount(CoreRecipe recipe, string key)
-        => recipe.Steps.Count(s => s.References.Contains(key, StringComparer.Ordinal));
+        => recipe.AllSteps.Count(s => s.References.Contains(key, StringComparer.Ordinal));
 
     private static string ToleranceText(TimingTolerance tolerance) => tolerance switch
     {
@@ -1184,8 +1343,9 @@ public sealed class RecipeViewModel : ObservableObject
         AddVariableCommand.RaiseCanExecuteChanged();
         RemoveVariableCommand.RaiseCanExecuteChanged();
 
-        // 三个库都要刷。拆成三个集合之后只刷 Tasks 的话，
-        // 新建配方之后逻辑指令和宏任务永远是灰的——CanExecute 从来没被重新问过。
+        // 动词库和逻辑指令库都要刷：它们的插入命令带 CanExecute（要有配方才能插），
+        // 拆成两个集合之后只刷前一个的话，新建配方之后逻辑指令永远是灰的。
+        // 宏任务的命令没有断言、永远可执行，刷它只是为了少一条特例。
         foreach (var task in Tasks.Concat(LogicTasks))
         {
             task.AddCommand.RaiseCanExecuteChanged();
