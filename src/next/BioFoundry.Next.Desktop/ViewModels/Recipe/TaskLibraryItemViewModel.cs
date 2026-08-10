@@ -1,3 +1,4 @@
+using BioFoundry.Next.Core.Capabilities;
 using BioFoundry.Next.Core.Processes;
 using BioFoundry.Next.Desktop.Mvvm;
 
@@ -5,13 +6,20 @@ namespace BioFoundry.Next.Desktop.ViewModels.Recipe;
 
 /// <summary>左侧动词库里的一张卡。点一下插到当前选中步骤之后。</summary>
 /// <remarks>
-/// <b>这里列的是全部动词，不按台面上的设备过滤。</b>
+/// <b>这里列的是全部动词，不按台面上的设备过滤掉。</b>
 /// 和流程页正好相反——流程页列的是"这台设备能做什么"，
-/// 而配方是模板，要能拷到别的工作站去跑，编的时候不该被当前台面限制住。
-/// 台面上有没有设备能做，是运行前检查那一关的事。
+/// 而配方是模板，要能拷到别的工作站去跑，编的时候不该被当前台面限制死。
+///
+/// <b>但"不过滤"不等于"不说"。</b>台面上没有设备能做这一步，是用户
+/// 现在就该知道的事——等到运行前检查那一关才说，中间隔着写完整份方法、
+/// 建好批次的功夫。所以做不了的照常能点、能插，只是卡片上带个记号，
+/// 提示里说清楚缺哪几项能力。
 /// </remarks>
-public sealed class TaskLibraryItemViewModel
+public sealed class TaskLibraryItemViewModel : ObservableObject
 {
+    private IReadOnlyList<string> _missing = Array.Empty<string>();
+    private bool _deckKnown;
+
     public TaskLibraryItemViewModel(ProcessOperation operation, RelayCommand addCommand)
     {
         Operation = operation;
@@ -27,6 +35,38 @@ public sealed class TaskLibraryItemViewModel
 
     /// <summary>色条键，界面拼成 <c>Category.{0}</c>。类别在这里只用来上色。</summary>
     public string CategoryKey => Operation.Category.ToString();
+
+    /// <summary>
+    /// 按当前台面重新判一次。
+    /// </summary>
+    /// <param name="granted">
+    /// 台面上所有设备声明的能力。<b>null 表示不知道</b>——还没打开方法、
+    /// 或者仪器目录还没加载完。不知道和"知道且做不了"必须分开：
+    /// 前者不该在卡片上留任何记号，否则一打开配方页满屏都是黄点。
+    /// </param>
+    public void ApplyDeck(IReadOnlySet<string>? granted)
+    {
+        _deckKnown = granted is not null;
+        _missing = granted is null
+            ? Array.Empty<string>()
+            : Operation.RequiredCapabilities.Where(c => !granted.Contains(c)).ToList();
+
+        RaisePropertyChanged(nameof(CanRunOnDeck));
+        RaisePropertyChanged(nameof(DeckCannotRun));
+        RaisePropertyChanged(nameof(Tooltip));
+    }
+
+    /// <summary>
+    /// 当前台面做得了。
+    /// </summary>
+    /// <remarks>
+    /// 台面未知时也算"做得了"——过滤器据此取舍，而在不知道的情况下
+    /// 藏起一个动词，是拿一个我们并不掌握的事实去限制用户。
+    /// </remarks>
+    public bool CanRunOnDeck => _missing.Count == 0;
+
+    /// <summary>台面<b>已知</b>、而且这一步做不了。卡片上那个记号就看它。</summary>
+    public bool DeckCannotRun => _deckKnown && _missing.Count > 0;
 
     public string Tooltip
     {
@@ -48,6 +88,16 @@ public sealed class TaskLibraryItemViewModel
             if (Operation.RequiresSafeStateOnFault)
             {
                 lines.Add("失败时自动进入安全态");
+            }
+
+            if (DeckCannotRun)
+            {
+                // 中文名和标识都给：中文名让人看懂缺什么，标识是去问厂商、
+                // 去翻驱动文档时能直接引用的那个词。
+                lines.Add("当前台面上没有设备提供："
+                          + string.Join("、", _missing.Select(
+                              c => $"{CapabilityIds.DisplayName(c)}（{c}）")));
+                lines.Add("照样可以加进配方——配方是模板，换个工作站就能跑");
             }
 
             return string.Join("\n", lines);

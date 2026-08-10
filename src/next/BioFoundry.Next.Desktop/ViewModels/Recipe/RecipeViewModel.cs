@@ -4,6 +4,7 @@ using BioFoundry.Next.Core.Processes;
 using BioFoundry.Next.Core.Recipes;
 using BioFoundry.Next.Core.Session;
 using BioFoundry.Next.Core.Values;
+using BioFoundry.Next.Core.Workcell;
 using BioFoundry.Next.Desktop.Mvvm;
 using CoreRecipe = BioFoundry.Next.Core.Recipes.Recipe;
 using CoreRecipeStep = BioFoundry.Next.Core.Recipes.RecipeStep;
@@ -32,7 +33,20 @@ public sealed class RecipeViewModel : ObservableObject
 {
     private readonly IWorkcellSession _session;
     private readonly IProcessOperationCatalog _operations;
+    private readonly IInstrumentCatalog _instruments;
     private readonly IQuantityCatalog _quantities = new BuiltInQuantityCatalog();
+
+    /// <summary>
+    /// SOP 动词的完整清单。
+    /// </summary>
+    /// <remarks>
+    /// <see cref="Tasks"/> 是<b>显示</b>的那一份，可能被「只看台面做得了的」筛过。
+    /// 两份分开是必须的：筛完再从 <c>Tasks</c> 里恢复，被筛掉的那些就再也回不来了。
+    /// </remarks>
+    private readonly List<TaskLibraryItemViewModel> _allTasks = new();
+
+    private IReadOnlyList<InstrumentDefinition>? _definitions;
+    private bool _onlyDeckRunnable;
 
     private CoreRecipe? _recipe;
     private RecipeStepViewModel? _selectedStep;
@@ -56,10 +70,14 @@ public sealed class RecipeViewModel : ObservableObject
     /// </remarks>
     private readonly HashSet<Guid> _collapsed = new();
 
-    public RecipeViewModel(IWorkcellSession session, IProcessOperationCatalog operations)
+    public RecipeViewModel(
+        IWorkcellSession session,
+        IProcessOperationCatalog operations,
+        IInstrumentCatalog instruments)
     {
         _session = session;
         _operations = operations;
+        _instruments = instruments;
 
         // 按"要不要设备"分成两组。SOP 动词回答"对物料做什么"，
         // 逻辑指令回答"接下来做什么"——混在一个库里很难找。
@@ -78,8 +96,22 @@ public sealed class RecipeViewModel : ObservableObject
                 continue;
             }
 
-            (captured.IsWorkflow ? LogicTasks : Tasks).Add(item);
+            // 逻辑指令不要能力（IsWorkflow 就是 RequiredCapabilities 为空），
+            // 所以它们和台面无关，不进 _allTasks，也不参与筛选。
+            if (captured.IsWorkflow)
+            {
+                LogicTasks.Add(item);
+            }
+            else
+            {
+                _allTasks.Add(item);
+                Tasks.Add(item);
+            }
         }
+
+        ToggleDeckFilterCommand = new RelayCommand(
+            () => OnlyDeckRunnable = !OnlyDeckRunnable,
+            () => HasDeckInfo);
 
         NewRecipeCommand = new RelayCommand(NewRecipe, () => HasProgram);
         DuplicateRecipeCommand = new RelayCommand(DuplicateRecipe, () => _recipe is not null);
@@ -146,8 +178,154 @@ public sealed class RecipeViewModel : ObservableObject
     /// <summary>顶部下拉：方法里的全部配方版本。</summary>
     public ObservableCollection<RecipeSummaryViewModel> Recipes { get; } = new();
 
-    /// <summary>左栏 SOP 动词库：对物料做什么。</summary>
+    /// <summary>左栏 SOP 动词库：对物料做什么。可能被「只看台面做得了的」筛过。</summary>
     public ObservableCollection<TaskLibraryItemViewModel> Tasks { get; } = new();
+
+    // ==================== 和台面的联动 ====================
+
+    /// <summary>
+    /// 台面上所有设备加起来提供了哪些能力。<c>null</c> = 不拿它做判断。
+    /// </summary>
+    /// <remarks>
+    /// 三种情况要分开，因为界面上该说的话完全不同：
+    ///
+    /// 一、<b>还不知道</b>（没打开方法、仪器目录没加载完）：什么都别说。
+    /// 二、<b>台面上一台设备都没有</b>：说一句"台面上还没有设备"就够了。
+    ///     这时候二十张卡确实全都跑不了，但<b>打二十个记号是最糟的表达</b>——
+    ///     同一件事说二十遍，读的人只会学会无视这种记号，
+    ///     而真正需要它的时候（十八台能做、两台不能）它就失效了。
+    /// 三、<b>台面上有设备</b>：这时候记号才有信息量，因为它区分得出哪些能哪些不能。
+    ///
+    /// 一和二都返回 null（不逐张打记号），二另外由 <see cref="ShowEmptyDeckNote"/> 说一句。
+    /// </remarks>
+    private IReadOnlySet<string>? _deckCapabilities;
+
+    private bool _deckEmpty;
+
+    private (IReadOnlySet<string>? Granted, bool Empty) ReadDeck()
+    {
+        if (_definitions is not { } definitions || _session.Program is not { } program)
+        {
+            return (null, false);
+        }
+
+        var byId = definitions.ToDictionary(d => d.Id, StringComparer.Ordinal);
+
+        // 目录里没有的型号不算数：它提供什么能力我们无从知道。
+        // 台面检查那边会把"型号不在目录里"当成错误如实报出来。
+        var known = program.Deck.Instruments
+            .Select(i => byId.TryGetValue(i.DefinitionId, out var d) ? d : null)
+            .Where(d => d is not null)
+            .Select(d => d!)
+            .ToList();
+
+        if (known.Count == 0)
+        {
+            return (null, true);
+        }
+
+        return (known.SelectMany(d => d.Capabilities)
+            .Select(c => c.CapabilityId)
+            .ToHashSet(StringComparer.Ordinal), false);
+    }
+
+    /// <summary>知道当前台面能做什么。不知道的时候整套联动提示都不出现。</summary>
+    public bool HasDeckInfo => _deckCapabilities is not null;
+
+    /// <summary>打开了方法，但台面上一台认得出的设备都没有。整段库说一句就够。</summary>
+    public bool ShowEmptyDeckNote => _deckEmpty;
+
+    /// <summary>当前台面做得了的 SOP 动词数。</summary>
+    public int DeckRunnableCount => _allTasks.Count(t => t.CanRunOnDeck);
+
+    /// <summary>分组栏右上角：台面已知时显示「18 / 20」，未知时只显示总数。</summary>
+    public string TaskCountText => HasDeckInfo
+        ? $"{DeckRunnableCount} / {_allTasks.Count}"
+        : _allTasks.Count.ToString();
+
+    public string TaskCountTip => HasDeckInfo
+        ? $"共 {_allTasks.Count} 个 SOP 动词，当前台面做得了 {DeckRunnableCount} 个。"
+          + "做不了的照样能加进配方——配方是模板，换个工作站就能跑"
+        : $"共 {_allTasks.Count} 个 SOP 动词";
+
+    public RelayCommand ToggleDeckFilterCommand { get; }
+
+    /// <summary>
+    /// 只列当前台面做得了的动词。
+    /// </summary>
+    /// <remarks>
+    /// <b>默认关。</b>配方是模板，不该被当前这台机器限制住——
+    /// 默认开的话，一份为别的工作站写的方法，在这台机器上会连"原来那一步用的是什么"
+    /// 都找不到。开着是"我现在就是要给这台机器写"，那是用户主动说出口的话。
+    /// </remarks>
+    public bool OnlyDeckRunnable
+    {
+        get => _onlyDeckRunnable;
+        set
+        {
+            if (Set(ref _onlyDeckRunnable, value))
+            {
+                RefillTasks();
+            }
+        }
+    }
+
+    public string DeckFilterTip => _onlyDeckRunnable
+        ? "正在只列当前台面做得了的动词。点一下列出全部"
+        : "点一下只列当前台面做得了的动词。做不了的现在也能用，只是卡片上带记号";
+
+    /// <summary>按当前台面重判每张卡，并刷新计数与筛选。</summary>
+    private void ApplyDeck()
+    {
+        (_deckCapabilities, _deckEmpty) = ReadDeck();
+
+        foreach (var task in _allTasks)
+        {
+            task.ApplyDeck(_deckCapabilities);
+        }
+
+        // 台面信息没了（关了方法、或者设备被删光了）而筛选还开着的话，
+        // 库会变成空的，而用户完全看不出是为什么。这种时候自动退回全部。
+        if (_deckCapabilities is null && _onlyDeckRunnable)
+        {
+            _onlyDeckRunnable = false;
+            RaisePropertyChanged(nameof(OnlyDeckRunnable));
+        }
+
+        RefillTasks();
+
+        RaisePropertyChanged(nameof(HasDeckInfo));
+        RaisePropertyChanged(nameof(ShowEmptyDeckNote));
+        RaisePropertyChanged(nameof(DeckRunnableCount));
+        RaisePropertyChanged(nameof(TaskCountText));
+        RaisePropertyChanged(nameof(TaskCountTip));
+        RaisePropertyChanged(nameof(DeckFilterTip));
+        ToggleDeckFilterCommand.RaiseCanExecuteChanged();
+    }
+
+    private void RefillTasks()
+    {
+        // 提示语先刷。下面可能提前返回，而"全都做得了"的台面上开关筛选
+        // 正好不改变列表内容——那时候提示语要是没跟着变，钮看起来就是点了没反应。
+        RaisePropertyChanged(nameof(DeckFilterTip));
+
+        var next = _allTasks.Where(t => !_onlyDeckRunnable || t.CanRunOnDeck).ToList();
+
+        // 内容没变就别动这个集合。每次进这一页都清空重填的话，
+        // 二十张卡会整个重建一遍，连滚动位置也回到顶上——
+        // 而"进这一页"在联动起来之后是一天几十次的动作。
+        if (Tasks.Count == next.Count && Tasks.SequenceEqual(next))
+        {
+            return;
+        }
+
+        Tasks.Clear();
+
+        foreach (var task in next)
+        {
+            Tasks.Add(task);
+        }
+    }
 
     /// <summary>
     /// 左栏逻辑指令：接下来做什么。
@@ -470,16 +648,44 @@ public sealed class RecipeViewModel : ObservableObject
         }
     }
 
-    public Task LoadAsync()
+    /// <summary>
+    /// 每次导航到这一页都会调一次。
+    /// </summary>
+    /// <remarks>
+    /// 仪器目录只拉一次；台面则<b>每次都重判</b>——用户在台面页摆了一台新设备
+    /// 再切回来，动词库上的记号必须跟着变。这正是"台面 / 配方 / 批次联动"
+    /// 在这一页的落点。
+    /// </remarks>
+    public async Task LoadAsync()
     {
+        if (_definitions is null)
+        {
+            try
+            {
+                _definitions = await _instruments.GetAllAsync().ConfigureAwait(true);
+            }
+            catch (Exception ex)
+            {
+                // 取不到目录不影响编配方——只是动词库上不再有台面的记号。
+                // 静默失败才是问题：那样用户会以为"我这台面什么都能做"。
+                AppLog.Error("配方页加载仪器目录失败，动词库将不显示台面提示", ex);
+            }
+        }
+
         Rebuild();
-        return Task.CompletedTask;
     }
 
     // ==================== 重建 ====================
 
     private void Rebuild()
     {
+        // 正在编的那一份要留住。
+        //
+        // 每次导航到这一页都会走这里，而原来这儿一律选回第一份——
+        // 去台面页看一眼设备再切回来，编到一半的配方就换成了别人的。
+        // 联动起来之后这条路一天要走几十遍，丢选中是不能接受的。
+        var keep = _recipe;
+
         Recipes.Clear();
 
         if (_session.Program is { } program)
@@ -490,7 +696,29 @@ public sealed class RecipeViewModel : ObservableObject
             }
         }
 
-        SelectedRecipe = Recipes.FirstOrDefault();
+        var same = keep is null
+            ? null
+            : Recipes.FirstOrDefault(r => ReferenceEquals(r.Model, keep));
+
+        if (same is not null)
+        {
+            // 还是同一份配方，只是外面这层摘要视图模型换了个新的
+            // （名字和状态要重新读，所以摘要必须重建）。
+            //
+            // <b>这里直接改背后那个字段，不走 SelectedRecipe 的 setter。</b>
+            // 那个 setter 是"用户换了一份配方"的意思：清撤销栈、清折叠状态、
+            // 整棵步骤树拆了重建。而用户什么也没换，只是去别的页看了一眼——
+            // 让他为此丢掉撤销历史是说不过去的。
+            _selectedRecipe = same;
+            RaisePropertyChanged(nameof(SelectedRecipe));
+        }
+        else
+        {
+            SelectedRecipe = Recipes.FirstOrDefault();
+        }
+
+        // 台面在别的页上可能已经变了，每次回到这一页都按当前台面重判一次。
+        ApplyDeck();
 
         RaisePropertyChanged(nameof(HasProgram));
         RaisePropertyChanged(nameof(IsEmpty));

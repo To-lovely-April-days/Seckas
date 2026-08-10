@@ -1086,6 +1086,26 @@
     <Setter Property="HorizontalAlignment" Value="Right" />
   </Style>
 
+  <!--
+    动词库卡片右上角那个小点：当前台面做不了这一步。
+
+    <b>为什么是记号不是灰掉。</b>配方是模板，要能拷到别的工作站去跑，
+    为一台还没到货的设备先把方法写出来是完全正当的事。灰掉等于替用户
+    做了一个他没同意的决定；而且这一页上"灰的 = 还没做的功能"这个含义
+    已经被占了，两种灰混在一起谁也说不清。
+
+    用琥珀色不用红：这不是错误，是"你这台机器现在跑不了"。
+    缺哪几项能力在悬停提示里说全——只说"做不了"，人下一步得靠猜。
+  -->
+  <Style Selector="Ellipse.offDeckDot">
+    <Setter Property="Width" Value="6" />
+    <Setter Property="Height" Value="6" />
+    <Setter Property="Fill" Value="{StaticResource Warning.Foreground}" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="Margin" Value="0,-4,-1,0" />
+  </Style>
+
   <!-- 动词库卡片 .tk。排布用 UniformGrid Columns=3，卡片自己不设宽度。
        原来靠固定宽度 + WrapPanel 折行，结果可用宽度差一个像素就掉成两列——
        需求是"一行三个"，那就直接把三列写出来，别让它从宽度里算。 -->
