@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
+using BioFoundry.Next.Desktop.Mvvm;
 using BioFoundry.Next.Desktop.Services;
 
 namespace BioFoundry.Next.Desktop.Views.Dialogs;
@@ -84,64 +85,60 @@ public partial class CheckDialog : Window
                 : "没有查出问题";
     }
 
-    /// <summary>最多补几轮。补不完就让它滚，反正页脚不会被切。</summary>
-    private const int MaxGrows = 4;
-
-    private int _grows;
+    private bool _settled;
 
     private void OnLayoutUpdated(object? sender, EventArgs e) => FitHeight();
 
     /// <summary>
-    /// 按 ScrollViewer 实际藏起来的量把窗口长高。
+    /// 按 ScrollViewer 实际藏起来的量把窗口调到刚好。
     /// </summary>
     /// <remarks>
-    /// <b>这一处我改了五刀，前四刀都在为"客户区为什么矮一截"编说法</b>
-    /// （星号行在无限高里量不准 / 垫 34 像素 / 问 ScrollViewer 藏了多少 /
-    /// 把 ScrollViewer 钉死再补差额），然后照那个说法改。
-    /// 差额取决于窗口装饰、DPI、系统主题，推不出来也不该推。
+    /// 结构上列表占星号行，客户区少给多少由它吸收——吸收的结果是列表滚一点，
+    /// <b>页脚永远不会被切</b>。数值上 <c>Extent − Viewport</c> 就是
+    /// "有多少没显示出来"，照它调高度，正数长高负数收回。
     ///
-    /// 现在结构和数值分开管：
+    /// <b>按"稳定"收敛，不按次数。</b>上一版给了四次预算，而 LayoutUpdated
+    /// 在开窗时要触发很多回——条目还没实例化的那几次量出来的是空的，
+    /// 四次预算就此烧光，等内容真出来时循环已经停了，于是又回到被切的样子。
+    /// 现在只要还差得动就继续调，调不动了（碰到上下限，或者已经刚好）才收手。
+    /// 设了 <see cref="_settled"/> 之后再不插手：那之后的尺寸变化是用户拉的。
     ///
-    /// 结构上，列表占星号行，客户区少给多少由它吸收——吸收的结果是
-    /// 列表滚一点，<b>页脚永远不会被切</b>。上一刀把 ScrollViewer 钉死，
-    /// 亏空就只能落到页脚上，于是按钮下沿被削掉一截；
-    /// 这是同一个亏空换了个地方出现，不是新问题。
-    ///
-    /// 数值上，<c>Extent − Viewport</c> 就是"有多少没显示出来"，
-    /// 照它长高即可。多少都对，不管这个差是谁带来的。
-    ///
-    /// 必须在 LayoutUpdated 里读，不能在 Opened 里：那会儿布局还没跑完，
-    /// 两个数都是 0，等于白算一场——第三刀就栽在这儿。
+    /// 每次真调整都记一条日志。这一处我改了六刀，前五刀全是在给
+    /// "客户区为什么矮一截"编说法然后照说法改；再有下一刀，
+    /// 应该看着数走，不是看着猜走。
     /// </remarks>
     private void FitHeight()
     {
-        if (_grows >= MaxGrows)
+        if (_settled)
         {
             return;
         }
 
         var scroll = Require<ScrollViewer>("IssueScroll");
 
-        // 还没量出来就等下一轮。布局会跑很多遍，不差这一次。
-        if (scroll.Viewport.Height <= 0)
+        var viewport = scroll.Viewport.Height;
+        var extent = scroll.Extent.Height;
+
+        // 还没量出来就等下一轮。开窗时布局要跑很多遍，头几遍是空的。
+        if (viewport <= 0 || extent <= 0)
         {
             return;
         }
 
-        // 正数 = 藏起来了要长高，负数 = 空出一截要收回来。
-        // 只处理"藏"的话，一条内容的弹窗会停在初始高度上空一大片；
-        // 只处理"空"的话就是原来那个被切的毛病。两边都要。
-        var delta = scroll.Extent.Height - scroll.Viewport.Height;
+        var next = Math.Clamp(Height + (extent - viewport), MinHeight, MaxHeight);
 
-        if (Math.Abs(delta) <= 0.5)
+        if (Math.Abs(next - Height) <= 0.5)
         {
-            // 正好，撒手。再插手就是跟用户拉窗口打架。
-            _grows = MaxGrows;
+            // 已经刚好，或者顶到了上下限——再调也没有意义。
+            _settled = true;
             return;
         }
 
-        _grows++;
-        Height = Math.Clamp(Height + delta, MinHeight, MaxHeight);
+        AppLog.Info(
+            $"CheckDialog 调高：视口 {viewport:F0}，内容 {extent:F0}，"
+            + $"客户区 {ClientSize.Height:F0}，窗高 {Height:F0} → {next:F0}");
+
+        Height = next;
     }
 
     private void OnTitleBarPressed(object? sender, PointerPressedEventArgs e)
