@@ -1,3 +1,4 @@
+using BioFoundry.Next.Core.Alarms;
 using BioFoundry.Next.Core.Capabilities;
 using BioFoundry.Next.Core.Values;
 using BioFoundry.Next.Core.Workcell;
@@ -53,7 +54,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             Shape = OperationShape.Discrete,
             // 惰性气氛没建立起来就往下走，后面的步骤可能直接是事故。
             DefaultTolerance = TimingTolerance.Critical,
-            RequiresSafeStateOnFault = true,
+            SafeStateOnFault = SafeAction.Standard with { KeepInert = SafeActionLevel.Required },
             Parameters =
             [
                 new("气体", "惰性气体", ValueKind.Choice, IsRequired: true,
@@ -72,7 +73,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             RequiredCapability = CapabilityIds.Reflux,
             Description = "在溶剂沸点维持回流一段时间",
             Shape = OperationShape.Hold,
-            RequiresSafeStateOnFault = true,
+            SafeStateOnFault = SafeAction.Standard,
             Parameters =
             [
                 new("溶剂", "回流溶剂", ValueKind.Material, IsRequired: true),
@@ -90,7 +91,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             RequiredCapability = CapabilityIds.ThermalControl,
             Description = "按设定速率把反应位调到目标温度",
             Shape = OperationShape.Ramp,
-            RequiresSafeStateOnFault = true,
+            SafeStateOnFault = SafeAction.Standard,
             Parameters =
             [
                 new("目标温度", "目标温度", ValueKind.Number, Unit: "°C", IsRequired: true),
@@ -106,7 +107,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             RequiredCapability = CapabilityIds.ThermalControl,
             Description = "在目标温度维持一段时间",
             Shape = OperationShape.Hold,
-            RequiresSafeStateOnFault = true,
+            SafeStateOnFault = SafeAction.Standard,
             Parameters =
             [
                 new("温度", "保持温度", ValueKind.Number, Unit: "°C", IsRequired: true),
@@ -160,7 +161,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             Shape = OperationShape.Ramp,
             // 「0°C 下 30 分钟滴完」这类要求超时不是慢一点，是放热失控。
             DefaultTolerance = TimingTolerance.Critical,
-            RequiresSafeStateOnFault = true,
+            SafeStateOnFault = SafeAction.Standard,
             Parameters =
             [
                 new("物料", "加什么", ValueKind.Material, IsRequired: true),
@@ -183,7 +184,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             Description = "加入淬灭剂终止反应",
             Shape = OperationShape.Ramp,
             DefaultTolerance = TimingTolerance.Critical,
-            RequiresSafeStateOnFault = true,
+            SafeStateOnFault = SafeAction.Standard with { Vent = SafeActionLevel.IfAvailable },
             Parameters =
             [
                 new("淬灭剂", "用什么淬灭", ValueKind.Material, IsRequired: true),
@@ -257,7 +258,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             IsFlowOnly = true,
             Description = "按设定流量输送物料。流量可以爬坡",
             Shape = OperationShape.Ramp,
-            RequiresSafeStateOnFault = true,
+            SafeStateOnFault = SafeAction.Pressurised,
             Parameters =
             [
                 new("物料", "送什么", ValueKind.Material, IsRequired: true),
@@ -276,7 +277,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             Description = "在设定温度下维持停留时间。停留时间由流量与反应器体积决定",
             Shape = OperationShape.Hold,
             DefaultTolerance = TimingTolerance.Critical,
-            RequiresSafeStateOnFault = true,
+            SafeStateOnFault = SafeAction.Pressurised,
             Parameters =
             [
                 new("温度", "反应器温度", ValueKind.Number, Unit: "°C", IsRequired: true),
@@ -293,7 +294,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             IsFlowOnly = true,
             Description = "维持流路压力，决定溶剂能否过热运行",
             Shape = OperationShape.Hold,
-            RequiresSafeStateOnFault = true,
+            SafeStateOnFault = SafeAction.Pressurised,
             Parameters =
             [
                 new("背压", "背压", ValueKind.Number, Unit: "bar", IsRequired: true,
@@ -570,7 +571,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             Description = "块里的步骤出错时，按这里写的办法处置",
             Shape = OperationShape.Discrete,
             DefaultTolerance = TimingTolerance.Critical,
-            RequiresSafeStateOnFault = true,
+            SafeStateOnFault = SafeAction.Standard,
             IsContainer = true,
             Parameters =
             [
@@ -617,7 +618,8 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             Parameters =
             [
                 new("级别", "级别", ValueKind.Choice, IsRequired: true,
-                    DefaultValue: "警告", Choices: ["提示", "警告", "故障"]),
+                    DefaultValue: "警告", Choices: AlarmLevels.AuthorableNames,
+                    Note: "「安全停车」「急停」不在这里：那是系统对整个台面的判断，不该由某一步自己声明——写这一步的人不知道台面上还有谁在跑"),
                 new("消息", "写什么", ValueKind.Text, IsRequired: true,
                     Note: "写给半夜收到推送的人看。「异常」这种词等于什么都没说"),
                 new("是否中断", "报完还继续吗", ValueKind.Choice,
@@ -633,7 +635,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             Description = "中断这条工序并进入安全态",
             Shape = OperationShape.Discrete,
             DefaultTolerance = TimingTolerance.Critical,
-            RequiresSafeStateOnFault = true,
+            SafeStateOnFault = SafeAction.Standard,
             Parameters =
             [
                 new("消息", "为什么中断", ValueKind.Text, IsRequired: true),

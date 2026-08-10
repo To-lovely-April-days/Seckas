@@ -1,3 +1,4 @@
+using BioFoundry.Next.Core.Alarms;
 using BioFoundry.Next.Core.Conditions;
 using BioFoundry.Next.Core.Diagnostics;
 using BioFoundry.Next.Core.Processes;
@@ -60,14 +61,29 @@ public static class ReadinessValidator
             return issues;
         }
 
+        // 「做得到就做」的那些动作缺了能力，整份方法只说一次。
+        // 逐步说的话，一份七步的流动方法会打出七条一模一样的黄字——
+        // 而人对重复的黄字只有一种反应：学会不看这个面板。
+        // 真正致命的红字就在同一个面板里。
+        var bestEffortGaps = new Dictionary<string, (string Action, int Steps)>(StringComparer.Ordinal);
+
         foreach (var sequence in Sequences(process))
         {
             CheckSequenceTarget(sequence, index, issues);
 
             foreach (var step in sequence.Steps)
             {
-                CheckStep(sequence, step, index, catalog, issues);
+                CheckStep(sequence, step, index, catalog, issues, bestEffortGaps);
             }
+        }
+
+        foreach (var (_, gap) in bestEffortGaps)
+        {
+            issues.Add(new ReadinessIssue(
+                IssueSeverity.Warning,
+                $"有 {gap.Steps} 步在失败时会尽量{gap.Action}，台面上没有任何设备做得到",
+                "这些步骤照常能跑，只是失败处置里少这一项。"
+                    + "要是这个体系确实离不开它，现在换设备还来得及"));
         }
 
         return issues;
@@ -144,7 +160,8 @@ public static class ReadinessValidator
         ProcessStep step,
         DeckCapabilityIndex index,
         IProcessOperationCatalog catalog,
-        List<ReadinessIssue> issues)
+        List<ReadinessIssue> issues,
+        Dictionary<string, (string Action, int Steps)> bestEffortGaps)
     {
         var operation = catalog.Find(step.OperationId);
 
@@ -163,6 +180,11 @@ public static class ReadinessValidator
         // 「重复」这些不绑定硬件的指令——它们自己不用设备，但它们判的那个量要用。
         // 放到下面去，这条检查永远不会执行。
         CheckConditionArguments(sequence, step, operation, index, issues);
+
+        // 安全动作同理，而且理由更硬：「失败保护」「抛出异常」这两个
+        // 带安全动作的动词恰恰都不绑定硬件。放到早退下面去的话，
+        // 整个方法里唯一明确写着"出事了怎么办"的两处，一次都不会被检查。
+        CheckSafeState(sequence, step, operation, index, issues, bestEffortGaps);
 
         if (operation.RequiredCapability is null)
         {
@@ -215,6 +237,75 @@ public static class ReadinessValidator
                 IssueSeverity.Warning,
                 $"「{sequence.Name}」的「{step.DisplayName}」能跑，但{first.Reason}",
                 first.Remedy,
+                sequence.Id, step.Id));
+        }
+    }
+
+    /// <summary>
+    /// 这一步失败时备好的动作，这个台面做不做得到。
+    /// </summary>
+    /// <remarks>
+    /// <b>这是"安全动作必须在危险步骤开始之前就备好"落到代码上的那一处。</b>
+    ///
+    /// 一个滴加步骤声明了"失败就泄压"，而台面上没有任何设备能泄压——
+    /// 这件事今天不会有任何症状：编辑器不报、批次能发、排程排得开，
+    /// 一直到某个凌晨三点真的失控，运行层去找泄压的设备，找不到。
+    /// 那一刻没有第二个方案，因为想方案这件事本身已经来不及了。
+    ///
+    /// 分两档报，依据是动词自己声明的 <see cref="SafeActionLevel"/>，
+    /// 不是这里定一条通用规则：带压流动体系没有泄压能力是错，
+    /// 常压批式反应没有则不是——这个判断只有写动词的人做得了。
+    /// </remarks>
+    private static void CheckSafeState(
+        ProcessSequence sequence,
+        ProcessStep step,
+        ProcessOperation operation,
+        DeckCapabilityIndex index,
+        List<ReadinessIssue> issues,
+        Dictionary<string, (string Action, int Steps)> bestEffortGaps)
+    {
+        // 用户手写的「进入安全态」查的是他自己勾的那几项，不是动词的声明。
+        // <b>手写的那份更该查</b>：动词声明是我们写的、审过的，
+        // 用户勾的没有任何人看过，而它同样会在半夜被执行。
+        var authored = string.Equals(
+            operation.Id, SafetyOperations.SafeState, StringComparison.Ordinal);
+
+        var plan = authored ? SafeAction.FromArguments(step.Arguments) : operation.SafeStateOnFault;
+
+        if (plan is null || plan.IsEmpty)
+        {
+            return;
+        }
+
+        foreach (var (capability, level, action) in plan.RequiredCapabilities())
+        {
+            if (index.Supports(capability))
+            {
+                continue;
+            }
+
+            // 「做得到就做」的缺口攒起来，整份方法末尾合成一条。
+            if (level != SafeActionLevel.Required)
+            {
+                var seen = bestEffortGaps.TryGetValue(capability, out var gap) ? gap.Steps : 0;
+                bestEffortGaps[capability] = (action, seen + 1);
+
+                continue;
+            }
+
+            // 「必须做到」的缺口一步一条，而且要指得到那一步：
+            // 这是要改的地方，不是要知道的事。
+            issues.Add(new ReadinessIssue(
+                IssueSeverity.Error,
+                authored
+                    ? $"「{sequence.Name}」的「{step.DisplayName}」要求{action}，"
+                        + "台面上没有任何设备做得到"
+                    : $"「{sequence.Name}」的「{step.DisplayName}」失败时必须{action}，"
+                        + "台面上没有任何设备做得到",
+                authored
+                    ? $"换一台能{action}的设备，或者把这一步里这一项去掉"
+                    : $"换一台能{action}的设备。这一步的失败处置少了这一项就不成立——"
+                        + "真出事的时候没有第二个方案，而那时候多半也没有人在",
                 sequence.Id, step.Id));
         }
     }

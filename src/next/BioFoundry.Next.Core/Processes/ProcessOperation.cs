@@ -1,3 +1,4 @@
+using BioFoundry.Next.Core.Alarms;
 using BioFoundry.Next.Core.Values;
 using BioFoundry.Next.Core.Workcell;
 
@@ -209,15 +210,32 @@ public sealed record ProcessOperation
     public bool IsWorkflow => RequiredCapability is null;
 
     /// <summary>
-    /// 这一步失败时是否需要立刻进入安全态，而不是停下来等人。
+    /// 这一步失败时预先备好的安全动作。<c>null</c> 表示停下来等人就行。
     /// </summary>
     /// <remarks>
     /// 放热失控、超压、失去惰性气氛，都不能"暂停并弹窗问操作员"——
-    /// 等人来看的那几十秒就是事故。这一位标出哪些操作的失败必须触发
-    /// 自动的切热 / 停加料 / 泄压。GBG 的错误处理全是"暂停并询问"，
+    /// 等人来看的那几十秒就是事故。GBG 的错误处理全是"暂停并询问"，
     /// 那套模型在化学里不够用。
+    ///
+    /// <b>原来这里是一个 bool，而那个 bool 没有任何读它的地方。</b>
+    /// 十一个动词上标着 true，谁也不做什么——一个没人读的安全标志
+    /// 比没有更糟，它让人以为这件事已经有人管了。
+    /// 换成动作集之后，<c>ReadinessValidator</c> 会在开跑之前
+    /// 逐项核对这个台面做不做得到。
     /// </remarks>
-    public bool RequiresSafeStateOnFault { get; init; }
+    public SafeAction? SafeStateOnFault { get; init; }
+
+    /// <summary>
+    /// 这一步失败时报到哪一级。
+    /// </summary>
+    /// <remarks>
+    /// 缺省是<b>故障</b>：这一条工序停下，台面上别的工序继续。
+    /// 调到「安全停车」的门槛应当很高——那会连累所有不相干的活。
+    /// </remarks>
+    public AlarmLevel FaultLevel { get; init; } = AlarmLevel.Fault;
+
+    /// <summary>失败时有备好的动作要执行。</summary>
+    public bool RequiresSafeStateOnFault => SafeStateOnFault is { IsEmpty: false };
 }
 
 /// <summary>流程操作目录。</summary>

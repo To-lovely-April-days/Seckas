@@ -421,10 +421,19 @@ stack），在仪器配置窗口里设，也不是台面上的东西。
 | 2 | 配方 / 批次 两层 | ✅ `Recipe`（变量 + 步骤模板 + 版本 + 签名）、`Batch`（逐位映射 / 全因子 / 工作单）、`BatchExpander`、`BatchMaterializer`、操作参数声明 |
 | 3 | 能力绑定 | ✅ `CapabilityGrant` + `CapabilityLimit`（范围、单位、分度、并发）、`CapabilityMatcher`（带原因分类）、`DeckCapabilityIndex`、`ReadinessValidator`；22 个动词各自声明所需能力，16 台内置设备各自声明限值；`InstrumentCategory` 降为纯显示 |
 | 4 | Zone / 可寻址位 | ✅ `Zone` + `ZoneGroup`（`Linear` / `Grid` 两种工厂）；`BatchTarget` 与 `ProcessSequence` 都带三段地址；并发数由位数决定；位号存在性、目标位重复、位号类参数三项校验 |
-| 5 | 报警状态机 | 待做：提示 / 警告 / 故障 / 安全停车 / 急停；`RequiresSafeStateOnFault` 从一个 bool 变成一组预先备好的安全动作 |
+| 5 | 报警状态机 | ✅ `AlarmLevel` 五级（提示 / 警告 / 故障 / 安全停车 / 急停）+ `AlarmResponse` 一张表定义每一级的处置；`RequiresSafeStateOnFault` 由 bool 换成 `SafeAction`（三态：不做 / 做得到就做 / 必须做到）；`ReadinessValidator` 开跑前逐项核对台面做不做得到 |
 
-第 5 条的要点先记在这里：黑灯场景下**安全动作必须在危险步骤开始<i>之前</i>就备好**。
+第 5 条的要点：黑灯场景下**安全动作必须在危险步骤开始<i>之前</i>就备好**。
 故障时才去想该怎么办是不成立的——会坏的那部分正是"想"这件事本身。
+
+落到代码上就是 `ReadinessValidator.CheckSafeState`：一个滴加步骤声明了"失败就泄压"，
+而台面上没有任何设备能泄压——这件事今天不会有任何症状，编辑器不报、批次能发、排程排得开，
+一直到某个凌晨三点真的失控，运行层去找泄压的设备，找不到。
+
+三态（`SafeActionLevel`）是为了不把这个判断交给一条通用规则：带压流动体系没有泄压能力是错，
+常压批式反应没有则不是，而这个判断只有写动词的人做得了。「做得到就做」的缺口整份方法只说一条——
+逐步说的话一份七步的流动方法会打出七条一模一样的黄字，而人对重复黄字只有一种反应：
+学会不看这个面板，连同里面的红字一起。
 
 ## 与设计稿的有意偏离
 
