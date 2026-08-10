@@ -100,6 +100,10 @@ public sealed class BatchViewModel : ObservableObject
         DuplicateRowCommand = new RelayCommand(DuplicateRow, () => IsEditable && _selectedRow is not null);
         ResetRowCommand = new RelayCommand(ResetRow, () => IsEditable && _selectedRow is not null);
 
+        // 已发布的批次不许删值（参数已经冻结）。但提示照样显示——
+        // "为什么校核一直报错"这个问题，已发布的批次上同样要答得出来。
+        ClearOrphansCommand = new RelayCommand(ClearOrphans, () => IsEditable && HasOrphans);
+
         GoToRecipeCommand = new RelayCommand(
             () => _openRecipe(_batch!.RecipeId), () => _batch is not null);
 
@@ -301,6 +305,60 @@ public sealed class BatchViewModel : ObservableObject
 
     public bool HasColumns => Columns.Count > 0;
 
+    // ── 配方改了之后留下的够不着的取值 ────────────────────────────
+
+    /// <summary>
+    /// 批次里存着、但当前配方已经对不上的那些取值。
+    /// </summary>
+    /// <remarks>
+    /// 矩阵的列是按配方<b>当前</b>开放的变量生成的，所以这些值一改完配方
+    /// 就从界面上消失了——看不见，也就删不掉。而校核会把它们报成错误，
+    /// 处置办法写的是"删掉这一项"。
+    /// <b>一条让人去做界面上做不到的事的提示，比不提示更糟。</b>
+    /// </remarks>
+    private IReadOnlyList<OrphanValue> _orphans = Array.Empty<OrphanValue>();
+
+    public bool HasOrphans => _orphans.Count > 0;
+
+    public string OrphanSummary => _orphans.Count switch
+    {
+        0 => string.Empty,
+        1 => "配方改过之后，有 1 项取值在这份批次里够不着了",
+        _ => $"配方改过之后，有 {_orphans.Count} 项取值在这份批次里够不着了"
+    };
+
+    public string OrphanDetail => string.Join("\n", _orphans.Select(o => o.Describe()));
+
+    public RelayCommand ClearOrphansCommand { get; }
+
+    /// <summary>
+    /// 把够不着的那些值删掉。
+    /// </summary>
+    /// <remarks>
+    /// <b>不自动删。</b>「这一批换用甲苯」被藏起来是麻烦事，但悄悄删掉是数据丢失，
+    /// 而且多半发生在配方刚升版、人还没来得及看的时候。
+    /// 摆出来、写清楚是哪几项、按一下再删。
+    /// </remarks>
+    private void ClearOrphans()
+    {
+        if (_batch is null || _orphans.Count == 0)
+        {
+            return;
+        }
+
+        AppLog.Info($"清掉批次「{_batch.Name}」里够不着的取值：{string.Join("、", _orphans.Select(o => o.Key))}");
+
+        BatchDrift.Clear(_batch, _orphans);
+        Rebuild();
+    }
+
+    private void RebuildOrphans()
+    {
+        _orphans = _batch is { } batch && FindRecipe() is { } recipe
+            ? BatchDrift.Find(batch, recipe)
+            : Array.Empty<OrphanValue>();
+    }
+
     public bool HasRows => Rows.Count > 0;
 
     public RelayCommand AddRowCommand { get; }
@@ -440,6 +498,7 @@ public sealed class BatchViewModel : ObservableObject
         RebuildZones();
         RebuildColumns();
         RebuildRows();
+        RebuildOrphans();
         RebuildEstimate();
 
         _syncing = false;
@@ -459,6 +518,9 @@ public sealed class BatchViewModel : ObservableObject
         RaisePropertyChanged(nameof(ExecutionHint));
         RaisePropertyChanged(nameof(ColumnsFromText));
         RaisePropertyChanged(nameof(HasColumns));
+        RaisePropertyChanged(nameof(HasOrphans));
+        RaisePropertyChanged(nameof(OrphanSummary));
+        RaisePropertyChanged(nameof(OrphanDetail));
         RaisePropertyChanged(nameof(HasRows));
         RaisePropertyChanged(nameof(HasEstimate));
         RaisePropertyChanged(nameof(ExperimentCount));
@@ -1367,5 +1429,6 @@ public sealed class BatchViewModel : ObservableObject
         CheckCommand.RaiseCanExecuteChanged();
         ExportCsvCommand.RaiseCanExecuteChanged();
         ImportCsvCommand.RaiseCanExecuteChanged();
+        ClearOrphansCommand.RaiseCanExecuteChanged();
     }
 }

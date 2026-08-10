@@ -181,7 +181,7 @@
       </Border>
 
       <!-- ─────── 中：变量矩阵 ─────── -->
-      <Grid Grid.Column="1" RowDefinitions="Auto,*">
+      <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*">
 
         <Border Grid.Row="0" Classes="btl">
           <Grid ColumnDefinitions="Auto,Auto,*,Auto">
@@ -226,7 +226,37 @@
           </Grid>
         </Border>
 
-        <ScrollViewer Grid.Row="1" AllowAutoHide="False"
+        <!--
+          配方改过之后够不着的取值。
+
+          矩阵的列是按配方<b>当前</b>开放的变量生成的，所以这些值一改完配方
+          就从界面上消失了——看不见，也就删不掉。而校核会把它们报成错误，
+          处置办法写的是"删掉这一项"。一条让人去做界面上做不到的事的提示，
+          比不提示更糟：用户会反复点校核、反复看到同一条，然后打电话过来。
+
+          <b>不自动删。</b>「这一批换用甲苯」被藏起来是麻烦事，
+          但悄悄删掉是数据丢失，而且多半发生在配方刚升版、人还没看的时候。
+        -->
+        <Border Grid.Row="1" IsVisible="{Binding HasOrphans}"
+                Background="{StaticResource Warning.Wash}"
+                BorderBrush="{StaticResource Warning.Border}" BorderThickness="0,0,0,1"
+                Padding="14,9">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Grid.Column="0">
+              <TextBlock Text="{Binding OrphanSummary}" FontSize="12"
+                         Foreground="{StaticResource Warning.Foreground}" TextWrapping="Wrap" />
+              <TextBlock Text="{Binding OrphanDetail}" Classes="note" Margin="0,3,0,0"
+                         Foreground="{StaticResource Warning.Foreground}" TextWrapping="Wrap" />
+            </StackPanel>
+
+            <Button Grid.Column="1" Classes="stageTool" Content="清掉这些值" Width="92"
+                    VerticalAlignment="Center" Margin="12,0,0,0"
+                    Command="{Binding ClearOrphansCommand}"
+                    ToolTip.Tip="把这几项从这份批次里删掉。删掉之前先对照一下配方的新版本——变量可能只是改了名，那样的话该做的是重新填一遍，不是删" />
+          </Grid>
+        </Border>
+
+        <ScrollViewer Grid.Row="2" AllowAutoHide="False"
                       HorizontalScrollBarVisibility="Auto"
                       IsVisible="{Binding HasRows}">
           <!--
@@ -331,7 +361,7 @@
         </ScrollViewer>
 
         <!-- 空状态。说清楚下一步做什么，不只是说"没有" -->
-        <StackPanel Grid.Row="1" Margin="24" Spacing="7" VerticalAlignment="Top"
+        <StackPanel Grid.Row="2" Margin="24" Spacing="7" VerticalAlignment="Top"
                     IsVisible="{Binding !HasRows}">
           <TextBlock Classes="note" TextWrapping="Wrap" MaxWidth="420"
                      IsVisible="{Binding HasBatch}"

@@ -151,7 +151,8 @@ public static class BatchExpander
                 issues.Add(new BatchIssue(
                     IssueSeverity.Error,
                     $"批次给了「{pair.Key}」的值，但配方 {recipe.Name} v{recipe.Version} 里没有这个变量",
-                    "删掉这一项。配方升版之后变量可能改过名，对照一下新版本的变量表",
+                    "配方升版之后变量可能改过名，先对照一下新版本的变量表。"
+                        + "确认不要了的话，批次页矩阵上方那条提示里有「清掉这些值」",
                     null, pair.Key));
                 continue;
             }
@@ -161,7 +162,8 @@ public static class BatchExpander
                 issues.Add(new BatchIssue(
                     IssueSeverity.Error,
                     $"批次试图修改「{variable.DisplayName}」，但配方没有把它开放给批次",
-                    "这一项只能由方法工程师在配方里改。确实需要每批不同的话，请他把它标成「批次可改」",
+                    "这一项只能由方法工程师在配方里改。确实需要每批不同的话，请他把它标成「批次可改」；"
+                        + "不要了的话，批次页矩阵上方那条提示里有「清掉这些值」",
                     null, pair.Key));
                 continue;
             }
@@ -372,7 +374,8 @@ public static class BatchExpander
                 issues.Add(new BatchIssue(
                     IssueSeverity.Error,
                     $"{source}里有一{unit}叫「{key}」，配方 {recipe.Name} v{recipe.Version} 里没有这个变量",
-                    $"把它改成配方里的变量名，或者删掉这一{unit}",
+                    $"把它改成配方里的变量名，或者删掉这一{unit}。"
+                        + "逐位映射的话，批次页矩阵上方那条提示里有「清掉这些值」",
                     null, key));
 
                 ok = false;
