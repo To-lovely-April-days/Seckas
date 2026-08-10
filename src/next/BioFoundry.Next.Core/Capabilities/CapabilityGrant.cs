@@ -71,8 +71,23 @@ public sealed record CapabilityGrant(
     IReadOnlyList<CapabilityLimit>? Limits = null,
     int Concurrency = 1,
     string? Note = null,
-    string? ZoneGroupId = null)
+    string? ZoneGroupId = null,
+    IReadOnlyDictionary<string, string>? Spec = null)
 {
+    /// <summary>
+    /// 驱动自己对这项能力的描述。<b>只给人看，不参与任何判断。</b>
+    /// </summary>
+    /// <remarks>
+    /// 「检测器 DAD」「探头 DiComp ATR」「条码 2D 码识别」——
+    /// 这类话对选设备的人很有用，但机器拿它做不了任何比较。
+    ///
+    /// 和 <see cref="Limits"/> 分开是要紧的：<b>混在一起，
+    /// 校验器迟早会去解析「支持」这种词，然后要么当成 0、要么当成通过。</b>
+    /// 一格放能比大小的数，一格放话，谁也别装成谁。
+    /// </remarks>
+    public IReadOnlyDictionary<string, string> Specification { get; }
+        = Spec ?? new Dictionary<string, string>();
+
     /// <summary>各参数的限值。构造时给 null 也能安全遍历。</summary>
     public IReadOnlyList<CapabilityLimit> Bounds => Limits ?? Array.Empty<CapabilityLimit>();
 

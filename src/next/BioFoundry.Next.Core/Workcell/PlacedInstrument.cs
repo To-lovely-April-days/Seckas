@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using BioFoundry.Next.Core.Audit;
+using BioFoundry.Next.Core.Values;
 
 namespace BioFoundry.Next.Core.Workcell;
 
@@ -13,6 +14,8 @@ public sealed class PlacedInstrument
     private double _leftInMillimeters;
     private double _topInMillimeters;
     private double _rotationInDegrees;
+    private IReadOnlyDictionary<string, string> _connection = ArgumentMap.Empty;
+    private bool _simulated;
 
     public PlacedInstrument(Guid id, string definitionId)
     {
@@ -71,7 +74,76 @@ public sealed class PlacedInstrument
     /// 不带旧值，审计就补不出"从 900 改成了 1200"。
     /// 两套通知机制并存迟早会不一致，所以只留这一套，界面层自己适配。
     /// </remarks>
+    /// <summary>
+    /// 这一台的连接参数：IP、串口号、从站号这些。
+    /// </summary>
+    /// <remarks>
+    /// 跟着<b>实例</b>走，不跟型号走：同一款泵摆两台，串口不同。
+    /// 型号那边只给模板（传输方式、默认端口），见
+    /// <c>InstrumentDefinition.ConnectionTemplate</c>。
+    /// </remarks>
+    public IReadOnlyDictionary<string, string> Connection
+    {
+        get => _connection;
+        set
+        {
+            var next = ArgumentMap.Copy(value);
+
+            if (ArgumentMap.SameContent(_connection, next))
+            {
+                return;
+            }
+
+            var old = _connection;
+            _connection = next;
+
+            Note(nameof(Connection), ArgumentMap.Format(old), ArgumentMap.Format(next));
+        }
+    }
+
+    /// <summary>改一项连接参数。</summary>
+    public void SetConnection(string key, string? value)
+        => Connection = ArgumentMap.With(_connection, key, value);
+
+    /// <summary>
+    /// 这一台走仿真，不接真硬件。
+    /// </summary>
+    /// <remarks>
+    /// <b>按台记，不按整个工作站记。</b>调一份新方法时常常是十几台真的、
+    /// 一台还没到货的走仿真；只有全局开关的话，那一台没到货就得整台面仿真，
+    /// 而那样验出来的东西说明不了任何问题。
+    ///
+    /// 运行页必须把仿真的那几台标出来——一份"跑通了"的记录，
+    /// 如果其中一台是仿真的，那句"跑通了"的含义完全不同。
+    /// </remarks>
+    public bool IsSimulated
+    {
+        get => _simulated;
+        set
+        {
+            if (_simulated == value)
+            {
+                return;
+            }
+
+            _simulated = value;
+            Note(nameof(IsSimulated), (!value).ToString(), value.ToString());
+        }
+    }
+
     public event EventHandler<ModelChangedEventArgs>? Changed;
+
+    /// <summary>
+    /// 记一笔改动。
+    /// </summary>
+    /// <remarks>
+    /// <see cref="Set{T}"/> 只认"比较得出相等"的值，而连接参数是一张表——
+    /// 表和表的相等要按内容比。所以这一条单独走，但记账走同一个口子：
+    /// 审计流水只能有一个入口，两个入口迟早有一个忘了写。
+    /// </remarks>
+    private void Note(string property, string? before, string? after)
+        => Changed?.Invoke(this, new ModelChangedEventArgs(new ModelChange(
+            AuditKind, Id, _instanceName, property, before, after)));
 
     private void Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
     {

@@ -1,4 +1,5 @@
 using BioFoundry.Next.Core.Capabilities;
+using BioFoundry.Next.Core.Drivers;
 
 namespace BioFoundry.Next.Core.Workcell;
 
@@ -6,320 +7,707 @@ namespace BioFoundry.Next.Core.Workcell;
 /// 内置仪器目录。驱动层还原之前的过渡实现。
 /// </summary>
 /// <remarks>
-/// <b>这一份是按化学自动化的常见硬件写的通用条目，不对应任何具体厂商型号。</b>
-/// 拿到实际硬件清单（以及 AutoSuite 的硬件映射资料）之后要整体替换掉。
+/// <b>这一份对应原型 orrery.html 里接入的那 15 台驱动设备 + 4 件器皿。</b>
+/// 厂商、型号、驱动来源、版本、能力限值、遥测通道、连接参数，
+/// 全部照原型里的声明落下来，不是编的。
 ///
-/// 所有占地尺寸都是估的，<see cref="InstrumentDefinition.DimensionsVerified"/>
-/// 一律为 false，界面上会标出来。台面布局的意义全在尺寸真实上，
-/// 估的数字必须说出来是估的。
+/// 三条落地时的规矩：
+///
+/// 1. <b>能比大小的数进 <c>Limits</c>，说明性的话进 <c>Specification</c>。</b>
+///    「检测器 DAD」「条码 2D 码识别」对选设备的人有用，但机器拿它比不了。
+///    混在一起的话，校验器迟早会去解析「支持」这种词。
+///
+/// 2. <b>单位对不上的限值一律不落。</b>蠕动泵的「量程 0.1 – 380 mL/min」是流量，
+///    落到「加入量」（mL）上会让校验器判不通过——那是一条凭空造出来的错。
+///    注射泵的 1 – 500 µL、固相萃取的 −0.9 – 0 bar 同理：
+///    要换算得先有换算表，那是另一件事。规格文字照样给人看。
+///
+/// 3. <b>地址类的连接参数留空。</b>IP、串口号、从站号跟着台面上那一台走，
+///    不跟型号走——同一款泵摆两台，型号一样而串口不同。
+///    模板里留着键、空着值，属性面板据此知道这一路驱动要填哪几项。
+///
+/// 占地尺寸按原型台面换算：712 px = 3000 mm，376 px = 1800 mm。
+/// <see cref="InstrumentDefinition.DimensionsVerified"/> 一律为 false——
+/// 台面布局的意义全在尺寸真实上，估的数字必须说出来是估的。
 /// </remarks>
 public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
 {
     private static readonly InstrumentDefinition[] All =
     [
-        // ==================== 批式 ====================
         new()
         {
-            Id = "generic.reactor-block",
-            Vendor = "通用",
-            Model = "平行反应位",
-            Category = InstrumentCategory.Reactor,
-            WidthInMillimeters = 420,
-            DepthInMillimeters = 320,
-            ShapeKey = "Reactor",
-            // 八位平行反应块。Concurrency = 8 直接决定排程能压多紧：
-            // 当成 1 的话，八个批次会被排成串行，一天的活跑成一周。
-            // 并发数不写死，由位组的位子数决定。写死的话，
-            // 哪天把这块换成十二位的，两处只改一处就会排出跑不了的计划。
-            ZoneGroups = [ZoneGroup.Linear("positions", "反应位", 8)],
-            Capabilities =
-            [
-                new(CapabilityIds.AgitationStart, [new("转速", 100, 1200, "rpm", 10)],
-                    ZoneGroupId: "positions"),
-                new(CapabilityIds.AgitationStop, ZoneGroupId: "positions"),
-                new(CapabilityIds.AgitationSetSpeed, ZoneGroupId: "positions"),
-                new(CapabilityIds.ThermalRamp,
-                    [new("目标温度", -20, 180, "°C", 0.5), new("温度", -20, 180, "°C", 0.5)],
-                    ZoneGroupId: "positions",
-                    Note: "整块共用一路温控，八个位子只能同温"),
-                new(CapabilityIds.ThermalHold, ZoneGroupId: "positions"),
-                new(CapabilityIds.ThermalRead, ZoneGroupId: "positions"),
-                new(CapabilityIds.ThermalOff, ZoneGroupId: "positions"),
-                new(CapabilityIds.AtmosphereInert, ZoneGroupId: "positions")
-            ]
-        },
-        new()
-        {
-            Id = "generic.jacketed-reactor",
-            Vendor = "通用",
-            Model = "夹套反应釜",
-            Category = InstrumentCategory.Reactor,
-            WidthInMillimeters = 360,
-            DepthInMillimeters = 360,
-            ShapeKey = "Reactor",
-            ZoneGroups = [ZoneGroup.Linear("positions", "反应位", 1)],
-            Capabilities =
-            [
-                new(CapabilityIds.AgitationStart, [new("转速", 30, 800, "rpm", 5)], ZoneGroupId: "positions"),
-                new(CapabilityIds.AgitationStop, ZoneGroupId: "positions"),
-                new(CapabilityIds.AgitationSetSpeed, ZoneGroupId: "positions"),
-                new(CapabilityIds.ThermalRamp,
-                    [new("目标温度", -40, 200, "°C", 0.1), new("温度", -40, 200, "°C", 0.1)],
-                    ZoneGroupId: "positions"),
-                new(CapabilityIds.ThermalHold, ZoneGroupId: "positions"),
-                new(CapabilityIds.ThermalRead, ZoneGroupId: "positions"),
-                new(CapabilityIds.ThermalOff, ZoneGroupId: "positions"),
-                new(CapabilityIds.AtmosphereInert, ZoneGroupId: "positions"),
-                new(CapabilityIds.ThermalHold, [new("冷凝温度", -20, 20, "°C", 1)],
-                    ZoneGroupId: "positions"),
-                new(CapabilityIds.ThermalRead, ZoneGroupId: "positions")
-            ]
-        },
-        new()
-        {
-            Id = "generic.circulator",
-            Vendor = "通用",
-            Model = "循环温控",
-            Category = InstrumentCategory.Thermal,
-            WidthInMillimeters = 340,
-            DepthInMillimeters = 500,
-            ShapeKey = "Thermal",
-            Capabilities =
-            [
-                new(CapabilityIds.ThermalRamp,
-                    [new("目标温度", -40, 200, "°C", 0.1), new("温度", -40, 200, "°C", 0.1)],
-                    Note: "低于 −25 °C 需要外接冷阱，制冷功率会明显下降"),
-                new(CapabilityIds.ThermalHold),
-                new(CapabilityIds.ThermalRead),
-                new(CapabilityIds.ThermalOff)
-            ]
-        },
-        new()
-        {
-            Id = "generic.syringe-pump",
-            Vendor = "通用",
-            Model = "注射泵",
+            Id = "pump-1",
+            Vendor = "保定雷弗",
+            Model = "蠕动泵 BT100-2J",
             Category = InstrumentCategory.Dosing,
-            WidthInMillimeters = 260,
-            DepthInMillimeters = 180,
+            Group = "液体处理",
+            DriverSource = DriverSources.Native,
+            DriverVersion = "1.2.0",
+            WidthInMillimeters = 371,
+            DepthInMillimeters = 249,
             ShapeKey = "Pump",
-            Capabilities =
+            ConnectionTemplate = new Dictionary<string, string>
+            {
+                ["传输"] = "Modbus RTU over TCP",
+                ["IP"] = "",
+                ["端口"] = "4196",
+                ["从站号"] = "",
+                ["波特率"] = "9600",
+                ["校验"] = "None",
+            },
+            Telemetry =
             [
-                new(CapabilityIds.LiquidTransfer, [new("加入量", 0.01, 50, "mL", 0.001)]),
-                new(CapabilityIds.LiquidAspirate),
-                new(CapabilityIds.LiquidDispense),
-                new(CapabilityIds.LiquidDispense,
-                    [new("加入量", 0.01, 50, "mL", 0.001), new("速率", 0.001, 10, "mL/min", 0.001)],
-                    Note: "低于 0.01 mL/min 时脉动明显，放热滴加要留意"),
-                new(CapabilityIds.FlowSetRate)
-            ]
-        },
-        new()
-        {
-            Id = "generic.solid-dispenser",
-            Vendor = "通用",
-            Model = "固体加样器",
-            Category = InstrumentCategory.Dosing,
-            WidthInMillimeters = 300,
-            DepthInMillimeters = 300,
-            ShapeKey = "Dispenser",
-            // 限值单位是 g，而「加液」动词的加入量是 mL。
-            // 匹配器发现单位对不上会直接判不通过，不会拿 5 g 去和 5 mL 比大小。
-            Capabilities =
-            [
-                new(CapabilityIds.SolidDispense, [new("加入量", 0.001, 5, "g", 0.0005)])
-            ]
-        },
-        new()
-        {
-            Id = "generic.balance",
-            Vendor = "通用",
-            Model = "分析天平",
-            Category = InstrumentCategory.Balance,
-            WidthInMillimeters = 240,
-            DepthInMillimeters = 340,
-            ShapeKey = "Balance",
-            ZoneGroups = [ZoneGroup.Linear("pan", "称量位", 1)],
-            Capabilities =
-            [
-                new(CapabilityIds.SolidWeigh, [new("目标重量", 0.0001, 220, "g", 0.0001)],
-                    ZoneGroupId: "pan")
-            ]
-        },
-        new()
-        {
-            Id = "generic.filtration",
-            Vendor = "通用",
-            Model = "过滤单元",
-            Category = InstrumentCategory.Filtration,
-            WidthInMillimeters = 300,
-            DepthInMillimeters = 280,
-            ShapeKey = "Filter",
-            // 两组位：料从上样位进，滤液进收集位。
-            // 这就是位组做成列表而不是单组的理由——真实设备常常不止一组。
-            ZoneGroups =
-            [
-                ZoneGroup.Linear("feed", "上样位", 4),
-                ZoneGroup.Linear("collect", "收集位", 4)
+                new("flowRate", "流量", "mL/min"),
+                new("totalVolume", "累计体积", "mL"),
+                new("motorCurrent", "电机电流", "A"),
             ],
             Capabilities =
             [
-                new(CapabilityIds.VacuumApply, [new("每次用量", 1, 500, "mL")],
-                    ZoneGroupId: "feed")
-            ]
+                new("liquid.transfer", null, Spec: new Dictionary<string, string>
+                    {
+                        ["通道"] = "1",
+                        ["量程"] = "0.1 – 380 mL/min",
+                        ["精度"] = "±0.5%",
+                    }),
+                new("flow.setRate", [new("流量", 0.1, 380, "mL/min")], Spec: new Dictionary<string, string>
+                    {
+                        ["范围"] = "0.1 – 380 mL/min",
+                    }),
+            ],
         },
         new()
         {
-            Id = "generic.evaporator",
-            Vendor = "通用",
-            Model = "浓缩单元",
-            Category = InstrumentCategory.Evaporation,
-            WidthInMillimeters = 420,
-            DepthInMillimeters = 380,
-            ShapeKey = "Evaporator",
-            ZoneGroups = [ZoneGroup.Linear("flasks", "蒸馏瓶位", 4)],
+            Id = "needle-1",
+            Vendor = "上海霍桐（自研）",
+            Model = "四针头分液单元",
+            Category = InstrumentCategory.Dosing,
+            Group = "液体处理",
+            DriverSource = DriverSources.Native,
+            DriverVersion = "0.9.2",
+            WidthInMillimeters = 438,
+            DepthInMillimeters = 230,
+            ShapeKey = "Dispenser",
+            ConnectionTemplate = new Dictionary<string, string>
+            {
+                ["传输"] = "Modbus TCP",
+                ["IP"] = "",
+                ["端口"] = "502",
+                ["点表"] = "HT-N4-v3.csv",
+            },
+            Telemetry =
+            [
+                new("position", "阀位"),
+                new("needleState", "针头状态"),
+                new("levelSignal", "液位信号"),
+            ],
             Capabilities =
             [
-                new(CapabilityIds.EvaporationConcentrate,
-                    [new("水浴温度", 20, 95, "°C", 1), new("真空度", 1, 1013, "mbar", 1)],
-                    ZoneGroupId: "flasks"),
-                new(CapabilityIds.VacuumApply, ZoneGroupId: "flasks")
-            ]
-        },
-
-        // ==================== 流动 ====================
-        new()
-        {
-            Id = "generic.flow-pump",
-            Vendor = "通用",
-            Model = "输液泵",
-            Category = InstrumentCategory.FlowPump,
-            WidthInMillimeters = 220,
-            DepthInMillimeters = 340,
-            ShapeKey = "Pump",
-            Capabilities =
-            [
-                new(CapabilityIds.FlowSetRate,
-                    [new("流量", 0.01, 25, "mL/min", 0.01), new("起始流量", 0.01, 25, "mL/min", 0.01)])
-            ]
-        },
-        new()
-        {
-            Id = "generic.coil-reactor",
-            Vendor = "通用",
-            Model = "盘管反应器",
-            Category = InstrumentCategory.FlowReactor,
-            WidthInMillimeters = 300,
-            DepthInMillimeters = 300,
-            ShapeKey = "Coil",
-            Capabilities =
-            [
-                new(CapabilityIds.ThermalHold,
-                    [new("温度", -10, 250, "°C", 1)],
-                    Note: "停留时间由盘管体积与总流量决定，不能单独设定")
-            ]
+                new("liquid.transfer", [new("加入量", 0.001, 5, "mL"), new("体积", 0.001, 5, "mL")], Spec: new Dictionary<string, string>
+                    {
+                        ["通道"] = "4",
+                        ["量程"] = "0.001 – 5 mL",
+                        ["精度"] = "±0.5%",
+                        ["液位探测"] = "支持",
+                        ["惰气"] = "支持",
+                    }),
+                new("liquid.aspirate", [new("速率", 1, 60, "mL/min")], Spec: new Dictionary<string, string>
+                    {
+                        ["速度"] = "1 – 60 mL/min",
+                    }),
+                new("liquid.dispense", null, Spec: new Dictionary<string, string>
+                    {
+                        ["空气隔垫"] = "支持",
+                    }),
+                new("liquid.wash", null, Spec: new Dictionary<string, string>
+                    {
+                        ["溶剂"] = "2 路",
+                    }),
+            ],
         },
         new()
         {
-            Id = "generic.bpr",
-            Vendor = "通用",
-            Model = "背压阀",
-            Category = InstrumentCategory.BackPressure,
-            WidthInMillimeters = 140,
-            DepthInMillimeters = 120,
-            ShapeKey = "Valve",
-            Capabilities =
-            [
-                new(CapabilityIds.BackPressure, [new("背压", 1, 100, "bar", 0.1)])
-            ]
-        },
-        new()
-        {
-            Id = "generic.switching-valve",
-            Vendor = "通用",
-            Model = "切换阀",
-            Category = InstrumentCategory.Valve,
-            WidthInMillimeters = 160,
-            DepthInMillimeters = 160,
-            ShapeKey = "Valve",
-            ZoneGroups = [ZoneGroup.Linear("channels", "通道", 6, prefix: "CH")],
-            Capabilities =
-            [
-                new(CapabilityIds.ValveSwitch, ZoneGroupId: "channels")
-            ]
-        },
-
-        // ==================== 共用 ====================
-        new()
-        {
-            Id = "generic.reagent-rack",
-            Vendor = "通用",
-            Model = "试剂料架",
-            Category = InstrumentCategory.Storage,
-            WidthInMillimeters = 480,
-            DepthInMillimeters = 300,
-            ShapeKey = "Rack",
-            ZoneGroups = [ZoneGroup.Grid("vials", "瓶位", 4, 6)],
-            Capabilities =
-            [
-                new(CapabilityIds.StoragePut, ZoneGroupId: "vials"),
-                new(CapabilityIds.StorageGet, ZoneGroupId: "vials"),
-                new(CapabilityIds.StorageInventory, ZoneGroupId: "vials")
-            ]
-        },
-        new()
-        {
-            Id = "generic.hplc",
-            Vendor = "通用",
-            Model = "在线分析",
+            Id = "hplc-1",
+            Vendor = "安捷伦",
+            Model = "液相色谱 1260 Infinity",
             Category = InstrumentCategory.Analytical,
-            WidthInMillimeters = 400,
-            DepthInMillimeters = 520,
+            Group = "分析检测",
+            DriverSource = DriverSources.Sila,
+            DriverVersion = "2.0.9",
+            WidthInMillimeters = 463,
+            DepthInMillimeters = 440,
             ShapeKey = "Analytical",
+            ConnectionTemplate = new Dictionary<string, string>
+            {
+                ["传输"] = "SiLA 2 / gRPC",
+                ["IP"] = "",
+                ["端口"] = "50052",
+                ["TLS"] = "已启用",
+                ["证书"] = "CA 签发",
+            },
+            Telemetry =
+            [
+                new("pressure", "压力", "bar"),
+                new("columnTemp", "柱温", "°C"),
+                new("runState", "运行状态"),
+            ],
             Capabilities =
             [
-                new(CapabilityIds.AnalysisInject, [new("取样体积", 1, 100, "µL", 0.5)]),
-                new(CapabilityIds.AnalysisMeasure)
-            ]
+                new("analysis.inject", [new("取样体积", 0.1, 100, "µL")], Spec: new Dictionary<string, string>
+                    {
+                        ["进样量"] = "0.1 – 100 µL",
+                        ["方法"] = "Suzuki_QC.m",
+                    }),
+                new("analysis.measure", null, Spec: new Dictionary<string, string>
+                    {
+                        ["检测器"] = "DAD",
+                        ["波长"] = "190 – 640 nm",
+                        ["运行时长"] = "12 min",
+                    }),
+            ],
         },
         new()
         {
-            Id = "generic.robot-arm",
-            Vendor = "通用",
-            Model = "机械臂",
-            Category = InstrumentCategory.Robot,
-            WidthInMillimeters = 260,
-            DepthInMillimeters = 260,
-            ShapeKey = "Robot",
-            // 没有任何 SOP 动词要求搬运——搬运是调度器为了满足别的步骤
-            // 自己插进去的，不是化学家会写在 SOP 里的一句话。
-            // 声明在这里，是为了让调度器知道这个工作站有没有搬运手段。
+            Id = "balance-1",
+            Vendor = "梅特勒-托利多",
+            Model = "分析天平 XPR226",
+            Category = InstrumentCategory.Balance,
+            Group = "固体处理",
+            DriverSource = DriverSources.Sila,
+            DriverVersion = "2.1.4",
+            WidthInMillimeters = 463,
+            DepthInMillimeters = 354,
+            ShapeKey = "Balance",
+            ConnectionTemplate = new Dictionary<string, string>
+            {
+                ["传输"] = "SiLA 2 / gRPC",
+                ["IP"] = "",
+                ["端口"] = "50051",
+                ["TLS"] = "已启用",
+            },
+            Telemetry =
+            [
+                new("weight", "重量", "g"),
+                new("stable", "读数稳定"),
+                new("draftShield", "防风罩"),
+            ],
             Capabilities =
             [
-                new(CapabilityIds.TransportMove),
-                new(CapabilityIds.TransportPick),
-                new(CapabilityIds.TransportPlace)
-            ]
+                new("solid.weigh", null, Spec: new Dictionary<string, string>
+                    {
+                        ["量程"] = "0.1 mg – 220 g",
+                        ["可读性"] = "0.01 mg",
+                        ["重复性"] = "±0.015 mg",
+                    }),
+                new("solid.dispense", [new("允差", null, 5, "%")], Spec: new Dictionary<string, string>
+                    {
+                        ["允差"] = "±5%",
+                        ["最多尝试"] = "3 次",
+                        ["防风罩"] = "自动",
+                    }),
+            ],
         },
         new()
         {
-            Id = "generic.liquid-transfer",
-            Vendor = "通用",
-            Model = "移液工位",
-            Category = InstrumentCategory.LiquidTransfer,
-            WidthInMillimeters = 380,
-            DepthInMillimeters = 300,
+            Id = "cryo-1",
+            Vendor = "Huber",
+            Model = "恒温循环 Petite Fleur",
+            Category = InstrumentCategory.Thermal,
+            Group = "温控与搅拌",
+            DriverSource = DriverSources.Flowchem,
+            DriverVersion = "1.0.8",
+            WidthInMillimeters = 463,
+            DepthInMillimeters = 249,
+            ShapeKey = "Thermal",
+            ConnectionTemplate = new Dictionary<string, string>
+            {
+                ["传输"] = "HTTP",
+                ["端点"] = "",
+                ["发现"] = "mDNS 自动",
+                ["轮询"] = "1 s",
+            },
+            Telemetry =
+            [
+                new("internalTemp", "内温", "°C"),
+                new("jacketTemp", "夹套温度", "°C"),
+                new("setpoint", "设定值", "°C"),
+                new("power", "功率", "%"),
+            ],
+            Capabilities =
+            [
+                new("thermal.ramp", [new("目标温度", -40, 200, "°C"), new("温度", -40, 200, "°C"), new("速率", 0.1, 20, "°C/min")], Spec: new Dictionary<string, string>
+                    {
+                        ["范围"] = "−40 – 200 °C",
+                        ["梯度"] = "0.1 – 20 °C/min",
+                        ["介质"] = "导热油",
+                    }),
+                new("thermal.hold", [new("允差", null, 0.1, "°C")], Spec: new Dictionary<string, string>
+                    {
+                        ["带宽"] = "±0.1 °C",
+                        ["稳定判据"] = "60 s",
+                    }),
+                new("thermal.read", null, Spec: new Dictionary<string, string>
+                    {
+                        ["通道"] = "内温 / 夹套",
+                    }),
+                new("thermal.off", null),
+            ],
+        },
+        new()
+        {
+            Id = "ir-1",
+            Vendor = "梅特勒-托利多",
+            Model = "在线红外 ReactIR 702L",
+            Category = InstrumentCategory.Analytical,
+            Group = "分析检测",
+            DriverSource = DriverSources.Flowchem,
+            DriverVersion = "1.0.8",
+            WidthInMillimeters = 463,
+            DepthInMillimeters = 278,
+            ShapeKey = "Analytical",
+            ConnectionTemplate = new Dictionary<string, string>
+            {
+                ["传输"] = "HTTP",
+                ["端点"] = "",
+                ["发现"] = "mDNS 自动",
+                ["轮询"] = "5 s",
+            },
+            Telemetry =
+            [
+                new("spectrum", "谱图"),
+                new("absorbance", "吸光度"),
+            ],
+            Capabilities =
+            [
+                new("analysis.measure", null, Spec: new Dictionary<string, string>
+                    {
+                        ["探头"] = "DiComp ATR",
+                        ["波数"] = "650 – 4000 cm⁻¹",
+                        ["采样"] = "0.2 – 5 min",
+                    }),
+            ],
+        },
+        new()
+        {
+            Id = "capper-1",
+            Vendor = "上海霍桐（自研）",
+            Model = "压盖开盖站",
+            Category = InstrumentCategory.Misc,
+            Group = "工具",
+            DriverSource = DriverSources.Native,
+            DriverVersion = "0.6.1",
+            WidthInMillimeters = 438,
+            DepthInMillimeters = 268,
+            ShapeKey = "Valve",
+            ConnectionTemplate = new Dictionary<string, string>
+            {
+                ["传输"] = "Modbus RTU",
+                ["串口"] = "",
+                ["波特率"] = "19200",
+                ["从站号"] = "",
+                ["校验"] = "Even",
+            },
+            Telemetry =
+            [
+                new("torque", "扭矩", "N·m"),
+                new("capPresent", "有无瓶盖"),
+            ],
+            Capabilities =
+            [
+                new("vessel.cap", null, Spec: new Dictionary<string, string>
+                    {
+                        ["盖型"] = "20 mm 铝盖",
+                        ["扭矩"] = "0.4 – 2.0 N·m",
+                        ["检漏"] = "支持",
+                    }),
+                new("vessel.decap", null),
+            ],
+        },
+        new()
+        {
+            Id = "wash-1",
+            Vendor = "上海霍桐（自研）",
+            Model = "针头清洗站",
+            Category = InstrumentCategory.Dosing,
+            Group = "液体处理",
+            DriverSource = DriverSources.Native,
+            DriverVersion = "0.4.0",
+            WidthInMillimeters = 371,
+            DepthInMillimeters = 249,
             ShapeKey = "Transfer",
-            ZoneGroups = [ZoneGroup.Grid("targets", "目标位", 2, 6)],
+            ConnectionTemplate = new Dictionary<string, string>
+            {
+                ["传输"] = "Modbus RTU",
+                ["串口"] = "",
+                ["从站号"] = "",
+            },
+            Telemetry =
+            [
+                new("solventLevel", "溶剂余量", "%"),
+                new("wasteLevel", "废液液位", "%"),
+            ],
             Capabilities =
             [
-                new(CapabilityIds.LiquidTransfer,
-                    [new("体积", 0.005, 25, "mL", 0.001), new("稀释倍数", 1, 1000)],
-                    ZoneGroupId: "targets"),
-                new(CapabilityIds.LiquidAspirate, ZoneGroupId: "targets"),
-                new(CapabilityIds.LiquidDispense, ZoneGroupId: "targets")
-            ]
-        }
+                new("liquid.wash", null, Spec: new Dictionary<string, string>
+                    {
+                        ["溶剂"] = "丙酮 / 纯水",
+                        ["循环"] = "1 – 9 次",
+                        ["吹干"] = "惰气",
+                    }),
+            ],
+        },
+        new()
+        {
+            Id = "stir-1",
+            Vendor = "IKA",
+            Model = "磁力搅拌器 RCT 5",
+            Category = InstrumentCategory.Thermal,
+            Group = "温控与搅拌",
+            DriverSource = DriverSources.Native,
+            DriverVersion = "1.1.0",
+            WidthInMillimeters = 784,
+            DepthInMillimeters = 259,
+            ShapeKey = "Thermal",
+            ConnectionTemplate = new Dictionary<string, string>
+            {
+                ["传输"] = "Modbus RTU",
+                ["串口"] = "",
+                ["波特率"] = "9600",
+                ["从站号"] = "",
+                ["校验"] = "None",
+            },
+            Telemetry =
+            [
+                new("speed", "转速", "rpm"),
+                new("plateTemp", "加热板温度", "°C"),
+                new("motorTorque", "电机扭矩", "N·m"),
+            ],
+            Capabilities =
+            [
+                new("agitation.start", [new("转速", 50, 1500, "rpm")], Spec: new Dictionary<string, string>
+                    {
+                        ["转速"] = "50 – 1500 rpm",
+                        ["模式"] = "恒速 / 间歇",
+                        ["堵转监测"] = "支持",
+                    }),
+                new("agitation.stop", null),
+                new("agitation.setSpeed", null, Spec: new Dictionary<string, string>
+                    {
+                        ["分辨率"] = "10 rpm",
+                    }),
+                new("thermal.ramp", [new("速率", null, 8, "°C/min")], Spec: new Dictionary<string, string>
+                    {
+                        ["范围"] = "室温 – 310 °C",
+                        ["介质"] = "加热板",
+                        ["梯度"] = "≤ 8 °C/min",
+                    }),
+            ],
+        },
+        new()
+        {
+            Id = "robot-1",
+            Vendor = "Universal Robots",
+            Model = "搬运机械臂 UR3e",
+            Category = InstrumentCategory.Robot,
+            Group = "物料搬运",
+            DriverSource = DriverSources.Native,
+            DriverVersion = "2.3.1",
+            WidthInMillimeters = 438,
+            DepthInMillimeters = 460,
+            ShapeKey = "Robot",
+            ConnectionTemplate = new Dictionary<string, string>
+            {
+                ["传输"] = "Modbus TCP",
+                ["IP"] = "",
+                ["端口"] = "502",
+                ["工具"] = "两指瓶夹 · 8–25 mm",
+            },
+            Telemetry =
+            [
+                new("jointPos", "关节位置"),
+                new("gripperState", "夹爪状态"),
+                new("payload", "负载", "kg"),
+            ],
+            Capabilities =
+            [
+                new("transport.move", null, Spec: new Dictionary<string, string>
+                    {
+                        ["载重"] = "≤ 3 kg",
+                        ["可达"] = "半径 500 mm",
+                        ["重复定位"] = "±0.03 mm",
+                    }),
+                new("transport.pick", null, Spec: new Dictionary<string, string>
+                    {
+                        ["夹持"] = "8 – 25 mm 瓶径",
+                        ["力控"] = "支持",
+                    }),
+                new("transport.place", null),
+            ],
+        },
+        new()
+        {
+            Id = "valve-1",
+            Vendor = "Vici Valco",
+            Model = "六通选择阀 C25",
+            Category = InstrumentCategory.Dosing,
+            Group = "液体处理",
+            DriverSource = DriverSources.Flowchem,
+            DriverVersion = "1.0.8",
+            WidthInMillimeters = 404,
+            DepthInMillimeters = 230,
+            ShapeKey = "Valve",
+            ConnectionTemplate = new Dictionary<string, string>
+            {
+                ["传输"] = "HTTP",
+                ["端点"] = "",
+                ["发现"] = "mDNS 自动",
+                ["轮询"] = "1 s",
+            },
+            Telemetry =
+            [
+                new("position", "阀位"),
+                new("switchCount", "切换次数", "次"),
+            ],
+            Capabilities =
+            [
+                new("valve.switch", null, Spec: new Dictionary<string, string>
+                    {
+                        ["位数"] = "6",
+                        ["切换时间"] = "≤ 0.2 s",
+                        ["耐压"] = "≤ 350 bar",
+                    }),
+            ],
+        },
+        new()
+        {
+            Id = "syringe-1",
+            Vendor = "Hamilton",
+            Model = "注射泵 PSD/4",
+            Category = InstrumentCategory.Dosing,
+            Group = "液体处理",
+            DriverSource = DriverSources.Flowchem,
+            DriverVersion = "1.0.8",
+            WidthInMillimeters = 404,
+            DepthInMillimeters = 249,
+            ShapeKey = "Transfer",
+            ConnectionTemplate = new Dictionary<string, string>
+            {
+                ["传输"] = "HTTP",
+                ["端点"] = "",
+                ["发现"] = "mDNS 自动",
+                ["轮询"] = "1 s",
+            },
+            Telemetry =
+            [
+                new("plungerPos", "柱塞位置"),
+                new("volume", "体积", "mL"),
+                new("valvePos", "阀位"),
+            ],
+            Capabilities =
+            [
+                new("liquid.transfer", null, Spec: new Dictionary<string, string>
+                    {
+                        ["通道"] = "1",
+                        ["量程"] = "1 – 500 µL",
+                        ["精度"] = "±0.5%",
+                        ["分辨率"] = "0.02 µL",
+                    }),
+                new("liquid.aspirate", null, Spec: new Dictionary<string, string>
+                    {
+                        ["速度"] = "0.1 – 60 µL/s",
+                    }),
+                new("liquid.dispense", null, Spec: new Dictionary<string, string>
+                    {
+                        ["空气隔垫"] = "支持",
+                    }),
+            ],
+        },
+        new()
+        {
+            Id = "rotavap-1",
+            Vendor = "Buchi",
+            Model = "旋转蒸发仪 R-300",
+            Category = InstrumentCategory.Evaporation,
+            Group = "后处理",
+            DriverSource = DriverSources.Sila,
+            DriverVersion = "2.0.2",
+            WidthInMillimeters = 463,
+            DepthInMillimeters = 364,
+            ShapeKey = "Evaporator",
+            ConnectionTemplate = new Dictionary<string, string>
+            {
+                ["传输"] = "SiLA 2 / gRPC",
+                ["IP"] = "",
+                ["端口"] = "50053",
+                ["TLS"] = "已启用",
+            },
+            Telemetry =
+            [
+                new("bathTemp", "水浴温度", "°C"),
+                new("rotationSpeed", "转速", "rpm"),
+                new("pressure", "压力", "bar"),
+                new("vaporTemp", "蒸汽温度", "°C"),
+            ],
+            Capabilities =
+            [
+                new("evaporation.concentrate", [new("水浴温度", 20, 95, "°C"), new("转速", 10, 280, "rpm"), new("真空度", 1, 1400, "mbar")], Spec: new Dictionary<string, string>
+                    {
+                        ["水浴"] = "20 – 95 °C",
+                        ["转速"] = "10 – 280 rpm",
+                        ["真空"] = "1 – 1400 mbar",
+                        ["典型时长"] = "15 – 25 min",
+                    }),
+                new("vacuum.apply", null, Spec: new Dictionary<string, string>
+                    {
+                        ["最低"] = "1 mbar",
+                    }),
+            ],
+        },
+        new()
+        {
+            Id = "store-1",
+            Vendor = "上海霍桐（自研）",
+            Model = "样品存储塔（冷藏）",
+            Category = InstrumentCategory.Evaporation,
+            Group = "后处理",
+            DriverSource = DriverSources.Native,
+            DriverVersion = "0.8.0",
+            WidthInMillimeters = 463,
+            DepthInMillimeters = 460,
+            ShapeKey = "Rack",
+            ConnectionTemplate = new Dictionary<string, string>
+            {
+                ["传输"] = "Modbus TCP",
+                ["IP"] = "",
+                ["端口"] = "502",
+                ["点表"] = "HT-STORE-v2.csv",
+            },
+            Telemetry =
+            [
+                new("occupancy", "货位占用", "%"),
+                new("chamberTemp", "仓温", "°C"),
+                new("doorState", "门状态"),
+            ],
+            Capabilities =
+            [
+                new("storage.put", null, Spec: new Dictionary<string, string>
+                    {
+                        ["货位"] = "240",
+                        ["温区"] = "4 °C ± 1",
+                        ["载具"] = "20 mm 样品瓶",
+                    }),
+                new("storage.get", null, Spec: new Dictionary<string, string>
+                    {
+                        ["取件时间"] = "≤ 12 s",
+                    }),
+                new("storage.inventory", null, Spec: new Dictionary<string, string>
+                    {
+                        ["条码"] = "2D 码识别",
+                    }),
+            ],
+        },
+        new()
+        {
+            Id = "spe-1",
+            Vendor = "上海霍桐（自研）",
+            Model = "固相萃取站",
+            Category = InstrumentCategory.Misc,
+            Group = "工具",
+            DriverSource = DriverSources.Native,
+            DriverVersion = "0.5.3",
+            WidthInMillimeters = 463,
+            DepthInMillimeters = 287,
+            ShapeKey = "Filter",
+            ConnectionTemplate = new Dictionary<string, string>
+            {
+                ["传输"] = "Modbus RTU",
+                ["串口"] = "",
+                ["从站号"] = "",
+            },
+            Telemetry =
+            [
+                new("vacuum", "真空度", "mbar"),
+                new("position", "阀位"),
+            ],
+            Capabilities =
+            [
+                new("vacuum.apply", null, Spec: new Dictionary<string, string>
+                    {
+                        ["真空度"] = "−0.9 – 0 bar",
+                        ["柱位"] = "3",
+                    }),
+            ],
+        },
+        new()
+        {
+            Id = "reactor-a",
+            Vendor = "上海霍桐",
+            Model = "反应块 A（8 位）",
+            Category = InstrumentCategory.Reactor,
+            Group = "器皿",
+            WidthInMillimeters = 784,
+            DepthInMillimeters = 756,
+            ShapeKey = "Reactor",
+            ZoneGroups = [ZoneGroup.Linear("positions", "反应位", 8)],
+            Specification = new Dictionary<string, string>
+            {
+                ["型号"] = "HT-PR8 / 20 mL",
+                ["位数"] = "8",
+                ["耐压"] = "20 bar",
+                ["耐温"] = "200 °C",
+            },
+        },
+        new()
+        {
+            Id = "rack-r",
+            Vendor = "上海霍桐",
+            Model = "试剂架（4 位）",
+            Category = InstrumentCategory.Reactor,
+            Group = "器皿",
+            WidthInMillimeters = 404,
+            DepthInMillimeters = 345,
+            ShapeKey = "Rack",
+            ZoneGroups = [ZoneGroup.Linear("slots", "试剂位", 4)],
+            Specification = new Dictionary<string, string>
+            {
+                ["容量"] = "4 × 500 mL",
+                ["条码"] = "已启用",
+            },
+        },
+        new()
+        {
+            Id = "rack-v",
+            Vendor = "上海霍桐",
+            Model = "样品架 4×6",
+            Category = InstrumentCategory.Reactor,
+            Group = "器皿",
+            WidthInMillimeters = 404,
+            DepthInMillimeters = 345,
+            ShapeKey = "Rack",
+            ZoneGroups = [ZoneGroup.Grid("wells", "样品位", 4, 6)],
+            Specification = new Dictionary<string, string>
+            {
+                ["容量"] = "24 × 8 mL",
+                ["盖型"] = "20 mm",
+            },
+        },
+        new()
+        {
+            Id = "rack-spe",
+            Vendor = "上海霍桐",
+            Model = "SPE 柱架（3 位）",
+            Category = InstrumentCategory.Reactor,
+            Group = "器皿",
+            WidthInMillimeters = 438,
+            DepthInMillimeters = 211,
+            ShapeKey = "Rack",
+            ZoneGroups = [ZoneGroup.Linear("columns", "柱位", 3)],
+            Specification = new Dictionary<string, string>
+            {
+                ["柱位"] = "3",
+                ["收集"] = "24 孔",
+            },
+        },
+
     ];
 
     public Task<IReadOnlyList<InstrumentDefinition>> GetAllAsync(CancellationToken ct = default)
