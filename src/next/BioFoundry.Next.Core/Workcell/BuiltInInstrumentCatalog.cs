@@ -26,9 +26,18 @@ namespace BioFoundry.Next.Core.Workcell;
 ///    不跟型号走——同一款泵摆两台，型号一样而串口不同。
 ///    模板里留着键、空着值，属性面板据此知道这一路驱动要填哪几项。
 ///
-/// 占地尺寸按原型台面换算：712 px = 3000 mm，376 px = 1800 mm。
-/// <see cref="InstrumentDefinition.DimensionsVerified"/> 一律为 false——
-/// 台面布局的意义全在尺寸真实上，估的数字必须说出来是估的。
+/// <b>占地尺寸是按设备类别估的，一律 <c>DimensionsVerified = false</c>。</b>
+///
+/// 第一版是拿原型台面上那些方块的像素尺寸按 712 px = 3000 mm 换算出来的，
+/// <b>那是错的</b>：原型画的是带图标和名字的卡片，尺寸是为了看得清，
+/// 不是这台设备真占多少地方。换算出来的数普遍偏大两到三倍——
+/// 一台 IKA RCT 5 磁力搅拌器算成了 784 × 259 mm，而它实际约 160 × 270。
+/// 台面上画出来就是一个横跨三台设备的大框，一眼就不对。
+///
+/// 现在这一版按设备类别给常规台面尺寸（台式蠕动泵、分析天平含防风罩、
+/// 小型制冷循环器、旋蒸含水浴……）。<b>仍然是估的</b>，
+/// 判断"摆不摆得下""机械臂够不够得着"之前必须换成厂商规格上的数。
+/// 台面检查会把这件事汇总报一句。
 /// </remarks>
 public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
 {
@@ -43,8 +52,8 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             Group = "液体处理",
             DriverSource = DriverSources.Native,
             DriverVersion = "1.2.0",
-            WidthInMillimeters = 371,
-            DepthInMillimeters = 249,
+            WidthInMillimeters = 230,
+            DepthInMillimeters = 170,
             ShapeKey = "Pump",
             ConnectionTemplate = new Dictionary<string, string>
             {
@@ -84,8 +93,8 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             Group = "液体处理",
             DriverSource = DriverSources.Native,
             DriverVersion = "0.9.2",
-            WidthInMillimeters = 438,
-            DepthInMillimeters = 230,
+            WidthInMillimeters = 300,
+            DepthInMillimeters = 250,
             ShapeKey = "Dispenser",
             ConnectionTemplate = new Dictionary<string, string>
             {
@@ -133,7 +142,7 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             Group = "分析检测",
             DriverSource = DriverSources.Sila,
             DriverVersion = "2.0.9",
-            WidthInMillimeters = 463,
+            WidthInMillimeters = 350,
             DepthInMillimeters = 440,
             ShapeKey = "Analytical",
             ConnectionTemplate = new Dictionary<string, string>
@@ -174,8 +183,8 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             Group = "固体处理",
             DriverSource = DriverSources.Sila,
             DriverVersion = "2.1.4",
-            WidthInMillimeters = 463,
-            DepthInMillimeters = 354,
+            WidthInMillimeters = 265,
+            DepthInMillimeters = 480,
             ShapeKey = "Balance",
             ConnectionTemplate = new Dictionary<string, string>
             {
@@ -215,8 +224,8 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             Group = "温控与搅拌",
             DriverSource = DriverSources.Flowchem,
             DriverVersion = "1.0.8",
-            WidthInMillimeters = 463,
-            DepthInMillimeters = 249,
+            WidthInMillimeters = 230,
+            DepthInMillimeters = 420,
             ShapeKey = "Thermal",
             ConnectionTemplate = new Dictionary<string, string>
             {
@@ -261,8 +270,8 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             Group = "分析检测",
             DriverSource = DriverSources.Flowchem,
             DriverVersion = "1.0.8",
-            WidthInMillimeters = 463,
-            DepthInMillimeters = 278,
+            WidthInMillimeters = 300,
+            DepthInMillimeters = 400,
             ShapeKey = "Analytical",
             ConnectionTemplate = new Dictionary<string, string>
             {
@@ -295,8 +304,8 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             Group = "工具",
             DriverSource = DriverSources.Native,
             DriverVersion = "0.6.1",
-            WidthInMillimeters = 438,
-            DepthInMillimeters = 268,
+            WidthInMillimeters = 250,
+            DepthInMillimeters = 250,
             ShapeKey = "Valve",
             ConnectionTemplate = new Dictionary<string, string>
             {
@@ -331,8 +340,8 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             Group = "液体处理",
             DriverSource = DriverSources.Native,
             DriverVersion = "0.4.0",
-            WidthInMillimeters = 371,
-            DepthInMillimeters = 249,
+            WidthInMillimeters = 200,
+            DepthInMillimeters = 200,
             ShapeKey = "Transfer",
             ConnectionTemplate = new Dictionary<string, string>
             {
@@ -364,8 +373,8 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             Group = "温控与搅拌",
             DriverSource = DriverSources.Native,
             DriverVersion = "1.1.0",
-            WidthInMillimeters = 784,
-            DepthInMillimeters = 259,
+            WidthInMillimeters = 160,
+            DepthInMillimeters = 270,
             ShapeKey = "Thermal",
             ConnectionTemplate = new Dictionary<string, string>
             {
@@ -411,8 +420,8 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             Group = "物料搬运",
             DriverSource = DriverSources.Native,
             DriverVersion = "2.3.1",
-            WidthInMillimeters = 438,
-            DepthInMillimeters = 460,
+            WidthInMillimeters = 250,
+            DepthInMillimeters = 250,
             ShapeKey = "Robot",
             ConnectionTemplate = new Dictionary<string, string>
             {
@@ -452,8 +461,8 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             Group = "液体处理",
             DriverSource = DriverSources.Flowchem,
             DriverVersion = "1.0.8",
-            WidthInMillimeters = 404,
-            DepthInMillimeters = 230,
+            WidthInMillimeters = 110,
+            DepthInMillimeters = 150,
             ShapeKey = "Valve",
             ConnectionTemplate = new Dictionary<string, string>
             {
@@ -486,8 +495,8 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             Group = "液体处理",
             DriverSource = DriverSources.Flowchem,
             DriverVersion = "1.0.8",
-            WidthInMillimeters = 404,
-            DepthInMillimeters = 249,
+            WidthInMillimeters = 110,
+            DepthInMillimeters = 210,
             ShapeKey = "Transfer",
             ConnectionTemplate = new Dictionary<string, string>
             {
@@ -530,8 +539,8 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             Group = "后处理",
             DriverSource = DriverSources.Sila,
             DriverVersion = "2.0.2",
-            WidthInMillimeters = 463,
-            DepthInMillimeters = 364,
+            WidthInMillimeters = 600,
+            DepthInMillimeters = 450,
             ShapeKey = "Evaporator",
             ConnectionTemplate = new Dictionary<string, string>
             {
@@ -571,8 +580,8 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             Group = "后处理",
             DriverSource = DriverSources.Native,
             DriverVersion = "0.8.0",
-            WidthInMillimeters = 463,
-            DepthInMillimeters = 460,
+            WidthInMillimeters = 600,
+            DepthInMillimeters = 600,
             ShapeKey = "Rack",
             ConnectionTemplate = new Dictionary<string, string>
             {
@@ -614,8 +623,8 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             Group = "工具",
             DriverSource = DriverSources.Native,
             DriverVersion = "0.5.3",
-            WidthInMillimeters = 463,
-            DepthInMillimeters = 287,
+            WidthInMillimeters = 400,
+            DepthInMillimeters = 300,
             ShapeKey = "Filter",
             ConnectionTemplate = new Dictionary<string, string>
             {
@@ -644,8 +653,8 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             Model = "反应块 A（8 位）",
             Category = InstrumentCategory.Reactor,
             Group = "器皿",
-            WidthInMillimeters = 784,
-            DepthInMillimeters = 756,
+            WidthInMillimeters = 300,
+            DepthInMillimeters = 200,
             ShapeKey = "Reactor",
             ZoneGroups = [ZoneGroup.Linear("positions", "反应位", 8)],
             Specification = new Dictionary<string, string>
@@ -663,8 +672,8 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             Model = "试剂架（4 位）",
             Category = InstrumentCategory.Reactor,
             Group = "器皿",
-            WidthInMillimeters = 404,
-            DepthInMillimeters = 345,
+            WidthInMillimeters = 250,
+            DepthInMillimeters = 130,
             ShapeKey = "Rack",
             ZoneGroups = [ZoneGroup.Linear("slots", "试剂位", 4)],
             Specification = new Dictionary<string, string>
@@ -680,8 +689,8 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             Model = "样品架 4×6",
             Category = InstrumentCategory.Reactor,
             Group = "器皿",
-            WidthInMillimeters = 404,
-            DepthInMillimeters = 345,
+            WidthInMillimeters = 128,
+            DepthInMillimeters = 86,
             ShapeKey = "Rack",
             ZoneGroups = [ZoneGroup.Grid("wells", "样品位", 4, 6)],
             Specification = new Dictionary<string, string>
@@ -697,8 +706,8 @@ public sealed class BuiltInInstrumentCatalog : IInstrumentCatalog
             Model = "SPE 柱架（3 位）",
             Category = InstrumentCategory.Reactor,
             Group = "器皿",
-            WidthInMillimeters = 438,
-            DepthInMillimeters = 211,
+            WidthInMillimeters = 150,
+            DepthInMillimeters = 80,
             ShapeKey = "Rack",
             ZoneGroups = [ZoneGroup.Linear("columns", "柱位", 3)],
             Specification = new Dictionary<string, string>

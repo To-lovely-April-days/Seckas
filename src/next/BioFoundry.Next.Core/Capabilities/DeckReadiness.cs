@@ -191,6 +191,27 @@ public static class DeckReadiness
                     + "这一条不挡编辑方法，但挡不住的正是半夜才发现");
         }
 
+        // 占地尺寸没核实过的，<b>汇总报一条，不逐台报</b>。
+        // 内置目录里现在一台都没核实过，逐台报就是十九条一模一样的话——
+        // 而那正是让人学会跳过整个列表的做法。
+        //
+        // 这一条不能不报：台面布局的全部意义就在尺寸真实上，
+        // "摆得下"和"机械臂够得着"都是拿这两个数算的。属性面板上
+        // 单台选中时也有一条同样的提醒，两处说的是同一件事。
+        var unverified = entries
+            .Where(e => !e.Definition.DimensionsVerified)
+            .Select(Name)
+            .ToList();
+
+        if (unverified.Count > 0)
+        {
+            yield return new DeckFinding(
+                IssueSeverity.Warning,
+                $"{unverified.Count} 台设备的占地尺寸是估算值：{Join(unverified)}",
+                "内置目录里的尺寸按设备类别估的，没按厂商规格核实。"
+                    + "判断摆不摆得下、机械臂够不够得着之前，先照说明书把这两个数改过来");
+        }
+
         // 名字不承担标识职责（引用一律走 Id），所以重名不会让程序出错。
         // 但排程表、运行日志、报警短信上出现两个「反应器」，人是分不出的。
         // 只看真正填了的实例名。<see cref="Name"/> 在名字为空时会回落到型号名，
