@@ -1,4 +1,5 @@
 using System.Globalization;
+using BioFoundry.Next.Core.Conditions;
 using BioFoundry.Next.Core.Diagnostics;
 using BioFoundry.Next.Core.Processes;
 using BioFoundry.Next.Core.Values;
@@ -229,6 +230,7 @@ public static class RecipeValidator
             CheckDurations(step, operation, issues);
             CheckMalformed(step, issues);
             CheckChoices(step, operation, issues);
+            CheckConditions(step, operation, issues);
             CheckBlock(recipe, step, operation, issues);
             CheckExpandable(step, operation, issues);
         }
@@ -350,6 +352,108 @@ public static class RecipeValidator
                     $"改成：{string.Join(" / ", choices)}",
                     null, step.Id));
             }
+        }
+    }
+
+    private static readonly IQuantityCatalog Quantities = new BuiltInQuantityCatalog();
+
+    /// <summary>
+    /// 判据。
+    /// </summary>
+    /// <remarks>
+    /// <b>拆不开不算错。</b>方法可能来自装了别的驱动的机器，
+    /// 那边的条件我们未必认识——只提示"本机看不懂"，不拦、更不改写。
+    /// 改写用户看不懂的东西，比看不懂本身糟得多。
+    ///
+    /// 拆得开的，就把自由文本框做不到的那几件事做掉：
+    /// 量在不在目录里、值是不是数、区间的两头有没有写反。
+    /// "台面上有没有设备能报这个量"不在这一层——配方不知道台面，
+    /// 那是运行前检查的事，和位号真伪同一个道理。
+    /// </remarks>
+    private static void CheckConditions(
+        RecipeStep step, ProcessOperation operation, List<RecipeIssue> issues)
+    {
+        foreach (var parameter in operation.Parameters)
+        {
+            if (parameter.Kind != ValueKind.Condition
+                || !parameter.AppliesTo(step.Arguments)
+                || !step.Arguments.TryGetValue(parameter.Key, out var text)
+                || string.IsNullOrWhiteSpace(text))
+            {
+                continue;
+            }
+
+            if (!ConditionText.TryParse(text, out var condition))
+            {
+                issues.Add(new RecipeIssue(
+                    IssueSeverity.Warning,
+                    $"步骤「{Label(step, operation)}」的判据「{text}」本机看不懂",
+                    "在条件编辑器里重新挑一遍量和比较方式。"
+                        + "这份方法如果来自装了别的驱动的机器，原样留着交给驱动也行",
+                    null, step.Id));
+                continue;
+            }
+
+            foreach (var term in condition.Terms)
+            {
+                CheckTerm(step, operation, term, issues);
+            }
+        }
+    }
+
+    private static void CheckTerm(
+        RecipeStep step, ProcessOperation operation, ConditionTerm term, List<RecipeIssue> issues)
+    {
+        var quantity = Quantities.FindByName(term.QuantityName);
+
+        if (quantity is null)
+        {
+            issues.Add(new RecipeIssue(
+                IssueSeverity.Error,
+                $"判据里的「{term.QuantityName}」不是本机认识的量",
+                "从量目录里挑一个。目录里没有的量，要等对应驱动接进来才报得出",
+                null, step.Id));
+            return;
+        }
+
+        // 值可以是变量——那要到展开批次时才知道取什么，这一层不追。
+        foreach (var value in new[] { term.Value, term.SecondValue })
+        {
+            if (string.IsNullOrWhiteSpace(value)
+                || new ValueTemplate(value).References.Count > 0
+                || quantity.Kind != ValueKind.Number)
+            {
+                continue;
+            }
+
+            if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out _))
+            {
+                issues.Add(new RecipeIssue(
+                    IssueSeverity.Error,
+                    $"判据里「{quantity.DisplayName}」比的是「{value}」，那不是一个数",
+                    quantity.Unit is { } unit
+                        ? $"填一个数（单位 {unit}），或者引用一个数值变量"
+                        : "填一个数，或者引用一个数值变量",
+                    null, step.Id));
+            }
+        }
+
+        if (!term.NeedsSecondValue)
+        {
+            return;
+        }
+
+        // 区间写反了在界面上一点也看不出来，而它永远不成立——
+        // 一条永远不成立的判据会让整段流程静悄悄地从不执行。
+        if (double.TryParse(term.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var low)
+            && double.TryParse(term.SecondValue, NumberStyles.Float, CultureInfo.InvariantCulture, out var high)
+            && low > high)
+        {
+            issues.Add(new RecipeIssue(
+                IssueSeverity.Error,
+                $"判据里「{quantity.DisplayName}」的区间写反了：{term.Value} ~ {term.SecondValue}",
+                "小的写前面。这样写的区间永远不成立，那一段会静悄悄地从不执行",
+                null, step.Id));
         }
     }
 

@@ -54,7 +54,20 @@ public enum ValueKind
     /// 有哪些位子。位号真伪由 <c>ReadinessValidator</c> 在展开成流程之后、
     /// 对着具体台面查——那才是唯一知道答案的地方。
     /// </remarks>
-    Zone
+    Zone,
+
+    /// <summary>
+    /// 判据。「内温 ≤ 25 且 压力 ≤ 1.2」这种。
+    /// </summary>
+    /// <remarks>
+    /// 存的文字形式就是给人读的那句话，结构由
+    /// <c>Conditions.ConditionText</c> 来回翻译。
+    ///
+    /// <b>单列一个类型，是为了把自由文本框换掉。</b>条件当文本存的时候，
+    /// 软件查不了单位、查不了台面上有没有设备能报这个量、参数列里也只能
+    /// 原样把那句话印出来——而这三件事正是让客户的工程师敢自己改条件的前提。
+    /// </remarks>
+    Condition
 }
 
 public static class ValueKindExtensions
@@ -92,6 +105,7 @@ public static class ValueKindExtensions
         ValueKind.Boolean => "是否",
         ValueKind.Material => "物料",
         ValueKind.Zone => "位号",
+        ValueKind.Condition => "判据",
         _ => kind.ToString()
     };
 }

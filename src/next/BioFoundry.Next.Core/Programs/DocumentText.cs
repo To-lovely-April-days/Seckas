@@ -74,6 +74,7 @@ internal static class DocumentText
         ValueKind.Boolean => "Boolean",
         ValueKind.Material => "Material",
         ValueKind.Zone => "Zone",
+        ValueKind.Condition => "Condition",
         _ => "Text"
     };
 
@@ -85,6 +86,7 @@ internal static class DocumentText
         "Boolean" => ValueKind.Boolean,
         "Material" => ValueKind.Material,
         "Zone" => ValueKind.Zone,
+        "Condition" => ValueKind.Condition,
         _ => ValueKind.Text
     };
 

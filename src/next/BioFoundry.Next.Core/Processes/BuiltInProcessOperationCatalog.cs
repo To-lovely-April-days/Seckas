@@ -410,8 +410,8 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             Shape = OperationShape.Hold,
             Parameters =
             [
-                new("条件", "等什么", ValueKind.Text, IsRequired: true,
-                    Note: "例如「转化率 ≥ 95%」「内温 ≤ 25 °C」。目前由驱动解释，没有表达式求值器"),
+                new("条件", "等什么", ValueKind.Condition, IsRequired: true,
+                    Note: "从量目录里挑量，比如「转化率 ≥ 95」「内温 ≤ 25」。可以用「且」「或」连几项"),
                 new("超时", "最多等多久", ValueKind.Duration, Unit: "min",
                     Note: "留空表示无限等待。黑灯运行里无限等待等于这条工序永远占着设备"),
                 new("超时处置", "超时处置", ValueKind.Choice,
@@ -446,8 +446,8 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             DefaultTolerance = TimingTolerance.Flexible,
             Parameters =
             [
-                new("条件", "什么条件", ValueKind.Text, IsRequired: true,
-                    Note: "例如「转化率 < 95%」。写不出条件的分支，多半是还没想清楚判据"),
+                new("条件", "什么条件", ValueKind.Condition, IsRequired: true,
+                    Note: "写不出条件的分支，多半是还没想清楚判据"),
                 // 只能跳同一层的标记。跨块跳转在步骤树上没有定义——
                 // 跳进一个循环体的中间，那一轮算第几轮？跳出去之后循环还算不算在跑？
                 // 这两个问题没有答案，所以不允许，由校验器拦住。
@@ -490,11 +490,10 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
                     DefaultValue: "3",
                     OnlyWhenKey: "方式", OnlyWhenValues: [RepeatModes.FixedCount]),
 
-                new("条件", "继续的条件", ValueKind.Text, IsRequired: true,
+                new("条件", "继续的条件", ValueKind.Condition, IsRequired: true,
                     OnlyWhenKey: "方式",
                     OnlyWhenValues: [RepeatModes.CheckFirst, RepeatModes.CheckAfter],
-                    Note: "成立就再来一轮。例如「滤液 pH < 8」「内温 > 30 °C」。"
-                        + "目前由驱动解释，没有表达式求值器"),
+                    Note: "成立就再来一轮。例如「pH ≤ 8」「内温 ≥ 30」"),
 
                 new("位号组", "位号组", ValueKind.Zone, IsRequired: true,
                     OnlyWhenKey: "方式", OnlyWhenValues: [RepeatModes.EachZone],
@@ -534,9 +533,9 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             IsContainer = true,
             Parameters =
             [
-                new("条件", "条件", ValueKind.Text, IsRequired: true,
-                    Note: "例如「转化率 ≥ 95%」「滤液 pH ≥ 7」。"
-                        + "目前由驱动解释，没有表达式求值器"),
+                new("条件", "条件", ValueKind.Condition, IsRequired: true,
+                    Note: "从量目录里挑量。可以用「且」「或」连几项，不支持括号——"
+                        + "更复杂的判据用嵌套的条件分支表达，反而看得更清楚"),
                 new("否则", "否则", ValueKind.Choice, IsRequired: true,
                     DefaultValue: BranchModes.Skip,
                     Choices: [BranchModes.Skip, BranchModes.OtherArm],

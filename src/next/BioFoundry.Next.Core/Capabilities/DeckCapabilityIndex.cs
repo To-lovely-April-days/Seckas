@@ -114,6 +114,15 @@ public sealed class DeckCapabilityIndex
                 CapabilityMatcher.Evaluate(operation, arguments, p.Definition)))
             .ToList();
 
+    /// <summary>台面上有没有任何一台设备声明了这个能力。</summary>
+    /// <remarks>
+    /// 只问有没有，不问限值。判据里的量只需要"有人报得出"，
+    /// 而限值是针对某一步的具体取值的——两件事不能混。
+    /// </remarks>
+    public bool Supports(string capabilityId)
+        => _placed.Any(p => p.Definition.Capabilities.Any(
+            c => string.Equals(c.CapabilityId, capabilityId, StringComparison.Ordinal)));
+
     /// <summary>能承担这一步的设备。</summary>
     public IReadOnlyList<InstrumentCandidate> Usable(
         ProcessOperation operation, IReadOnlyDictionary<string, string> arguments)

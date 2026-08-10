@@ -1,3 +1,4 @@
+using BioFoundry.Next.Core.Conditions;
 using BioFoundry.Next.Core.Diagnostics;
 using BioFoundry.Next.Core.Processes;
 using BioFoundry.Next.Core.Values;
@@ -158,6 +159,11 @@ public static class ReadinessValidator
             return;
         }
 
+        // <b>判据要在这条早退之前查。</b>带条件的恰恰是「等待条件」「条件分支」
+        // 「重复」这些不绑定硬件的指令——它们自己不用设备，但它们判的那个量要用。
+        // 放到下面去，这条检查永远不会执行。
+        CheckConditionArguments(sequence, step, operation, index, issues);
+
         if (operation.RequiredCapability is null)
         {
             // 不绑定硬件的流程控制步骤，没有可派的设备，也就无所谓派不派得出去。
@@ -244,6 +250,59 @@ public static class ReadinessValidator
                     ? mismatch.Remedy + "。也可以取消固定指派，让调度器自己挑一台"
                     : mismatch.Remedy,
                 sequence.Id, step.Id));
+        }
+    }
+
+    private static readonly IQuantityCatalog Quantities = new BuiltInQuantityCatalog();
+
+    /// <summary>
+    /// 判据里用到的量，台面上得有设备报得出来。
+    /// </summary>
+    /// <remarks>
+    /// <b>这一条是把条件从自由文本换成结构化之后才做得到的。</b>
+    /// 「等到内温 ≤ 25」在一个没有温控的台面上是永远等不到的——
+    /// 而黑灯运行里"永远等不到"的表现，就是那台设备被占到第二天早上。
+    /// 条件当文本存的时候，软件根本不知道这句话里提到了温度。
+    ///
+    /// 累计量（已用时长、已重复轮数）不需要任何设备，跳过。
+    /// 分析量额外提醒一句：光台面上有分析仪不够，判它之前还得真跑过一步分析。
+    /// </remarks>
+    private static void CheckConditionArguments(
+        ProcessSequence sequence,
+        ProcessStep step,
+        ProcessOperation operation,
+        DeckCapabilityIndex index,
+        List<ReadinessIssue> issues)
+    {
+        foreach (var parameter in operation.Parameters.Where(p => p.Kind == ValueKind.Condition))
+        {
+            if (!step.Arguments.TryGetValue(parameter.Key, out var text)
+                || string.IsNullOrWhiteSpace(text)
+                || !ConditionText.TryParse(text, out var condition))
+            {
+                continue;
+            }
+
+            foreach (var term in condition.Terms)
+            {
+                if (Quantities.FindByName(term.QuantityName) is not { } quantity
+                    || quantity.RequiredCapability is not { } capability
+                    || index.Supports(capability))
+                {
+                    continue;
+                }
+
+                issues.Add(new ReadinessIssue(
+                    IssueSeverity.Error,
+                    $"「{sequence.Name}」的「{step.DisplayName}」要判「{quantity.DisplayName}」，"
+                        + "但台面上没有设备报得出这个量",
+                    quantity.Source == QuantitySource.Analysis
+                        ? $"这个量靠分析得到（能力 {capability}）。台面上加一台，"
+                            + "并且在判它之前先跑一步分析"
+                        : $"台面上加一台带「{capability}」能力的设备，或者换一个判据。"
+                            + "在这个台面上，这条判据永远等不到",
+                    sequence.Id, step.Id));
+            }
         }
     }
 
