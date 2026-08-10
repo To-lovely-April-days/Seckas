@@ -440,13 +440,17 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             DisplayName = "条件跳转",
             Category = InstrumentCategory.Misc,
             RequiredCapability = null,
-            Description = "条件满足时跳到某个标记，否则往下走",
+            Description = "条件满足时跳到同一层的某个标记。"
+                + "往前多做几步用「条件分支」，反复做用「重复」，这条只留给不规则的回跳",
             Shape = OperationShape.Discrete,
             DefaultTolerance = TimingTolerance.Flexible,
             Parameters =
             [
                 new("条件", "什么条件", ValueKind.Text, IsRequired: true,
                     Note: "例如「转化率 < 95%」。写不出条件的分支，多半是还没想清楚判据"),
+                // 只能跳同一层的标记。跨块跳转在步骤树上没有定义——
+                // 跳进一个循环体的中间，那一轮算第几轮？跳出去之后循环还算不算在跑？
+                // 这两个问题没有答案，所以不允许，由校验器拦住。
                 new("目标标记", "跳到哪个标记", ValueKind.Text, IsRequired: true),
                 new("最多跳几次", "最多跳几次", ValueKind.Number, Unit: "次", DefaultValue: "10",
                     Note: "回跳必须有上限。条件永远不满足时，没有上限就是死循环——"
@@ -509,6 +513,75 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
                     Note: "按条件循环必须有上限。条件永远不满足时没有上限就是死循环——"
                         + "黑灯运行里那台设备会一直被占着，直到第二天早上有人发现。"
                         + "调度器也按这个上限预留资源")
+            ]
+        },
+        // 条件分支。<b>和「重复」是同一笔账</b>：以前只能写成
+        // 标记 + 条件跳转，读的人得自己找那个标记在哪、中间夹了哪些步骤。
+        // 装成块之后，"条件成立时多做这几步"是看得见的一段。
+        //
+        // 「否则」那一支用块里的一条分隔指令表达，不给步骤树加第二个孩子列表——
+        // 加第二个列表意味着遍历、改名、算哈希、存盘、拖放每一处都要多考虑一种形状，
+        // 而这五处里漏掉任何一处都是安静的错。一条分隔线换来的复杂度低得多。
+        new()
+        {
+            Id = "logic.branch",
+            DisplayName = "条件分支",
+            Category = InstrumentCategory.Misc,
+            RequiredCapability = null,
+            Description = "条件成立时执行块里的步骤",
+            Shape = OperationShape.Discrete,
+            DefaultTolerance = TimingTolerance.Flexible,
+            IsContainer = true,
+            Parameters =
+            [
+                new("条件", "条件", ValueKind.Text, IsRequired: true,
+                    Note: "例如「转化率 ≥ 95%」「滤液 pH ≥ 7」。"
+                        + "目前由驱动解释，没有表达式求值器"),
+                new("否则", "否则", ValueKind.Choice, IsRequired: true,
+                    DefaultValue: BranchModes.Skip,
+                    Choices: [BranchModes.Skip, BranchModes.OtherArm],
+                    Note: "选「走另一支」之后，在块里插一条「否则」把两支分开")
+            ]
+        },
+        new()
+        {
+            Id = "logic.otherwise",
+            DisplayName = "否则",
+            Category = InstrumentCategory.Misc,
+            RequiredCapability = null,
+            Description = "条件分支里的分隔线：它上面是成立时走的，下面是不成立时走的",
+            Shape = OperationShape.Discrete,
+            DefaultTolerance = TimingTolerance.Flexible,
+            Parameters = []
+        },
+
+        // 失败保护。<b>这一条是黑灯实验室特有的。</b>
+        // 白天有人守着，一步失败了喊一声就行；夜里没人，失败之后那台设备
+        // 保持在什么状态、要不要重试、谁会知道，全得提前写下来。
+        // 现在这些只能靠动词自带的 RequiresSafeStateOnFault，那是全局一刀切，
+        // 表达不了"这一段特别危险，失败就立刻切热泄压"。
+        new()
+        {
+            Id = "logic.guard",
+            DisplayName = "失败保护",
+            Category = InstrumentCategory.Misc,
+            RequiredCapability = null,
+            Description = "块里的步骤出错时，按这里写的办法处置",
+            Shape = OperationShape.Discrete,
+            DefaultTolerance = TimingTolerance.Critical,
+            RequiresSafeStateOnFault = true,
+            IsContainer = true,
+            Parameters =
+            [
+                new("出错时", "出错时", ValueKind.Choice, IsRequired: true,
+                    DefaultValue: "进入安全态并中断",
+                    Choices: ["进入安全态并中断", "报警并中断", "记录后继续"],
+                    Note: "「记录后继续」要想清楚：后面的步骤会在一个失败过的体系上继续做"),
+                new("重试次数", "重试次数", ValueKind.Number, Unit: "次", DefaultValue: "0",
+                    Note: "只对可重复的步骤有意义。加料、称量重试一次就多加了一份料——"
+                        + "这类步骤的重试次数必须是 0"),
+                new("重试前等待", "重试前等待", ValueKind.Duration, Unit: "min",
+                    Note: "给设备一点恢复时间。留空表示立刻重试")
             ]
         },
         new()

@@ -125,13 +125,25 @@ public static class BatchMaterializer
 
         template.Arguments.TryGetValue(RepeatModes.Keys.Mode, out var mode);
 
-        if (!string.Equals(mode, RepeatModes.FixedCount, StringComparison.Ordinal))
+        // 展不开的块一律报错，绝不"当普通一步处理"。
+        // 当普通一步处理会把块里的内容原样摊平——一个本该按条件跳过的分支
+        // 变成了无条件执行，一段本该出错才走的处置变成了每次都走，
+        // 而生成出来的流程看起来完全正常。
+        if (!BlockOperations.CanExpandStatically(template.OperationId, mode))
         {
+            var (what, why) = template.OperationId switch
+            {
+                BlockOperations.Branch => ("条件分支", "走哪一支要到运行时才知道"),
+                BlockOperations.Guard => ("失败保护", "出不出错要到运行时才知道"),
+                _ => ($"按「{(string.IsNullOrWhiteSpace(mode) ? "未选" : mode)}」走的循环",
+                      "轮数要到运行时才知道")
+            };
+
             issues.Add(new BatchIssue(
                 IssueSeverity.Error,
-                $"「{label}」是按「{(string.IsNullOrWhiteSpace(mode) ? "未选" : mode)}」走的循环，展不成批次",
-                "轮数要到运行时才知道，运行层还没接进来。"
-                    + "先改成「固定次数」，或者把这一段单独做成一份配方",
+                $"「{label}」是{what}，展不成批次",
+                $"{why}，而运行层还没接进来。"
+                    + "循环可以先改成「固定次数」；分支和失败保护只能等运行层",
                 row.Index));
             return;
         }

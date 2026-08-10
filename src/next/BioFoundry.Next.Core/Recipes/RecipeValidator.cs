@@ -229,10 +229,12 @@ public static class RecipeValidator
             CheckDurations(step, operation, issues);
             CheckMalformed(step, issues);
             CheckChoices(step, operation, issues);
-            CheckBlock(step, operation, issues);
+            CheckBlock(recipe, step, operation, issues);
+            CheckExpandable(step, operation, issues);
         }
 
         CheckNesting(recipe, catalog, issues);
+        CheckJumps(recipe, catalog, issues);
 
         if (recipe.Subject == ProcessSubjectKind.Vessel
             && !recipe.AllSteps.Any(s => catalog.Find(s.OperationId)?.IsEntry == true))
@@ -360,10 +362,21 @@ public static class RecipeValidator
     /// 按条件循环没有上限在编辑器里完全看不出来——要等到黑灯运行那晚才知道。
     /// </remarks>
     private static void CheckBlock(
-        RecipeStep step, ProcessOperation operation, List<RecipeIssue> issues)
+        Recipe recipe, RecipeStep step, ProcessOperation operation, List<RecipeIssue> issues)
     {
         if (!operation.IsContainer)
         {
+            // 「否则」只是块里的一条分隔线，自己不装东西，但必须待在分支块里。
+            if (string.Equals(step.OperationId, BlockOperations.Otherwise, StringComparison.Ordinal)
+                && !IsDirectChildOfBranch(recipe, step))
+            {
+                issues.Add(new RecipeIssue(
+                    IssueSeverity.Error,
+                    $"「否则」只能放在「条件分支」块里面",
+                    "把它拖进一个条件分支块，或者删掉。分支外面的「否则」什么也不分隔",
+                    null, step.Id));
+            }
+
             if (step.Children.Count > 0)
             {
                 issues.Add(new RecipeIssue(
@@ -385,7 +398,13 @@ public static class RecipeValidator
                 null, step.Id));
         }
 
-        if (!string.Equals(step.OperationId, "logic.repeat", StringComparison.Ordinal))
+        if (string.Equals(step.OperationId, BlockOperations.Branch, StringComparison.Ordinal))
+        {
+            CheckBranch(step, operation, issues);
+            return;
+        }
+
+        if (!string.Equals(step.OperationId, BlockOperations.Repeat, StringComparison.Ordinal))
         {
             return;
         }
@@ -406,18 +425,154 @@ public static class RecipeValidator
                 null, step.Id));
         }
 
-        // 展不开的走法要在<b>编辑器里</b>就说出来。
-        // 只有物化那一层拒绝的话，编方法的人这里看到的是全绿，
-        // 等他建好批次、点了发布才撞上——那时候他已经按这个走法编完了整段工序。
-        if (!string.Equals(mode, RepeatModes.FixedCount, StringComparison.Ordinal)
-            && !string.IsNullOrWhiteSpace(mode))
+    }
+
+    /// <summary>
+    /// 展不开的块要在<b>编辑器里</b>就说出来。
+    /// </summary>
+    /// <remarks>
+    /// 只有物化那一层拒绝的话，编方法的人这里看到的是全绿，
+    /// 等他建好批次、点了发布才撞上——那时候他已经照这个结构编完了整段工序。
+    /// </remarks>
+    private static void CheckExpandable(
+        RecipeStep step, ProcessOperation operation, List<RecipeIssue> issues)
+    {
+        if (!operation.IsContainer)
+        {
+            return;
+        }
+
+        step.Arguments.TryGetValue(RepeatModes.Keys.Mode, out var mode);
+
+        if (BlockOperations.CanExpandStatically(step.OperationId, mode))
+        {
+            return;
+        }
+
+        var reason = step.OperationId switch
+        {
+            BlockOperations.Branch => "走哪一支要到运行时才知道",
+            BlockOperations.Guard => "出不出错要到运行时才知道",
+            _ => "轮数要到运行时才知道"
+        };
+
+        issues.Add(new RecipeIssue(
+            IssueSeverity.Warning,
+            $"「{Label(step, operation)}」现在还展不成批次",
+            $"{reason}，而运行层还没接进来。这份配方可以编、可以存，"
+                + "但发布批次时会被拒绝",
+            null, step.Id));
+    }
+
+    private static bool IsDirectChildOfBranch(Recipe recipe, RecipeStep step)
+        => recipe.FindParent(step) is { } parent
+        && string.Equals(parent.OperationId, BlockOperations.Branch, StringComparison.Ordinal);
+
+    /// <summary>
+    /// 条件分支：两支要么分清楚，要么就别声称有两支。
+    /// </summary>
+    private static void CheckBranch(
+        RecipeStep step, ProcessOperation operation, List<RecipeIssue> issues)
+    {
+        step.Arguments.TryGetValue(BranchModes.Keys.Otherwise, out var otherwise);
+
+        var dividers = step.Children.Count(c =>
+            string.Equals(c.OperationId, BlockOperations.Otherwise, StringComparison.Ordinal));
+
+        if (string.Equals(otherwise, BranchModes.OtherArm, StringComparison.Ordinal) && dividers == 0)
+        {
+            issues.Add(new RecipeIssue(
+                IssueSeverity.Error,
+                $"「{Label(step, operation)}」说要走另一支，但块里没有「否则」",
+                "在块里插一条「否则」，把成立时走的和不成立时走的分开。"
+                    + "不需要另一支的话，把「否则」这一项改回「跳过」",
+                null, step.Id));
+        }
+
+        if (dividers > 1)
+        {
+            issues.Add(new RecipeIssue(
+                IssueSeverity.Error,
+                $"「{Label(step, operation)}」里有 {dividers} 条「否则」",
+                "一个分支只能分成两支。多出来的删掉，或者拆成嵌套的分支",
+                null, step.Id));
+        }
+
+        if (string.Equals(otherwise, BranchModes.Skip, StringComparison.Ordinal) && dividers > 0)
         {
             issues.Add(new RecipeIssue(
                 IssueSeverity.Warning,
-                $"「{Label(step, operation)}」按「{mode}」走，现在还展不成批次",
-                "轮数要到运行时才知道，运行层还没接进来。这份配方可以编、可以存，"
-                    + "但发布批次时会被拒绝。要现在就能跑，改成「固定次数」",
+                $"「{Label(step, operation)}」设成条件不成立就跳过，但块里有「否则」",
+                "那条「否则」下面的步骤永远不会跑。把「否则」这一项改成「走另一支」，"
+                    + "或者删掉分隔线",
                 null, step.Id));
+        }
+    }
+
+    /// <summary>
+    /// 标记与条件跳转。
+    /// </summary>
+    /// <remarks>
+    /// 步骤从列表变成树之后，<b>跨块跳转不再有定义</b>：
+    /// 跳进一个循环体的中间，那一轮算第几轮？跳出去之后循环还算不算在跑？
+    /// 这两个问题没有答案，所以只允许跳同一层的标记，由这里拦住。
+    ///
+    /// 跳转本来就是这套指令里门槛最高的一个。有了「条件分支」和「重复」之后
+    /// 它只剩不规则回跳这一种用途——留着，但要把它能造成的坏事都挡在编辑期。
+    /// </remarks>
+    private static void CheckJumps(
+        Recipe recipe, IProcessOperationCatalog catalog, List<RecipeIssue> issues)
+    {
+        var labels = new Dictionary<string, RecipeStep>(StringComparer.Ordinal);
+
+        foreach (var step in recipe.AllSteps)
+        {
+            if (!string.Equals(step.OperationId, "logic.label", StringComparison.Ordinal)
+                || !step.Arguments.TryGetValue("标记名", out var name)
+                || string.IsNullOrWhiteSpace(name))
+            {
+                continue;
+            }
+
+            if (!labels.TryAdd(name, step))
+            {
+                issues.Add(new RecipeIssue(
+                    IssueSeverity.Error,
+                    $"有两个标记都叫「{name}」",
+                    "标记名要唯一，跳转靠它找位置。改掉其中一个",
+                    null, step.Id));
+            }
+        }
+
+        foreach (var step in recipe.AllSteps)
+        {
+            if (!string.Equals(step.OperationId, "logic.goto-if", StringComparison.Ordinal)
+                || !step.Arguments.TryGetValue("目标标记", out var target)
+                || string.IsNullOrWhiteSpace(target)
+                || new ValueTemplate(target).References.Count > 0)
+            {
+                continue;
+            }
+
+            if (!labels.TryGetValue(target, out var label))
+            {
+                issues.Add(new RecipeIssue(
+                    IssueSeverity.Error,
+                    $"跳转的目标标记「{target}」不存在",
+                    "先放一条「标记」并起这个名字，或者把目标改成已有的标记",
+                    null, step.Id));
+                continue;
+            }
+
+            if (recipe.FindParent(label) != recipe.FindParent(step))
+            {
+                issues.Add(new RecipeIssue(
+                    IssueSeverity.Error,
+                    $"跳转的目标标记「{target}」和这一步不在同一层",
+                    "跨块跳转没有定义——跳进循环体中间算第几轮，跳出去循环还算不算在跑，"
+                        + "都答不上来。把标记挪到同一层，或者改用「条件分支」「重复」",
+                    null, step.Id));
+            }
         }
     }
 

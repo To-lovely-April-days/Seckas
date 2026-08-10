@@ -94,6 +94,16 @@ public sealed class RecipeStepViewModel : ObservableObject
                 return string.Empty;
             }
 
+            if (string.Equals(_model.OperationId, BlockOperations.Branch, StringComparison.Ordinal))
+            {
+                return BranchSummary();
+            }
+
+            if (string.Equals(_model.OperationId, BlockOperations.Guard, StringComparison.Ordinal))
+            {
+                return GuardSummary();
+            }
+
             _model.Arguments.TryGetValue(RepeatModes.Keys.Mode, out var mode);
 
             var rounds = mode switch
@@ -121,6 +131,59 @@ public sealed class RecipeStepViewModel : ObservableObject
                 ? $"{rounds} · {body}"
                 : $"{mode} · {rounds} · {body}";
         }
+    }
+
+    /// <summary>分支块头：条件是什么、不成立时怎么走、里面几步。</summary>
+    private string BranchSummary()
+    {
+        var condition = Argument(BranchModes.Keys.Condition) ?? "条件未填";
+        var otherwise = Argument(BranchModes.Keys.Otherwise) ?? BranchModes.Skip;
+
+        var arms = _model.Children.Count(c =>
+            string.Equals(c.OperationId, BlockOperations.Otherwise, StringComparison.Ordinal));
+
+        // 两支各有几步要分开数。合起来说"5 步"的话，
+        // 看的人不知道成立那一支到底有没有内容。
+        var body = arms > 0
+            ? Split()
+            : _model.Children.Count == 0 ? "空块" : $"{_model.Children.Count} 步";
+
+        var tail = string.Equals(otherwise, BranchModes.OtherArm, StringComparison.Ordinal)
+            ? "否则走另一支"
+            : "否则跳过";
+
+        return $"{condition} · {tail} · {body}";
+
+        string Split()
+        {
+            var head = 0;
+            foreach (var child in _model.Children)
+            {
+                if (string.Equals(child.OperationId, BlockOperations.Otherwise, StringComparison.Ordinal))
+                {
+                    break;
+                }
+
+                head++;
+            }
+
+            return $"成立 {head} 步 / 否则 {_model.Children.Count - head - 1} 步";
+        }
+    }
+
+    /// <summary>失败保护块头：出错怎么办、重试几次、护着几步。</summary>
+    private string GuardSummary()
+    {
+        var onError = Argument("出错时") ?? "未选处置";
+        var retries = Argument("重试次数");
+
+        var retry = string.IsNullOrEmpty(retries) || retries == "0"
+            ? "不重试"
+            : $"重试 {retries} 次";
+
+        var body = _model.Children.Count == 0 ? "空块" : $"护着 {_model.Children.Count} 步";
+
+        return $"{onError} · {retry} · {body}";
     }
 
     private string? Argument(string key)
