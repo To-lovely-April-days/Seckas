@@ -66,8 +66,10 @@
 
         <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="8">
           <!--
-            这两个还没接。<b>禁用并说清楚在等什么</b>，不是画一个点了没反应的钮：
-            点了没反应的钮会被当成坏了，而坏了的软件不会有人再去点第二次。
+            「排入日程」留着但禁用——排程页还没有，它现在真的没有事可做。
+            <b>灰着就是它要说的话</b>：禁用的控件在 Avalonia 里收不到指针事件，
+            挂 ToolTip 也弹不出来。凡是"本该能用、只是这会儿没条件"的钮，
+            一律不用禁用表达，改成能点、点了自己解释（导入 / 导出就是这么处理的）。
           -->
           <Button Classes="std" Content="校核" Command="{Binding CheckCommand}"
                   ToolTip.Tip="配方本身、这批展不展得开、台面跑不跑得了——三样一起查" />

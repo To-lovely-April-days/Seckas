@@ -20,7 +20,14 @@
   -->
 
   <Border BorderBrush="{StaticResource Dialog.Border}" BorderThickness="1">
-    <Grid RowDefinitions="Auto,*,Auto">
+    <!--
+      三行都是 Auto，<b>不能有星号行</b>。窗体是 SizeToContent="Height"，
+      量高度时给的是无限高——星号行在无限高里分不到确定的份额，
+      量出来偏小，于是列表被页脚切掉半条。
+      限高交给 ScrollViewer 自己（下面那个 MaxHeight），
+      条数少时按内容收，条数多时在框里滚。MessageDialog 也是这个形状。
+    -->
+    <Grid RowDefinitions="Auto,Auto,Auto">
 
       <!-- 标题栏 -->
       <Border Grid.Row="0" Height="30"
@@ -45,8 +52,8 @@
         </Grid>
       </Border>
 
-      <!-- 结果列表。条数不定，所以这一行是星号 + 自己滚 -->
-      <ScrollViewer Grid.Row="1" AllowAutoHide="False" Padding="22,14,22,6">
+      <!-- 结果列表。条数不定，所以自己限高、自己滚，不占星号行（理由见上） -->
+      <ScrollViewer Grid.Row="1" AllowAutoHide="False" Padding="22,14,22,6" MaxHeight="440">
         <ItemsControl x:Name="IssueList">
           <ItemsControl.ItemTemplate>
             <DataTemplate>
@@ -96,8 +103,10 @@
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10">
             <Button Classes="std" Content="关闭" Click="OnDismiss" />
             <!--
-              原型这里是「仍然排程」。排程页还没有，所以禁用并说清楚在等什么——
-              画一个点了没反应的钮，用户会当它坏了。
+              原型这里是「仍然排程」。排程页还没有，所以留着但禁用。
+              <b>提示语指望不上</b>：禁用的控件在 Avalonia 里收不到指针事件，
+              ToolTip 根本不会弹。灰着本身就是它要说的话——
+              真正需要解释的钮不该用禁用来表达，那种要么能点、点了自己解释。
             -->
             <Button Classes="std primary" Content="仍然排程" MinWidth="96" IsEnabled="False"
                     ToolTip.Tip="要等排程页。见 ROADMAP" />

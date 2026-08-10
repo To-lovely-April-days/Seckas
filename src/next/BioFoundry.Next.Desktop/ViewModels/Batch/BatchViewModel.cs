@@ -82,8 +82,11 @@ public sealed class BatchViewModel : ObservableObject
         _openRecipe = openRecipe;
 
         CheckCommand = new AsyncRelayCommand(CheckAsync, () => _batch is not null);
-        ExportCsvCommand = new AsyncRelayCommand(ExportAsync, () => Rows.Count > 0);
-        ImportCsvCommand = new AsyncRelayCommand(ImportAsync, () => IsEditable && Rows.Count > 0);
+        // <b>能点，点了自己解释。</b>原来按"有没有行"禁用，而禁用的钮在
+        // Avalonia 里收不到指针事件——挂在上面那句"为什么点不动"根本弹不出来，
+        // 用户看到的只是一个死钮。没东西可导的时候，说清楚为什么比拦住更有用。
+        ExportCsvCommand = new AsyncRelayCommand(ExportAsync, () => _batch is not null);
+        ImportCsvCommand = new AsyncRelayCommand(ImportAsync, () => IsEditable);
 
         NewBatchCommand = new RelayCommand(NewBatch, () => Recipes().Any());
         CloneBatchCommand = new RelayCommand(CloneBatch, () => _batch is not null);
@@ -854,6 +857,17 @@ public sealed class BatchViewModel : ObservableObject
             return;
         }
 
+        if (Columns.Count == 0)
+        {
+            await _dialogs.ShowIssuesAsync("导出变量矩阵", [new DialogIssue(
+                DialogIssueLevel.Error,
+                "这份配方没有任何「批次可覆盖」的变量，导出来只有一列位置",
+                "先请方法工程师在配方页把该让批次改的变量勾上「批次可覆盖」")])
+                .ConfigureAwait(true);
+
+            return;
+        }
+
         var columns = new List<string> { PositionColumn };
         columns.AddRange(Columns.Select(c => c.Key));
 
@@ -915,6 +929,31 @@ public sealed class BatchViewModel : ObservableObject
     {
         if (_batch is not { } batch || FindRecipe() is not { } recipe)
         {
+            return;
+        }
+
+        // 按位置认行，没有位子就没有东西可对。先说清楚，别让人挑完文件才发现。
+        if (_batch.Targets.Count == 0)
+        {
+            await _dialogs.ShowIssuesAsync("导入变量矩阵", [new DialogIssue(
+                DialogIssueLevel.Error,
+                "这个批次还没有选任何反应位",
+                "导入是按「位置」那一列认行的，没有位子就对不上任何一行。"
+                    + "先在左边勾几个位子")])
+                .ConfigureAwait(true);
+
+            return;
+        }
+
+        if (Columns.Count == 0)
+        {
+            await _dialogs.ShowIssuesAsync("导入变量矩阵", [new DialogIssue(
+                DialogIssueLevel.Error,
+                "这份配方没有任何「批次可覆盖」的变量",
+                "矩阵一列都没有，导进来的值没有地方放。"
+                    + "先请方法工程师在配方页把该让批次改的变量勾上「批次可覆盖」")])
+                .ConfigureAwait(true);
+
             return;
         }
 
