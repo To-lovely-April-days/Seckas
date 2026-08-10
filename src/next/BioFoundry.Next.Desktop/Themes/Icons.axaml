@@ -133,6 +133,14 @@
 
   <!-- 上移 / 下移 -->
   <StreamGeometry x:Key="Icon.MoveUp.Stroke">M8,14 V3 M3,8 L8,3 L13,8</StreamGeometry>
+
+  <!--
+    进出块。方向语义：向右 = 进到里面一层，向左 = 退回外面一层。
+    和大纲编辑器的 Tab / Shift+Tab 一致，不另发明一套。
+    竖线代表块的边界，箭头是那一步相对边界往哪边走。
+  -->
+  <StreamGeometry x:Key="Icon.MoveInto.Stroke">M4,3 V13 M7,8 H13 M10,5 L13,8 L10,11</StreamGeometry>
+  <StreamGeometry x:Key="Icon.MoveOut.Stroke">M12,3 V13 M9,8 H3 M6,5 L3,8 L6,11</StreamGeometry>
   <StreamGeometry x:Key="Icon.MoveDown.Stroke">M8,2 V13 M3,8 L8,13 L13,8</StreamGeometry>
 
   <!-- 另存为副本：两张叠起来的纸 -->

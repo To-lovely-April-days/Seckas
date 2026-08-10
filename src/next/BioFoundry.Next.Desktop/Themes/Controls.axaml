@@ -1653,6 +1653,19 @@
     <Setter Property="RenderTransform" Value="none" />
   </Style>
 
+  <!--
+    拖动时的落点线。
+    <b>它的缩进就是落点所在的层</b>——这条线不只说"插在这两行之间"，
+    更要说"插到哪一层"。放进块里和放在块后面，在屏幕上只差这一点缩进，
+    而在流程上差的是做三轮还是做一次。
+  -->
+  <Style Selector="Border.dropLine">
+    <Setter Property="Height" Value="2" />
+    <Setter Property="CornerRadius" Value="1" />
+    <Setter Property="Background" Value="{StaticResource Accent}" />
+    <Setter Property="IsHitTestVisible" Value="False" />
+  </Style>
+
   <!-- 块里步骤左边那条竖线。缩进本身已经说明了层级，
        这条线是给"一眼看出循环体到哪结束"用的 -->
   <Style Selector="Border.stepGuide">

@@ -182,6 +182,22 @@
                   StrokeThickness="1.7" Width="16" Height="16" Stretch="Uniform" />
           </Button>
 
+          <!--
+            进出块单独两个钮，不并进上下箭头。
+            按一下"下移"突然掉进一个循环里，没人预料得到——
+            而循环里外差的是做一次还是做三轮，这种误操作不会当场露馅。
+          -->
+          <Button Classes="tbtn" Command="{Binding MoveStepIntoCommand}"
+                  ToolTip.Tip="移进上面那个块里">
+            <Path Data="{StaticResource Icon.MoveInto.Stroke}" Stroke="{StaticResource Text.Primary}"
+                  StrokeThickness="1.6" StrokeJoin="Round" Width="16" Height="16" Stretch="Uniform" />
+          </Button>
+          <Button Classes="tbtn" Command="{Binding MoveStepOutCommand}"
+                  ToolTip.Tip="移出所在的块">
+            <Path Data="{StaticResource Icon.MoveOut.Stroke}" Stroke="{StaticResource Text.Primary}"
+                  StrokeThickness="1.6" StrokeJoin="Round" Width="16" Height="16" Stretch="Uniform" />
+          </Button>
+
           <Border Classes="vdiv" />
 
           <TextBlock Text="配方" VerticalAlignment="Center" Classes="body" />
@@ -425,7 +441,13 @@
       -->
       <Panel>
         <ScrollViewer IsVisible="{Binding HasRecipe}">
-          <ItemsControl ItemsSource="{Binding Steps}">
+          <!--
+            落点线和步骤表叠在同一个 Panel 里，一起滚。
+            放到 ScrollViewer 外面的话，滚动之后线会留在原地，
+            指着一行完全不相干的步骤——而这条线是拖动时唯一的依据。
+          -->
+          <Panel>
+          <ItemsControl x:Name="StepList" ItemsSource="{Binding Steps}">
             <ItemsControl.ItemTemplate>
               <DataTemplate>
                 <Button Classes="stepRow" Classes.selected="{Binding IsSelected}"
@@ -520,6 +542,10 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
+
+          <Border x:Name="DropLine" Classes="dropLine" IsVisible="False"
+                  HorizontalAlignment="Stretch" VerticalAlignment="Top" />
+          </Panel>
         </ScrollViewer>
 
         <!--

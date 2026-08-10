@@ -78,6 +78,8 @@ public sealed class RecipeViewModel : ObservableObject
         RemoveStepCommand = new RelayCommand(RemoveStep, () => SelectedStep is not null);
         MoveStepUpCommand = new RelayCommand(() => MoveStep(-1), () => CanMoveStep(-1));
         MoveStepDownCommand = new RelayCommand(() => MoveStep(1), () => CanMoveStep(1));
+        MoveStepOutCommand = new RelayCommand(MoveStepOut, () => CanMoveStepOut);
+        MoveStepIntoCommand = new RelayCommand(MoveStepInto, () => CanMoveStepInto);
 
         AddVariableCommand = new RelayCommand(AddVariable, () => _recipe is not null);
         RemoveVariableCommand = new RelayCommand(RemoveVariable, () => SelectedVariable is not null);
@@ -202,6 +204,12 @@ public sealed class RecipeViewModel : ObservableObject
     public RelayCommand MoveStepUpCommand { get; }
 
     public RelayCommand MoveStepDownCommand { get; }
+
+    /// <summary>把选中的步骤挪出它所在的块，落到块的后面。</summary>
+    public RelayCommand MoveStepOutCommand { get; }
+
+    /// <summary>把选中的步骤挪进它<b>上面那个</b>块里。</summary>
+    public RelayCommand MoveStepIntoCommand { get; }
 
     public RelayCommand AddVariableCommand { get; }
 
@@ -1122,6 +1130,183 @@ public sealed class RecipeViewModel : ObservableObject
         }
     }
 
+    /// <summary>拖动松手时，落到目标行的哪一侧。</summary>
+    public enum StepDrop
+    {
+        /// <summary>落在目标行前面，和它同层。</summary>
+        Before,
+
+        /// <summary>落在目标行后面，和它同层。</summary>
+        After,
+
+        /// <summary>落进目标块里面（目标必须是块）。</summary>
+        Inside
+    }
+
+    /// <summary>
+    /// 这一拖能不能放。
+    /// </summary>
+    /// <remarks>
+    /// <b>最要紧的一条是"块不能拖进自己肚子里"。</b>那会把整棵子树从配方上摘下来——
+    /// 它既不在顶层也不在任何祖先的孩子里，只剩自己指着自己。
+    /// 界面上表现为一批步骤凭空消失，而撤销栈里那一条也还原不回来。
+    /// 这种结构性损坏必须在动手之前拦住，不能靠事后校验。
+    /// </remarks>
+    public bool CanDropStep(RecipeStepViewModel dragged, RecipeStepViewModel target, StepDrop where)
+    {
+        // 按<b>模型</b>比，不按行对象比：行对象每次重建都是新的，
+        // 比引用会让"拖到自己身上"在某些时刻漏过去，白走一遍搬家流程。
+        if (_recipe is null || ReferenceEquals(dragged.Model, target.Model))
+        {
+            return false;
+        }
+
+        if (where == StepDrop.Inside && !target.IsContainer)
+        {
+            return false;
+        }
+
+        // 目标是自己的后代 —— 拖进去等于把自己从树上摘掉。
+        return !dragged.Model.SelfAndDescendants().Contains(target.Model);
+    }
+
+    /// <summary>把拖动的那一步放到目标位置。</summary>
+    public void DropStep(RecipeStepViewModel dragged, RecipeStepViewModel target, StepDrop where)
+    {
+        if (_recipe is not { } recipe || !CanDropStep(dragged, target, where))
+        {
+            return;
+        }
+
+        var from = recipe.SiblingsOf(dragged.Model);
+
+        if (where == StepDrop.Inside)
+        {
+            _collapsed.Remove(target.Model.Id);
+            Relocate(dragged.Model, from, target.Model.Children, 0, "拖进块里");
+            return;
+        }
+
+        var to = recipe.SiblingsOf(target.Model);
+        var at = to.IndexOf(target.Model) + (where == StepDrop.After ? 1 : 0);
+
+        Relocate(dragged.Model, from, to, at, "拖动步骤");
+    }
+
+    /// <summary>
+    /// 上下箭头只在同层走，进出块靠这两个。
+    /// </summary>
+    /// <remarks>
+    /// <b>不把跨层并进上下箭头。</b>按一下"下移"突然掉进一个循环里，
+    /// 没人预料得到——而循环里外差的是"做一次"还是"做三轮"，
+    /// 这种误操作不会当场露馅，要等跑出来才发现。
+    /// 进出是另一件事，就给另外两个按钮。
+    /// </remarks>
+    public bool CanMoveStepOut
+        => _recipe is { } recipe
+        && _selectedStep is { } step
+        && recipe.FindParent(step.Model) is not null;
+
+    private void MoveStepOut()
+    {
+        if (_recipe is not { } recipe
+            || _selectedStep is not { } step
+            || recipe.FindParent(step.Model) is not { } parent)
+        {
+            return;
+        }
+
+        // 落到块的正后面，而不是块所在层的末尾——
+        // 挪出来的那一步在流程上紧跟着这个循环，位置要对得上人的预期。
+        var outer = recipe.SiblingsOf(parent);
+        Relocate(step.Model, parent.Children, outer, outer.IndexOf(parent) + 1, "移出块");
+    }
+
+    /// <summary>上面紧挨着的同层步骤是个块，才能挪进去。</summary>
+    public bool CanMoveStepInto => PrecedingContainer() is not null;
+
+    private void MoveStepInto()
+    {
+        if (_recipe is not { } recipe
+            || _selectedStep is not { } step
+            || PrecedingContainer() is not { } target)
+        {
+            return;
+        }
+
+        var siblings = recipe.SiblingsOf(step.Model);
+        _collapsed.Remove(target.Id);
+        Relocate(step.Model, siblings, target.Children, target.Children.Count, "移入块");
+    }
+
+    /// <summary>选中项上面紧挨着的那个同层步骤，如果它是块。</summary>
+    private CoreRecipeStep? PrecedingContainer()
+    {
+        if (_recipe is not { } recipe || _selectedStep is not { } step)
+        {
+            return null;
+        }
+
+        var siblings = recipe.SiblingsOf(step.Model);
+        var index = siblings.IndexOf(step.Model);
+
+        if (index <= 0)
+        {
+            return null;
+        }
+
+        var previous = siblings[index - 1];
+        return _operations.Find(previous.OperationId)?.IsContainer == true ? previous : null;
+    }
+
+    /// <summary>
+    /// 把一步从一个列表挪到另一个列表。所有跨层移动的唯一出口。
+    /// </summary>
+    /// <remarks>
+    /// <b>先删后插，而且撤销要按相反顺序还原。</b>同一个列表内部移动时，
+    /// 删掉之后目标下标可能已经左移一位——这里统一走"删了再算"的路子，
+    /// 调用方给的下标是删除<b>之前</b>的语义，由这里负责修正。
+    /// </remarks>
+    private void Relocate(
+        CoreRecipeStep model,
+        IList<CoreRecipeStep> from,
+        IList<CoreRecipeStep> to,
+        int at,
+        string label)
+    {
+        var origin = from.IndexOf(model);
+        if (origin < 0)
+        {
+            return;
+        }
+
+        from.RemoveAt(origin);
+
+        // 同一个列表里往后挪：删掉那一格之后，目标位置整体左移一位。
+        var target = ReferenceEquals(from, to) && at > origin ? at - 1 : at;
+        target = Math.Clamp(target, 0, to.Count);
+        to.Insert(target, model);
+
+        _edits.Push(label,
+            () =>
+            {
+                to.RemoveAt(target);
+                from.Insert(origin, model);
+                RenumberSteps();
+                SelectedStep = Steps.FirstOrDefault(s => s.Model == model);
+            },
+            () =>
+            {
+                from.RemoveAt(origin);
+                to.Insert(target, model);
+                RenumberSteps();
+                SelectedStep = Steps.FirstOrDefault(s => s.Model == model);
+            });
+
+        RenumberSteps();
+        SelectedStep = Steps.FirstOrDefault(s => s.Model == model);
+    }
+
     /// <summary>
     /// 折起 / 展开一个块。
     /// </summary>
@@ -1340,6 +1525,8 @@ public sealed class RecipeViewModel : ObservableObject
         RemoveStepCommand.RaiseCanExecuteChanged();
         MoveStepUpCommand.RaiseCanExecuteChanged();
         MoveStepDownCommand.RaiseCanExecuteChanged();
+        MoveStepOutCommand.RaiseCanExecuteChanged();
+        MoveStepIntoCommand.RaiseCanExecuteChanged();
         AddVariableCommand.RaiseCanExecuteChanged();
         RemoveVariableCommand.RaiseCanExecuteChanged();
 
