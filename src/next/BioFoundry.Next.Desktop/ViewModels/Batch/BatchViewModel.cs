@@ -54,15 +54,10 @@ public sealed class BatchViewModel : ObservableObject
 
     private readonly Dictionary<string, InstrumentDefinition> _definitions = new(StringComparer.Ordinal);
 
-    /// <summary>
-    /// 勾掉的位子留下的目标位记录。
-    /// </summary>
-    /// <remarks>
-    /// <b>连 Id 一起留着，不是留一份副本。</b>每行单独填的值按目标位的 Id 存，
-    /// 重新勾上时若换了个新 Id，用户刚才填的一行值就凭空没了——
-    /// 而他做的动作只是"手滑取消了一下又勾回来"。
-    /// </remarks>
-    private readonly Dictionary<string, BatchTarget> _retired = new(StringComparer.Ordinal);
+    // 取消勾选的位子原来记在这一层的一个字典里，现在挪到了
+    // Batch.RetiredTargets——那份记录必须随方法存盘。只活在界面层的话，
+    // 存盘再打开、把位子重新勾上会生成新的目标位 Id，于是它那一行的
+    // 取值永远够不着：看不到，也删不掉。
 
     private bool _loaded;
     private bool _syncing;
@@ -853,12 +848,11 @@ public sealed class BatchViewModel : ObservableObject
 
             // 之前勾掉过的，把原来那条原样放回去——连 Id 一起。
             // 换个新 Id 的话，那一行单独填过的值会凭空消失。
-            var target = _retired.TryGetValue(key, out var retired)
-                ? retired
-                : new BatchTarget(Guid.NewGuid(), instrumentId, groupId, address, label);
-
-            _retired.Remove(key);
-            _batch.Targets.Add(target);
+            if (_batch.Restore(instrumentId, groupId, address) is null)
+            {
+                _batch.Targets.Add(
+                    new BatchTarget(Guid.NewGuid(), instrumentId, groupId, address, label));
+            }
         }
         else
         {
@@ -867,8 +861,9 @@ public sealed class BatchViewModel : ObservableObject
                 return;
             }
 
-            _retired[key] = existing;
-            _batch.Targets.Remove(existing);
+            // Retire 只留下确实填过取值的那些：没填过东西的位子留一条记录，
+            // 只是让方法文件里多一行永远用不上的东西。
+            _batch.Retire(existing);
         }
 
         Rebuild();
@@ -1005,9 +1000,10 @@ public sealed class BatchViewModel : ObservableObject
             return;
         }
 
+        // 取消勾选的位子跟着批次走（存在 Batch.RetiredTargets 上），
+        // 批次删掉它们自然跟着没，这里不用再清一遍。
         program.Batches.Remove(batch);
         _batch = null;
-        _retired.Clear();
 
         Rebuild();
     }

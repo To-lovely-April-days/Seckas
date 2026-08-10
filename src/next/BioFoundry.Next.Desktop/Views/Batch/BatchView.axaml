@@ -280,10 +280,12 @@
                            Foreground="{StaticResource Warning.Foreground}" TextWrapping="Wrap" />
               </StackPanel>
 
-              <Button Grid.Column="1" Classes="stageTool" Content="移除这几行" Width="92"
+              <!-- 说「这几项」不说「这几行」：带「已取消勾选」的那些在矩阵上
+                   本来就没有行，只是一份等着被重新勾上的取值记录 -->
+              <Button Grid.Column="1" Classes="stageTool" Content="移除这几项" Width="92"
                       VerticalAlignment="Center" Margin="12,0,0,0"
                       Command="{Binding ClearOrphanTargetsCommand}"
-                      ToolTip.Tip="连同这几行单独填过的取值一起删掉。设备只是临时挪走、待会儿要摆回来的话，别按——摆回去这些行就自己好了" />
+                      ToolTip.Tip="连同它们各自填过的取值一起删掉。设备只是临时挪走、待会儿要摆回来的话，别按——摆回去这些位子就自己好了" />
             </Grid>
           </Border>
 

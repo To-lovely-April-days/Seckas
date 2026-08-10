@@ -334,6 +334,19 @@ public sealed class BatchDocument
 
     public List<BatchTargetDocument> Targets { get; set; } = new();
 
+    /// <summary>
+    /// 取消勾选、但那一行的取值还留着的位子。
+    /// </summary>
+    /// <remarks>
+    /// <b>连 Id 一起存。</b><see cref="RowOverrides"/> 按目标位的 Id 存，
+    /// 不存这张单子的话，存盘再打开、把位子重新勾上会生成新的 Id——
+    /// 于是那一行的取值永远够不着：界面上看不到，也删不掉。
+    ///
+    /// 只有确实填过取值的位子会进这张单子（见 <c>Batch.Retire</c>），
+    /// 所以它不会随着来回勾选无限增长。
+    /// </remarks>
+    public List<BatchTargetDocument> RetiredTargets { get; set; } = new();
+
     public List<BatchFactorDocument> Factors { get; set; } = new();
 
     /// <summary>全批统一的取值覆盖。</summary>

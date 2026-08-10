@@ -288,6 +288,19 @@ public sealed class JsonProgramStore : IProgramStore
                 t.Label));
         }
 
+        foreach (var t in document.RetiredTargets)
+        {
+            // Id 为空的取消记录直接丢：它存在的全部意义就是把那个 Id 保住，
+            // 补一个新的等于把它对应的那一行取值判了死刑，还看不出来。
+            if (t.Id == Guid.Empty)
+            {
+                continue;
+            }
+
+            batch.RetiredTargets.Add(new BatchTarget(
+                t.Id, t.InstrumentId, t.GroupId, t.Address, t.Label));
+        }
+
         foreach (var f in document.Factors)
         {
             batch.Factors.Add(new BatchFactor(f.VariableKey, f.Levels));
@@ -296,7 +309,10 @@ public sealed class JsonProgramStore : IProgramStore
         // 每行取值要在目标位读完之后再挂，而且只认真实存在的目标位。
         // 认不出的键是它对应的位子已经不在了——留着不但没有归属，
         // 还会在展开时以"某个位单独填了值"的名义参与校验。
-        var known = batch.Targets.Select(t => t.Id).ToHashSet();
+        //
+        // <b>取消勾选的那些也算数。</b>它们的取值正是那张单子要保住的东西；
+        // 不算进来的话，存一次盘就把它们清光了，那张单子也就白存了。
+        var known = batch.Targets.Concat(batch.RetiredTargets).Select(t => t.Id).ToHashSet();
         var rows = new Dictionary<Guid, IReadOnlyDictionary<string, string>>();
 
         foreach (var pair in document.RowOverrides)
@@ -432,14 +448,8 @@ public sealed class JsonProgramStore : IProgramStore
         Execution = DocumentText.From(batch.Execution),
         Status = DocumentText.From(batch.Status),
         Note = batch.Note,
-        Targets = batch.Targets.Select(t => new BatchTargetDocument
-        {
-            Id = t.Id,
-            InstrumentId = t.InstrumentId,
-            GroupId = t.GroupId,
-            Address = t.Address,
-            Label = t.Label
-        }).ToList(),
+        Targets = batch.Targets.Select(TargetDocument).ToList(),
+        RetiredTargets = batch.RetiredTargets.Select(TargetDocument).ToList(),
         Factors = batch.Factors.Select(f => new BatchFactorDocument
         {
             VariableKey = f.VariableKey,
@@ -450,6 +460,24 @@ public sealed class JsonProgramStore : IProgramStore
         RowOverrides = batch.RowOverrides
             .OrderBy(p => p.Key)
             .ToDictionary(p => p.Key.ToString(), p => Map(p.Value))
+    };
+
+    /// <summary>
+    /// 一个目标位落成文档。
+    /// </summary>
+    /// <remarks>
+    /// 在用的和取消勾选的走同一个口子：两张单子的形状必须一模一样，
+    /// 因为位子会在两者之间来回走。各写一份的话，哪天给 <c>BatchTarget</c>
+    /// 加一个字段，多半只会想起改其中一处——而漏掉的那一处是取消勾选的那张，
+    /// 恰恰最不容易被发现。
+    /// </remarks>
+    private static BatchTargetDocument TargetDocument(BatchTarget target) => new()
+    {
+        Id = target.Id,
+        InstrumentId = target.InstrumentId,
+        GroupId = target.GroupId,
+        Address = target.Address,
+        Label = target.Label
     };
 
     /// <summary>只读表转成可序列化的字典。键的顺序按名字排——不排的话每次存盘 diff 都是乱的。</summary>

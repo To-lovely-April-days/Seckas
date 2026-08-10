@@ -130,6 +130,10 @@ public sealed class Batch
 
         Targets.CollectionChanged += OnTargetsChanged;
         Factors.CollectionChanged += OnFactorsChanged;
+
+        // 取消记录也要让方法变脏。不订阅的话，"取消勾了一个位子"这个动作
+        // 在只改动了这张单子的时候不会被标脏，关窗口时会被无声地吞掉。
+        RetiredTargets.CollectionChanged += OnRetiredChanged;
     }
 
     public Guid Id { get; }
@@ -179,6 +183,84 @@ public sealed class Batch
 
     /// <summary>全因子的因子。只在 <see cref="BatchExpansion.FullFactorial"/> 下用。</summary>
     public ObservableCollection<BatchFactor> Factors { get; } = new();
+
+    /// <summary>
+    /// 取消勾选、但那一行的取值还留着的位子。
+    /// </summary>
+    /// <remarks>
+    /// <b>连 <see cref="BatchTarget.Id"/> 一起留着，不是留一份副本。</b>
+    /// 每行单独填的值按目标位的 Id 存（<see cref="RowOverrides"/>），
+    /// 重新勾上时若换了个新 Id，用户刚才填的那一行就凭空没了——
+    /// 而他做的动作只是"手滑取消了一下又勾回来"。
+    ///
+    /// <b>随方法存盘，不是只活在这一次会话里。</b>只放在界面层的话，
+    /// 存盘再打开，<see cref="RowOverrides"/> 里那条记录还在，而重新勾选
+    /// 会生成新的 Id——于是那一行的取值永远够不着：删不掉，也调不出来。
+    ///
+    /// 里面只放<b>确实有取值</b>的位子，见 <see cref="Retire"/>。
+    /// </remarks>
+    public ObservableCollection<BatchTarget> RetiredTargets { get; } = new();
+
+    /// <summary>
+    /// 取消勾选一个位子。
+    /// </summary>
+    /// <remarks>
+    /// 它那一行的取值留着，重新勾上就回来（<see cref="Restore"/>）。
+    ///
+    /// <b>没填过东西的位子不进这张单子。</b>留下来只会让方法文件里多一条
+    /// 永远用不上的记录，而"重新勾上能拿回什么"这件事，在没有取值时
+    /// 本来就没有区别。
+    /// </remarks>
+    public void Retire(BatchTarget target)
+    {
+        if (!Targets.Remove(target))
+        {
+            return;
+        }
+
+        if (_rowOverrides.ContainsKey(target.Id))
+        {
+            RetiredTargets.Add(target);
+        }
+    }
+
+    /// <summary>
+    /// 把一个取消过的位子原样勾回来——连 Id 一起，它那一行的取值才回得来。
+    /// </summary>
+    /// <remarks>
+    /// 按「哪台设备的哪一组的哪个位号」找，不按 Id 找：用户点的是台面上那个位子，
+    /// 他并不知道有个 Id。三段缺一不可——两台反应块上都有 01 号位。
+    /// </remarks>
+    /// <returns>找回来的那一条；没有取消记录时返回 null，由调用方新建一个。</returns>
+    public BatchTarget? Restore(Guid? instrumentId, string groupId, string address)
+    {
+        var found = RetiredTargets.FirstOrDefault(t =>
+            t.InstrumentId == instrumentId
+            && string.Equals(t.GroupId, groupId, StringComparison.Ordinal)
+            && string.Equals(t.Address, address, StringComparison.Ordinal));
+
+        if (found is null)
+        {
+            return null;
+        }
+
+        RetiredTargets.Remove(found);
+        Targets.Add(found);
+
+        return found;
+    }
+
+    /// <summary>把一条取消记录彻底扔掉，连它那一行的取值一起。</summary>
+    /// <remarks>台面改了、那个位子再也不会回来时用它。</remarks>
+    public void DropRetired(Guid targetId)
+    {
+        ClearRowOverrides(targetId);
+
+        if (RetiredTargets.FirstOrDefault(t => t.Id == targetId) is { } found)
+        {
+            RetiredTargets.Remove(found);
+        }
+    }
 
     /// <summary>
     /// 全批统一的取值覆盖。
@@ -442,6 +524,31 @@ public sealed class Batch
         foreach (BatchTarget target in e.NewItems ?? Array.Empty<object>())
         {
             Raise(ModelChange.Add("目标位", target.Id, target.Describe()));
+        }
+    }
+
+    /// <remarks>
+    /// 记成「取消勾选」/「重新勾上」，不记成"某张单子加了一条"。
+    /// 审计流水是给人读的，读的人关心的是那个位子还跑不跑。
+    /// </remarks>
+    private void OnRetiredChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (e.Action == NotifyCollectionChangedAction.Reset)
+        {
+            Raise(new ModelChange(AuditKind, Id, _name, "取消勾选的位子", null, "整体替换"));
+            return;
+        }
+
+        foreach (BatchTarget target in e.OldItems ?? Array.Empty<object>())
+        {
+            Raise(new ModelChange(
+                AuditKind, Id, _name, "取消勾选的位子", target.Describe(), null));
+        }
+
+        foreach (BatchTarget target in e.NewItems ?? Array.Empty<object>())
+        {
+            Raise(new ModelChange(
+                AuditKind, Id, _name, "取消勾选的位子", null, target.Describe()));
         }
     }
 

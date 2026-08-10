@@ -115,37 +115,49 @@ public static class BatchDrift
     {
         var orphans = new List<OrphanTarget>();
 
-        foreach (var target in batch.Targets)
-        {
-            // 没绑设备的目标位这里判不了。它本来就该被展开那一关拦住，
-            // 在这儿再报一遍只会变成两条说法不同的提示。
-            if (target.InstrumentId is not { } instrumentId)
-            {
-                continue;
-            }
+        Scan(batch.Targets, string.Empty);
 
-            if (index.DefinitionOf(instrumentId) is null)
-            {
-                orphans.Add(new OrphanTarget(target.Id, target.Describe(), "这台设备已经不在台面上了"));
-                continue;
-            }
-
-            if (index.FindZoneGroup(instrumentId, target.GroupId) is not { } group)
-            {
-                orphans.Add(new OrphanTarget(
-                    target.Id, target.Describe(), $"这台设备上已经没有位组 {target.GroupId}"));
-                continue;
-            }
-
-            if (!group.Contains(target.Address))
-            {
-                orphans.Add(new OrphanTarget(
-                    target.Id, target.Describe(),
-                    $"这台设备的{group.DisplayName}上已经没有 {target.Address} 号位"));
-            }
-        }
+        // 取消勾选的那些也要查，而且更要紧：它们在界面上本来就不出现，
+        // 只有"重新勾上"这一条路能把它们的取值调回来。台面上那个位子没了之后，
+        // 那条路也断了——那份取值就成了谁也够不着的死数据。
+        Scan(batch.RetiredTargets, "（已取消勾选）");
 
         return orphans;
+
+        void Scan(IEnumerable<BatchTarget> targets, string suffix)
+        {
+            foreach (var target in targets)
+            {
+                // 没绑设备的目标位这里判不了。它本来就该被展开那一关拦住，
+                // 在这儿再报一遍只会变成两条说法不同的提示。
+                if (target.InstrumentId is not { } instrumentId)
+                {
+                    continue;
+                }
+
+                var label = target.Describe() + suffix;
+
+                if (index.DefinitionOf(instrumentId) is null)
+                {
+                    orphans.Add(new OrphanTarget(target.Id, label, "这台设备已经不在台面上了"));
+                    continue;
+                }
+
+                if (index.FindZoneGroup(instrumentId, target.GroupId) is not { } group)
+                {
+                    orphans.Add(new OrphanTarget(
+                        target.Id, label, $"这台设备上已经没有位组 {target.GroupId}"));
+                    continue;
+                }
+
+                if (!group.Contains(target.Address))
+                {
+                    orphans.Add(new OrphanTarget(
+                        target.Id, label,
+                        $"这台设备的{group.DisplayName}上已经没有 {target.Address} 号位"));
+                }
+            }
+        }
     }
 
     /// <summary>
@@ -160,11 +172,15 @@ public static class BatchDrift
     {
         foreach (var orphan in orphans)
         {
-            batch.ClearRowOverrides(orphan.TargetId);
+            // 取消勾选的那张单子上的也一并扔掉。<c>DropRetired</c> 连取值一起清，
+            // 而"在用的"这一条要先摘掉再清——摘的时候 Retire 不参与，
+            // 因为这台位子已经不存在了，留一条取消记录只会让它下次又被报一遍。
+            batch.DropRetired(orphan.TargetId);
 
             if (batch.Targets.FirstOrDefault(t => t.Id == orphan.TargetId) is { } target)
             {
                 batch.Targets.Remove(target);
+                batch.ClearRowOverrides(orphan.TargetId);
             }
         }
     }
