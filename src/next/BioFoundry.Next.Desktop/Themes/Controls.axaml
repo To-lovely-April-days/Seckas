@@ -1478,6 +1478,82 @@
     <Setter Property="BorderThickness" Value="0" />
   </Style>
 
+  <!-- 右栏的卡片。对应原型 .card / .card>.h / .card>.b -->
+  <Style Selector="Border.panelCard">
+    <Setter Property="Background" Value="{StaticResource Card.Background}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Panel.Border}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="Margin" Value="0,0,0,11" />
+  </Style>
+
+  <Style Selector="Border.panelHead">
+    <Setter Property="Padding" Value="12,9" />
+    <Setter Property="BorderBrush" Value="{StaticResource Panel.Border}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+  </Style>
+
+  <Style Selector="Border.panelHead TextBlock">
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="Foreground" Value="{StaticResource Accent}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="Border.panelHead TextBlock.aside">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Foreground" Value="{StaticResource Text.Tertiary}" />
+  </Style>
+
+  <Style Selector="Border.panelBody">
+    <Setter Property="Padding" Value="12,10,12,12" />
+  </Style>
+
+  <!-- 数字块。对应原型 .mc -->
+  <Style Selector="Border.metric">
+    <Setter Property="Background" Value="{StaticResource Panel.BackgroundSubtle}" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Padding" Value="10,9" />
+  </Style>
+
+  <Style Selector="Border.metric TextBlock.k">
+    <Setter Property="FontSize" Value="10.5" />
+    <Setter Property="Foreground" Value="{StaticResource Text.Tertiary}" />
+  </Style>
+
+  <Style Selector="Border.metric TextBlock.v">
+    <Setter Property="FontSize" Value="22" />
+    <Setter Property="Foreground" Value="{StaticResource Text.Primary}" />
+    <Setter Property="Margin" Value="0,5,0,0" />
+  </Style>
+
+  <!-- 键值一行。对应原型 .kv -->
+  <Style Selector="Grid.kv">
+    <Setter Property="Margin" Value="0,4" />
+  </Style>
+
+  <Style Selector="Grid.kv TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Base}" />
+  </Style>
+
+  <!--
+    占用条。用 ProgressBar 而不是自己拿两个 Border 拼：
+    宽度按比例这件事 Grid 的星号列做不到（GridLength 绑定要转换器），
+    而 ProgressBar 本来就是干这个的。
+  -->
+  <Style Selector="ProgressBar.load">
+    <Setter Property="Height" Value="5" />
+    <Setter Property="Minimum" Value="0" />
+    <Setter Property="Maximum" Value="100" />
+    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="Background" Value="{StaticResource Panel.Border}" />
+    <Setter Property="Foreground" Value="{StaticResource Accent.Bright}" />
+  </Style>
+
+  <!-- 八成以上转成琥珀色。再往上，任何一点意外都会顶到天花板 -->
+  <Style Selector="ProgressBar.load.hot">
+    <Setter Property="Foreground" Value="{StaticResource Issue.Warning}" />
+  </Style>
+
   <!-- ═══════════ 批次页 ═══════════ -->
   <!--
     尺寸和颜色逐条对着原型 orrery.html 的 CSS 抄，不凭感觉调：

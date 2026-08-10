@@ -79,8 +79,8 @@
       </Grid>
     </Border>
 
-    <!-- ═══════════ 两栏 ═══════════ -->
-    <Grid Grid.Row="1" ColumnDefinitions="246,*">
+    <!-- ═══════════ 三栏 ═══════════ -->
+    <Grid Grid.Row="1" ColumnDefinitions="246,*,286">
 
       <!-- ─────── 左：目标位 + 展开 / 执行 ─────── -->
       <Border Grid.Column="0" Background="{StaticResource Library.Background}"
@@ -344,6 +344,115 @@
                      Text="矩阵现在一列都没有：这份配方里还没有变量勾上「批次可覆盖」。没有勾的变量，操作员在这一页改不到——不是被禁用，是根本没有那个格子。" />
         </StackPanel>
       </Grid>
+
+      <!-- ─────── 右：排程预估 / 共享设备占用 ─────── -->
+      <Border Grid.Column="2" Background="{StaticResource Panel.BackgroundSubtle}"
+              BorderBrush="{StaticResource Panel.Border}" BorderThickness="1,0,0,0">
+        <ScrollViewer AllowAutoHide="False" Padding="11,11,11,0">
+          <StackPanel IsVisible="{Binding HasEstimate}">
+
+            <Border Classes="panelCard">
+              <StackPanel>
+                <Border Classes="panelHead">
+                  <TextBlock Text="排程预估" />
+                </Border>
+                <Border Classes="panelBody">
+                  <StackPanel>
+                    <Grid ColumnDefinitions="*,9,*">
+                      <Border Grid.Column="0" Classes="metric">
+                        <StackPanel>
+                          <TextBlock Classes="k" Text="实验数" />
+                          <TextBlock Classes="v" Text="{Binding ExperimentCount}" />
+                        </StackPanel>
+                      </Border>
+                      <Border Grid.Column="2" Classes="metric">
+                        <StackPanel>
+                          <TextBlock Classes="k" Text="最长一位" />
+                          <StackPanel Orientation="Horizontal" Spacing="3">
+                            <TextBlock Classes="v" Text="{Binding PerPositionText}" />
+                            <TextBlock Text="min" FontSize="11" VerticalAlignment="Bottom"
+                                       Margin="0,0,0,3"
+                                       Foreground="{StaticResource Text.Tertiary}" />
+                          </StackPanel>
+                        </StackPanel>
+                      </Border>
+                    </Grid>
+
+                    <Border Height="1" Margin="0,11,0,9"
+                            Background="{StaticResource Panel.Border}" />
+
+                    <Grid Classes="kv" ColumnDefinitions="*,Auto">
+                      <TextBlock Grid.Column="0" Text="串行执行"
+                                 Foreground="{StaticResource Text.Primary}" />
+                      <TextBlock Grid.Column="1" Text="{Binding SerialText}"
+                                 Foreground="{StaticResource Text.Secondary}" />
+                    </Grid>
+                    <Grid Classes="kv" ColumnDefinitions="*,Auto">
+                      <TextBlock Grid.Column="0" Text="并行执行（下限）"
+                                 Foreground="{StaticResource Text.Primary}" />
+                      <TextBlock Grid.Column="1" Text="{Binding ParallelText}"
+                                 Foreground="{StaticResource Accent}" />
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,9,Auto" Margin="0,11,0,0">
+                      <ProgressBar Grid.Column="0" Classes="load"
+                                   Value="{Binding CompressionPercent}"
+                                   VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="2" Text="{Binding CompressionText}"
+                                 FontSize="11" VerticalAlignment="Center"
+                                 Foreground="{StaticResource Text.Secondary}" />
+                    </Grid>
+
+                    <TextBlock Classes="note" TextWrapping="Wrap" Margin="0,10,0,0"
+                               LineHeight="17" Text="{Binding EstimateNote}" />
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="panelCard" IsVisible="{Binding HasLoads}">
+              <StackPanel>
+                <Border Classes="panelHead">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Grid.Column="0" Text="共享设备占用" />
+                    <TextBlock Grid.Column="1" Classes="aside" Text="按并行下限算" />
+                  </Grid>
+                </Border>
+                <Border Classes="panelBody">
+                  <ItemsControl ItemsSource="{Binding Loads}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <StackPanel Margin="0,0,0,9" ToolTip.Tip="{Binding Hint}">
+                          <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,4">
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6">
+                              <TextBlock Text="{Binding Label}" FontSize="11.5"
+                                         Foreground="{StaticResource Text.Body}" />
+                              <!-- id 也摆出来：能力是开放字符串，出问题时要认的是它 -->
+                              <TextBlock Text="{Binding CapabilityId}" FontSize="10.5"
+                                         VerticalAlignment="Center"
+                                         Foreground="{StaticResource Text.Tertiary}" />
+                            </StackPanel>
+                            <TextBlock Grid.Column="1" Text="{Binding PercentText}" FontSize="11"
+                                       Foreground="{StaticResource Text.Tertiary}" />
+                          </Grid>
+                          <ProgressBar Classes="load" Classes.hot="{Binding IsHot}"
+                                       Value="{Binding Percent}" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </Border>
+              </StackPanel>
+            </Border>
+
+            <!--
+              第三张卡「物料总需求」还没有：Core 里还没有"料"这个概念。
+              空着而不是摆一张写死数字的卡——黑灯场景下，
+              一个看起来像真的用量表会被真的拿去备料。见 ROADMAP。
+            -->
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
     </Grid>
   </Grid>
 </UserControl>

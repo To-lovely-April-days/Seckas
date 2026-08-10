@@ -129,6 +129,47 @@ public sealed class ZoneItemViewModel : ObservableObject
 }
 
 /// <summary>
+/// 「共享设备占用」卡里的一行。
+/// </summary>
+/// <remarks>
+/// <b>名字从用到它的动词反推，不做 id → 中文的对照表。</b>
+/// 能力是开放字符串——驱动可以声明我们从没听说过的能力，
+/// 而一张写死的对照表等于把白名单从后门放回来。反推不出来就显示 id 本身，
+/// 那正是插件声明的能力该有的样子。
+/// </remarks>
+public sealed class CapabilityLoadViewModel
+{
+    public CapabilityLoadViewModel(
+        string capabilityId, string label, int steps, int capacity, double utilisation)
+    {
+        CapabilityId = capabilityId;
+        Label = label;
+        Steps = steps;
+        Capacity = capacity;
+        Percent = Math.Round(utilisation * 100);
+    }
+
+    public string CapabilityId { get; }
+
+    public string Label { get; }
+
+    public int Steps { get; }
+
+    /// <summary>台面上这项能力能同时干几件。</summary>
+    public int Capacity { get; }
+
+    /// <summary>0~100。进度条和右边那个数都用它。</summary>
+    public double Percent { get; }
+
+    public string PercentText => $"{Percent:F0}%";
+
+    /// <summary>吃紧。八成以上就该提醒——再往上，任何一点意外都会顶到天花板。</summary>
+    public bool IsHot => Percent >= 80;
+
+    public string Hint => $"{Steps} 步压在这一项上，台面上能同时干 {Capacity} 件";
+}
+
+/// <summary>
 /// 矩阵的一列 = 配方里一个「批次可覆盖」的变量。
 /// </summary>
 /// <remarks>

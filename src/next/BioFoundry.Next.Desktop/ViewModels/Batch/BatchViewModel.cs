@@ -6,6 +6,7 @@ using BioFoundry.Next.Core.Diagnostics;
 using BioFoundry.Next.Core.Processes;
 using BioFoundry.Next.Core.Programs;
 using BioFoundry.Next.Core.Recipes;
+using BioFoundry.Next.Core.Scheduling;
 using BioFoundry.Next.Core.Session;
 using BioFoundry.Next.Core.Workcell;
 using BioFoundry.Next.Desktop.Mvvm;
@@ -67,6 +68,7 @@ public sealed class BatchViewModel : ObservableObject
 
     private CoreBatch? _batch;
     private BatchRowViewModel? _selectedRow;
+    private ScheduleEstimate _estimate = ScheduleEstimate.Empty;
 
     public BatchViewModel(
         IWorkcellSession session,
@@ -305,6 +307,56 @@ public sealed class BatchViewModel : ObservableObject
 
     public RelayCommand ResetRowCommand { get; }
 
+    // ── 右栏：排程预估 / 共享设备占用 ─────────────────────────────
+
+    /// <summary>估算算不出来（没批次、没配方、展不开）时右栏整个不显示。</summary>
+    public bool HasEstimate => _estimate.Steps > 0;
+
+    public int ExperimentCount => _estimate.Sequences;
+
+    /// <summary>最长的那条工序。一条工序内部只能串着跑，所以它是硬下限。</summary>
+    public string PerPositionText => Minutes(_estimate.LongestSequence);
+
+    public string SerialText => Hours(_estimate.Serial);
+
+    public string ParallelText => Hours(_estimate.Parallel);
+
+    public string CompressionText => _estimate.Compression >= 1.005
+        ? $"压缩 {_estimate.Compression:F2} ×"
+        : "并行省不出时间";
+
+    /// <summary>进度条用。串行占满，并行占它的一截。</summary>
+    public double CompressionPercent => _estimate.Serial > TimeSpan.Zero
+        ? Math.Clamp(_estimate.Parallel.TotalSeconds / _estimate.Serial.TotalSeconds * 100, 0, 100)
+        : 0;
+
+    /// <summary>
+    /// 估算那一句必须说清楚它是下限。
+    /// </summary>
+    /// <remarks>
+    /// 把下限当预测报出去，用户会照这个数排今晚的活，然后半夜发现没跑完——
+    /// 而"软件说三小时"这句话比真实的延误更伤信任。
+    /// </remarks>
+    public string EstimateNote
+    {
+        get
+        {
+            var note = _estimate.Bottleneck is { } neck
+                ? "并行那一栏是下限：再理想也快不过这个数。现在卡住整批的是"
+                    + $"{LabelOf(neck.CapabilityId)}，不是工序本身"
+                : "并行那一栏是下限：再理想也快不过这个数。现在卡住整批的是工序本身的长度，"
+                    + "换设备也快不了";
+
+            return _estimate.HasUnknownDurations
+                ? note + $"。另有 {_estimate.StepsWithoutDuration} 步没写时长，估算里按 0 算了"
+                : note;
+        }
+    }
+
+    public ObservableCollection<CapabilityLoadViewModel> Loads { get; } = new();
+
+    public bool HasLoads => Loads.Count > 0;
+
     // ── 加载 ──────────────────────────────────────────────────────
 
     /// <summary>按需加载。自己做幂等，重复导航不会重复加载。</summary>
@@ -346,6 +398,7 @@ public sealed class BatchViewModel : ObservableObject
         RebuildZones();
         RebuildColumns();
         RebuildRows();
+        RebuildEstimate();
 
         _syncing = false;
 
@@ -365,6 +418,15 @@ public sealed class BatchViewModel : ObservableObject
         RaisePropertyChanged(nameof(ColumnsFromText));
         RaisePropertyChanged(nameof(HasColumns));
         RaisePropertyChanged(nameof(HasRows));
+        RaisePropertyChanged(nameof(HasEstimate));
+        RaisePropertyChanged(nameof(ExperimentCount));
+        RaisePropertyChanged(nameof(PerPositionText));
+        RaisePropertyChanged(nameof(SerialText));
+        RaisePropertyChanged(nameof(ParallelText));
+        RaisePropertyChanged(nameof(CompressionText));
+        RaisePropertyChanged(nameof(CompressionPercent));
+        RaisePropertyChanged(nameof(EstimateNote));
+        RaisePropertyChanged(nameof(HasLoads));
 
         RaiseCommandStates();
     }
@@ -513,6 +575,85 @@ public sealed class BatchViewModel : ObservableObject
         }
 
         RaisePropertyChanged(nameof(SelectedRow));
+    }
+
+    /// <summary>
+    /// 重算排程估算。
+    /// </summary>
+    /// <remarks>
+    /// 每次重建都算一遍。物化一次 8 行 × 12 步不到一百个对象，
+    /// 而这张卡的价值全在"改完立刻看见方向"——加两个位、把保温从
+    /// 30 分钟改成 60 分钟，时间往哪边走。慢一步就不看了。
+    ///
+    /// 展不开（有错误）时给空估算而不是上一次的数：留着旧数比没有数更糟，
+    /// 用户会以为那是当前这份批次的。
+    /// </remarks>
+    private void RebuildEstimate()
+    {
+        Loads.Clear();
+        _estimate = ScheduleEstimate.Empty;
+
+        if (_batch is not { } batch || FindRecipe() is not { } recipe
+            || _session.Program is not { } program)
+        {
+            return;
+        }
+
+        var materialized = BatchMaterializer.Materialize(batch, recipe, _operations, Guid.NewGuid());
+
+        if (materialized.Process is not { } process)
+        {
+            return;
+        }
+
+        var index = new DeckCapabilityIndex(program.Deck, _definitions.Values.ToList());
+
+        _estimate = ScheduleEstimator.Estimate(process, index, _operations, batch.Execution);
+
+        foreach (var load in _estimate.Loads)
+        {
+            Loads.Add(new CapabilityLoadViewModel(
+                load.CapabilityId,
+                LabelOf(load.CapabilityId),
+                load.Steps,
+                load.Capacity,
+                load.Utilisation(_estimate.Parallel)));
+        }
+    }
+
+    /// <summary>
+    /// 一项能力叫什么。
+    /// </summary>
+    /// <remarks>
+    /// 从<b>用到它的动词</b>反推，不做 id → 中文的对照表。能力是开放字符串，
+    /// 驱动可以声明我们从没听说过的能力；写死一张表等于把白名单从后门放回来。
+    /// 反推不出来就用 id 本身——那正是插件声明的能力该有的样子。
+    /// </remarks>
+    private string LabelOf(string capabilityId)
+    {
+        var names = _operations.All
+            .Where(o => string.Equals(o.RequiredCapability, capabilityId, StringComparison.Ordinal))
+            .Select(o => o.DisplayName)
+            .Distinct(StringComparer.Ordinal)
+            .Take(2)
+            .ToList();
+
+        return names.Count == 0 ? capabilityId : string.Join(" / ", names);
+    }
+
+    private static string Minutes(TimeSpan value)
+        => value <= TimeSpan.Zero ? "—" : $"{value.TotalMinutes:F0}";
+
+    private static string Hours(TimeSpan value)
+    {
+        if (value <= TimeSpan.Zero)
+        {
+            return "—";
+        }
+
+        var total = (int)Math.Round(value.TotalMinutes);
+
+        return total < 60 ? $"{total} min" : $"{total / 60} h {total % 60:D2} min";
     }
 
     // ── 动作 ──────────────────────────────────────────────────────
