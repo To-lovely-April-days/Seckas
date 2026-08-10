@@ -317,8 +317,15 @@
                                 <TextBlock Grid.Column="2" Text="{Binding Unit}" Classes="unit"
                                            IsVisible="{Binding HasUnit}" />
 
+                                <!--
+                                  只有输入框那一路才给「变量 ▾」，跟着 IsFreeText 走。
+                                  原来是 !IsCondition，于是选项类参数旁边也挂一个——
+                                  可选项类的值必须是候选之一，插进一个 {变量} 之后
+                                  下拉选不中（SelectedItem 落空），而「否则」这种
+                                  还要按字面值去增删块里的分隔线，那一下会把块的形状弄坏。
+                                -->
                                 <Button Grid.Column="3" Classes="std small" Content="变量 ▾" Margin="9,0,0,0"
-                                        IsVisible="{Binding !IsCondition}"
+                                        IsVisible="{Binding IsFreeText}"
                                         ToolTip.Tip="用一个配方变量代替固定值。想让批次能安全地改这一项，唯一的办法就是把它提成变量">
                                   <Button.Flyout>
                                     <Flyout Placement="Bottom">
@@ -359,8 +366,18 @@
                                 左边空一大片——而这一列本来就是整个分区里最宽的。
                                 MinWidth 让分区跟着判据长，而不是把判据塞进分区。
                               -->
+                              <!--
+                                <b>IsVisible 和 DataContext 不能写在同一个元素上。</b>
+                                DataContext 一换，这个元素上其余的绑定就都按新的上下文解析：
+                                IsCondition 会被拿去 ConditionEditorViewModel 上找，找不到，
+                                绑定静默失败，IsVisible 退回默认的 true——于是<b>每一个参数</b>
+                                下面都挂一块判据编辑器。选项类参数的 Condition 是 null，
+                                DataContext 被设成 null，里面的绑定跟着全失效：
+                                纯文本框冒出来、「加一项」没有命令变灰、单选钮也跟着出来。
+                                外面这层只管显不显示，上下文的切换留给里面那层。
+                              -->
+                              <StackPanel IsVisible="{Binding IsCondition}">
                               <StackPanel Margin="0,4,0,2" Spacing="5" MinWidth="430"
-                                          IsVisible="{Binding IsCondition}"
                                           DataContext="{Binding Condition}">
 
                                 <StackPanel Spacing="3" IsVisible="{Binding IsRaw}">
@@ -475,6 +492,7 @@
                                                  ToolTip.Tip="任意一项成立，这条判据就算成立" />
                                   </StackPanel>
                                 </StackPanel>
+                              </StackPanel>
                               </StackPanel>
 
                               <TextBlock Text="{Binding Note}" Classes="note" TextWrapping="Wrap"
