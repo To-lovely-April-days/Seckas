@@ -49,6 +49,10 @@ public sealed class PlacedInstrumentViewModel : ObservableObject
         if (e.Change.Property == nameof(PlacedInstrument.InstanceName))
         {
             RaisePropertyChanged(nameof(InstanceName));
+
+            // 名字现在只在悬停提示里露面，改了名不刷这一条的话，
+            // 提示上会一直是旧名字——而台面上再没有第二处能看出不对。
+            RaisePropertyChanged(nameof(ToolTipText));
             return;
         }
 
@@ -86,11 +90,30 @@ public sealed class PlacedInstrumentViewModel : ObservableObject
         }
     }
 
-    /// <summary>类别键，界面拼成 <c>Category.{0}</c> 取色条颜色。</summary>
-    public string CategoryKey => Definition.Category.ToString();
-
     /// <summary>矢量图形键，界面拼成 <c>Shape.{0}</c>。照片缺失时回落到它。</summary>
     public string ShapeKey => Definition.ShapeKey;
+
+    /// <summary>
+    /// 悬停提示：名字、型号、占地。
+    /// </summary>
+    /// <remarks>
+    /// 台面上不画名字牌了（那里只有设备本身），所以名字必须在这儿找得到。
+    /// 尺寸没核实过的要在这句话里说出来——台面布局的全部意义就在尺寸真实，
+    /// 而"估的"和"量过的"在屏幕上长得一模一样。
+    /// </remarks>
+    public string ToolTipText
+    {
+        get
+        {
+            var name = string.IsNullOrWhiteSpace(InstanceName)
+                ? Definition.DisplayName
+                : $"{InstanceName}\n{Definition.DisplayName}";
+
+            return Definition.DimensionsVerified
+                ? $"{name}\n占地 {FootprintText}"
+                : $"{name}\n占地 {FootprintText}（估算值，未按厂商规格核实）";
+        }
+    }
 
     /// <summary>设备照片。null 表示还没放图。</summary>
     public Bitmap? Photo { get; init; }

@@ -387,24 +387,22 @@
   </Style>
 
   <!--
-    台面上的一台仪器。
+    台面上的一台仪器：<b>平时只有设备本身</b>，不画边框、不画底色。
+    台面是一张俯视的实物图，不是一叠卡片——一台设备立在台子上，
+    不该额外套一个相框。
 
-    <b>底色是 Transparent，不是白色，也不能不写。</b>
-    三件事都要成立：
+    <b>但 Background 必须写成 Transparent，不能省掉这个 Setter。</b>
+    Avalonia 里 Background 为 null 的区域不参与命中测试，指针会直接穿过去
+    打到台面上——表现是"仪器点不中、拖不动"，而且台面那层的按下处理
+    会把它当成点了空白，顺手把选中也清掉。
+    Transparent 是"看不见但接得住"，null 是"看不见也接不住"。
 
-    一、不能是白色。设备照片多半是去了背景的 PNG，衬一块白等于给它配个相框；
-        而且白底会把台面的网格底纹整块挡掉，网格正是用来判断摆位的。
-    二、不能省掉这个 Setter。Avalonia 里 Background 为 null 的区域不参与命中测试，
-        指针会直接穿过去打到台面上——表现是"仪器点不中、拖不动"，
-        而台面那层的按下处理会把它当成点了空白，于是选中还被清掉。
-        Transparent 是"看不见但接得住"，null 是"看不见也接不住"。
-    三、边框留着。它画的是这台设备的实际占地，摆不摆得下全看它；
-        底色去掉之后，这圈线就是台面上唯一还在陈述尺寸的东西。
+    "这台占多大地方"改由 <c>.deckRing</c> 在悬停和选中时回答（见下）：
+    需要判断摆不摆得下的时候，人本来就在看那一台。
   -->
   <Style Selector="Button.deckItem">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderBrush" Value="{StaticResource DeckItem.Border}" />
-    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Padding" Value="0" />
     <Setter Property="Cursor" Value="Hand" />
     <!-- 绕自身中心旋转，与模型里"绕中心的角度"一致 -->
@@ -414,16 +412,17 @@
         <!--
           这里**不能**加 ClipToBounds。
 
-          Avalonia 按未旋转的布局矩形裁剪，仪器一旦旋转，边框描边在四角
+          Avalonia 按未旋转的布局矩形裁剪，仪器一旦旋转，选中那圈线在四角
           会超出那个矩形一点点而被切掉——表现就是旋转后的仪器缺角。
-          旋转手柄故意探出底边一半，也会被一起切掉。
+          旋转手柄故意贴着底边，也会被一起切掉。
 
-          台面上的仪器本来也不需要裁剪：图形是 Stretch=Uniform 不会溢出，
-          标签有 TextTrimming。这个属性当初是从卡片样式抄过来的。
+          台面上的仪器本来也不需要裁剪：图是 Stretch=Uniform，不会溢出。
+          这个属性当初是从卡片样式抄过来的。
+
+          模板里只留 Background。边框由内容里的 .deckRing 那一层画，
+          不走按钮自己的 BorderThickness——否则线一出现内容区就缩一圈。
         -->
-        <Border Background="{TemplateBinding Background}"
-                BorderBrush="{TemplateBinding BorderBrush}"
-                BorderThickness="{TemplateBinding BorderThickness}">
+        <Border Background="{TemplateBinding Background}">
           <ContentPresenter Content="{TemplateBinding Content}"
                             ContentTemplate="{TemplateBinding ContentTemplate}"
                             HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
@@ -432,13 +431,28 @@
     </Setter>
   </Style>
 
-  <Style Selector="Button.deckItem:pointerover">
+  <!--
+    悬停 / 选中时才出现的一圈线，它同时也是"这台占多大地方"的答案。
+
+    <b>是内容里的一层，不是按钮自己的 BorderThickness。</b>用按钮的边框的话，
+    线一出现内容区就往里缩一圈，鼠标扫过台面时每台设备都会抖一下；
+    选中时再从 1 变 2，又抖第二下。叠一层不参与布局的边框就没有这个问题。
+
+    平时是 Transparent 而不是"不画"：这样厚度始终占着同一块地方，
+    换的只是颜色。
+  -->
+  <Style Selector="Border.deckRing">
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+
+  <Style Selector="Button.deckItem:pointerover Border.deckRing">
     <Setter Property="BorderBrush" Value="{StaticResource Accent.Bright}" />
   </Style>
 
-  <Style Selector="Button.deckItem.selected">
-    <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
+  <Style Selector="Button.deckItem.selected Border.deckRing">
     <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
   </Style>
 
   <!--
@@ -476,11 +490,10 @@
     <Setter Property="IsHitTestVisible" Value="False" />
   </Style>
 
-  <Style Selector="TextBlock.deckLabel">
-    <Setter Property="FontSize" Value="10" />
-    <Setter Property="Foreground" Value="{StaticResource Text.Body}" />
-    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-  </Style>
+  <!--
+    TextBlock.deckLabel 已经删掉：台面上不再画名字牌（原型上那里只有设备本身）。
+    名字去了悬停提示和右栏属性面板。
+  -->
 
   <!-- 台面浮动工具条 (.stage-tools) -->
   <Style Selector="Border.stageTools">

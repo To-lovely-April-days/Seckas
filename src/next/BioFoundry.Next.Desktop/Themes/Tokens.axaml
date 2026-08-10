@@ -237,7 +237,10 @@
     Button.deckItem 的说明）。留一个值为白色的色值在这儿，等于把"仪器该有白底"
     这件事继续写在主题里。
   -->
-  <SolidColorBrush x:Key="DeckItem.Border" Color="#b5b5b5" />
+  <!--
+    DeckItem.Border 也删了：平时那圈灰线没有了，悬停和选中时画的是绿色
+    （Accent.Bright / Accent），不用另开一个灰色。
+  -->
 
   <!-- 旋转手柄。颜色取自图标自身（#3c2d63），与标题栏同色系 -->
   <SolidColorBrush x:Key="RotateHandle.Foreground" Color="{StaticResource Palette.Purple700}" />
