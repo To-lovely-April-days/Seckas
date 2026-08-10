@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Avalonia.Media;
 using BioFoundry.Next.Desktop.Mvvm;
 
 namespace BioFoundry.Next.Desktop.ViewModels.Batch;
@@ -17,18 +18,48 @@ public sealed class BatchPickViewModel
     public string DisplayName { get; }
 }
 
+/// <summary>
+/// 每组位子的色标。
+/// </summary>
+/// <remarks>
+/// 原型里反应块 A 是棕的、加热搅拌块 B 是红的：<b>颜色是用来认设备的</b>，
+/// 位号只有两个字符（A-01 / B-B1），一屏十几行时靠字认设备很费劲，
+/// 靠颜色一眼就分开。
+///
+/// 按台面上的摆放顺序取色，不按设备型号——同型号的两台反应块摆在一起时，
+/// 按型号取色会让它们同色，而那正是最需要分开的两台。
+/// </remarks>
+public static class ZoneAccents
+{
+    private static readonly IBrush[] Palette =
+    [
+        new SolidColorBrush(Color.FromRgb(0x8a, 0x5a, 0x3b)),
+        new SolidColorBrush(Color.FromRgb(0xc0, 0x39, 0x2b)),
+        new SolidColorBrush(Color.FromRgb(0x2f, 0x8f, 0x49)),
+        new SolidColorBrush(Color.FromRgb(0x1a, 0x91, 0xd6)),
+        new SolidColorBrush(Color.FromRgb(0x8e, 0x44, 0xad)),
+        new SolidColorBrush(Color.FromRgb(0xd9, 0xa4, 0x41))
+    ];
+
+    public static IBrush For(int index) => Palette[Math.Abs(index) % Palette.Length];
+}
+
 /// <summary>目标位树里的一组——通常是一台设备上的一组位。</summary>
 public sealed class ZoneGroupViewModel
 {
-    public ZoneGroupViewModel(string title, int count)
+    public ZoneGroupViewModel(string title, int count, int order)
     {
         Title = title;
         Count = count;
+        Accent = ZoneAccents.For(order);
     }
 
     public string Title { get; }
 
     public int Count { get; }
+
+    /// <summary>这一组的色标。位子和矩阵行上的小方块用它。</summary>
+    public IBrush Accent { get; }
 
     public ObservableCollection<ZoneItemViewModel> Zones { get; } = new();
 }
@@ -52,6 +83,7 @@ public sealed class ZoneItemViewModel : ObservableObject
         string groupId,
         string address,
         string label,
+        IBrush accent,
         bool chosen,
         Action<bool> toggle)
     {
@@ -59,10 +91,13 @@ public sealed class ZoneItemViewModel : ObservableObject
         GroupId = groupId;
         Address = address;
         Label = label;
+        Accent = accent;
 
         _chosen = chosen;
         _toggle = toggle;
     }
+
+    public IBrush Accent { get; }
 
     public Guid InstrumentId { get; }
 
@@ -73,6 +108,12 @@ public sealed class ZoneItemViewModel : ObservableObject
     /// <summary>位子自己的说法。多数时候就是位号。</summary>
     public string Label { get; }
 
+    /// <summary>
+    /// 行尾那一小行灰字。没勾的写「未启用」——
+    /// 只靠勾选框的明暗区分，扫一眼十几行时分不出来。
+    /// </summary>
+    public string Tag => IsChosen ? Label : "未启用";
+
     public bool IsChosen
     {
         get => _chosen;
@@ -80,6 +121,7 @@ public sealed class ZoneItemViewModel : ObservableObject
         {
             if (Set(ref _chosen, value))
             {
+                RaisePropertyChanged(nameof(Tag));
                 _toggle(value);
             }
         }
@@ -124,13 +166,17 @@ public sealed class BatchRowViewModel : ObservableObject
 {
     private bool _selected;
 
-    public BatchRowViewModel(int index, Guid targetId, string address, string label)
+    public BatchRowViewModel(int index, Guid targetId, string address, string label, IBrush accent)
     {
         Index = index;
         TargetId = targetId;
         Address = address;
         Label = label;
+        Accent = accent;
     }
+
+    /// <summary>和左边那棵树上同一个位子同色。两边靠颜色对得上。</summary>
+    public IBrush Accent { get; }
 
     public int Index { get; }
 

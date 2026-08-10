@@ -4,21 +4,21 @@
 
   <!--
     批次页。照原型 orrery.html 的 #v-batch：
-      顶 .bhead 52   批次下拉 + 增删 + 配方快照 + 规模 + 状态 + 校核 / 排入日程
+      顶 .bhead 52   批次下拉 + 三个圆钮 + 配方快照 + 规模 + 状态 + 校核 / 排入日程
       左 .bl   246   目标反应位树 + 展开方式 + 执行方式
       中 .bm         变量矩阵
       右 .side 286   排程预估 / 共享设备占用 / 物料总需求（还没接，见 ROADMAP）
 
-    右栏这一刀先不做：那三张卡要的是排程估算和物料库存，
-    两样 Core 里都还没有。摆三张写死数字的卡片比空着更糟——
-    在黑灯场景下，一个看起来像真的估算会被当成真的用。
+    右栏这一刀先不做：那三张卡要的是排程估算和物料库存，两样 Core 里都还没有。
+    摆三张写死数字的卡片比空着更糟——黑灯场景下，一个看起来像真的估算
+    会被当成真的用。
   -->
 
   <Grid RowDefinitions="Auto,*">
 
     <!-- ═══════════ 顶：工具条 ═══════════ -->
     <Border Grid.Row="0" Classes="bhead">
-      <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto,Auto" >
+      <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto">
 
         <ComboBox Grid.Column="0" Classes="pick" Width="210"
                   ItemsSource="{Binding Batches}"
@@ -31,35 +31,40 @@
           </ComboBox.ItemTemplate>
         </ComboBox>
 
-        <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="8,0,0,0" Spacing="3">
-          <Button Classes="std small" Content="＋ 新建"
-                  Command="{Binding NewBatchCommand}"
-                  ToolTip.Tip="按当前方法里的第一份配方新建一个批次" />
-          <Button Classes="std small" Content="复制"
-                  Command="{Binding CloneBatchCommand}"
-                  ToolTip.Tip="连目标位和每位单独填的值一起复制" />
-          <Button Classes="std small danger" Content="删除"
-                  Command="{Binding DeleteBatchCommand}" />
+        <!-- 原型是三个圆形图标钮（.tb.sm），不是文字钮 -->
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="8,0,0,0" Spacing="5">
+          <Button Classes="tbtn" Command="{Binding NewBatchCommand}"
+                  ToolTip.Tip="新建批次。按当前方法里的第一份配方铺一个">
+            <Path Data="{StaticResource Icon.Plus.Stroke}" Stroke="{StaticResource Text.Primary}"
+                  StrokeThickness="2" Width="15" Height="15" Stretch="Uniform" />
+          </Button>
+          <Button Classes="tbtn" Command="{Binding CloneBatchCommand}"
+                  ToolTip.Tip="复制批次。连目标位和每位单独填的值一起复制">
+            <Path Data="{StaticResource Icon.Duplicate.Stroke}" Stroke="{StaticResource Text.Primary}"
+                  StrokeThickness="1.3" StrokeJoin="Round" Width="15" Height="15" Stretch="Uniform" />
+          </Button>
+          <Button Classes="tbtn" Command="{Binding DeleteBatchCommand}" ToolTip.Tip="删除批次">
+            <Path Data="{StaticResource Icon.Trash.Stroke}" Stroke="{StaticResource Text.Primary}"
+                  StrokeThickness="1.4" StrokeJoin="Round" Width="15" Height="15" Stretch="Uniform" />
+          </Button>
         </StackPanel>
 
-        <Border Grid.Column="2" Classes="vdiv" Margin="9,0" />
+        <Border Grid.Column="2" Classes="vdiv" Margin="10,0" />
 
         <!-- 配方名 + 版本是快照：配方后来改名升版，这里仍是当时那一份 -->
-        <TextBlock Grid.Column="3" Text="{Binding RecipeTitle}" VerticalAlignment="Center"
-                   FontSize="14" Foreground="{StaticResource Text.Primary}"
-                   ToolTip.Tip="批次钉的是配方的某一个版本。配方升版之后，这个批次仍然跑当时那一版" />
-
-        <TextBlock Grid.Column="4" Text="{Binding ScaleText}" Classes="note"
-                   VerticalAlignment="Center" Margin="11,0,0,0" />
-
-        <StackPanel Grid.Column="6" Orientation="Horizontal" Spacing="7"
-                    VerticalAlignment="Center">
-          <Border Classes="badge" IsVisible="{Binding HasBatch}">
+        <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+          <TextBlock Text="{Binding RecipeTitle}" VerticalAlignment="Center"
+                     FontSize="14" Foreground="{StaticResource Text.Primary}"
+                     ToolTip.Tip="批次钉的是配方的某一个版本。配方升版之后，这个批次仍然跑当时那一版" />
+          <Ellipse Classes="dt" IsVisible="{Binding HasBatch}" />
+          <TextBlock Text="{Binding ScaleText}" Classes="note" VerticalAlignment="Center" />
+          <Ellipse Classes="dt" IsVisible="{Binding HasBatch}" />
+          <Border Classes="pill" IsVisible="{Binding HasBatch}">
             <TextBlock Text="{Binding StatusText}" />
           </Border>
         </StackPanel>
 
-        <StackPanel Grid.Column="7" Orientation="Horizontal" Spacing="7" Margin="11,0,0,0">
+        <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="8">
           <!--
             这两个还没接。<b>禁用并说清楚在等什么</b>，不是画一个点了没反应的钮：
             点了没反应的钮会被当成坏了，而坏了的软件不会有人再去点第二次。
@@ -72,13 +77,19 @@
       </Grid>
     </Border>
 
-    <!-- ═══════════ 三栏 ═══════════ -->
+    <!-- ═══════════ 两栏 ═══════════ -->
     <Grid Grid.Row="1" ColumnDefinitions="246,*">
 
       <!-- ─────── 左：目标位 + 展开 / 执行 ─────── -->
       <Border Grid.Column="0" Background="{StaticResource Library.Background}"
               BorderBrush="{StaticResource Panel.Border}" BorderThickness="0,0,1,0">
-        <Grid RowDefinitions="Auto,*,Auto,Auto,Auto">
+        <!--
+          位子那一段按内容长（Auto），不占满剩余高度。占满的话，
+          「展开与执行」会被推到栏底，和上面隔着一大片空白——
+          原型里它紧跟在位子后面，最后那个按钮才贴底（.blf 的 margin-top:auto）。
+          中间那一行星号就是把空白留在这两者之间的。
+        -->
+        <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto">
 
           <Border Grid.Row="0" Classes="bsec">
             <Grid ColumnDefinitions="*,Auto">
@@ -87,44 +98,42 @@
             </Grid>
           </Border>
 
-          <!--
-            位子来自台面，不是自由输入。台面上没有的位号在这里根本选不到，
-            也就不会等到机械臂扑空才发现。
-          -->
-          <ScrollViewer Grid.Row="1" AllowAutoHide="False">
-            <ItemsControl ItemsSource="{Binding ZoneGroups}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate>
-                  <StackPanel>
-                    <TextBlock Text="{Binding Title}" Classes="note" Margin="13,10,13,4" />
-                    <ItemsControl ItemsSource="{Binding Zones}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                          <Border Classes="zoneRow">
-                            <Grid ColumnDefinitions="Auto,*,Auto">
-                              <CheckBox Grid.Column="0" Classes="std"
-                                        IsChecked="{Binding IsChosen}" />
-                              <TextBlock Grid.Column="1" Text="{Binding Address}"
-                                         VerticalAlignment="Center" Margin="7,0,0,0" />
-                              <TextBlock Grid.Column="2" Text="{Binding Label}" Classes="note"
-                                         VerticalAlignment="Center" />
-                            </Grid>
-                          </Border>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                  </StackPanel>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </ScrollViewer>
+          <!-- 位子来自台面，不是自由输入。台面上没有的位号这里根本选不到 -->
+          <ItemsControl Grid.Row="1" ItemsSource="{Binding ZoneGroups}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <StackPanel>
+                  <TextBlock Text="{Binding Title}" Classes="note" Margin="13,10,13,4" />
+                  <ItemsControl ItemsSource="{Binding Zones}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Border Classes="zoneRow">
+                          <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+                            <CheckBox Grid.Column="0" Classes="std"
+                                      IsChecked="{Binding IsChosen}" />
+                            <!-- 色标：一屏十几行时，靠颜色认设备比靠两个字快得多 -->
+                            <Border Grid.Column="1" Width="8" Height="8" CornerRadius="2"
+                                    Margin="9,0,0,0" VerticalAlignment="Center"
+                                    Background="{Binding Accent}" />
+                            <TextBlock Grid.Column="2" Text="{Binding Address}"
+                                       VerticalAlignment="Center" Margin="9,0,0,0" />
+                            <TextBlock Grid.Column="3" Text="{Binding Tag}" Classes="note"
+                                       VerticalAlignment="Center" />
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
 
           <TextBlock Grid.Row="1" Classes="note" TextWrapping="Wrap" Margin="13,12"
-                     VerticalAlignment="Top"
                      IsVisible="{Binding !HasZones}"
                      Text="台面上还没有带位号的设备。先去台面页摆一台反应块——批次的每一行都要落在一个具体的位子上" />
 
-          <Border Grid.Row="2" Classes="bsec">
+          <Border Grid.Row="2" Classes="bsec" Margin="0,11,0,0">
             <TextBlock Text="展开与执行" />
           </Border>
 
@@ -155,11 +164,13 @@
               </StackPanel>
             </Grid>
 
-            <TextBlock Text="{Binding ExpansionHint}" Classes="note" TextWrapping="Wrap" />
-            <TextBlock Text="{Binding ExecutionHint}" Classes="note" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding ExpansionHint}" Classes="note" TextWrapping="Wrap"
+                       Margin="60,3,0,0" />
+            <TextBlock Text="{Binding ExecutionHint}" Classes="note" TextWrapping="Wrap"
+                       Margin="60,0,0,0" />
           </StackPanel>
 
-          <Border Grid.Row="4" BorderBrush="{StaticResource Panel.Border}" BorderThickness="0,1,0,0"
+          <Border Grid.Row="5" BorderBrush="{StaticResource Panel.Border}" BorderThickness="0,1,0,0"
                   Padding="13,11">
             <Button Classes="std" Content="查看 / 编辑配方 ›" HorizontalAlignment="Stretch"
                     Command="{Binding GoToRecipeCommand}" />
@@ -173,21 +184,42 @@
         <Border Grid.Row="0" Classes="btl">
           <Grid ColumnDefinitions="Auto,Auto,*,Auto">
             <TextBlock Grid.Column="0" Text="变量矩阵" VerticalAlignment="Center"
-                       Foreground="{StaticResource Text.Primary}" />
+                       FontSize="13" Foreground="{StaticResource Text.Primary}" />
             <TextBlock Grid.Column="1" Text="{Binding ColumnsFromText}" Classes="note"
                        VerticalAlignment="Center" Margin="9,0,0,0"
                        ToolTip.Tip="列不是写死的表头，是配方里勾了「批次可覆盖」的那些变量。方法工程师取消勾选，这里立刻少一列" />
 
-            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="3">
-              <Button Classes="std small" Content="＋ 新增行"
-                      Command="{Binding AddRowCommand}"
-                      ToolTip.Tip="占用下一个空闲的反应位" />
-              <Button Classes="std small" Content="复制选中行"
-                      Command="{Binding DuplicateRowCommand}"
-                      ToolTip.Tip="只复制这一行单独填过的那几项。跟着全批走的值仍然跟着走" />
-              <Button Classes="std small" Content="重置为默认值"
-                      Command="{Binding ResetRowCommand}"
-                      ToolTip.Tip="清掉这一行单独填的值，退回全批统一的取值" />
+            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="5">
+              <Button Classes="tbtn" Command="{Binding AddRowCommand}"
+                      ToolTip.Tip="新增行。占用下一个空闲的反应位">
+                <Path Data="{StaticResource Icon.Plus.Stroke}" Stroke="{StaticResource Text.Primary}"
+                      StrokeThickness="2" Width="13" Height="13" Stretch="Uniform" />
+              </Button>
+              <Button Classes="tbtn" Command="{Binding DuplicateRowCommand}"
+                      ToolTip.Tip="复制选中行。只复制这一行单独填过的那几项，跟着全批走的值仍然跟着走">
+                <Path Data="{StaticResource Icon.Duplicate.Stroke}" Stroke="{StaticResource Text.Primary}"
+                      StrokeThickness="1.3" StrokeJoin="Round" Width="13" Height="13" Stretch="Uniform" />
+              </Button>
+              <Button Classes="tbtn" Command="{Binding ResetRowCommand}"
+                      ToolTip.Tip="重置为默认值。清掉这一行单独填的值，退回全批统一的取值">
+                <Path Data="{StaticResource Icon.Refresh.Stroke}" Stroke="{StaticResource Text.Primary}"
+                      StrokeThickness="1.6" Width="13" Height="13" Stretch="Uniform" />
+              </Button>
+
+              <Border Classes="vdiv" Margin="3,0" />
+
+              <Button Classes="tbtn" IsEnabled="False"
+                      ToolTip.Tip="导入 CSV。WorklistText 已经写好，还没接线，见 ROADMAP">
+                <Path Data="{StaticResource Icon.ImportWorkcell.Stroke}"
+                      Stroke="{StaticResource Text.Primary}"
+                      StrokeThickness="1.3" StrokeJoin="Round" Width="13" Height="13" Stretch="Uniform" />
+              </Button>
+              <Button Classes="tbtn" IsEnabled="False"
+                      ToolTip.Tip="导出 CSV。见 ROADMAP">
+                <Path Data="{StaticResource Icon.ExportWorkcell.Stroke}"
+                      Stroke="{StaticResource Text.Primary}"
+                      StrokeThickness="1.3" StrokeJoin="Round" Width="13" Height="13" Stretch="Uniform" />
+              </Button>
             </StackPanel>
           </Grid>
         </Border>
@@ -195,78 +227,105 @@
         <ScrollViewer Grid.Row="1" AllowAutoHide="False"
                       HorizontalScrollBarVisibility="Auto"
                       IsVisible="{Binding HasRows}">
-          <StackPanel Margin="14,12,14,30">
+          <!--
+            一张表，不是一堆并排的表单控件：外面一圈框，里面靠 1px 细线分格，
+            格子里的输入框无边框透明底。这一页要读的是"横着一行、竖着一列"的
+            关系，每格各带一圈边框会把那个关系彻底打散。
+          -->
+          <Border Classes="mgrid" Margin="14,12,14,30">
 
-            <!-- 表头 -->
-            <Border Classes="mhead">
-              <StackPanel Orientation="Horizontal">
-                <TextBlock Text="#" Width="30" Classes="th" TextAlignment="Center" />
-                <TextBlock Text="位置" Width="176" Classes="th" />
-                <ItemsControl ItemsSource="{Binding Columns}">
-                  <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                      <StackPanel Orientation="Horizontal" />
-                    </ItemsPanelTemplate>
-                  </ItemsControl.ItemsPanel>
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                      <StackPanel Width="{Binding Width}" Margin="0,0,0,0">
-                        <TextBlock Text="{Binding Title}" Classes="th" />
-                        <TextBlock Text="{Binding Unit}" Classes="note" Margin="10,0,0,4"
-                                   IsVisible="{Binding HasUnit}" />
-                      </StackPanel>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </StackPanel>
-            </Border>
-
-            <!-- 行 -->
-            <ItemsControl ItemsSource="{Binding Rows}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate>
-                  <Border Classes="mrow" Classes.on="{Binding IsSelected}">
-                    <StackPanel Orientation="Horizontal">
-                      <TextBlock Text="{Binding Index}" Width="30" Classes="td"
-                                 TextAlignment="Center" VerticalAlignment="Center" />
-                      <TextBlock Text="{Binding Position}" Width="176" Classes="td"
-                                 VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-
-                      <ItemsControl ItemsSource="{Binding Cells}">
-                        <ItemsControl.ItemsPanel>
-                          <ItemsPanelTemplate>
-                            <StackPanel Orientation="Horizontal" />
-                          </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                          <DataTemplate>
-                            <Panel Width="{Binding Column.Width}" Margin="0,0,4,0">
-                              <!--
-                                空格子上显示的是全批统一的那个值（水印），不是一片空白。
-                                空白会让人以为漏填了，于是照着旁边挨个补一遍——
-                                补完之后这些位就不再跟着全批变，而他并不知道。
-                              -->
-                              <TextBox Classes="formInput" IsVisible="{Binding IsFreeText}"
-                                       HorizontalAlignment="Stretch"
-                                       Text="{Binding Value}"
-                                       Watermark="{Binding SharedValue}"
-                                       IsEnabled="{Binding IsEditable}" />
-                              <ComboBox Classes="pick" IsVisible="{Binding IsChoice}"
-                                        HorizontalAlignment="Stretch"
-                                        ItemsSource="{Binding Choices}"
-                                        SelectedItem="{Binding Value}"
-                                        PlaceholderText="{Binding SharedValue}"
-                                        IsEnabled="{Binding IsEditable}" />
-                            </Panel>
-                          </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                      </ItemsControl>
-                    </StackPanel>
+            <StackPanel>
+              <Border Classes="mhead">
+                <StackPanel Orientation="Horizontal">
+                  <Border Classes="mcell head stub" Width="30">
+                    <TextBlock Text="#" TextAlignment="Center"
+                               Foreground="{StaticResource Text.Tertiary}" FontSize="10.5" />
                   </Border>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </StackPanel>
+                  <Border Classes="mcell head" Width="176">
+                    <TextBlock Text="位置" Foreground="{StaticResource Text.Primary}" />
+                  </Border>
+                  <ItemsControl ItemsSource="{Binding Columns}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Border Classes="mcell head" Width="{Binding Width}">
+                          <StackPanel>
+                            <TextBlock Text="{Binding Title}"
+                                       Foreground="{StaticResource Text.Primary}" />
+                            <!-- 单位另起一行小字，和原型 .bgh .c i 一致 -->
+                            <TextBlock Text="{Binding Unit}" FontSize="10" Margin="0,2,0,0"
+                                       Foreground="{StaticResource Text.Tertiary}"
+                                       IsVisible="{Binding HasUnit}" />
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+
+              <ItemsControl ItemsSource="{Binding Rows}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border Classes="mrow" Classes.on="{Binding IsSelected}">
+                      <StackPanel Orientation="Horizontal">
+                        <Border Classes="mcell stub" Width="30">
+                          <TextBlock Text="{Binding Index}" TextAlignment="Center"
+                                     Foreground="{StaticResource Text.Tertiary}" FontSize="10.5" />
+                        </Border>
+                        <Border Classes="mcell stub" Width="176" Padding="9,0">
+                          <StackPanel Orientation="Horizontal" Spacing="7">
+                            <Border Width="8" Height="8" CornerRadius="2"
+                                    VerticalAlignment="Center"
+                                    Background="{Binding Accent}" />
+                            <TextBlock Text="{Binding Position}"
+                                       TextTrimming="CharacterEllipsis"
+                                       Foreground="{StaticResource Text.Body}" />
+                          </StackPanel>
+                        </Border>
+
+                        <ItemsControl ItemsSource="{Binding Cells}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                              <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                              <Border Classes="mcell" Width="{Binding Column.Width}">
+                                <!--
+                                  空格子上显示的是全批统一那个值（水印），不是一片空白。
+                                  空白会让人以为漏填了，于是照着旁边挨个补一遍——
+                                  补完之后这些位就不再跟着全批变，而他并不知道。
+                                -->
+                                <Panel>
+                                  <TextBox Classes="formInput grid" IsVisible="{Binding IsFreeText}"
+                                           HorizontalAlignment="Stretch"
+                                           Text="{Binding Value}"
+                                           Watermark="{Binding SharedValue}"
+                                           IsEnabled="{Binding IsEditable}" />
+                                  <ComboBox Classes="pick grid" IsVisible="{Binding IsChoice}"
+                                            HorizontalAlignment="Stretch"
+                                            ItemsSource="{Binding Choices}"
+                                            SelectedItem="{Binding Value}"
+                                            PlaceholderText="{Binding SharedValue}"
+                                            IsEnabled="{Binding IsEditable}" />
+                                </Panel>
+                              </Border>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
         </ScrollViewer>
 
         <!-- 空状态。说清楚下一步做什么，不只是说"没有" -->
@@ -277,7 +336,7 @@
                      Text="这个批次还没有选任何反应位。在左边勾几个位子，每勾一个，矩阵就多一行。" />
           <TextBlock Classes="note" TextWrapping="Wrap" MaxWidth="420"
                      IsVisible="{Binding !HasBatch}"
-                     Text="还没有批次。点上面的「＋ 新建」按当前方法里的配方铺一个——配方是模板，批次是把它落到具体位置和具体取值上的那一层。" />
+                     Text="还没有批次。点上面的圆形「＋」按当前方法里的配方铺一个——配方是模板，批次是把它落到具体位置和具体取值上的那一层。" />
           <TextBlock Classes="note" TextWrapping="Wrap" MaxWidth="420"
                      IsVisible="{Binding !HasColumns}"
                      Text="矩阵现在一列都没有：这份配方里还没有变量勾上「批次可覆盖」。没有勾的变量，操作员在这一页改不到——不是被禁用，是根本没有那个格子。" />

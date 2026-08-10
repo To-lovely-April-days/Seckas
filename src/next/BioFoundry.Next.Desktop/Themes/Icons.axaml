@@ -131,6 +131,10 @@
   <!-- 删除：垃圾桶 -->
   <StreamGeometry x:Key="Icon.Trash.Stroke">M3,4 H13 M6.5,4 V2.5 H9.5 V4 M4.2,4 L5,14 H11 L11.8,4</StreamGeometry>
 
+  <!-- 原型 I.plus / I.refresh。批次页工具条用 -->
+  <StreamGeometry x:Key="Icon.Plus.Stroke">M8,2 V14 M2,8 H14</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Refresh.Stroke">M13,8 A5,5 0 1 1 11.5,4.4 M13,1.5 V5 H9.5</StreamGeometry>
+
   <!-- 上移 / 下移 -->
   <StreamGeometry x:Key="Icon.MoveUp.Stroke">M8,14 V3 M3,8 L8,3 L13,8</StreamGeometry>
 

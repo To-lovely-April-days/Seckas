@@ -382,6 +382,8 @@ public sealed class BatchViewModel : ObservableObject
             ? new HashSet<string>(StringComparer.Ordinal)
             : _batch.Targets.Select(Key).ToHashSet(StringComparer.Ordinal);
 
+        var order = 0;
+
         foreach (var placed in program.Deck.Instruments)
         {
             if (!_definitions.TryGetValue(placed.DefinitionId, out var definition))
@@ -395,7 +397,10 @@ public sealed class BatchViewModel : ObservableObject
                     ? $"{placed.InstanceName} · {group.DisplayName}"
                     : placed.InstanceName;
 
-                var view = new ZoneGroupViewModel(title, group.Zones.Count);
+                var view = new ZoneGroupViewModel(title, group.Zones.Count, order);
+                var accent = view.Accent;
+
+                order++;
 
                 foreach (var zone in group.Zones)
                 {
@@ -406,6 +411,7 @@ public sealed class BatchViewModel : ObservableObject
                         group.Id,
                         zone.Address,
                         zone.Label,
+                        accent,
                         chosen.Contains(key),
                         on => ToggleZone(placed.Id, group.Id, zone.Address, placed.InstanceName, on)));
                 }
@@ -456,7 +462,8 @@ public sealed class BatchViewModel : ObservableObject
 
         foreach (var target in _batch.Targets)
         {
-            var row = new BatchRowViewModel(index++, target.Id, target.Address, target.Label);
+            var row = new BatchRowViewModel(
+                index++, target.Id, target.Address, target.Label, AccentOf(target));
 
             foreach (var column in Columns)
             {
@@ -681,6 +688,27 @@ public sealed class BatchViewModel : ObservableObject
 
     private IEnumerable<CoreRecipe> Recipes()
         => _session.Program?.Recipes ?? Enumerable.Empty<CoreRecipe>();
+
+    /// <summary>矩阵行的色标跟着左边那棵树走，两边靠颜色对得上。</summary>
+    private Avalonia.Media.IBrush AccentOf(BatchTarget target)
+    {
+        var key = Key(target);
+
+        foreach (var group in ZoneGroups)
+        {
+            foreach (var zone in group.Zones)
+            {
+                if (string.Equals(Key(zone.InstrumentId, zone.GroupId, zone.Address), key, StringComparison.Ordinal))
+                {
+                    return group.Accent;
+                }
+            }
+        }
+
+        // 台面上已经没有这个位子了（设备被换掉）。矩阵里那一行还在，
+        // 给个中性色而不是拿第一组的颜色顶上——顶上去等于说"它属于第一组"。
+        return Avalonia.Media.Brushes.Gray;
+    }
 
     private ZoneItemViewModel? FirstFreeZone()
         => ZoneGroups.SelectMany(g => g.Zones).FirstOrDefault(z => !z.IsChosen);

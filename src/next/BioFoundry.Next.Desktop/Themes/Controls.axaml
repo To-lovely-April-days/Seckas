@@ -1462,17 +1462,48 @@
   </Style>
 
   <!-- ═══════════ 批次页 ═══════════ -->
+  <!--
+    尺寸和颜色逐条对着原型 orrery.html 的 CSS 抄，不凭感觉调：
+      .bhead 52 高 / .bh padding 8,13 / .zi 26 高 / .btl 42 高
+      .bg 外框 1px #d2d2d2 圆角 2 / .bgh 背景 #fafafa / .bgr 分隔 #f4f4f4
+      .pill 圆角 9 padding 1,8 字号 10.5
+    差一两个像素看不出来，差三四个就成了"像但不是"。
+  -->
 
-  <!-- 顶部工具条，52 高。对应原型 .bhead -->
+  <!-- 顶部工具条。对应 .bhead -->
   <Style Selector="Border.bhead">
     <Setter Property="Height" Value="52" />
     <Setter Property="Padding" Value="16,0" />
-    <Setter Property="Background" Value="{StaticResource Panel.Background}" />
+    <Setter Property="Background" Value="{StaticResource Card.Background}" />
     <Setter Property="BorderBrush" Value="{StaticResource Panel.Border}" />
     <Setter Property="BorderThickness" Value="0,0,0,1" />
   </Style>
 
-  <!-- 左栏的分段标题。对应原型 .bh -->
+  <!-- 状态胶囊。对应 .pill：描边的，不是实心色块 -->
+  <Style Selector="Border.pill">
+    <Setter Property="CornerRadius" Value="9" />
+    <Setter Property="Padding" Value="8,1" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="{StaticResource Panel.BorderStrong}" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="Border.pill TextBlock">
+    <Setter Property="FontSize" Value="10.5" />
+    <Setter Property="Foreground" Value="{StaticResource Text.Tertiary}" />
+  </Style>
+
+  <!-- 元信息之间的小圆点。对应 .dt -->
+  <Style Selector="Ellipse.dt">
+    <Setter Property="Width" Value="3" />
+    <Setter Property="Height" Value="3" />
+    <Setter Property="Margin" Value="7,0" />
+    <Setter Property="Fill" Value="{StaticResource Text.Tertiary}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!-- 左栏的分段标题。对应 .bh -->
   <Style Selector="Border.bsec">
     <Setter Property="Padding" Value="13,8" />
     <Setter Property="Background" Value="{StaticResource Table.HeaderBackground}" />
@@ -1486,7 +1517,7 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
-  <!-- 目标位一行。26 高，和原型 .zi 一致 -->
+  <!-- 目标位一行。26 高，对应 .zi -->
   <Style Selector="Border.zoneRow">
     <Setter Property="Height" Value="26" />
     <Setter Property="Padding" Value="13,0" />
@@ -1497,36 +1528,39 @@
     <Setter Property="Background" Value="{StaticResource Table.RowHover}" />
   </Style>
 
-  <Style Selector="Border.zoneRow TextBlock">
-    <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
-  </Style>
-
-  <!-- 矩阵上方的工具条。对应原型 .btl -->
+  <!-- 矩阵上方的工具条。对应 .btl -->
   <Style Selector="Border.btl">
     <Setter Property="Height" Value="42" />
     <Setter Property="Padding" Value="14,0" />
-    <Setter Property="Background" Value="{StaticResource Panel.Background}" />
+    <Setter Property="Background" Value="{StaticResource Panel.BackgroundSubtle}" />
     <Setter Property="BorderBrush" Value="{StaticResource Panel.Border}" />
     <Setter Property="BorderThickness" Value="0,0,0,1" />
   </Style>
 
-  <!-- 矩阵表头。对应原型 .bgh -->
+  <!-- 矩阵外框。对应 .bg -->
+  <Style Selector="Border.mgrid">
+    <Setter Property="Background" Value="{StaticResource Card.Background}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Panel.BorderStrong}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="2" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+  </Style>
+
+  <!-- 表头一行。对应 .bgh -->
   <Style Selector="Border.mhead">
     <Setter Property="Background" Value="{StaticResource Table.HeaderBackground}" />
-    <Setter Property="BorderBrush" Value="{StaticResource Panel.Border}" />
-    <Setter Property="BorderThickness" Value="1,1,1,1" />
-    <Setter Property="Padding" Value="0,6,0,0" />
+    <Setter Property="BorderBrush" Value="{StaticResource Panel.BorderStrong}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
   </Style>
 
   <!--
-    矩阵的一行。选中整行染色，不只是某个格子——
-    一行对应一个反应位，而人找的是"那个位子"，不是"那一格"。
+    数据一行。<b>选中整行染色</b>——一行对应一个反应位，
+    人找的是"那个位子"，不是"那一格"。
   -->
   <Style Selector="Border.mrow">
-    <Setter Property="Padding" Value="0,3" />
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderBrush" Value="{StaticResource Panel.Border}" />
-    <Setter Property="BorderThickness" Value="1,0,1,1" />
+    <Setter Property="BorderBrush" Value="{StaticResource Table.RowDivider}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
   </Style>
 
   <Style Selector="Border.mrow:pointerover">
@@ -1535,6 +1569,50 @@
 
   <Style Selector="Border.mrow.on">
     <Setter Property="Background" Value="{StaticResource Table.RowSelected}" />
+  </Style>
+
+  <!-- 格子之间的竖线。表头用深一号，数据行用浅的，和原型一致 -->
+  <Style Selector="Border.mcell">
+    <Setter Property="BorderBrush" Value="{StaticResource Table.RowDivider}" />
+    <Setter Property="BorderThickness" Value="0,0,1,0" />
+    <Setter Property="Padding" Value="0" />
+  </Style>
+
+  <Style Selector="Border.mcell.head">
+    <Setter Property="BorderBrush" Value="{StaticResource Panel.Border}" />
+    <Setter Property="Padding" Value="10,7,10,6" />
+  </Style>
+
+  <!-- 序号列和位置列有底色。对应 .c.no / .bgr .c.p -->
+  <Style Selector="Border.mcell.stub">
+    <Setter Property="Background" Value="{StaticResource Table.HeaderBackground}" />
+  </Style>
+
+  <Style Selector="Border.mcell TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!--
+    格子里的输入框和下拉：<b>无边框、透明底</b>。对应 .bgr .c input 和 .gsel。
+    每格各带一圈边框的话，看起来是一堆并排的表单控件，不是一张表——
+    而这一页要读的恰恰是"横着一行、竖着一列"的关系。
+    模板里 Shell 那层是 TemplateBinding，所以在这里改控件属性就够了。
+  -->
+  <Style Selector="TextBox.formInput.grid">
+    <Setter Property="Height" Value="27" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
+  </Style>
+
+  <Style Selector="ComboBox.pick.grid">
+    <Setter Property="Height" Value="27" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
   </Style>
 
   <!-- 小号按钮 -->
