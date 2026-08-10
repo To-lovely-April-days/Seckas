@@ -5,6 +5,23 @@ using BioFoundry.Next.Core.Workcell;
 namespace BioFoundry.Next.Core.Processes;
 
 /// <summary>
+/// 这个动词从哪一项参数取料、按哪一项参数算量。
+/// </summary>
+/// <remarks>
+/// <b>由动词自己声明，不由算的人按 Id 猜。</b>「滴加」有三个数值参数
+/// （加入量、速率、控温上限），只有加入量是消耗；这件事只有写动词的人知道。
+/// 按 Id 写一串 if 的话，驱动接进来一个我们没听说过的加料动词，
+/// 它加的料就永远不进物料表——而表看起来仍然是完整的。
+/// 和能力用开放字符串是同一条理由。
+/// </remarks>
+/// <param name="MaterialKey">哪一项说的是"用什么"。</param>
+/// <param name="AmountKey">哪一项说的是"用掉多少"。单位取那一项声明的单位。</param>
+/// <param name="TimesKey">
+/// 要乘的次数。洗涤那种是"每次用量 × 洗几次"。<c>null</c> 表示不乘。
+/// </param>
+public sealed record MaterialUse(string MaterialKey, string AmountKey, string? TimesKey = null);
+
+/// <summary>
 /// 一个操作需要填的一项参数。
 /// </summary>
 /// <remarks>
@@ -236,6 +253,16 @@ public sealed record ProcessOperation
 
     /// <summary>失败时有备好的动作要执行。</summary>
     public bool RequiresSafeStateOnFault => SafeStateOnFault is { IsEmpty: false };
+
+    /// <summary>
+    /// 这一步会用掉料。<c>null</c> 表示不用，或者用量算不出来。
+    /// </summary>
+    /// <remarks>
+    /// 「泵送」有料名但这里是 null：用量要靠流量乘时长，而流量还可能爬坡。
+    /// <b>算不出来就不声明，别声明一个凑数的。</b>物料计算那边会把
+    /// 这类动词单独列出来说"用了料但算不出量"——比给一个错数强得多。
+    /// </remarks>
+    public MaterialUse? Consumes { get; init; }
 }
 
 /// <summary>流程操作目录。</summary>

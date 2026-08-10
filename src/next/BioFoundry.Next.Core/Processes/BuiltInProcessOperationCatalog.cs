@@ -119,6 +119,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
         new()
         {
             Id = "dosing.add",
+            Consumes = new MaterialUse("物料", "加入量"),
             DisplayName = "加液",
             Category = InstrumentCategory.Dosing,
             RequiredCapability = CapabilityIds.DoseLiquid,
@@ -138,6 +139,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             // 限值校验就只能放弃——放弃之后，把 500 g 派给一台上限 5 g 的加样器
             // 会一路通过到真机上。
             Id = "dosing.add-solid",
+            Consumes = new MaterialUse("物料", "加入量"),
             DisplayName = "加固体",
             Category = InstrumentCategory.Dosing,
             RequiredCapability = CapabilityIds.DoseSolid,
@@ -154,6 +156,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
         new()
         {
             Id = "dosing.dropwise",
+            Consumes = new MaterialUse("物料", "加入量"),
             DisplayName = "滴加",
             Category = InstrumentCategory.Dosing,
             RequiredCapability = CapabilityIds.DoseLiquidRate,
@@ -178,6 +181,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
         new()
         {
             Id = "dosing.quench",
+            Consumes = new MaterialUse("淬灭剂", "加入量"),
             DisplayName = "淬灭",
             Category = InstrumentCategory.Dosing,
             RequiredCapability = CapabilityIds.DoseLiquidRate,
@@ -198,6 +202,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
         new()
         {
             Id = "balance.weigh",
+            Consumes = new MaterialUse("物料", "目标重量"),
             DisplayName = "称量",
             Category = InstrumentCategory.Balance,
             RequiredCapability = CapabilityIds.Weigh,
@@ -216,6 +221,7 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
         new()
         {
             Id = "filtration.filter",
+            Consumes = new MaterialUse("洗涤溶剂", "每次用量", "洗涤次数"),
             DisplayName = "过滤",
             Category = InstrumentCategory.Filtration,
             RequiredCapability = CapabilityIds.Filter,

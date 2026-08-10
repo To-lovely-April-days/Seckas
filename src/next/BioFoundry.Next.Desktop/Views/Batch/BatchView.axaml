@@ -445,11 +445,45 @@
               </StackPanel>
             </Border>
 
-            <!--
-              第三张卡「物料总需求」还没有：Core 里还没有"料"这个概念。
-              空着而不是摆一张写死数字的卡——黑灯场景下，
-              一个看起来像真的用量表会被真的拿去备料。见 ROADMAP。
-            -->
+            <Border Classes="panelCard">
+              <StackPanel>
+                <Border Classes="panelHead">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Grid.Column="0" Text="物料总需求" />
+                    <TextBlock Grid.Column="1" Classes="aside" Text="只算用量" />
+                  </Grid>
+                </Border>
+                <Border Classes="panelBody">
+                  <StackPanel>
+                    <ItemsControl ItemsSource="{Binding Materials}"
+                                  IsVisible="{Binding HasMaterials}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Grid Classes="kv" ColumnDefinitions="*,Auto,Auto"
+                                ToolTip.Tip="{Binding Hint}">
+                            <TextBlock Grid.Column="0" Text="{Binding Material}"
+                                       TextTrimming="CharacterEllipsis"
+                                       Foreground="{StaticResource Text.Primary}" />
+                            <TextBlock Grid.Column="1" Text="{Binding Amount}"
+                                       Foreground="{StaticResource Text.Secondary}" />
+                            <!-- 单位单独一格：mL 和 g 加不到一起，这一列就是提醒 -->
+                            <TextBlock Grid.Column="2" Text="{Binding Unit}" Margin="4,0,0,0"
+                                       Foreground="{StaticResource Text.Tertiary}" />
+                          </Grid>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock Classes="note" TextWrapping="Wrap"
+                               IsVisible="{Binding !HasMaterials}"
+                               Text="这一批的步骤里没有填了用量的加料动作。" />
+
+                    <TextBlock Classes="note" TextWrapping="Wrap" Margin="0,10,0,0"
+                               LineHeight="17" Text="{Binding MaterialNote}" />
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+            </Border>
           </StackPanel>
         </ScrollViewer>
       </Border>

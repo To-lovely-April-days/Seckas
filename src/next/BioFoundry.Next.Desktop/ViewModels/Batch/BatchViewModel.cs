@@ -3,6 +3,7 @@ using System.Text;
 using BioFoundry.Next.Core.Batches;
 using BioFoundry.Next.Core.Capabilities;
 using BioFoundry.Next.Core.Diagnostics;
+using BioFoundry.Next.Core.Materials;
 using BioFoundry.Next.Core.Processes;
 using BioFoundry.Next.Core.Programs;
 using BioFoundry.Next.Core.Recipes;
@@ -69,6 +70,7 @@ public sealed class BatchViewModel : ObservableObject
     private CoreBatch? _batch;
     private BatchRowViewModel? _selectedRow;
     private ScheduleEstimate _estimate = ScheduleEstimate.Empty;
+    private MaterialPlan _materials = MaterialPlan.Empty;
 
     public BatchViewModel(
         IWorkcellSession session,
@@ -357,6 +359,46 @@ public sealed class BatchViewModel : ObservableObject
 
     public bool HasLoads => Loads.Count > 0;
 
+    /// <summary>物料需求。一种料一行，按用量从多到少。</summary>
+    public ObservableCollection<MaterialDemandViewModel> Materials { get; } = new();
+
+    public bool HasMaterials => Materials.Count > 0;
+
+    /// <summary>
+    /// 物料卡底下那句话。
+    /// </summary>
+    /// <remarks>
+    /// <b>「库存还没接上」必须说出来。</b>一张只有用量没有库存的表，
+    /// 看着像"够用"——而备料的人正是照着这张表去称的。
+    /// 算不出量的动词（泵送那种）也要点名：一份全靠泵送的流动方法，
+    /// 这张表会几乎是空的，而空表看起来像"不用料"。
+    /// </remarks>
+    public string MaterialNote
+    {
+        get
+        {
+            var parts = new List<string> { "这里只算用量，库存还没接上（要等 LIMS 或一张库存表）" };
+
+            if (_materials.SkippedOperations.Count > 0)
+            {
+                parts.Add($"「{string.Join("」「", _materials.SkippedOperations)}」用了料但算不出量，"
+                    + "没有计进来");
+            }
+
+            if (_materials.StepsWithoutAmount > 0)
+            {
+                parts.Add($"另有 {_materials.StepsWithoutAmount} 步填了料名但用量读不出数");
+            }
+
+            if (_materials.MixedUnits.Count > 0)
+            {
+                parts.Add($"「{string.Join("」「", _materials.MixedUnits)}」出现了两种单位，分开列，没有相加");
+            }
+
+            return string.Join("。", parts) + "。";
+        }
+    }
+
     // ── 加载 ──────────────────────────────────────────────────────
 
     /// <summary>按需加载。自己做幂等，重复导航不会重复加载。</summary>
@@ -427,6 +469,8 @@ public sealed class BatchViewModel : ObservableObject
         RaisePropertyChanged(nameof(CompressionPercent));
         RaisePropertyChanged(nameof(EstimateNote));
         RaisePropertyChanged(nameof(HasLoads));
+        RaisePropertyChanged(nameof(HasMaterials));
+        RaisePropertyChanged(nameof(MaterialNote));
 
         RaiseCommandStates();
     }
@@ -591,7 +635,10 @@ public sealed class BatchViewModel : ObservableObject
     private void RebuildEstimate()
     {
         Loads.Clear();
+        Materials.Clear();
+
         _estimate = ScheduleEstimate.Empty;
+        _materials = MaterialPlan.Empty;
 
         if (_batch is not { } batch || FindRecipe() is not { } recipe
             || _session.Program is not { } program)
@@ -618,6 +665,14 @@ public sealed class BatchViewModel : ObservableObject
                 load.Steps,
                 load.Capacity,
                 load.Utilisation(_estimate.Parallel)));
+        }
+
+        _materials = MaterialCalculator.Calculate(process, _operations);
+
+        foreach (var demand in _materials.Items)
+        {
+            Materials.Add(new MaterialDemandViewModel(
+                demand.Material, $"{demand.Amount:F2}", demand.Unit, demand.Steps));
         }
     }
 

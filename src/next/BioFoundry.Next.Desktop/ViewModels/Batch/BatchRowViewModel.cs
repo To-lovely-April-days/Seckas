@@ -169,6 +169,28 @@ public sealed class CapabilityLoadViewModel
     public string Hint => $"{Steps} 步压在这一项上，台面上能同时干 {Capacity} 件";
 }
 
+/// <summary>「物料总需求」卡里的一行。</summary>
+public sealed class MaterialDemandViewModel
+{
+    public MaterialDemandViewModel(string material, string amount, string unit, int steps)
+    {
+        Material = material;
+        Amount = amount;
+        Unit = unit;
+        Steps = steps;
+    }
+
+    public string Material { get; }
+
+    public string Amount { get; }
+
+    public string Unit { get; }
+
+    public int Steps { get; }
+
+    public string Hint => $"来自 {Steps} 步";
+}
+
 /// <summary>
 /// 矩阵的一列 = 配方里一个「批次可覆盖」的变量。
 /// </summary>
