@@ -237,24 +237,57 @@
           <b>不自动删。</b>「这一批换用甲苯」被藏起来是麻烦事，
           但悄悄删掉是数据丢失，而且多半发生在配方刚升版、人还没看的时候。
         -->
-        <Border Grid.Row="1" IsVisible="{Binding HasOrphans}"
-                Background="{StaticResource Warning.Wash}"
-                BorderBrush="{StaticResource Warning.Border}" BorderThickness="0,0,0,1"
-                Padding="14,9">
-          <Grid ColumnDefinitions="*,Auto">
-            <StackPanel Grid.Column="0">
-              <TextBlock Text="{Binding OrphanSummary}" FontSize="12"
-                         Foreground="{StaticResource Warning.Foreground}" TextWrapping="Wrap" />
-              <TextBlock Text="{Binding OrphanDetail}" Classes="note" Margin="0,3,0,0"
-                         Foreground="{StaticResource Warning.Foreground}" TextWrapping="Wrap" />
-            </StackPanel>
+        <StackPanel Grid.Row="1">
 
-            <Button Grid.Column="1" Classes="stageTool" Content="清掉这些值" Width="92"
-                    VerticalAlignment="Center" Margin="12,0,0,0"
-                    Command="{Binding ClearOrphansCommand}"
-                    ToolTip.Tip="把这几项从这份批次里删掉。删掉之前先对照一下配方的新版本——变量可能只是改了名，那样的话该做的是重新填一遍，不是删" />
-          </Grid>
-        </Border>
+          <Border IsVisible="{Binding HasOrphans}"
+                  Background="{StaticResource Warning.Wash}"
+                  BorderBrush="{StaticResource Warning.Border}" BorderThickness="0,0,0,1"
+                  Padding="14,9">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Grid.Column="0">
+                <TextBlock Text="{Binding OrphanSummary}" FontSize="12"
+                           Foreground="{StaticResource Warning.Foreground}" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding OrphanDetail}" Classes="note" Margin="0,3,0,0"
+                           Foreground="{StaticResource Warning.Foreground}" TextWrapping="Wrap" />
+              </StackPanel>
+
+              <Button Grid.Column="1" Classes="stageTool" Content="清掉这些值" Width="92"
+                      VerticalAlignment="Center" Margin="12,0,0,0"
+                      Command="{Binding ClearOrphansCommand}"
+                      ToolTip.Tip="把这几项从这份批次里删掉。删掉之前先对照一下配方的新版本——变量可能只是改了名，那样的话该做的是重新填一遍，不是删" />
+            </Grid>
+          </Border>
+
+          <!--
+            台面那一头的同一个毛病：目标位在台面上找不到了。
+
+            左栏那棵位子树是按台面现有设备生成的，所以这些位子在树上
+            根本不出现——勾都勾不到，自然也取消不了；而矩阵这一栏是照
+            Targets 列的，那几行照常显示。<b>看得见的删不掉，删得掉的看不见。</b>
+
+            <b>和上面那条分开摆、各给各的钮。</b>删几项藏起来的值和删几行实验
+            不是一个分量的事，合成一个"清理"钮会让人按下去才知道少了什么。
+          -->
+          <Border IsVisible="{Binding HasOrphanTargets}"
+                  Background="{StaticResource Warning.Wash}"
+                  BorderBrush="{StaticResource Warning.Border}" BorderThickness="0,0,0,1"
+                  Padding="14,9">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Grid.Column="0">
+                <TextBlock Text="{Binding OrphanTargetSummary}" FontSize="12"
+                           Foreground="{StaticResource Warning.Foreground}" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding OrphanTargetDetail}" Classes="note" Margin="0,3,0,0"
+                           Foreground="{StaticResource Warning.Foreground}" TextWrapping="Wrap" />
+              </StackPanel>
+
+              <Button Grid.Column="1" Classes="stageTool" Content="移除这几行" Width="92"
+                      VerticalAlignment="Center" Margin="12,0,0,0"
+                      Command="{Binding ClearOrphanTargetsCommand}"
+                      ToolTip.Tip="连同这几行单独填过的取值一起删掉。设备只是临时挪走、待会儿要摆回来的话，别按——摆回去这些行就自己好了" />
+            </Grid>
+          </Border>
+
+        </StackPanel>
 
         <ScrollViewer Grid.Row="2" AllowAutoHide="False"
                       HorizontalScrollBarVisibility="Auto"

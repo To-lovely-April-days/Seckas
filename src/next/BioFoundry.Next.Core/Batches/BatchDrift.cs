@@ -1,6 +1,13 @@
+using BioFoundry.Next.Core.Capabilities;
 using BioFoundry.Next.Core.Recipes;
 
 namespace BioFoundry.Next.Core.Batches;
+
+/// <summary>批次里一个在台面上已经找不到的目标位。</summary>
+/// <param name="TargetId">对应 <see cref="BatchTarget.Id"/>。</param>
+/// <param name="Label">批次文件里存着的说法，形如「反应块 A 05」。</param>
+/// <param name="Reason">为什么找不到。</param>
+public sealed record OrphanTarget(Guid TargetId, string Label, string Reason);
 
 /// <summary>批次里一项对不上当前配方的取值。</summary>
 /// <param name="Key">变量名。这是批次文件里存着的那个键。</param>
@@ -85,6 +92,81 @@ public static class BatchDrift
         }
 
         return orphans;
+    }
+
+    /// <summary>
+    /// 批次选中的目标位里，哪些在台面上已经找不到了。
+    /// </summary>
+    /// <remarks>
+    /// <b>和上面那半是同一个毛病，只是这一头连着台面。</b>
+    /// 有人把八位反应块换成四位的、或者干脆把一台设备从台面上删了，
+    /// 批次文件里那几个目标位还写着。
+    ///
+    /// 批次页左栏那棵位子树是<b>按台面现有设备</b>生成的，所以这些位子
+    /// 在树上根本不出现——勾都勾不到，自然也取消不了。而矩阵那一栏是照
+    /// <c>batch.Targets</c> 列的，所以那几行照常显示。
+    /// <b>看得见的删不掉，删得掉的看不见。</b>
+    ///
+    /// <c>ReadinessValidator</c> 会在展开之后把它报成错误（"指定的设备
+    /// 已经不在台面上了"），但那时人已经写完整份方法了；而且它给的办法是
+    /// "回批次页重新选目标位"——回来之后会发现无从下手。
+    /// </remarks>
+    public static IReadOnlyList<OrphanTarget> FindTargets(Batch batch, DeckCapabilityIndex index)
+    {
+        var orphans = new List<OrphanTarget>();
+
+        foreach (var target in batch.Targets)
+        {
+            // 没绑设备的目标位这里判不了。它本来就该被展开那一关拦住，
+            // 在这儿再报一遍只会变成两条说法不同的提示。
+            if (target.InstrumentId is not { } instrumentId)
+            {
+                continue;
+            }
+
+            if (index.DefinitionOf(instrumentId) is null)
+            {
+                orphans.Add(new OrphanTarget(target.Id, target.Describe(), "这台设备已经不在台面上了"));
+                continue;
+            }
+
+            if (index.FindZoneGroup(instrumentId, target.GroupId) is not { } group)
+            {
+                orphans.Add(new OrphanTarget(
+                    target.Id, target.Describe(), $"这台设备上已经没有位组 {target.GroupId}"));
+                continue;
+            }
+
+            if (!group.Contains(target.Address))
+            {
+                orphans.Add(new OrphanTarget(
+                    target.Id, target.Describe(),
+                    $"这台设备的{group.DisplayName}上已经没有 {target.Address} 号位"));
+            }
+        }
+
+        return orphans;
+    }
+
+    /// <summary>
+    /// 把这些目标位从批次里删掉，连同它们各自那一行的取值。
+    /// </summary>
+    /// <remarks>
+    /// 行上的取值要一起删：留着的话它们就成了没有主人的记录——
+    /// <c>RowOverrides</c> 按 <see cref="BatchTarget.Id"/> 存，
+    /// 目标位没了就再也没有任何界面能到达那一行。
+    /// </remarks>
+    public static void ClearTargets(Batch batch, IEnumerable<OrphanTarget> orphans)
+    {
+        foreach (var orphan in orphans)
+        {
+            batch.ClearRowOverrides(orphan.TargetId);
+
+            if (batch.Targets.FirstOrDefault(t => t.Id == orphan.TargetId) is { } target)
+            {
+                batch.Targets.Remove(target);
+            }
+        }
     }
 
     /// <summary>把这些值从批次里删干净：全批统一值和每一行的都删。</summary>

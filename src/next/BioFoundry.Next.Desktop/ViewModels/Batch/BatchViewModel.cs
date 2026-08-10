@@ -103,6 +103,8 @@ public sealed class BatchViewModel : ObservableObject
         // 已发布的批次不许删值（参数已经冻结）。但提示照样显示——
         // "为什么校核一直报错"这个问题，已发布的批次上同样要答得出来。
         ClearOrphansCommand = new RelayCommand(ClearOrphans, () => IsEditable && HasOrphans);
+        ClearOrphanTargetsCommand = new RelayCommand(
+            ClearOrphanTargets, () => IsEditable && HasOrphanTargets);
 
         GoToRecipeCommand = new RelayCommand(
             () => _openRecipe(_batch!.RecipeId), () => _batch is not null);
@@ -357,6 +359,60 @@ public sealed class BatchViewModel : ObservableObject
         _orphans = _batch is { } batch && FindRecipe() is { } recipe
             ? BatchDrift.Find(batch, recipe)
             : Array.Empty<OrphanValue>();
+
+        _orphanTargets = _batch is { } b && _session.Program is { } program
+            ? BatchDrift.FindTargets(
+                b, new DeckCapabilityIndex(program.Deck, _definitions.Values.ToList()))
+            : Array.Empty<OrphanTarget>();
+    }
+
+    // ── 台面改了之后找不到的目标位 ────────────────────────────────
+
+    /// <summary>
+    /// 批次选中的、但台面上已经找不到的位子。
+    /// </summary>
+    /// <remarks>
+    /// 和上面那半是同一个毛病，只是这一头连着台面。左栏那棵位子树是按台面
+    /// 现有设备生成的，所以这些位子在树上根本不出现——勾都勾不到，
+    /// 自然也取消不了；而矩阵那一栏是照 <c>Targets</c> 列的，那几行照常显示。
+    /// <b>看得见的删不掉，删得掉的看不见。</b>
+    /// </remarks>
+    private IReadOnlyList<OrphanTarget> _orphanTargets = Array.Empty<OrphanTarget>();
+
+    public bool HasOrphanTargets => _orphanTargets.Count > 0;
+
+    public string OrphanTargetSummary => _orphanTargets.Count switch
+    {
+        0 => string.Empty,
+        1 => "台面改过之后，有 1 个目标位找不到了",
+        _ => $"台面改过之后，有 {_orphanTargets.Count} 个目标位找不到了"
+    };
+
+    public string OrphanTargetDetail
+        => string.Join("\n", _orphanTargets.Select(t => $"{t.Label}：{t.Reason}"));
+
+    public RelayCommand ClearOrphanTargetsCommand { get; }
+
+    /// <summary>
+    /// 把找不到的目标位连同它们那几行的取值一起删掉。
+    /// </summary>
+    /// <remarks>
+    /// <b>删掉的是几行实验，比清一个藏起来的值重得多</b>，所以更要摆出来让人先看。
+    /// 设备只是被临时挪走、待会儿要摆回来的话，不该按这个钮——
+    /// 提示里把这句话写出来了。
+    /// </remarks>
+    private void ClearOrphanTargets()
+    {
+        if (_batch is null || _orphanTargets.Count == 0)
+        {
+            return;
+        }
+
+        AppLog.Info($"清掉批次「{_batch.Name}」里找不到的目标位："
+                    + string.Join("、", _orphanTargets.Select(t => t.Label)));
+
+        BatchDrift.ClearTargets(_batch, _orphanTargets);
+        Rebuild();
     }
 
     public bool HasRows => Rows.Count > 0;
@@ -521,6 +577,9 @@ public sealed class BatchViewModel : ObservableObject
         RaisePropertyChanged(nameof(HasOrphans));
         RaisePropertyChanged(nameof(OrphanSummary));
         RaisePropertyChanged(nameof(OrphanDetail));
+        RaisePropertyChanged(nameof(HasOrphanTargets));
+        RaisePropertyChanged(nameof(OrphanTargetSummary));
+        RaisePropertyChanged(nameof(OrphanTargetDetail));
         RaisePropertyChanged(nameof(HasRows));
         RaisePropertyChanged(nameof(HasEstimate));
         RaisePropertyChanged(nameof(ExperimentCount));
@@ -1430,5 +1489,6 @@ public sealed class BatchViewModel : ObservableObject
         ExportCsvCommand.RaiseCanExecuteChanged();
         ImportCsvCommand.RaiseCanExecuteChanged();
         ClearOrphansCommand.RaiseCanExecuteChanged();
+        ClearOrphanTargetsCommand.RaiseCanExecuteChanged();
     }
 }
