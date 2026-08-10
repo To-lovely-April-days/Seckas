@@ -540,7 +540,8 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
                 new("否则", "否则", ValueKind.Choice, IsRequired: true,
                     DefaultValue: BranchModes.Skip,
                     Choices: [BranchModes.Skip, BranchModes.OtherArm],
-                    Note: "选「走另一支」之后，在块里插一条「否则」把两支分开")
+                    Note: "选「走另一支」会自动在块里加一条分隔线，线以下就是不成立时走的。"
+                        + "改回「跳过」时，那一支是空的才会自动收掉")
             ]
         },
         new()
@@ -549,7 +550,8 @@ public sealed class BuiltInProcessOperationCatalog : IProcessOperationCatalog
             DisplayName = "否则",
             Category = InstrumentCategory.Misc,
             RequiredCapability = null,
-            Description = "条件分支里的分隔线：它上面是成立时走的，下面是不成立时走的",
+            Description = "条件分支里的分隔线：上面是成立时走的，下面是不成立时走的。"
+                + "由分支块的「否则」自动增删，不用手动插",
             Shape = OperationShape.Discrete,
             DefaultTolerance = TimingTolerance.Flexible,
             Parameters = []

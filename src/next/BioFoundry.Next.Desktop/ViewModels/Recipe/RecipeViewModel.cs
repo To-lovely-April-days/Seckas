@@ -68,6 +68,14 @@ public sealed class RecipeViewModel : ObservableObject
             var item = new TaskLibraryItemViewModel(
                 captured, new RelayCommand(() => AddStep(captured), () => _recipe is not null));
 
+            // 「否则」不摆进库里：它不是"做一件事"，而是分支块的形状的一部分，
+            // 由「否则」那个参数自动增删。摆出来的话，用户会把它拖到分支外面去，
+            // 然后收到一条自己也不知道怎么惹来的错误。
+            if (string.Equals(captured.Id, BlockOperations.Otherwise, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
             (captured.IsWorkflow ? LogicTasks : Tasks).Add(item);
         }
 
@@ -629,12 +637,40 @@ public sealed class RecipeViewModel : ObservableObject
                     var before = step.Arguments.TryGetValue(key, out var old) ? old : string.Empty;
                     step.SetArgument(key, value);
 
+                    // 选「走另一支」就把那条分隔线一并放进去，不让用户自己去库里找。
+                    var arms = SyncBranchArms(step, key);
+
+                    if (arms is not null)
+                    {
+                        // 结构变了就不和上一次编辑合并：合并之后撤销只会退回参数值，
+                        // 而那条分隔线还留在块里，两者对不上。
+                        _edits.Break();
+                    }
+
                     _edits.Push($"改「{parameter.DisplayName}」",
-                        () => { step.SetArgument(key, before); ReloadAfterUndo(); },
-                        () => { step.SetArgument(key, value); ReloadAfterUndo(); },
-                        $"arg:{step.Id}:{key}");
+                        () =>
+                        {
+                            arms?.Undo();
+                            step.SetArgument(key, before);
+                            ReloadAfterUndo();
+                            if (arms is not null) { RenumberSteps(); }
+                        },
+                        () =>
+                        {
+                            step.SetArgument(key, value);
+                            arms?.Redo();
+                            ReloadAfterUndo();
+                            if (arms is not null) { RenumberSteps(); }
+                        },
+                        arms is null ? $"arg:{step.Id}:{key}" : null);
 
                     OnStepEdited();
+
+                    if (arms is not null)
+                    {
+                        RenumberSteps();
+                        SelectedStep = Steps.FirstOrDefault(s => s.Model == step);
+                    }
 
                     // 有别的参数依赖这一项的取值（「重复」的方式决定摆哪几个格子），
                     // 就把不再适用的那些值清掉，再把面板重新摆一遍。
@@ -1128,6 +1164,70 @@ public sealed class RecipeViewModel : ObservableObject
                 AddStepRows(step.Children, label, depth + 1);
             }
         }
+    }
+
+    /// <summary>一次结构性改动的互逆动作。</summary>
+    private sealed record ArmChange(Action Undo, Action Redo);
+
+    /// <summary>
+    /// 「条件分支」的两支跟着「否则」这个参数走，分隔线自动增删。
+    /// </summary>
+    /// <remarks>
+    /// <b>不让用户自己去库里找那条分隔线。</b>手动放的话，流程是：
+    /// 插入分支 → 把「否则」改成走另一支 → 收到一条校验错误 → 才知道
+    /// 还得去库里找一个叫「否则」的东西塞进块里。
+    /// 用一条错误消息当说明书，正是这个产品要消掉的那种体验。
+    ///
+    /// 反过来改回「跳过」时，<b>只在另一支是空的才收掉分隔线</b>：
+    /// 下面还有步骤的话，删掉分隔线等于把那几步悄悄并进"成立"那一支——
+    /// 它们会从"条件不成立时做"变成"条件成立时做"，语义正好反过来，
+    /// 而屏幕上只是少了一根线。这种情况留给校验器出声，由人来决定怎么办。
+    /// </remarks>
+    private ArmChange? SyncBranchArms(CoreRecipeStep step, string key)
+    {
+        if (!string.Equals(step.OperationId, BlockOperations.Branch, StringComparison.Ordinal)
+            || !string.Equals(key, BranchModes.Keys.Otherwise, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        step.Arguments.TryGetValue(BranchModes.Keys.Otherwise, out var mode);
+        var wantsArm = string.Equals(mode, BranchModes.OtherArm, StringComparison.Ordinal);
+
+        var divider = step.Children.FirstOrDefault(c =>
+            string.Equals(c.OperationId, BlockOperations.Otherwise, StringComparison.Ordinal));
+
+        if (wantsArm && divider is null)
+        {
+            // 放在末尾：已经写好的那些步骤本来就是"条件成立时做的"，
+            // 新开的这一支从这里往下。放在开头会把它们整段变成另一支。
+            var added = new CoreRecipeStep(Guid.NewGuid(), BlockOperations.Otherwise);
+            var at = step.Children.Count;
+
+            step.Children.Add(added);
+
+            return new ArmChange(
+                () => step.Children.Remove(added),
+                () => step.Children.Insert(Math.Min(at, step.Children.Count), added));
+        }
+
+        if (!wantsArm && divider is not null)
+        {
+            var at = step.Children.IndexOf(divider);
+
+            if (at < step.Children.Count - 1)
+            {
+                return null;
+            }
+
+            step.Children.Remove(divider);
+
+            return new ArmChange(
+                () => step.Children.Insert(Math.Min(at, step.Children.Count), divider),
+                () => step.Children.Remove(divider));
+        }
+
+        return null;
     }
 
     /// <summary>拖动松手时，落到目标行的哪一侧。</summary>

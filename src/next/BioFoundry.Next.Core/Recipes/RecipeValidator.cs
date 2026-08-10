@@ -373,7 +373,8 @@ public static class RecipeValidator
                 issues.Add(new RecipeIssue(
                     IssueSeverity.Error,
                     $"「否则」只能放在「条件分支」块里面",
-                    "把它拖进一个条件分支块，或者删掉。分支外面的「否则」什么也不分隔",
+                    "分隔线由分支块自己管，正常不会跑到外面来——多半是拖出来的。"
+                    + "拖回那个分支块里，或者删掉",
                     null, step.Id));
             }
 
@@ -484,8 +485,8 @@ public static class RecipeValidator
             issues.Add(new RecipeIssue(
                 IssueSeverity.Error,
                 $"「{Label(step, operation)}」说要走另一支，但块里没有「否则」",
-                "在块里插一条「否则」，把成立时走的和不成立时走的分开。"
-                    + "不需要另一支的话，把「否则」这一项改回「跳过」",
+                "把「否则」这一项改回「跳过」再改成「走另一支」，分隔线会自动补上。"
+                    + "不需要另一支就保持「跳过」",
                 null, step.Id));
         }
 
@@ -494,7 +495,8 @@ public static class RecipeValidator
             issues.Add(new RecipeIssue(
                 IssueSeverity.Error,
                 $"「{Label(step, operation)}」里有 {dividers} 条「否则」",
-                "一个分支只能分成两支。多出来的删掉，或者拆成嵌套的分支",
+                "一个分支只能分成两支。多出来的删掉——多半是从别的分支拖进来的，"
+                    + "或者把这一段拆成嵌套的分支",
                 null, step.Id));
         }
 
